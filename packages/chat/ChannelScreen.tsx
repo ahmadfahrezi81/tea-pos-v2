@@ -146,9 +146,8 @@ function Channel({ channelId }: { channelId: string }) {
 
     return (
         // As WhatsApp: a tap on the messages puts the keyboard away.
-        // White, as Slack (task 079): edge to edge, under the header to the box.
         <div
-            className="-mx-4 -mt-1.5 -mb-6 min-h-full bg-white px-4 pt-1.5 pb-4"
+            className="pb-2"
             onClick={(e) => {
                 // React passes clicks up from portals (the box, sheets): only the messages' own count.
                 if (!e.currentTarget.contains(e.target as Node)) return;
@@ -318,7 +317,7 @@ function DayLine({ at }: { at: string }) {
     const locale = useLocale();
     return (
         <div data-day className="flex justify-center py-2">
-            <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-gray-600">
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-600">
                 {dayLabel(at, t, locale)}
             </span>
         </div>
@@ -363,7 +362,7 @@ function FloatingDay() {
             <div
                 className={`flex justify-center pt-1 transition-opacity duration-300 ${shown && at ? "opacity-100" : "opacity-0"}`}
             >
-                <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-gray-600 shadow-sm">
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-600 shadow-sm">
                     {at && dayLabel(at, t, locale)}
                 </span>
             </div>
@@ -883,8 +882,8 @@ function Composer({
     };
     return (
         <FooterSlot>
-            {/* The page's colour behind the corners, white as the messages (task 079); the typing banner's while it shows. */}
-            <div className="chat relative bg-white has-[[data-typing]]:bg-[color-mix(in_oklab,var(--accent-primary)_12%,white)] [&:has([data-typing])_[data-down]]:mb-12">
+            {/* The page's colour behind the corners (the typing banner's while it shows): the footer under it is white. */}
+            <div className="chat relative bg-slate-200 has-[[data-typing]]:bg-[color-mix(in_oklab,var(--accent-primary)_12%,white)] [&:has([data-typing])_[data-down]]:mb-12">
                 <Typing channelId={channelId} members={members} />
                 {/* Names for an @, in a card above the bar (owner: not inside it). */}
                 {suggestions.length > 0 && (
