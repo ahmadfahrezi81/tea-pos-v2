@@ -162,6 +162,7 @@
         "deleteMessage": "Hapus pesan",
         "dayAt": "{day} pukul {time}",
         "replyInThread": "Balas di thread",
-        "addReaction": "Tambah reaksi"
+        "addReaction": "Tambah reaksi",
+        "threadClosed": "Pesan ini sudah dihapus: tidak bisa dibalas lagi"
     }
 }

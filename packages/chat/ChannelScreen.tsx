@@ -273,7 +273,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     {root && i === 0 && (
                         <RepliesBar
                             n={items.length - 1 + waiting.length}
-                            onReply={channel.readOnly ? undefined : focusBox}
+                            onReply={channel.readOnly || m.deleted ? undefined : focusBox}
                             onMore={() => {
                                 setMenuOf(m);
                                 setEditable(Date.now() - Date.parse(m.at) < EDIT_MS);
@@ -311,6 +311,8 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 kind={channel.kind}
                 members={channel.members}
                 thread={root}
+                // A deleted first message takes no more replies (Go refuses them).
+                closed={root && items[0]?.deleted ? t("chat.threadClosed") : undefined}
                 editing={editing}
                 onCancelEdit={() => setEditing(null)}
                 canEveryone={!!channel.members.find((x) => x.id === me)?.vip}
@@ -947,6 +949,7 @@ function Composer({
     kind,
     members,
     thread,
+    closed,
     editing,
     onCancelEdit,
     canEveryone,
@@ -961,6 +964,8 @@ function Composer({
     members: Member[];
     /** In a thread: its first message; the box replies there (task 079). */
     thread?: string;
+    /** Why nobody can write here, in place of the box (a thread whose message was deleted). */
+    closed?: string;
     /** My message being edited: its text in the box, "Editing" over it. */
     editing: ChatMessage | null;
     onCancelEdit: () => void;
@@ -1123,15 +1128,16 @@ function Composer({
                 )}
                 {/* As Slack's: full width, a grey border along its rounded top only (task 079). */}
                 <div className="overflow-hidden rounded-t-2xl border border-b-0 border-slate-300 bg-white px-3 py-2">
-                    {readOnly ? (
-                        <p className="py-2 text-center text-sm text-gray-500">
-                            {t(
-                                kind === "personal"
-                                    ? "chat.readOnly"
-                                    : kind === "group"
-                                      ? "chat.archivedGroup"
-                                      : "chat.storeClosed",
-                            )}
+                    {readOnly || closed ? (
+                        <p className="py-2 text-center text-sm text-gray-600">
+                            {closed ??
+                                t(
+                                    kind === "personal"
+                                        ? "chat.readOnly"
+                                        : kind === "group"
+                                          ? "chat.archivedGroup"
+                                          : "chat.storeClosed",
+                                )}
                         </p>
                     ) : (
                         <>

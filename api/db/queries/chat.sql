@@ -302,8 +302,15 @@ FROM chat_messages m
 WHERE m.id = @id AND m.channel_id = @channel_id;
 
 -- name: DeleteChatMessage :exec
--- Soft: a "deleted" line stays where it was, its text and photos no longer shown.
-UPDATE chat_messages SET deleted_at = now(), changed_at = now() WHERE id = @id AND deleted_at IS NULL;
+-- Soft: a "deleted" line stays where it was, its text and photos no longer shown. A thread's
+-- reply changes its first message too (one reply fewer), so live updates bring that again.
+WITH gone AS (
+    UPDATE chat_messages d SET deleted_at = now(), changed_at = now()
+    WHERE d.id = @id AND d.deleted_at IS NULL
+    RETURNING d.thread_root_id, d.in_thread
+)
+UPDATE chat_messages root SET changed_at = now()
+FROM gone WHERE gone.in_thread AND root.id = gone.thread_root_id;
 
 -- name: ListChatActivity :many
 -- Activity, as Slack's: every message from someone else across the caller's channels, newest
