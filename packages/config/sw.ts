@@ -96,7 +96,15 @@ self.addEventListener("push", (event) => {
         tag?: string;
         url?: string;
         icon?: string;
+        badge?: number;
     };
+    // The app's icon shows the unread total even with the app closed (task 079).
+    const nav = self.navigator as WorkerNavigator & {
+        setAppBadge?: (n?: number) => Promise<void>;
+        clearAppBadge?: () => Promise<void>;
+    };
+    if (typeof m.badge === "number" && nav.setAppBadge)
+        void (m.badge > 0 ? nav.setAppBadge(m.badge) : nav.clearAppBadge?.())?.catch(() => {});
     event.waitUntil(
         self.registration.showNotification(m.title ?? "", {
             body: m.body,

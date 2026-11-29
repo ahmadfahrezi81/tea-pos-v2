@@ -23,6 +23,19 @@ export function unreadTotal(channels: readonly ChatChannel[] | undefined): numbe
     return (channels ?? []).reduce((n, c) => n + (c.mine ? c.unread : 0), 0);
 }
 
+/**
+ * Opening the app: the lock screen's notifications of chats with nothing unread are closed, so a
+ * chat read on another phone (or the other app) stops showing there (task 079). Each push is
+ * tagged with its chat's id.
+ */
+export async function clearReadNotifications(channels: readonly ChatChannel[] | undefined) {
+    if (!channels || !("serviceWorker" in navigator)) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg?.getNotifications) return;
+    const unread = new Set(channels.filter((c) => c.mine && c.unread > 0).map((c) => c.id));
+    for (const n of await reg.getNotifications()) if (!unread.has(n.tag)) n.close();
+}
+
 /** The unread count on the app's icon (Android, and an iPhone with notifications allowed). */
 export function useAppBadge(count: number) {
     useEffect(() => {

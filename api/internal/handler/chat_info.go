@@ -47,7 +47,7 @@ func registerChatInfo(api huma.API, d Deps) {
 				ID: r.ID.String(), Author: r.AuthorName, At: nano(r.CreatedAt), Link: linkOf(r.Metadata),
 			})
 		}
-		return out, resolveLinks(ctx, d.Queries, caller, out.Body.Shared)
+		return out, resolveLinks(ctx, d.Files, d.Queries, caller, out.Body.Shared)
 	})
 
 	route(api, huma.Operation{

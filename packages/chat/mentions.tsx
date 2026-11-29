@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
  * A message's text with its @mentions lit (RFC: mentions are highlighted on the phone only):
  * `@` and a member's full name, or `@everyone`, as it looked typed in the box.
  */
-export function withMentions(text: string, names: string[], inBox = false): ReactNode {
+export function withMentions(text: string, names: string[], inBox = false, me = ""): ReactNode {
     const all = [...new Set([...names, "everyone"])]
         .filter(Boolean)
         .sort((a, b) => b.length - a.length);
@@ -25,7 +25,10 @@ export function withMentions(text: string, names: string[], inBox = false): Reac
                 className={
                     inBox
                         ? "text-brand [-webkit-text-stroke:0.7px_currentColor]"
-                        : "font-semibold text-brand"
+                        : // Me (or everyone): yellow behind it, as Slack (task 079).
+                          who === me || who === "everyone"
+                          ? "rounded bg-amber-200 px-0.5 font-semibold text-gray-900"
+                          : "font-semibold text-brand"
                 }
             >
                 @{who}

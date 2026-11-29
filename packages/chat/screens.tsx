@@ -4,10 +4,10 @@ import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useApp } from "@tea-pos/shell/AppContext";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
+import { ImagePreview } from "@tea-pos/ui/ImagePreview";
 import { isNight, weatherOf } from "@tea-pos/ui/weather";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { period } from "./events";
 import type { ChatLink } from "./links";
@@ -31,9 +31,11 @@ function Frame({
 }) {
     const t = useT();
     return (
-        // Inside the message's bubble (task 078: one bubble, a large one): a light panel, not a second bubble.
-        <div className="my-1.5 w-full overflow-hidden rounded-xl bg-slate-50">
-            <div className="space-y-3 p-3">{children}</div>
+        // As Jira's cards in Slack (task 079): a plain card, its button below it on its own.
+        <div className="w-full space-y-2">
+            <div className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <div className="space-y-3 p-3">{children}</div>
+            </div>
             {open && (
                 <button
                     type="button"
@@ -41,10 +43,9 @@ function Frame({
                         e.stopPropagation();
                         open();
                     }}
-                    className="flex w-full items-center justify-center gap-1 border-t border-slate-200 py-3 text-[15px] font-semibold text-brand active:bg-slate-100"
+                    className="flex w-full items-center justify-center gap-1 rounded-xl bg-brand py-2.5 text-[15px] font-semibold text-white active:opacity-80"
                 >
                     {t(openLabel)}
-                    <ChevronRight size={18} />
                 </button>
             )}
         </div>
@@ -234,6 +235,7 @@ function PeriodScreen({ p }: { p: NonNullable<ChatLink["period"]> }) {
 /** A payslip, as its top. */
 function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
     const t = useT();
+    const [receipt, setReceipt] = useState(false);
     const locale = useLocale();
     return (
         <>
@@ -244,7 +246,8 @@ function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
                 </div>
                 <Status status={s.status} />
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+            {/* Total pay on its own row: "Rp 1.240.000" does not fit a third of a phone. */}
+            <div className="grid grid-cols-2 gap-1.5">
                 <Tile
                     label={t("chat.orders")}
                     value={formatCount(s.orders)}
@@ -255,12 +258,12 @@ function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
                     value={formatCount(s.cups)}
                     tone="bg-orange-50 text-orange-900"
                 />
-                <Tile
-                    label={t("chat.totalPay")}
-                    value={formatMoney(s.total)}
-                    tone="bg-green-50 text-green-900"
-                />
             </div>
+            <Tile
+                label={t("chat.totalPay")}
+                value={formatMoney(s.total)}
+                tone="bg-green-50 text-green-900"
+            />
             {s.paidAt && (
                 <p className="text-[13px] text-gray-600">
                     {t("chat.paidOn")
@@ -272,11 +275,29 @@ function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
                 </p>
             )}
             {s.receipt && (
-                <img
-                    src={s.receipt}
-                    alt={t("chat.receipt")}
-                    className="max-h-48 rounded-xl object-cover"
-                />
+                <>
+                    {/* Tap for the whole receipt, as a photo in chat (task 079). */}
+                    <button
+                        type="button"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setReceipt(true);
+                        }}
+                        className="block"
+                    >
+                        <img
+                            src={s.receipt}
+                            alt={t("chat.receipt")}
+                            className="max-h-48 rounded-xl object-cover"
+                        />
+                    </button>
+                    <ImagePreview
+                        open={receipt}
+                        onClose={() => setReceipt(false)}
+                        src={s.receipt}
+                        title={`${t("chat.receipt")} · ${s.person}`}
+                    />
+                </>
             )}
         </>
     );
@@ -364,7 +385,7 @@ export function RainCard({ hours }: { hours: Hour[] }) {
                     return (
                         <div
                             key={h.hour}
-                            className={`flex items-center justify-between rounded-xl py-2 pr-3 pl-2.5 ${i === 0 ? "bg-blue-50" : "bg-white"}`}
+                            className={`flex items-center justify-between rounded-xl py-2 pr-3 pl-2.5 ${i === 0 ? "bg-blue-50" : "bg-gray-50"}`}
                         >
                             <span
                                 className={`w-16 font-semibold ${i === 0 ? "text-blue-500" : "text-sm text-gray-800"}`}
