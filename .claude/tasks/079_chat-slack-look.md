@@ -1,6 +1,6 @@
 # Task 079 — Chat v2.1: the Slack look
 
-**Status: planned 2026-11-29, in build order (owner: "order it by execution; weather last, I'm still thinking"). Each group is drawn in ASCII and agreed before it is built. Agreed so far: groups 1, 2 and 3. Open: group 3's three thread rules; group 4's attachment bug (item 9) needs the owner to show it; group 5 waits on the owner.**
+**Status: planned 2026-11-29, in build order (owner: "order it by execution; weather last, I'm still thinking"). Each group is drawn in ASCII and agreed before it is built. Agreed so far: groups 1, 2 and 3. Agreed: groups 1 to 4, and group 5's direction (its design is drawn before it is built).**
 
 ## The goal
 
@@ -30,12 +30,15 @@
      - **Reply only** (owner: "simple"): today's quote-reply in the chat is dropped; old quoted messages still show their quote.
      - System's messages get the same sheet: reactions, Reply, Copy, Seen by; no Edit or Delete.
      - Buttons in messages look like buttons.
-   - **Threads:** Reply on any message, System's too, opens its thread; the message shows the repliers' faces and "3 replies · last 09:40". Suggested, waiting on the owner:
+   - **Threads:** Reply on any message, System's too, opens its thread; the message shows the repliers' faces and "3 replies · last 09:40". Agreed (owner, 2026-11-29):
      - A thread reply stays in the thread; it does not show in the chat (Slack's "also send to channel" can come later).
      - Only the thread's people are notified: who wrote the message, and who replied.
      - Thread replies do not add to the chat's unread number; they show in Activity.
-4. **Photos and files** (items 7, 9): photos inline, full width up to a set height, several in a grid, tap for full screen; files as a row with name and size. Item 9's misbehaviour is noted when the owner shows it.
-5. **What chat says by itself, and weather** (items 13, 5), last (the owner is still thinking): read a week of the app's own messages, then keep, quiet (no push) or drop each kind.
+4. **Photos and files** (item 7): photos inline, full width up to a set height, several in a grid, tap for full screen; files as a row with name and size. Item 9 turned out to be the receipt that does not load (owner, 2026-11-29): fixed in step 1.
+5. **What chat says by itself, and weather** (items 13, 5), last. The owner's direction (2026-11-29), drawn in ASCII before it is built:
+   - **One weather message per store per day that updates itself**, as Jira's messages in Slack change when the issue does; each change also goes into that message's thread. So weather stops taking the chat's height.
+   - **Rain at 90%** (not 20%); while it keeps raining, keep posting in the thread; and say ahead of time when it is about to stop.
+   - Then the other kinds (day summary, payout paid, pay total, release): keep, quiet (no push) or drop.
 
 ## Done when
 
