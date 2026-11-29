@@ -105,6 +105,14 @@ type ChatMessage struct {
 	ReplyTo   *ChatQuote     `json:"replyTo,omitempty" doc:"The message this one answers, quoted above it"`
 	Reactions []ChatReaction `json:"reactions,omitempty" doc:"Each emoji used, in the order first used"`
 	Link      *ChatLink      `json:"link,omitempty" doc:"What it points at: a card that opens it, or a plain chip"`
+	Thread    *ChatThreadSum `json:"thread,omitempty" doc:"Its thread, when it has replies"`
+}
+
+// ChatThreadSum is what a message shows of its thread (task 079): the repliers, how many, when.
+type ChatThreadSum struct {
+	Replies int        `json:"replies"`
+	Last    string     `json:"last" format:"date-time"`
+	Faces   []ChatFace `json:"faces" nullable:"false"`
 }
 
 // ChatLink is a shared screen (Step 75). With Open, the reader may open it and the card's
@@ -232,7 +240,8 @@ type PostChatMessageInput struct {
 	Body   struct {
 		Body    string           `json:"body" maxLength:"4000" doc:"May be empty with photos"`
 		Photos  []ChatPhotoInput `json:"photos,omitempty" maxItems:"4"`
-		ReplyTo string           `json:"replyTo,omitempty" format:"uuid" doc:"A message of the same channel this one answers"`
+		ReplyTo string           `json:"replyTo,omitempty" format:"uuid" doc:"Old phones' quoted reply in the chat; new ones reply in a thread"`
+		Thread  string           `json:"thread,omitempty" format:"uuid" doc:"A reply in this message's thread: it stays there, not in the chat (task 079)"`
 		Link    *ChatLinkInput   `json:"link,omitempty" doc:"A backoffice screen shared here; the text may then be empty"`
 	}
 }
@@ -264,6 +273,19 @@ type ChatActivity struct {
 	Unread      bool   `json:"unread"`
 	ToMe        bool   `json:"toMe,omitempty" doc:"A reply to one of the caller's messages"`
 	MentionsMe  bool   `json:"mentionsMe,omitempty" doc:"@ the caller's name, or @everyone"`
+	ThreadRoot  string `json:"threadRoot,omitempty" format:"uuid" doc:"A reply in a thread: the thread's first message, to open"`
+}
+
+type ChatThreadInput struct {
+	Tenant string `path:"tenant"`
+	ID     string `path:"id" format:"uuid"`
+	Msg    string `path:"message" format:"uuid"`
+}
+
+type ChatThreadOutput struct {
+	Body struct {
+		Items []ChatMessage `json:"items" nullable:"false" doc:"The thread's first message, then its replies, oldest first"`
+	}
 }
 
 type ChatMessageOutput struct {

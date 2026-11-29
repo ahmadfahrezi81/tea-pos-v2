@@ -1,0 +1,101 @@
+//go:build integration
+
+package integration
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
+)
+
+func threadReply(t *testing.T, a *testkit.API, user, app, channel, root, body, key string) contract.ChatMessage {
+	t.Helper()
+	resp := a.Send(t, http.MethodPost, "/tenants/tenant-a/chat/channels/"+channel+"/messages", app,
+		`{"body":`+string(must(json.Marshal(body)))+`,"thread":"`+root+`"}`, []string{"Idempotency-Key: " + key}, testkit.Session(a.SignIn(t, user, app)))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("thread reply: status %d, code %q", resp.StatusCode, code(t, resp))
+	}
+	var m contract.ChatMessage
+	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// TestChatThreads: a reply in a thread stays in it; the message shows how many and who; the
+// chat's unread does not move; Activity and pushes reach only the thread's people (task 079).
+func TestChatThreads(t *testing.T) {
+	pool := testkit.DB(t)
+	giveChat(t, pool, testkit.SellerA, "member")
+	giveChat(t, pool, testkit.GuestA, "member")
+	giveChat(t, pool, testkit.AdminA, "admin")
+	a := testkit.NewAPI(t, pool, "")
+	general := channelOf(t, a, testkit.SellerA, "seller", "general", "")
+	_, root := post(t, a, testkit.SellerA, "seller", general, "Gula habis", "thread-root-key-0")
+	threadReply(t, a, testkit.AdminA, "backoffice", general, root.ID, "Aku beli", "thread-reply-key-1")
+
+	// The chat: only the first message, with its thread under it.
+	got := messages(t, a, testkit.GuestA, "backoffice", general, "")
+	if len(got) != 1 || got[0].ID != root.ID || got[0].Thread == nil || got[0].Thread.Replies != 1 ||
+		len(got[0].Thread.Faces) != 1 || got[0].Thread.Faces[0].Name != "Admin A" {
+		t.Fatalf("the chat: %+v", got)
+	}
+	// The thread: its first message, then the reply.
+	resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+general+"/threads/"+root.ID, "backoffice", testkit.Session(a.SignIn(t, testkit.GuestA, "backoffice")))
+	var th contract.ChatThreadOutput
+	if err := json.NewDecoder(resp.Body).Decode(&th.Body); err != nil || len(th.Body.Items) != 2 || th.Body.Items[1].Body != "Aku beli" {
+		t.Fatalf("the thread: %v %+v", err, th.Body.Items)
+	}
+	// A reply cannot start a thread of its own.
+	resp = a.Send(t, http.MethodPost, "/tenants/tenant-a/chat/channels/"+general+"/messages", "seller",
+		`{"body":"x","thread":"`+th.Body.Items[1].ID+`"}`, []string{"Idempotency-Key: thread-nested-key-2"}, testkit.Session(a.SignIn(t, testkit.SellerA, "seller")))
+	if code(t, resp) != "message_not_found" {
+		t.Errorf("a thread in a thread: %d", resp.StatusCode)
+	}
+
+	// The chat's unread counts the first message only, not the reply.
+	for _, c := range chatChannels(t, a, testkit.GuestA, "backoffice") {
+		if c.ID == general && c.Unread != 1 {
+			t.Errorf("Guest A's unread: %d, want 1", c.Unread)
+		}
+	}
+	// Activity: Seller A (wrote the first message) sees the reply; Guest A (not in it) does not.
+	seen := func(user, app string) bool {
+		for _, x := range activity(t, a, user, app).Body.Items {
+			if x.Body == "Aku beli" {
+				return x.ThreadRoot == root.ID
+			}
+		}
+		return false
+	}
+	if !seen(testkit.SellerA, "seller") {
+		t.Error("Seller A does not see the reply in Activity")
+	}
+	if seen(testkit.GuestA, "backoffice") {
+		t.Error("Guest A sees a thread they are not in")
+	}
+
+	// Pushes: only the thread's people, never its author.
+	execT(t, pool, `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES
+		($1, 'https://push.test/seller', 'k', 'a'), ($2, 'https://push.test/guest', 'k', 'a'), ($3, 'https://push.test/admin', 'k', 'a')`,
+		testkit.SellerA, testkit.GuestA, testkit.AdminA)
+	q := store.New(pool)
+	var ch, rid, author pgtype.UUID
+	_ = ch.Scan(general)
+	_ = rid.Scan(root.ID)
+	_ = author.Scan(testkit.AdminA)
+	targets, err := q.ChatThreadPushTargets(context.Background(), store.ChatThreadPushTargetsParams{ChannelID: ch, RootID: rid, AuthorID: author})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(targets) != 1 || targets[0].Endpoint != "https://push.test/seller" {
+		t.Errorf("pushed to %+v, want Seller A only", targets)
+	}
+}

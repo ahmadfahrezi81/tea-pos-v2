@@ -116,6 +116,83 @@ func (w *ChatPushWorker) pushNewest(ctx context.Context, channel pgtype.UUID, ch
 	return true, nil
 }
 
+// ChatThreadPushArgs pushes a thread reply to the thread's people only (task 079): who wrote its
+// first message and who replied, never the whole chat.
+type ChatThreadPushArgs struct {
+	MessageID string `json:"message_id" river:"unique"`
+}
+
+func (ChatThreadPushArgs) Kind() string { return "chat_thread_push" }
+
+func (ChatThreadPushArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: 3, UniqueOpts: river.UniqueOpts{ByArgs: true}}
+}
+
+type ChatThreadPushWorker struct {
+	river.WorkerDefaults[ChatThreadPushArgs]
+	Queries *store.Queries
+	Push    *push.Sender
+}
+
+func (w *ChatThreadPushWorker) Work(ctx context.Context, j *river.Job[ChatThreadPushArgs]) error {
+	if w.Push == nil {
+		return nil
+	}
+	var id pgtype.UUID
+	if err := id.Scan(j.Args.MessageID); err != nil {
+		return river.JobCancel(err)
+	}
+	m, err := w.Queries.ChatThreadMessage(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil // deleted meanwhile
+	}
+	if err != nil {
+		return err
+	}
+	targets, err := w.Queries.ChatThreadPushTargets(ctx, store.ChatThreadPushTargetsParams{
+		ChannelID: m.ChannelID, RootID: m.ThreadRootID, AuthorID: m.AuthorID,
+	})
+	if err != nil {
+		return err
+	}
+	row := store.LatestChatMessageRow{
+		ID: m.ID, AuthorType: m.AuthorType, AuthorID: m.AuthorID, Body: m.Body, CreatedAt: m.CreatedAt,
+		EventType: m.EventType, Metadata: m.Metadata, AuthorName: m.AuthorName, AuthorAvatar: m.AuthorAvatar,
+		Photos: m.Photos, Kind: m.Kind, ChannelName: m.ChannelName, Slug: m.Slug, TenantID: m.TenantID,
+	}
+	channel, root := m.ChannelID.String(), m.ThreadRootID.String()
+	badges := map[pgtype.UUID]int{}
+	for _, t := range targets {
+		badge, ok := badges[t.UserID]
+		if !ok {
+			n, err := w.Queries.ChatUnreadTotal(ctx, store.ChatUnreadTotalParams{UserID: t.UserID, TenantID: m.TenantID})
+			if err != nil {
+				return err
+			}
+			badge, badges[t.UserID] = int(n), int(n)
+		}
+		msg := push.Message{
+			Badge: badge,
+			Title: pushTitle(row, t.PreferredLanguage),
+			Body:  pushBody(row, t.PreferredLanguage),
+			// One line per thread, apart from its chat's.
+			Tag:  channel + ":" + root,
+			URL:  "/" + m.Slug + "/chats/" + channel + "/thread/" + root,
+			Icon: m.AuthorAvatar,
+		}
+		err := w.Push.Send(ctx, push.Subscription{Endpoint: t.Endpoint, P256dh: t.P256dh, Auth: t.Auth}, msg, root)
+		switch {
+		case errors.Is(err, push.ErrGone):
+			if err := w.Queries.DeleteGonePushSubscription(ctx, t.Endpoint); err != nil {
+				return err
+			}
+		case err != nil:
+			slog.WarnContext(ctx, "chat thread push", "err", err)
+		}
+	}
+	return nil
+}
+
 // chatTitle is the channel as the reader's app names it; Indonesian unless they chose English.
 func chatTitle(kind, name, lang string) string {
 	if name != "" {

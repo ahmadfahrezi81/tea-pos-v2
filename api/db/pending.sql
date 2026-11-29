@@ -170,3 +170,8 @@ CREATE UNIQUE INDEX chat_messages_event_key ON public.chat_messages (channel_id,
 -- Clear chat (task 078): the owner empties a chat for everyone. Soft: every message before it is
 -- hidden, nothing deleted. Additive only: one nullable column.
 ALTER TABLE public.chat_channels ADD COLUMN cleared_at timestamptz;
+
+-- 20261129110918_chat_threads.sql
+-- Threads (task 079): a reply in a thread stays in its thread, not in the chat. Additive only:
+-- old replies (quoted in the chat) keep false and still show where they were.
+ALTER TABLE public.chat_messages ADD COLUMN in_thread boolean NOT NULL DEFAULT false;

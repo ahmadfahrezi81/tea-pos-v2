@@ -103,6 +103,7 @@ type ChatMessage struct {
 	CreatedAt    pgtype.Timestamptz
 	ChangedAt    pgtype.Timestamptz
 	EventKey     pgtype.Text
+	InThread     bool
 }
 
 type ChatMessagePhoto struct {
