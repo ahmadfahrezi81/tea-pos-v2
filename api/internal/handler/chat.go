@@ -154,7 +154,7 @@ func registerChat(api huma.API, d Deps) {
 				for i, r := range rows {
 					out.Body.Items[i] = chatMessage(store.ListChatMessagesRow(r))
 				}
-				if err := resolveLinks(ctx, d.Queries, caller, out.Body.Items); err != nil {
+				if err := resolveLinks(ctx, d.Files, d.Queries, caller, out.Body.Items); err != nil {
 					return nil, err
 				}
 				return out, attachExtras(ctx, d, out.Body.Items, caller.UserID)
@@ -173,7 +173,7 @@ func registerChat(api huma.API, d Deps) {
 			out.Body = page.Map(page.Rows(rows, in.Limit, func(r store.ListChatMessagesRow) page.Cursor {
 				return page.Cursor{At: r.CreatedAt.Time, ID: r.ID}
 			}), chatMessage)
-			if err := resolveLinks(ctx, d.Queries, caller, out.Body.Items); err != nil {
+			if err := resolveLinks(ctx, d.Files, d.Queries, caller, out.Body.Items); err != nil {
 				return nil, err
 			}
 			return out, attachExtras(ctx, d, out.Body.Items, caller.UserID)
@@ -290,7 +290,7 @@ func registerChat(api huma.API, d Deps) {
 				out.Body.Link = &contract.ChatLink{Kind: link.Kind, ID: link.ID}
 			}
 			items := []contract.ChatMessage{out.Body}
-			if err := resolveLinks(ctx, q, caller, items); err != nil {
+			if err := resolveLinks(ctx, d.Files, q, caller, items); err != nil {
 				return nil, err
 			}
 			if len(in.Body.Photos) > 0 {

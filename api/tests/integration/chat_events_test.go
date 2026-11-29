@@ -9,11 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/weather"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
 )
@@ -326,5 +328,43 @@ func TestChatClear(t *testing.T) {
 	}
 	if n := count(t, pool, `SELECT count(*) FROM chat_messages WHERE channel_id = $1`, general); n != 2 {
 		t.Errorf("rows kept: %d, want 2 (nothing deleted)", n)
+	}
+}
+
+// TestChatUnreadTotal: the app badge's number in a push counts what is unread across the
+// person's chats, not their own messages, and nothing after they read (task 079).
+func TestChatUnreadTotal(t *testing.T) {
+	pool := testkit.DB(t)
+	giveChat(t, pool, testkit.SellerA, "member")
+	giveChat(t, pool, testkit.AdminA, "admin")
+	a := testkit.NewAPI(t, pool, "")
+	general := channelOf(t, a, testkit.SellerA, "seller", "general", "")
+	for i := range 2 {
+		if resp, _ := post(t, a, testkit.SellerA, "seller", general, "hi", "badge-key-"+string(rune('a'+i))+"-00"); resp.StatusCode != http.StatusOK {
+			t.Fatal(resp.StatusCode)
+		}
+	}
+	q := store.New(pool)
+	total := func(user string) int32 {
+		t.Helper()
+		var u, tenant pgtype.UUID
+		_ = u.Scan(user)
+		_ = tenant.Scan(tenantA)
+		n, err := q.ChatUnreadTotal(context.Background(), store.ChatUnreadTotalParams{UserID: u, TenantID: tenant})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := total(testkit.AdminA); n != 2 {
+		t.Errorf("Admin A: %d unread, want 2", n)
+	}
+	if n := total(testkit.SellerA); n != 0 {
+		t.Errorf("Seller A (the author): %d unread, want 0", n)
+	}
+	execT(t, pool, `INSERT INTO chat_reads (user_id, channel_id, last_read_at) VALUES ($1, $2, now())
+		ON CONFLICT (user_id, channel_id) DO UPDATE SET last_read_at = now()`, testkit.AdminA, general)
+	if n := total(testkit.AdminA); n != 0 {
+		t.Errorf("Admin A after reading: %d, want 0", n)
 	}
 }

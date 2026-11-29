@@ -1,5 +1,26 @@
 [
     {
+        "version": "2026.11.21",
+        "date": "2026-11-29",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "Chat now looks like Slack: no bubbles, bigger text, photos and shared screens under the message.",
+                "A mention of you is highlighted in yellow.",
+                "A payslip shared in chat shows its receipt; tap it to see it whole.",
+                "Store chats show the store icon, and the chat list shows two lines of the latest message.",
+                "The number on the app icon stays right across your phones, even with the app closed."
+            ],
+            "id": [
+                "Chat sekarang seperti Slack: tanpa gelembung, teks lebih besar, foto dan layar yang dibagikan di bawah pesannya.",
+                "Nama kamu yang disebut ditandai kuning.",
+                "Slip gaji yang dibagikan di chat menampilkan bukti transfernya; ketuk untuk melihatnya penuh.",
+                "Chat toko menampilkan ikon toko, dan daftar chat menunjukkan dua baris pesan terbaru.",
+                "Angka di ikon aplikasi tetap benar di semua HP kamu, walau aplikasinya tertutup."
+            ]
+        }
+    },
+    {
         "version": "2026.11.20",
         "date": "2026-11-22",
         "apps": ["backoffice"],

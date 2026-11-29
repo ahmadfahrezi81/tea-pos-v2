@@ -17,7 +17,12 @@ import { BootScreen } from "../screens/BootScreen";
 import { MobileShell } from "./MobileShell";
 import type { Tab } from "./routes";
 import { TenantProvider, useSlug, useTenant } from "../session/tenant";
-import { unreadTotal, useAppBadge, useChatChannels } from "@tea-pos/api-client/chat";
+import {
+    clearReadNotifications,
+    unreadTotal,
+    useAppBadge,
+    useChatChannels,
+} from "@tea-pos/api-client/chat";
 import { LATEST, seen } from "../lib/whatsNew";
 import { hideSplash } from "../lib/splash";
 import { useErrorToasts } from "./useErrorToasts";
@@ -109,6 +114,10 @@ function Frame({
     const channels = useChatChannels(slug, hasChat && own.some((t) => t.chat));
     const unread = hasChat ? unreadTotal(channels.data?.channels) : 0;
     useAppBadge(unread);
+    const channelList = channels.data?.channels;
+    useEffect(() => {
+        if (channelList) void clearReadNotifications(channelList).catch(() => {});
+    }, [channelList]);
     useEffect(() => {
         // Loaded after the first screen, and only for someone with chat.
         if (hasChat)

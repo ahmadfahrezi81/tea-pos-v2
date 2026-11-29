@@ -84,8 +84,18 @@ func (w *ChatPushWorker) pushNewest(ctx context.Context, channel pgtype.UUID, ch
 	if err != nil {
 		return false, err
 	}
+	badges := map[pgtype.UUID]int{}
 	for _, t := range targets {
+		badge, ok := badges[t.UserID]
+		if !ok {
+			n, err := w.Queries.ChatUnreadTotal(ctx, store.ChatUnreadTotalParams{UserID: t.UserID, TenantID: m.TenantID})
+			if err != nil {
+				return false, err
+			}
+			badge, badges[t.UserID] = int(n), int(n)
+		}
 		msg := push.Message{
+			Badge: badge,
 			Title: pushTitle(m, t.PreferredLanguage),
 			Body:  pushBody(m, t.PreferredLanguage),
 			Tag:   channelID,

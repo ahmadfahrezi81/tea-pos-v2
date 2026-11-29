@@ -1,7 +1,7 @@
 import type { ChatChannel } from "@tea-pos/api-client/chat";
 import { formatDate, formatTime, localDate } from "@tea-pos/format";
 import type { Locale, MessageKey } from "@tea-pos/i18n";
-import { Bell, Crown, Globe, Hash, Users, type LucideIcon } from "lucide-react";
+import { Bell, Crown, Globe, Store, Users, type LucideIcon } from "lucide-react";
 
 type Kind = ChatChannel["kind"];
 
@@ -18,7 +18,8 @@ export function channelName(c: { kind: Kind; name?: string }, t: (key: MessageKe
 
 export const KIND_ICON: Record<Kind, LucideIcon> = {
     general: Globe,
-    store: Hash,
+    // The Store tab's shop: stores have no picture of their own (task 079).
+    store: Store,
     group: Users,
     admin: Crown,
     personal: Bell,

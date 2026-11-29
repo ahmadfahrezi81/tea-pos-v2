@@ -94,6 +94,43 @@ func (q *Queries) ChatPushTargets(ctx context.Context, arg ChatPushTargetsParams
 	return items, nil
 }
 
+const chatUnreadTotal = `-- name: ChatUnreadTotal :one
+SELECT count(*)::int FROM (
+    SELECT 1
+    FROM chat_channels c
+    JOIN tenants t ON t.id = c.tenant_id
+    JOIN chat_messages m ON m.channel_id = c.id
+    LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = $1 AND x.app = 'chat'
+    LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = $1
+    WHERE c.tenant_id = $2
+      AND (CASE c.kind
+        WHEN 'general' THEN true
+        WHEN 'admin' THEN t.owner_id = $1 OR x.access IN ('vip', 'admin')
+        WHEN 'personal' THEN c.user_id = $1
+        WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = $1)
+        WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = $1)
+        ELSE false
+      END OR (r.followed_at IS NOT NULL AND c.kind <> 'personal'))
+      AND m.created_at > greatest(coalesce(r.last_read_at, '-infinity'), coalesce(c.cleared_at, '-infinity'))
+      AND m.deleted_at IS NULL AND m.author_id IS DISTINCT FROM $1
+    LIMIT 100
+) u
+`
+
+type ChatUnreadTotalParams struct {
+	UserID   pgtype.UUID
+	TenantID pgtype.UUID
+}
+
+// A person's unread messages across their chats (stops at 100), carried in each push so the
+// phone's app badge is right even with the app closed (task 079); as the Chats tab counts them.
+func (q *Queries) ChatUnreadTotal(ctx context.Context, arg ChatUnreadTotalParams) (int32, error) {
+	row := q.db.QueryRow(ctx, chatUnreadTotal, arg.UserID, arg.TenantID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const claimChatPush = `-- name: ClaimChatPush :one
 UPDATE chat_channels SET last_pushed_message_id = $1
 WHERE id = $2 AND last_pushed_message_id IS DISTINCT FROM $1
@@ -142,7 +179,7 @@ SELECT m.id, m.author_type, m.author_id, m.body, m.created_at,
     coalesce(m.event_type, '')::text AS event_type, m.metadata,
     coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
     (SELECT count(*) FROM chat_message_photos p WHERE p.message_id = m.id)::int AS photos,
-    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug
+    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id
 FROM chat_messages m
 JOIN chat_channels c ON c.id = m.channel_id
 JOIN tenants t ON t.id = c.tenant_id
@@ -167,6 +204,7 @@ type LatestChatMessageRow struct {
 	Kind         string
 	ChannelName  string
 	Slug         string
+	TenantID     pgtype.UUID
 }
 
 // What a channel's push says: its newest message, the channel and the tenant.
@@ -187,6 +225,7 @@ func (q *Queries) LatestChatMessage(ctx context.Context, channelID pgtype.UUID) 
 		&i.Kind,
 		&i.ChannelName,
 		&i.Slug,
+		&i.TenantID,
 	)
 	return i, err
 }

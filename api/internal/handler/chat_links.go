@@ -12,6 +12,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
@@ -88,7 +89,7 @@ func sharedLink(ctx context.Context, q *store.Queries, caller auth.Caller, in *c
 
 // resolveLinks fills each link's screen for a reader who may open it, a page at a time: one read
 // per kind. What's new carries its lines for everyone.
-func resolveLinks(ctx context.Context, q *store.Queries, caller auth.Caller, items []contract.ChatMessage) error {
+func resolveLinks(ctx context.Context, fs *files.Storage, q *store.Queries, caller auth.Caller, items []contract.ChatMessage) error {
 	var days, payouts []pgtype.UUID
 	periods := map[string]bool{}
 	for _, m := range items {
@@ -121,7 +122,7 @@ func resolveLinks(ctx context.Context, q *store.Queries, caller auth.Caller, ite
 	if err != nil {
 		return err
 	}
-	payslips, err := payslipPreviews(ctx, q, caller, payouts)
+	payslips, err := payslipPreviews(ctx, fs, q, caller, payouts)
 	if err != nil {
 		return err
 	}
@@ -211,7 +212,7 @@ type payslipScreen struct {
 }
 
 // payslipPreviews is the top of each payslip: its week, numbers, and how it was paid.
-func payslipPreviews(ctx context.Context, q *store.Queries, caller auth.Caller, ids []pgtype.UUID) (map[string]payslipScreen, error) {
+func payslipPreviews(ctx context.Context, fs *files.Storage, q *store.Queries, caller auth.Caller, ids []pgtype.UUID) (map[string]payslipScreen, error) {
 	out := map[string]payslipScreen{}
 	if len(ids) == 0 {
 		return out, nil
@@ -220,11 +221,25 @@ func payslipPreviews(ctx context.Context, q *store.Queries, caller auth.Caller, 
 	if err != nil {
 		return nil, err
 	}
+	// The receipts live in a private bucket: signed in one call, as the payslip screen does (task 079).
+	bucket := files.Purposes["payroll_proof"].Bucket
+	var paths []string
+	for _, r := range rows {
+		if p := files.PathIn(bucket, r.Receipt); p != "" {
+			paths = append(paths, p)
+		}
+	}
+	signed := map[string]string{}
+	if fs != nil && len(paths) > 0 {
+		if s, err := fs.SignReads(ctx, bucket, paths, chatPhotoTTL); err == nil {
+			signed = s
+		}
+	}
 	for _, r := range rows {
 		out[r.ID.String()] = payslipScreen{userID: r.UserID.String(), screen: &contract.PayslipPreview{
 			Person: r.FullName, Start: day0(r.StartDate), End: day0(r.EndDate), Status: r.Status,
 			Orders: r.Orders, Cups: r.Cups, Total: r.Commissions + r.Claims,
-			PaidAt: tsz(r.PaidAt), PaidBy: r.PaidBy, Receipt: r.Receipt,
+			PaidAt: tsz(r.PaidAt), PaidBy: r.PaidBy, Receipt: signed[files.PathIn(bucket, r.Receipt)],
 		}}
 	}
 	return out, nil
