@@ -147,6 +147,7 @@
         "receipt": "Receipt",
         "paid": "Paid",
         "pending": "Pending",
-        "skipped": "Skipped"
+        "skipped": "Skipped",
+        "attachments": "{n} attachments"
     }
 }

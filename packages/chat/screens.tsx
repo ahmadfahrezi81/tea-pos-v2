@@ -32,10 +32,11 @@ function Frame({
 }) {
     const t = useT();
     return (
-        // Inside the message's bubble (task 078: one bubble, a large one): a light panel, not a second bubble.
-        // As Slack's link previews (task 079): a card under the text, a coloured edge on its left.
-        <div className="w-full overflow-hidden rounded-lg border border-slate-200 border-l-4 border-l-brand/70 bg-white">
-            <div className="space-y-3 p-3">{children}</div>
+        // As Jira's cards in Slack (task 079): a plain card, its button below it on its own.
+        <div className="w-full space-y-2">
+            <div className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <div className="space-y-3 p-3">{children}</div>
+            </div>
             {open && (
                 <button
                     type="button"
@@ -43,7 +44,7 @@ function Frame({
                         e.stopPropagation();
                         open();
                     }}
-                    className="flex w-full items-center justify-center gap-1 border-t border-slate-100 py-3 text-[15px] font-semibold text-brand active:bg-slate-50"
+                    className="flex w-full items-center justify-center gap-1 rounded-xl bg-brand py-2.5 text-[15px] font-semibold text-white active:opacity-80"
                 >
                     {t(openLabel)}
                     <ChevronRight size={18} />

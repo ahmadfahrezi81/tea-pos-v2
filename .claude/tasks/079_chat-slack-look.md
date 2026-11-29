@@ -19,9 +19,9 @@
    - The receipt (RFC item 8). The receipt lives in a private bucket (`payroll-proofs`); the payslip screen signs it, the chat's payslip screen shows the raw address, so the image is blocked. Sign it the same way (`resolveLinks` gets the file storage). Small, first.
 2. **The Slack row** (items 1, 4, 11, 12), drawn and agreed 2026-11-29; the foundation the rest sits on.
    - No bubbles: photo, **name** and time on one line, the text under it, full width. The same person within a few minutes joins under one header. Replaces 2026.11.19's one large bubble.
-   - A shared screen (and System's) is a full-width card under the text, as Slack's link previews.
+   - A shared screen (and System's) is a full-width card under the text, as Jira's in Slack (owner, with screenshots): a plain card with a light border, no coloured edge, and its Open button below it on its own.
    - Store chats show the shop icon the Store tab uses (stores have no picture of their own), not #, on the list and in the chat's top bar.
-   - Photos are attachments under the text: one full width up to a set height, two or more in a grid.
+   - Photos are attachments under the text, as Slack: one full width up to a set height; two or more under "2 attachments", side by side in a row that scrolls.
    - A thread under its message: the repliers' faces, "3 replies · last 09:40", tap to open.
    - My own name in a message has a yellow background; the row a light yellow tint.
    - Message text the size Slack and WhatsApp use (measured on the same phone first).

@@ -1147,8 +1147,8 @@ function Composer({
 
 /** A message's photos: previews only, the space kept before they load; a tap opens the full one. */
 /**
- * Photos as attachments under the text (task 079), as Slack: one full width up to a set height,
- * two or more in a grid of squares.
+ * Photos as attachments under the text (task 079), as Slack: one full width up to a set height;
+ * two or more under "2 attachments", side by side in a row that scrolls.
  */
 function PhotoGrid({
     photos,
@@ -1157,33 +1157,39 @@ function PhotoGrid({
     photos: { src: string; width: number; height: number }[];
     onOpen?: (i: number) => void;
 }) {
+    const t = useT();
     const one = photos.length === 1;
+    const tile = (p: (typeof photos)[number], i: number) => (
+        <button
+            key={i}
+            type="button"
+            onClick={(e) => {
+                e.stopPropagation();
+                onOpen?.(i);
+            }}
+            className={`overflow-hidden rounded-xl border border-slate-200 bg-slate-100 ${one ? "block w-full" : "h-44 w-36 shrink-0"}`}
+        >
+            <img
+                src={p.src || undefined}
+                width={p.width || undefined}
+                height={p.height || undefined}
+                loading="lazy"
+                decoding="async"
+                alt=""
+                className={`block w-full object-cover ${one ? "max-h-72" : "h-full"}`}
+                style={one && p.width ? { aspectRatio: `${p.width} / ${p.height}` } : undefined}
+            />
+        </button>
+    );
+    if (one) return tile(photos[0]!, 0);
     return (
-        <div className={`grid gap-1 ${one ? "grid-cols-1" : "grid-cols-2"}`}>
-            {photos.map((p, i) => (
-                <button
-                    key={i}
-                    type="button"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onOpen?.(i);
-                    }}
-                    className="overflow-hidden rounded-lg bg-slate-200"
-                >
-                    <img
-                        src={p.src || undefined}
-                        width={p.width || undefined}
-                        height={p.height || undefined}
-                        loading="lazy"
-                        decoding="async"
-                        alt=""
-                        className={`block w-full object-cover ${one ? "max-h-72" : "aspect-square"}`}
-                        style={
-                            one && p.width ? { aspectRatio: `${p.width} / ${p.height}` } : undefined
-                        }
-                    />
-                </button>
-            ))}
+        <div>
+            <p className="text-[14px] text-gray-600">
+                {t("chat.attachments").replace("{n}", String(photos.length))}
+            </p>
+            <div className="-mr-4 mt-1 flex gap-2 overflow-x-auto pr-4 pb-1">
+                {photos.map(tile)}
+            </div>
         </div>
     );
 }

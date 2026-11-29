@@ -147,6 +147,7 @@
         "receipt": "Bukti transfer",
         "paid": "Dibayar",
         "pending": "Menunggu",
-        "skipped": "Dilewati"
+        "skipped": "Dilewati",
+        "attachments": "{n} lampiran"
     }
 }
