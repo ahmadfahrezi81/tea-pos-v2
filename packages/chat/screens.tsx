@@ -4,10 +4,11 @@ import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useApp } from "@tea-pos/shell/AppContext";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
+import { ImagePreview } from "@tea-pos/ui/ImagePreview";
 import { isNight, weatherOf } from "@tea-pos/ui/weather";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { period } from "./events";
 import type { ChatLink } from "./links";
@@ -234,6 +235,7 @@ function PeriodScreen({ p }: { p: NonNullable<ChatLink["period"]> }) {
 /** A payslip, as its top. */
 function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
     const t = useT();
+    const [receipt, setReceipt] = useState(false);
     const locale = useLocale();
     return (
         <>
@@ -272,11 +274,29 @@ function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
                 </p>
             )}
             {s.receipt && (
-                <img
-                    src={s.receipt}
-                    alt={t("chat.receipt")}
-                    className="max-h-48 rounded-xl object-cover"
-                />
+                <>
+                    {/* Tap for the whole receipt, as a photo in chat (task 079). */}
+                    <button
+                        type="button"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setReceipt(true);
+                        }}
+                        className="block"
+                    >
+                        <img
+                            src={s.receipt}
+                            alt={t("chat.receipt")}
+                            className="max-h-48 rounded-xl object-cover"
+                        />
+                    </button>
+                    <ImagePreview
+                        open={receipt}
+                        onClose={() => setReceipt(false)}
+                        src={s.receipt}
+                        title={`${t("chat.receipt")} · ${s.person}`}
+                    />
+                </>
             )}
         </>
     );
