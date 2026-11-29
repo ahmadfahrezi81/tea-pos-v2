@@ -105,7 +105,8 @@ export function MessageMenu({
     onEdit: () => void;
     /** Absent where nobody posts. */
     onReact?: (emoji: string) => void;
-    onSeen: () => void;
+    /** Absent on a thread's reply: the chat's read marks do not reach into its threads. */
+    onSeen?: () => void;
     onClose: () => void;
 }) {
     const t = useT();
@@ -165,7 +166,7 @@ export function MessageMenu({
                             .catch(() => {}),
                 ),
         ]);
-    tiles.push([CheckCheck, t("chat.seenByTitle"), () => close(onSeen)]);
+    if (onSeen) tiles.push([CheckCheck, t("chat.seenByTitle"), () => close(onSeen)]);
     const rows: [LucideIcon, string, () => void, boolean?][] = [];
     if (canEdit)
         rows.push([

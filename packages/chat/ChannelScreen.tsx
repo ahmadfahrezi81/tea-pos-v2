@@ -345,7 +345,9 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     }
                     // In a thread, Reply is its box; in the chat, it opens the message's thread.
                     onReply={() => (root ? focusBox() : openThread(menuOf))}
-                    onSeen={() => setSeenOf(menuOf)}
+                    onSeen={
+                        root && menuOf.id !== items[0]?.id ? undefined : () => setSeenOf(menuOf)
+                    }
                     onClose={() => setMenuOf(null)}
                 />
             )}

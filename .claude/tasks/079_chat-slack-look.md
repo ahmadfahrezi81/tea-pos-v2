@@ -1,6 +1,6 @@
 # Task 079 — Chat v2.1: the Slack look
 
-**Status: steps 1 and 2 released in 2026.11.21 (#183). Step 2b and step 3's server side merged into staging (#185); the release waited for the phone side (owner, 2026-11-29). Step 3's phone side built 2026-11-29 on `feat/chat-threads-phone`: the thread screen, the thread line under messages, the hold sheet as Slack's, quote-reply dropped, Activity and pushes open the thread; also going back from a chat starts the screen at the top (the iPhone painted it black). Next: the owner tries it on staging, then 2026.11.22.**
+**Status: steps 1 and 2 released in 2026.11.21 (#183). Step 2b and step 3's server side merged into staging (#185); the release waited for the phone side (owner, 2026-11-29). Step 3's phone side built 2026-11-29 on `feat/chat-threads-phone`, tried by the owner on staging data: a tap on a message opens its thread (as Slack); the thread screen as Slack's ("Thread" and the chat under it, the first message large with its date, the add-reaction button, "3 replies" between two lines with ⋮); the thread line under messages; the hold sheet as Slack's (no Seen by on a thread's replies: the read marks are the chat's); quote-reply dropped; Activity and pushes open the thread; going back from a chat starts the screen at the top (the iPhone painted it black). Next: release 2026.11.22.**
 
 ## The goal
 
