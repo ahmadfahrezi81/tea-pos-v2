@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
     CheckCheck,
     Copy,
-    CornerUpLeft,
+    MessageSquareReply,
     Pencil,
     RotateCw,
     Trash2,
@@ -16,9 +16,8 @@ import {
 } from "lucide-react";
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
-import { threadKey, type ChatMessage, type Thread } from "./queries";
+import { patchMessage, type ChatMessage } from "./queries";
 import { EMOJI } from "./labels";
-import { withMentions } from "./mentions";
 
 /** How long a finger rests on a message before its menu opens. */
 const HOLD_MS = 450;
@@ -77,35 +76,37 @@ export function useHold(onHold: () => void) {
     return { handlers, pressing };
 }
 
-/** What a held message offers (RFC: Chat (v2), screen 6): reply, copy, Seen by, delete. */
+/**
+ * What a held message offers, as Slack's (task 079): the reactions in a row, three tiles (Reply
+ * opens its thread, Copy, Seen by), then Edit and Delete. System's get the same, less those two.
+ */
 export function MessageMenu({
     m,
     channelId,
+    text,
     canReply,
     canDelete,
     canEdit,
-    mine,
     onReply,
     onEdit,
     onReact,
     onSeen,
     onClose,
-    names,
 }: {
     m: ChatMessage;
     channelId: string;
-    /** The channel's people: their @mentions lit in the preview, as in the bubble. */
-    names: string[];
+    /** What Copy copies: the message's text, or what System's says. */
+    text: string;
     canReply: boolean;
     canDelete: boolean;
     /** Mine, with text, sent less than 15 minutes ago. */
     canEdit: boolean;
-    mine: boolean;
     onReply: () => void;
     onEdit: () => void;
     /** Absent where nobody posts. */
     onReact?: (emoji: string) => void;
-    onSeen: () => void;
+    /** Absent on a thread's reply: the chat's read marks do not reach into its threads. */
+    onSeen?: () => void;
     onClose: () => void;
 }) {
     const t = useT();
@@ -130,27 +131,21 @@ export function MessageMenu({
         },
         {
             onSuccess: () => {
-                // Shown deleted at once; the live update brings everyone else's.
-                queryClient.setQueryData<Thread>(threadKey(slug, channelId), (now) =>
-                    now
-                        ? {
-                              ...now,
-                              items: now.items.map((x) =>
-                                  x.id === m.id
-                                      ? { ...x, deleted: true, body: "", photos: undefined }
-                                      : x,
-                              ),
-                          }
-                        : now,
-                );
+                // Shown deleted at once, in its chat and its thread; the live update brings everyone else's.
+                patchMessage(queryClient, slug, m.id, (x) => ({
+                    ...x,
+                    deleted: true,
+                    body: "",
+                    photos: undefined,
+                }));
                 close();
             },
         },
     );
-    const rows: [LucideIcon, string, () => void, boolean?][] = [];
+    const tiles: [LucideIcon, string, () => void][] = [];
     if (canReply)
-        rows.push([
-            CornerUpLeft,
+        tiles.push([
+            MessageSquareReply,
             t("chat.reply"),
             // In the tap itself: the phone opens its keyboard only for a focus a finger caused.
             () => {
@@ -158,30 +153,31 @@ export function MessageMenu({
                 close();
             },
         ]);
-    if (canEdit)
-        rows.push([
-            Pencil,
-            t("chat.edit"),
-            () => {
-                onEdit();
-                close();
-            },
-        ]);
-    if (m.body)
-        rows.push([
+    if (text)
+        tiles.push([
             Copy,
             t("chat.copy"),
             () =>
                 close(
                     () =>
                         void navigator.clipboard
-                            ?.writeText(m.body)
+                            ?.writeText(text)
                             .then(() => toast(t("chat.copied"), { kind: "success" }))
                             .catch(() => {}),
                 ),
         ]);
-    if (mine) rows.push([CheckCheck, t("chat.seenByTitle"), () => close(onSeen)]);
-    if (canDelete) rows.push([Trash2, t("chat.delete"), () => setConfirm(true), true]);
+    if (onSeen) tiles.push([CheckCheck, t("chat.seenByTitle"), () => close(onSeen)]);
+    const rows: [LucideIcon, string, () => void, boolean?][] = [];
+    if (canEdit)
+        rows.push([
+            Pencil,
+            t("chat.editMessage"),
+            () => {
+                onEdit();
+                close();
+            },
+        ]);
+    if (canDelete) rows.push([Trash2, t("chat.deleteMessage"), () => setConfirm(true), true]);
 
     return (
         <Drawer
@@ -216,7 +212,7 @@ export function MessageMenu({
             ) : (
                 <div className="chat space-y-3 pt-2">
                     {onReact && (
-                        <div className="flex justify-between rounded-2xl bg-slate-100 px-2 py-1.5">
+                        <div className="flex justify-between">
                             {EMOJI.map((e) => {
                                 const on = !!m.reactions?.find((r) => r.emoji === e)?.mine;
                                 return (
@@ -227,7 +223,7 @@ export function MessageMenu({
                                             close();
                                         }}
                                         aria-pressed={on}
-                                        className={`flex size-11 items-center justify-center rounded-full text-[26px] active:scale-90 transition-transform ${on ? "bg-brand/15" : ""}`}
+                                        className={`flex size-12 items-center justify-center rounded-full text-[26px] transition-transform active:scale-90 ${on ? "bg-brand/15 ring-1 ring-brand/40" : "bg-slate-100"}`}
                                     >
                                         {e}
                                     </button>
@@ -235,38 +231,35 @@ export function MessageMenu({
                             })}
                         </div>
                     )}
-                    {/* The held message as it is: its photos, its text. */}
-                    <div className="rounded-xl bg-slate-100 p-1.5">
-                        {!!m.photos?.length && (
-                            <div className="flex gap-1">
-                                {m.photos.map((p, i) => (
-                                    <img
-                                        key={i}
-                                        src={p.previewUrl || undefined}
-                                        alt=""
-                                        className="size-20 rounded-lg bg-slate-200 object-cover"
-                                    />
-                                ))}
-                            </div>
-                        )}
-                        {m.body && (
-                            <p className="line-clamp-3 px-1.5 py-0.5 text-[15px] text-gray-700 whitespace-pre-wrap break-words">
-                                {withMentions(m.body, names)}
-                            </p>
-                        )}
-                    </div>
-                    <div className="overflow-hidden rounded-2xl bg-slate-100">
-                        {rows.map(([Icon, label, act, danger]) => (
+                    <div
+                        className="grid gap-2"
+                        style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}
+                    >
+                        {tiles.map(([Icon, label, act]) => (
                             <button
                                 key={label}
                                 onClick={act}
-                                className={`flex w-full items-center gap-3 border-b border-white px-4 py-3.5 text-left text-[16px] font-medium last:border-b-0 active:bg-slate-200 ${danger ? "text-red-600" : "text-gray-900"}`}
+                                className="flex flex-col items-center gap-1.5 rounded-2xl bg-slate-100 px-2 py-3.5 text-[14px] font-medium text-gray-900 active:bg-slate-200"
                             >
-                                <Icon size={20} className={danger ? "" : "text-brand"} />
+                                <Icon size={22} className="text-gray-800" />
                                 {label}
                             </button>
                         ))}
                     </div>
+                    {rows.length > 0 && (
+                        <div className="overflow-hidden rounded-2xl bg-slate-100">
+                            {rows.map(([Icon, label, act, danger]) => (
+                                <button
+                                    key={label}
+                                    onClick={act}
+                                    className={`flex w-full items-center gap-3 border-b border-white px-4 py-3.5 text-left text-[16px] font-medium last:border-b-0 active:bg-slate-200 ${danger ? "text-red-600" : "text-gray-900"}`}
+                                >
+                                    <Icon size={20} className={danger ? "" : "text-gray-800"} />
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                 </div>
             )}
         </Drawer>

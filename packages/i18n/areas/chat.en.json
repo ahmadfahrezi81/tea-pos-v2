@@ -53,7 +53,6 @@
         "reply": "Reply",
         "copy": "Copy",
         "copied": "Copied",
-        "replyingTo": "Replying to {name}",
         "deleteConfirm": "Delete this message?",
         "deleteSub": "It shows as deleted for everyone.",
         "latest": "Latest messages",
@@ -152,6 +151,17 @@
         "cardMenu": "More",
         "refresh": "Refresh",
         "weather": "Weather",
-        "nextHours": "The next few hours"
+        "nextHours": "The next few hours",
+        "thread": "Thread",
+        "threadGone": "This message is no longer here",
+        "oneReply": "1 reply",
+        "replies": "{n} replies",
+        "lastReply": "last {time}",
+        "replyBox": "Reply…",
+        "editMessage": "Edit message",
+        "deleteMessage": "Delete message",
+        "dayAt": "{day} at {time}",
+        "replyInThread": "Reply in thread",
+        "addReaction": "Add a reaction"
     }
 }

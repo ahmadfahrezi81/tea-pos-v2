@@ -107,7 +107,13 @@ function ActivityRow({ a }: { a: Activity }) {
         <button
             onClick={() =>
                 // Each app types its own routes' search; chat is shared by both.
-                void navigate({ to: `/${slug}/chats/${a.channelId}`, search: { m: a.id } as never })
+                void navigate({
+                    // A thread's reply opens its thread (task 079).
+                    to: a.threadRoot
+                        ? `/${slug}/chats/${a.channelId}/thread/${a.threadRoot}`
+                        : `/${slug}/chats/${a.channelId}`,
+                    search: { m: a.id } as never,
+                })
             }
             className="group flex w-full items-start gap-3 text-left active:opacity-70"
         >

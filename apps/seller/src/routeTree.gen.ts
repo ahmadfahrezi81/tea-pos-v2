@@ -41,6 +41,7 @@ import { Route as ShellTenantMoreEarningsIndexRouteImport } from './routes/_shel
 import { Route as ShellTenantMoreEarningsPayoutIdRouteImport } from './routes/_shell/$tenant/more/earnings/$payoutId'
 import { Route as ShellTenantAnalyticsDaysDayIdIndexRouteImport } from './routes/_shell/$tenant/analytics/days/$dayId/index'
 import { Route as ShellTenantAnalyticsDaysDayIdActivityRouteImport } from './routes/_shell/$tenant/analytics/days/$dayId/activity'
+import { Route as ShellTenantChatsChannelIdThreadMessageIdRouteImport } from './routes/_shell/$tenant/chats/$channelId_.thread.$messageId'
 
 const ShellRoute = ShellRouteImport.update({
   id: '/_shell',
@@ -217,6 +218,12 @@ const ShellTenantAnalyticsDaysDayIdActivityRoute =
     path: '/analytics/days/$dayId/activity',
     getParentRoute: () => ShellTenantRoute,
   } as any)
+const ShellTenantChatsChannelIdThreadMessageIdRoute =
+  ShellTenantChatsChannelIdThreadMessageIdRouteImport.update({
+    id: '/chats/$channelId_/thread/$messageId',
+    path: '/chats/$channelId/thread/$messageId',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof ShellIndexRoute
@@ -249,6 +256,7 @@ export interface FileRoutesByFullPath {
   '/$tenant/more/claims/': typeof ShellTenantMoreClaimsIndexRoute
   '/$tenant/more/earnings/': typeof ShellTenantMoreEarningsIndexRoute
   '/$tenant/analytics/days/$dayId/activity': typeof ShellTenantAnalyticsDaysDayIdActivityRoute
+  '/$tenant/chats/$channelId/thread/$messageId': typeof ShellTenantChatsChannelIdThreadMessageIdRoute
   '/$tenant/analytics/days/$dayId/': typeof ShellTenantAnalyticsDaysDayIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -281,6 +289,7 @@ export interface FileRoutesByTo {
   '/$tenant/more/claims': typeof ShellTenantMoreClaimsIndexRoute
   '/$tenant/more/earnings': typeof ShellTenantMoreEarningsIndexRoute
   '/$tenant/analytics/days/$dayId/activity': typeof ShellTenantAnalyticsDaysDayIdActivityRoute
+  '/$tenant/chats/$channelId/thread/$messageId': typeof ShellTenantChatsChannelIdThreadMessageIdRoute
   '/$tenant/analytics/days/$dayId': typeof ShellTenantAnalyticsDaysDayIdIndexRoute
 }
 export interface FileRoutesById {
@@ -316,6 +325,7 @@ export interface FileRoutesById {
   '/_shell/$tenant/more/claims/': typeof ShellTenantMoreClaimsIndexRoute
   '/_shell/$tenant/more/earnings/': typeof ShellTenantMoreEarningsIndexRoute
   '/_shell/$tenant/analytics/days/$dayId/activity': typeof ShellTenantAnalyticsDaysDayIdActivityRoute
+  '/_shell/$tenant/chats/$channelId_/thread/$messageId': typeof ShellTenantChatsChannelIdThreadMessageIdRoute
   '/_shell/$tenant/analytics/days/$dayId/': typeof ShellTenantAnalyticsDaysDayIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -351,6 +361,7 @@ export interface FileRouteTypes {
     | '/$tenant/more/claims/'
     | '/$tenant/more/earnings/'
     | '/$tenant/analytics/days/$dayId/activity'
+    | '/$tenant/chats/$channelId/thread/$messageId'
     | '/$tenant/analytics/days/$dayId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -383,6 +394,7 @@ export interface FileRouteTypes {
     | '/$tenant/more/claims'
     | '/$tenant/more/earnings'
     | '/$tenant/analytics/days/$dayId/activity'
+    | '/$tenant/chats/$channelId/thread/$messageId'
     | '/$tenant/analytics/days/$dayId'
   id:
     | '__root__'
@@ -417,6 +429,7 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/more/claims/'
     | '/_shell/$tenant/more/earnings/'
     | '/_shell/$tenant/analytics/days/$dayId/activity'
+    | '/_shell/$tenant/chats/$channelId_/thread/$messageId'
     | '/_shell/$tenant/analytics/days/$dayId/'
   fileRoutesById: FileRoutesById
 }
@@ -651,6 +664,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellTenantAnalyticsDaysDayIdActivityRouteImport
       parentRoute: typeof ShellTenantRoute
     }
+    '/_shell/$tenant/chats/$channelId_/thread/$messageId': {
+      id: '/_shell/$tenant/chats/$channelId_/thread/$messageId'
+      path: '/chats/$channelId/thread/$messageId'
+      fullPath: '/$tenant/chats/$channelId/thread/$messageId'
+      preLoaderRoute: typeof ShellTenantChatsChannelIdThreadMessageIdRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
   }
 }
 
@@ -682,6 +702,7 @@ interface ShellTenantRouteChildren {
   ShellTenantMoreClaimsIndexRoute: typeof ShellTenantMoreClaimsIndexRoute
   ShellTenantMoreEarningsIndexRoute: typeof ShellTenantMoreEarningsIndexRoute
   ShellTenantAnalyticsDaysDayIdActivityRoute: typeof ShellTenantAnalyticsDaysDayIdActivityRoute
+  ShellTenantChatsChannelIdThreadMessageIdRoute: typeof ShellTenantChatsChannelIdThreadMessageIdRoute
   ShellTenantAnalyticsDaysDayIdIndexRoute: typeof ShellTenantAnalyticsDaysDayIdIndexRoute
 }
 
@@ -714,6 +735,8 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantMoreEarningsIndexRoute: ShellTenantMoreEarningsIndexRoute,
   ShellTenantAnalyticsDaysDayIdActivityRoute:
     ShellTenantAnalyticsDaysDayIdActivityRoute,
+  ShellTenantChatsChannelIdThreadMessageIdRoute:
+    ShellTenantChatsChannelIdThreadMessageIdRoute,
   ShellTenantAnalyticsDaysDayIdIndexRoute:
     ShellTenantAnalyticsDaysDayIdIndexRoute,
 }

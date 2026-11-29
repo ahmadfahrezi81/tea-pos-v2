@@ -1,6 +1,6 @@
 # Task 079 — Chat v2.1: the Slack look
 
-**Status: steps 1 and 2 released in 2026.11.21 (#183). Step 2b and step 3's server side (threads: the `in_thread` migration, the thread route, pushes to the thread's people; nothing on the phone uses it yet) go out first, in 2026.11.22, so the migration ships alone (owner, 2026-11-29). Next: step 3's phone side (the thread screen, the hold sheet).**
+**Status: paused 2026-11-29, picked up next weekend. Done: steps 1, 2 (released 2026.11.21, #183), 2b and step 3's server side (#185), step 3's phone side (#187), released together as 2026.11.22. Not done: step 4's files (non-photo files as a row), step 4b (the release message after the apps are live, with Update), step 5 (weather and what chat says, ASCII first). See "Where it stands" below.**
 
 ## The goal
 
@@ -49,6 +49,20 @@
    - **One weather message per store per day that updates itself**, as Jira's messages in Slack change when the issue does; each change also goes into that message's thread. So weather stops taking the chat's height.
    - **Rain at 90%** (not 20%); while it keeps raining, keep posting in the thread; and say ahead of time when it is about to stop.
    - Then the other kinds (day summary, payout paid, pay total, release): keep, quiet (no push) or drop.
+
+## Where it stands (2026-11-29)
+
+Done:
+- Step 1: the receipt, two lines, the store icon, the app badge (A and C), held messages refresh.
+- Step 2: the Slack row, cards as Jira's, photos as attachments, mentions in yellow.
+- Step 2b: white chat page and top bar, the box's top border, one card header with ⋮, no emoji.
+- Step 3: threads (the `in_thread` migration; replies stay in the thread, only its people are notified, they count in Activity, not the chat's unread), a tap on a message opens its thread, the thread screen as Slack's, the replies line under messages, the hold sheet as Slack's, quote-reply dropped, Activity and pushes open the thread.
+- Found on the way: going back from a chat starts the screen at the top (the iPhone showed black). To check on the owner's iPhone after 2026.11.22.
+
+Not done, next weekend:
+- Step 4: files that are not photos, as a row with name and size (not designed yet).
+- Step 4b: the release message once each app's `version.json` shows the release, with Open What's new and Update the app.
+- Step 5: one weather message per store per day that updates itself, changes in its thread; rain at 90%; a warning before it stops. Then the other kinds (keep, quiet or drop). Drawn in ASCII first.
 
 ## Done when
 

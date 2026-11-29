@@ -2,11 +2,13 @@ import { api } from "@tea-pos/api-client";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { toast } from "@tea-pos/ui/toast";
 import type { QueryClient } from "@tanstack/react-query";
+import { useT } from "@tea-pos/i18n/react";
+import { SmilePlus } from "lucide-react";
 import { useState } from "react";
 
 import { EMOJI } from "./labels";
 import { useHold } from "./menu";
-import { threadKey, type ChatMessage, type Thread } from "./queries";
+import { patchMessage, type ChatMessage } from "./queries";
 
 type Reaction = NonNullable<ChatMessage["reactions"]>[number];
 
@@ -20,8 +22,6 @@ export async function toggleReaction(
     myName: string,
     failed: string,
 ) {
-    const key = threadKey(tenant, channel);
-    const before = queryClient.getQueryData<Thread>(key);
     const mine = !!m.reactions?.find((r) => r.emoji === emoji)?.mine;
     const next = (rs: Reaction[] = []): Reaction[] => {
         if (mine)
@@ -38,16 +38,10 @@ export async function toggleReaction(
               )
             : [...rs, { emoji, mine: true, names: [myName] }];
     };
-    queryClient.setQueryData<Thread>(key, (now) =>
-        now
-            ? {
-                  ...now,
-                  items: now.items.map((x) =>
-                      x.id === m.id ? { ...x, reactions: next(x.reactions ?? undefined) } : x,
-                  ),
-              }
-            : now,
-    );
+    const undo = patchMessage(queryClient, tenant, m.id, (x) => ({
+        ...x,
+        reactions: next(x.reactions ?? undefined),
+    }));
     const path = { tenant, id: channel, message: m.id, emoji: emoji as (typeof EMOJI)[number] };
     const { error } = mine
         ? await api.DELETE(
@@ -59,7 +53,7 @@ export async function toggleReaction(
               { params: { path } },
           );
     if (error) {
-        queryClient.setQueryData(key, before);
+        undo();
         toast(failed, { kind: "error" });
     }
 }
@@ -113,10 +107,14 @@ function Chip({
 export function Reactions({
     reactions,
     onToggle,
+    onAdd,
 }: {
     reactions: Reaction[];
     onToggle: (emoji: string) => void;
+    /** A thread's first message (task 079): the button to add one, always there, as Slack's. */
+    onAdd?: () => void;
 }) {
+    const t = useT();
     const [who, setWho] = useState<Reaction | null>(null);
     return (
         <>
@@ -124,6 +122,15 @@ export function Reactions({
                 {reactions.map((r) => (
                     <Chip key={r.emoji} r={r} onToggle={onToggle} onWho={setWho} />
                 ))}
+                {onAdd && (
+                    <button
+                        onClick={onAdd}
+                        aria-label={t("chat.addReaction")}
+                        className="flex h-6 items-center rounded-full bg-slate-100 px-2 text-gray-700 active:opacity-70"
+                    >
+                        <SmilePlus size={15} />
+                    </button>
+                )}
             </span>
             {who && (
                 <Sheet open onClose={() => setWho(null)} title={who.emoji}>
