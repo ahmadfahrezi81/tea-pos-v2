@@ -39,11 +39,11 @@ export function merge(items: readonly ChatMessage[], more: readonly ChatMessage[
  * A channel's messages. The first fetch takes the newest page; every later one (a live update,
  * coming back to it) asks only for what came after the newest held: a few hundred bytes.
  */
-export function useThread(tenant: string, id: string) {
+export function useThread(tenant: string, id: string, enabled = true) {
     const queryClient = useQueryClient();
     return useQuery({
         queryKey: threadKey(tenant, id),
-        enabled: !!tenant,
+        enabled: !!tenant && enabled,
         staleTime: STALE.HOT,
         meta: { live: ["chat"] },
         queryFn: async ({ signal }): Promise<Thread> => {
@@ -91,11 +91,90 @@ export async function loadEarlier(queryClient: QueryClient, tenant: string, id: 
     }));
 }
 
+/**
+ * A card's ⋮ → Refresh (task 079): every held chat reads its newest page again in full, so its
+ * cards show the latest (a held page otherwise keeps what it was read with for up to an hour).
+ */
+export function refreshThreads(queryClient: QueryClient) {
+    for (const [key, data] of queryClient.getQueriesData<Thread>({ queryKey: ["chat-messages"] }))
+        if (data) queryClient.setQueryData<Thread>(key, { ...data, fetchedAt: 0 });
+    void queryClient.invalidateQueries({ queryKey: ["chat-messages"] });
+}
+
 /** A message the server saved, put where it belongs without asking again. */
 export function hold(queryClient: QueryClient, tenant: string, id: string, m: ChatMessage) {
     queryClient.setQueryData<Thread>(threadKey(tenant, id), (now) => ({
         items: merge(now?.items ?? [], [m]),
         next: now?.next,
         fetchedAt: now?.fetchedAt,
+    }));
+}
+
+/** A thread's messages, under its chat's key: what refreshes the chat refreshes it too. */
+export const repliesKey = (tenant: string, channel: string, root: string) =>
+    ["chat-messages", tenant, channel, "thread", root] as const;
+
+/** A thread (task 079): its first message, then every reply, oldest first. */
+export function useReplies(tenant: string, channel: string, root: string) {
+    return useQuery({
+        queryKey: repliesKey(tenant, channel, root),
+        enabled: !!tenant && !!root,
+        staleTime: STALE.HOT,
+        meta: { live: ["chat"] },
+        queryFn: async ({ signal }): Promise<Thread> => {
+            const { data, error } = await api.GET(
+                "/tenants/{tenant}/chat/channels/{id}/threads/{message}",
+                { params: { path: { tenant, id: channel, message: root } }, signal },
+            );
+            if (error) throw error;
+            return { items: data.items, fetchedAt: Date.now() };
+        },
+    });
+}
+
+/**
+ * Changes one message wherever it is held (its chat, its thread), at once; the answer puts every
+ * copy back as it was, for when Go refuses.
+ */
+export function patchMessage(
+    queryClient: QueryClient,
+    tenant: string,
+    id: string,
+    change: (m: ChatMessage) => ChatMessage,
+) {
+    const before = queryClient.getQueriesData<Thread>({ queryKey: ["chat-messages", tenant] });
+    for (const [key, data] of before)
+        if (data?.items.some((m) => m.id === id))
+            queryClient.setQueryData<Thread>(key, {
+                ...data,
+                items: data.items.map((m) => (m.id === id ? change(m) : m)),
+            });
+    return () => {
+        for (const [key, data] of before) queryClient.setQueryData(key, data);
+    };
+}
+
+/** A reply the server saved: into its thread, and its first message's count moves on. */
+export function holdReply(
+    queryClient: QueryClient,
+    tenant: string,
+    channel: string,
+    root: string,
+    m: ChatMessage,
+) {
+    queryClient.setQueryData<Thread>(repliesKey(tenant, channel, root), (now) =>
+        now ? { ...now, items: merge(now.items, [m]) } : now,
+    );
+    const face = { name: m.author ?? "", avatar: m.avatar };
+    patchMessage(queryClient, tenant, root, (r) => ({
+        ...r,
+        thread: {
+            replies: (r.thread?.replies ?? 0) + 1,
+            last: m.at,
+            faces: [face, ...(r.thread?.faces ?? []).filter((f) => f.name !== m.author)].slice(
+                0,
+                3,
+            ),
+        },
     }));
 }

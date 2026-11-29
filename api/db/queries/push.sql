@@ -25,7 +25,7 @@ JOIN chat_channels c ON c.id = m.channel_id
 JOIN tenants t ON t.id = c.tenant_id
 LEFT JOIN stores s ON s.id = c.store_id
 LEFT JOIN users u ON u.id = m.author_id
-WHERE m.channel_id = @channel_id AND m.deleted_at IS NULL
+WHERE m.channel_id = @channel_id AND m.deleted_at IS NULL AND NOT m.in_thread
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT 1;
 
@@ -91,6 +91,42 @@ SELECT count(*)::int FROM (
         ELSE false
       END OR (r.followed_at IS NOT NULL AND c.kind <> 'personal'))
       AND m.created_at > greatest(coalesce(r.last_read_at, '-infinity'), coalesce(c.cleared_at, '-infinity'))
-      AND m.deleted_at IS NULL AND m.author_id IS DISTINCT FROM @user_id
+      AND m.deleted_at IS NULL AND NOT m.in_thread AND m.author_id IS DISTINCT FROM @user_id
     LIMIT 100
 ) u;
+
+-- name: ChatThreadMessage :one
+-- A thread reply, as its push says it (task 079), with its thread's first message.
+SELECT m.id, m.author_type, m.author_id, m.body, m.created_at,
+    coalesce(m.event_type, '')::text AS event_type, m.metadata,
+    coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
+    (SELECT count(*) FROM chat_message_photos p WHERE p.message_id = m.id)::int AS photos,
+    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id
+FROM chat_messages m
+JOIN chat_channels c ON c.id = m.channel_id
+JOIN tenants t ON t.id = c.tenant_id
+LEFT JOIN stores s ON s.id = c.store_id
+LEFT JOIN users u ON u.id = m.author_id
+WHERE m.id = @id AND m.in_thread AND m.deleted_at IS NULL;
+
+-- name: ChatThreadPushTargets :many
+-- Who a thread reply is pushed to (task 079): only the thread's people (who wrote its first
+-- message, who replied), not its author, who want pushes, each of their phones (one app each).
+SELECT u.id AS user_id, u.preferred_language, ps.endpoint, ps.p256dh, ps.auth
+FROM users u
+JOIN push_subscriptions ps ON ps.user_id = u.id
+LEFT JOIN chat_reads r ON r.channel_id = @channel_id AND r.user_id = u.id
+WHERE u.id IN (
+    SELECT tm.author_id FROM chat_messages tm
+    WHERE (tm.id = @root_id::uuid OR (tm.thread_root_id = @root_id::uuid AND tm.in_thread))
+      AND tm.author_id IS NOT NULL AND tm.deleted_at IS NULL
+)
+  AND u.id IS DISTINCT FROM @author_id::uuid
+  AND coalesce(r.notify_level, 'all') <> 'none'
+  AND NOT EXISTS (
+    SELECT 1 FROM push_subscriptions other
+    WHERE other.user_id = ps.user_id AND other.user_agent = ps.user_agent
+      AND other.app IS NOT NULL AND ps.app IS NOT NULL AND other.app <> ps.app
+      AND (SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = other.app)
+        > coalesce((SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = ps.app), '-infinity')
+  );

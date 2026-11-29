@@ -94,6 +94,127 @@ func (q *Queries) ChatPushTargets(ctx context.Context, arg ChatPushTargetsParams
 	return items, nil
 }
 
+const chatThreadMessage = `-- name: ChatThreadMessage :one
+SELECT m.id, m.author_type, m.author_id, m.body, m.created_at,
+    coalesce(m.event_type, '')::text AS event_type, m.metadata,
+    coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
+    (SELECT count(*) FROM chat_message_photos p WHERE p.message_id = m.id)::int AS photos,
+    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id
+FROM chat_messages m
+JOIN chat_channels c ON c.id = m.channel_id
+JOIN tenants t ON t.id = c.tenant_id
+LEFT JOIN stores s ON s.id = c.store_id
+LEFT JOIN users u ON u.id = m.author_id
+WHERE m.id = $1 AND m.in_thread AND m.deleted_at IS NULL
+`
+
+type ChatThreadMessageRow struct {
+	ID           pgtype.UUID
+	AuthorType   string
+	AuthorID     pgtype.UUID
+	Body         string
+	CreatedAt    pgtype.Timestamptz
+	EventType    string
+	Metadata     []byte
+	AuthorName   string
+	AuthorAvatar string
+	Photos       int32
+	Kind         string
+	ChannelName  string
+	Slug         string
+	TenantID     pgtype.UUID
+	ChannelID    pgtype.UUID
+	ThreadRootID pgtype.UUID
+}
+
+// A thread reply, as its push says it (task 079), with its thread's first message.
+func (q *Queries) ChatThreadMessage(ctx context.Context, id pgtype.UUID) (ChatThreadMessageRow, error) {
+	row := q.db.QueryRow(ctx, chatThreadMessage, id)
+	var i ChatThreadMessageRow
+	err := row.Scan(
+		&i.ID,
+		&i.AuthorType,
+		&i.AuthorID,
+		&i.Body,
+		&i.CreatedAt,
+		&i.EventType,
+		&i.Metadata,
+		&i.AuthorName,
+		&i.AuthorAvatar,
+		&i.Photos,
+		&i.Kind,
+		&i.ChannelName,
+		&i.Slug,
+		&i.TenantID,
+		&i.ChannelID,
+		&i.ThreadRootID,
+	)
+	return i, err
+}
+
+const chatThreadPushTargets = `-- name: ChatThreadPushTargets :many
+SELECT u.id AS user_id, u.preferred_language, ps.endpoint, ps.p256dh, ps.auth
+FROM users u
+JOIN push_subscriptions ps ON ps.user_id = u.id
+LEFT JOIN chat_reads r ON r.channel_id = $1 AND r.user_id = u.id
+WHERE u.id IN (
+    SELECT tm.author_id FROM chat_messages tm
+    WHERE (tm.id = $2::uuid OR (tm.thread_root_id = $2::uuid AND tm.in_thread))
+      AND tm.author_id IS NOT NULL AND tm.deleted_at IS NULL
+)
+  AND u.id IS DISTINCT FROM $3::uuid
+  AND coalesce(r.notify_level, 'all') <> 'none'
+  AND NOT EXISTS (
+    SELECT 1 FROM push_subscriptions other
+    WHERE other.user_id = ps.user_id AND other.user_agent = ps.user_agent
+      AND other.app IS NOT NULL AND ps.app IS NOT NULL AND other.app <> ps.app
+      AND (SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = other.app)
+        > coalesce((SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = ps.app), '-infinity')
+  )
+`
+
+type ChatThreadPushTargetsParams struct {
+	ChannelID pgtype.UUID
+	RootID    pgtype.UUID
+	AuthorID  pgtype.UUID
+}
+
+type ChatThreadPushTargetsRow struct {
+	UserID            pgtype.UUID
+	PreferredLanguage string
+	Endpoint          string
+	P256dh            string
+	Auth              string
+}
+
+// Who a thread reply is pushed to (task 079): only the thread's people (who wrote its first
+// message, who replied), not its author, who want pushes, each of their phones (one app each).
+func (q *Queries) ChatThreadPushTargets(ctx context.Context, arg ChatThreadPushTargetsParams) ([]ChatThreadPushTargetsRow, error) {
+	rows, err := q.db.Query(ctx, chatThreadPushTargets, arg.ChannelID, arg.RootID, arg.AuthorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ChatThreadPushTargetsRow
+	for rows.Next() {
+		var i ChatThreadPushTargetsRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.PreferredLanguage,
+			&i.Endpoint,
+			&i.P256dh,
+			&i.Auth,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const chatUnreadTotal = `-- name: ChatUnreadTotal :one
 SELECT count(*)::int FROM (
     SELECT 1
@@ -112,7 +233,7 @@ SELECT count(*)::int FROM (
         ELSE false
       END OR (r.followed_at IS NOT NULL AND c.kind <> 'personal'))
       AND m.created_at > greatest(coalesce(r.last_read_at, '-infinity'), coalesce(c.cleared_at, '-infinity'))
-      AND m.deleted_at IS NULL AND m.author_id IS DISTINCT FROM $1
+      AND m.deleted_at IS NULL AND NOT m.in_thread AND m.author_id IS DISTINCT FROM $1
     LIMIT 100
 ) u
 `
@@ -185,7 +306,7 @@ JOIN chat_channels c ON c.id = m.channel_id
 JOIN tenants t ON t.id = c.tenant_id
 LEFT JOIN stores s ON s.id = c.store_id
 LEFT JOIN users u ON u.id = m.author_id
-WHERE m.channel_id = $1 AND m.deleted_at IS NULL
+WHERE m.channel_id = $1 AND m.deleted_at IS NULL AND NOT m.in_thread
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT 1
 `

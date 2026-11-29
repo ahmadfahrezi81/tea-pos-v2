@@ -3,7 +3,9 @@ import ChannelScreen from "@tea-pos/chat/ChannelScreen";
 import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_shell/$tenant/chats/$channelId")({
-    staticData: { shell: { titleKey: "nav.chats", parent: "..", scrollPaddingBottom: "pb-2" } },
+    staticData: {
+        shell: { titleKey: "nav.chats", parent: "..", scrollPaddingBottom: "pb-2", white: true },
+    },
     // "more" holds the weather words a rain message draws.
     loader: () => Promise.all([loadArea("chat"), loadArea("more")]),
     component: function Screen() {

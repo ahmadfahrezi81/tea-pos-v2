@@ -18,6 +18,8 @@ interface MobileHeaderProps {
     actionsRef: (el: HTMLDivElement | null) => void;
     /** Where a screen's HeaderTitle goes; while filled, the route's title hides. */
     titleRef: (el: HTMLSpanElement | null) => void;
+    /** White, with a hairline under it (chat, task 079). */
+    white?: boolean;
 }
 
 /**
@@ -34,6 +36,7 @@ export function MobileHeader({
     onAccount,
     actionsRef,
     titleRef,
+    white,
 }: MobileHeaderProps) {
     const t = useT();
     const updating = useAppUpdate().phase !== "idle";
@@ -44,7 +47,9 @@ export function MobileHeader({
         </>
     );
     return (
-        <header className="shrink-0 bg-slate-100 px-4 pb-[17px] pt-[calc(0.75rem_+_env(safe-area-inset-top))]">
+        <header
+            className={`shrink-0 px-4 pb-[17px] pt-[calc(0.75rem_+_env(safe-area-inset-top))] ${white ? "border-b border-slate-200 bg-white" : "bg-slate-100"}`}
+        >
             {isSubPage ? (
                 <div className="flex items-center gap-2">
                     <button

@@ -62,7 +62,7 @@ func TestChatDaySummary(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("Central's summaries: %d, want 1", len(got))
 	}
-	want := "📊 Today: 4 cups · Rp 34.000 · +2 cups on yesterday · 100% above the 7-day average"
+	want := "Today: 4 cups · Rp 34.000 · +2 cups on yesterday · 100% above the 7-day average"
 	if got[0].Body != want || got[0].Data["cups"] != float64(4) || got[0].Link == nil || got[0].Link.Kind != chatevent.LinkDay {
 		t.Errorf("Central: %q %+v", got[0].Body, got[0])
 	}
@@ -90,11 +90,11 @@ func TestChatPayoutPaid(t *testing.T) {
 	}
 
 	mine := events(messages(t, a, testkit.SellerA, "seller", channelOf(t, a, testkit.SellerA, "seller", "personal", ""), ""), chatevent.PayoutPaid)
-	if len(mine) != 1 || mine[0].Body != "💰 Your pay for 28 Sep–11 Oct was paid: Rp 15.000" {
+	if len(mine) != 1 || mine[0].Body != "Your pay for 28 Sep–11 Oct was paid: Rp 15.000" {
 		t.Fatalf("Seller A's Notifications: %+v", mine)
 	}
 	vip := events(messages(t, a, testkit.AdminA, "backoffice", channelOf(t, a, testkit.AdminA, "backoffice", "admin", ""), ""), chatevent.PayoutPaid)
-	if len(vip) != 1 || vip[0].Body != "💰 Admin A paid Seller A Rp 15.000 for 28 Sep–11 Oct" || vip[0].Link == nil || vip[0].Link.Kind != chatevent.LinkPayout {
+	if len(vip) != 1 || vip[0].Body != "Admin A paid Seller A Rp 15.000 for 28 Sep–11 Oct" || vip[0].Link == nil || vip[0].Link.Kind != chatevent.LinkPayout {
 		t.Fatalf("VIP: %+v", vip)
 	}
 	for _, c := range chatChannels(t, a, testkit.GuestA, "backoffice") {
@@ -130,7 +130,7 @@ func TestChatPayTotal(t *testing.T) {
 	}
 	a := testkit.NewAPI(t, pool, "")
 	got := events(messages(t, a, testkit.AdminA, "backoffice", channelOf(t, a, testkit.AdminA, "backoffice", "admin", ""), ""), chatevent.PayTotal)
-	if len(got) != 1 || got[0].Body != "💼 Pay for 28 Sep–11 Oct: Rp 20.000 for 2 people" {
+	if len(got) != 1 || got[0].Body != "Pay for 28 Sep–11 Oct: Rp 20.000 for 2 people" {
 		t.Fatalf("VIP: %+v", got)
 	}
 	if got[0].Link == nil || got[0].Link.Kind != chatevent.LinkPayPeriod || got[0].Link.ID != "2026-09-28" {
@@ -184,7 +184,7 @@ func TestChatRain(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT body FROM chat_messages WHERE event_type = 'rain_started'`).Scan(&body); err != nil {
 		t.Fatal(err)
 	}
-	if body != "🌧 Rain likely from 10:00 to 14:00, most at 10:00 (70%)" {
+	if body != "Rain likely from 10:00 to 14:00, most at 10:00 (70%)" {
 		t.Errorf("rain started says %q", body)
 	}
 	if n := count(t, pool, `SELECT count(*) FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id WHERE c.store_id = $1`, storeANorth); n != 0 {
@@ -205,7 +205,7 @@ func TestChatRelease(t *testing.T) {
 		}
 	}
 	got := events(messages(t, a, testkit.SellerA, "seller", general, ""), chatevent.Release)
-	if len(got) != 1 || got[0].Body != "🎉 What's new in 2026.11.3" || got[0].Link == nil || got[0].Link.ID != "2026.11.3" {
+	if len(got) != 1 || got[0].Body != "What's new in 2026.11.3" || got[0].Link == nil || got[0].Link.ID != "2026.11.3" {
 		t.Fatalf("General: %+v", got)
 	}
 	if n := count(t, pool, `SELECT count(*) FROM chat_channels WHERE tenant_id <> $1`, tenantA); n != 0 {

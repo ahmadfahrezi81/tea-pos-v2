@@ -19,6 +19,8 @@ export type ShellRoute = {
     close?: boolean;
     /** Pull down at the top to refetch. Opt-in: a refetch can reset a form seeded from fetched data. */
     refreshable?: boolean;
+    /** A white page and top bar, as chat's (task 079); every other screen keeps the light grey. */
+    white?: boolean;
 };
 
 declare module "@tanstack/react-router" {

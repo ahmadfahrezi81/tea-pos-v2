@@ -1,5 +1,26 @@
 [
     {
+        "version": "2026.11.22",
+        "date": "2026-11-29",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "Reply opens a thread: the replies stay there, under the message, and only its people are notified.",
+                "Hold a message for reactions, Reply, Copy and Seen by, as in Slack.",
+                "Chat is white now, with a cleaner message box.",
+                "Every card in chat has the same header; its ⋮ refreshes it or opens the screen.",
+                "System's messages no longer use emoji."
+            ],
+            "id": [
+                "Balas membuka thread: balasannya tetap di sana, di bawah pesannya, dan hanya orang-orangnya yang diberi notifikasi.",
+                "Tahan pesan untuk reaksi, Balas, Salin, dan Dilihat oleh, seperti di Slack.",
+                "Chat sekarang putih, dengan kotak pesan yang lebih rapi.",
+                "Setiap kartu di chat punya judul yang sama; tombol ⋮ untuk refresh atau membuka layarnya.",
+                "Pesan System tidak lagi memakai emoji."
+            ]
+        }
+    },
+    {
         "version": "2026.11.21",
         "date": "2026-11-29",
         "apps": ["backoffice"],

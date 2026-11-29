@@ -84,6 +84,8 @@ SELECT count(*)::int FROM (
     LEFT JOIN chat_reads cr ON cr.channel_id = c.id AND cr.user_id = $1
     WHERE c.tenant_id = $2 AND m.deleted_at IS NULL
       AND m.created_at > coalesce(c.cleared_at, '-infinity')
+      AND (NOT m.in_thread OR EXISTS (SELECT 1 FROM chat_messages pr
+        WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.author_id = $1))
       AND m.author_id IS DISTINCT FROM $1
       AND m.created_at > coalesce(cr.last_read_at, '-infinity')
       AND (CASE c.kind
@@ -119,7 +121,7 @@ func (q *Queries) CountChatActivityUnread(ctx context.Context, arg CountChatActi
 }
 
 const countChatMessages = `-- name: CountChatMessages :one
-SELECT count(*)::int FROM chat_messages WHERE channel_id = $1 AND deleted_at IS NULL
+SELECT count(*)::int FROM chat_messages WHERE channel_id = $1 AND deleted_at IS NULL AND NOT in_thread
     AND created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = $1), '-infinity')
 `
 
@@ -151,10 +153,17 @@ func (q *Queries) CreateChatGroup(ctx context.Context, arg CreateChatGroupParams
 }
 
 const deleteChatMessage = `-- name: DeleteChatMessage :exec
-UPDATE chat_messages SET deleted_at = now(), changed_at = now() WHERE id = $1 AND deleted_at IS NULL
+WITH gone AS (
+    UPDATE chat_messages d SET deleted_at = now(), changed_at = now()
+    WHERE d.id = $1 AND d.deleted_at IS NULL
+    RETURNING d.thread_root_id, d.in_thread
+)
+UPDATE chat_messages root SET changed_at = now()
+FROM gone WHERE gone.in_thread AND root.id = gone.thread_root_id
 `
 
-// Soft: a "deleted" line stays where it was, its text and photos no longer shown.
+// Soft: a "deleted" line stays where it was, its text and photos no longer shown. A thread's
+// reply changes its first message too (one reply fewer), so live updates bring that again.
 func (q *Queries) DeleteChatMessage(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deleteChatMessage, id)
 	return err
@@ -294,7 +303,7 @@ func (q *Queries) GetChatChannel(ctx context.Context, arg GetChatChannelParams) 
 }
 
 const getChatMessage = `-- name: GetChatMessage :one
-SELECT m.id, m.channel_id, m.author_id, m.author_type, m.deleted_at, m.created_at, m.body
+SELECT m.id, m.channel_id, m.author_id, m.author_type, m.deleted_at, m.created_at, m.body, m.in_thread
 FROM chat_messages m
 WHERE m.id = $1 AND m.channel_id = $2
 `
@@ -312,6 +321,7 @@ type GetChatMessageRow struct {
 	DeletedAt  pgtype.Timestamptz
 	CreatedAt  pgtype.Timestamptz
 	Body       string
+	InThread   bool
 }
 
 // One message of a channel: what a reply quotes, or what is deleted.
@@ -326,13 +336,14 @@ func (q *Queries) GetChatMessage(ctx context.Context, arg GetChatMessageParams) 
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.Body,
+		&i.InThread,
 	)
 	return i, err
 }
 
 const insertChatMessage = `-- name: InsertChatMessage :one
-INSERT INTO chat_messages (tenant_id, channel_id, author_type, author_id, body, client_key, thread_root_id, metadata)
-VALUES ($1, $2, 'user', $3, $4, $5, $6::uuid, $7)
+INSERT INTO chat_messages (tenant_id, channel_id, author_type, author_id, body, client_key, thread_root_id, metadata, in_thread)
+VALUES ($1, $2, 'user', $3, $4, $5, $6::uuid, $7, $8)
 ON CONFLICT (author_id, client_key) WHERE client_key IS NOT NULL DO UPDATE SET client_key = excluded.client_key
 RETURNING id, created_at
 `
@@ -345,6 +356,7 @@ type InsertChatMessageParams struct {
 	ClientKey pgtype.Text
 	ReplyTo   pgtype.UUID
 	Metadata  []byte
+	InThread  bool
 }
 
 type InsertChatMessageRow struct {
@@ -363,6 +375,7 @@ func (q *Queries) InsertChatMessage(ctx context.Context, arg InsertChatMessagePa
 		arg.ClientKey,
 		arg.ReplyTo,
 		arg.Metadata,
+		arg.InThread,
 	)
 	var i InsertChatMessageRow
 	err := row.Scan(&i.ID, &i.CreatedAt)
@@ -492,6 +505,7 @@ SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS auth
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
     m.edited_at, m.deleted_at, m.created_at,
     c.id AS channel_id, c.kind AS channel_kind, coalesce(s.name, c.name, '')::text AS channel_name,
+    (CASE WHEN m.in_thread THEN m.thread_root_id END)::uuid AS thread_root,
     (m.created_at > coalesce(cr.last_read_at, '-infinity'))::bool AS unread,
     coalesce(rt.author_id = $1, false)::bool AS to_me,
     (position('@' || (SELECT me.full_name FROM users me WHERE me.id = $1) IN m.body) > 0
@@ -504,6 +518,8 @@ LEFT JOIN chat_messages rt ON rt.id = m.thread_root_id
 LEFT JOIN chat_reads cr ON cr.channel_id = c.id AND cr.user_id = $1
 WHERE c.tenant_id = $2 AND m.deleted_at IS NULL
   AND m.created_at > coalesce(c.cleared_at, '-infinity')
+  AND (NOT m.in_thread OR EXISTS (SELECT 1 FROM chat_messages pr
+        WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.author_id = $1))
   AND m.author_id IS DISTINCT FROM $1
   AND (CASE c.kind
     WHEN 'general' THEN true
@@ -544,6 +560,7 @@ type ListChatActivityRow struct {
 	ChannelID    pgtype.UUID
 	ChannelKind  string
 	ChannelName  string
+	ThreadRoot   pgtype.UUID
 	Unread       bool
 	ToMe         bool
 	MentionsMe   bool
@@ -584,6 +601,7 @@ func (q *Queries) ListChatActivity(ctx context.Context, arg ListChatActivityPara
 			&i.ChannelID,
 			&i.ChannelKind,
 			&i.ChannelName,
+			&i.ThreadRoot,
 			&i.Unread,
 			&i.ToMe,
 			&i.MentionsMe,
@@ -621,7 +639,7 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name,
     (m.deleted_at IS NOT NULL)::bool AS last_deleted,
     (SELECT count(*) FROM (
         SELECT 1 FROM chat_messages x
-        WHERE x.channel_id = c.id AND x.created_at > greatest(coalesce(r.last_read_at, '-infinity'), coalesce(c.cleared_at, '-infinity'))
+        WHERE x.channel_id = c.id AND NOT x.in_thread AND x.created_at > greatest(coalesce(r.last_read_at, '-infinity'), coalesce(c.cleared_at, '-infinity'))
           AND x.deleted_at IS NULL AND x.author_id IS DISTINCT FROM $2
         LIMIT 100
     ) unread)::int AS unread,
@@ -863,14 +881,22 @@ const listChatMessages = `-- name: ListChatMessages :many
 SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
     m.edited_at, m.deleted_at, m.created_at,
-    m.thread_root_id AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
+    (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
     coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
-    EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo
+    EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
+    -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
+    (SELECT count(*) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::int AS thread_replies,
+    (SELECT max(tr.created_at) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::timestamptz AS thread_last,
+    coalesce((SELECT jsonb_agg(jsonb_build_object('name', fu.full_name, 'avatar', coalesce(fu.avatar_url, '')) ORDER BY f.at DESC)
+        FROM (SELECT tr.author_id, max(tr.created_at) AS at FROM chat_messages tr
+            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_id IS NOT NULL
+            GROUP BY tr.author_id ORDER BY at DESC LIMIT 3) f
+        JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
-LEFT JOIN chat_messages r ON r.id = m.thread_root_id
+LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread
 LEFT JOIN users ru ON ru.id = r.author_id
-WHERE m.channel_id = $1 AND (m.created_at, m.id) < ($2::timestamptz, $3::uuid)
+WHERE m.channel_id = $1 AND NOT m.in_thread AND (m.created_at, m.id) < ($2::timestamptz, $3::uuid)
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = $1), '-infinity')
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT $4
@@ -884,23 +910,26 @@ type ListChatMessagesParams struct {
 }
 
 type ListChatMessagesRow struct {
-	ID           pgtype.UUID
-	AuthorType   string
-	AuthorID     pgtype.UUID
-	AuthorName   string
-	AuthorAvatar string
-	EventType    pgtype.Text
-	Body         string
-	Metadata     []byte
-	ClientKey    pgtype.Text
-	EditedAt     pgtype.Timestamptz
-	DeletedAt    pgtype.Timestamptz
-	CreatedAt    pgtype.Timestamptz
-	ReplyID      pgtype.UUID
-	ReplyAuthor  string
-	ReplyBody    string
-	ReplyDeleted bool
-	ReplyPhoto   bool
+	ID            pgtype.UUID
+	AuthorType    string
+	AuthorID      pgtype.UUID
+	AuthorName    string
+	AuthorAvatar  string
+	EventType     pgtype.Text
+	Body          string
+	Metadata      []byte
+	ClientKey     pgtype.Text
+	EditedAt      pgtype.Timestamptz
+	DeletedAt     pgtype.Timestamptz
+	CreatedAt     pgtype.Timestamptz
+	ReplyID       pgtype.UUID
+	ReplyAuthor   string
+	ReplyBody     string
+	ReplyDeleted  bool
+	ReplyPhoto    bool
+	ThreadReplies int32
+	ThreadLast    pgtype.Timestamptz
+	ThreadFaces   []byte
 }
 
 // A page of a channel, newest first (page.Input's cursor), with its author.
@@ -936,6 +965,9 @@ func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesPara
 			&i.ReplyBody,
 			&i.ReplyDeleted,
 			&i.ReplyPhoto,
+			&i.ThreadReplies,
+			&i.ThreadLast,
+			&i.ThreadFaces,
 		); err != nil {
 			return nil, err
 		}
@@ -951,14 +983,22 @@ const listChatMessagesSince = `-- name: ListChatMessagesSince :many
 SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
     m.edited_at, m.deleted_at, m.created_at,
-    m.thread_root_id AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
+    (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
     coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
-    EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo
+    EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
+    -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
+    (SELECT count(*) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::int AS thread_replies,
+    (SELECT max(tr.created_at) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::timestamptz AS thread_last,
+    coalesce((SELECT jsonb_agg(jsonb_build_object('name', fu.full_name, 'avatar', coalesce(fu.avatar_url, '')) ORDER BY f.at DESC)
+        FROM (SELECT tr.author_id, max(tr.created_at) AS at FROM chat_messages tr
+            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_id IS NOT NULL
+            GROUP BY tr.author_id ORDER BY at DESC LIMIT 3) f
+        JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
-LEFT JOIN chat_messages r ON r.id = m.thread_root_id
+LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread
 LEFT JOIN users ru ON ru.id = r.author_id
-WHERE m.channel_id = $1 AND (m.created_at > $2::timestamptz OR m.changed_at > $2::timestamptz)
+WHERE m.channel_id = $1 AND NOT m.in_thread AND (m.created_at > $2::timestamptz OR m.changed_at > $2::timestamptz)
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = $1), '-infinity')
 ORDER BY m.created_at, m.id
 LIMIT 200
@@ -970,23 +1010,26 @@ type ListChatMessagesSinceParams struct {
 }
 
 type ListChatMessagesSinceRow struct {
-	ID           pgtype.UUID
-	AuthorType   string
-	AuthorID     pgtype.UUID
-	AuthorName   string
-	AuthorAvatar string
-	EventType    pgtype.Text
-	Body         string
-	Metadata     []byte
-	ClientKey    pgtype.Text
-	EditedAt     pgtype.Timestamptz
-	DeletedAt    pgtype.Timestamptz
-	CreatedAt    pgtype.Timestamptz
-	ReplyID      pgtype.UUID
-	ReplyAuthor  string
-	ReplyBody    string
-	ReplyDeleted bool
-	ReplyPhoto   bool
+	ID            pgtype.UUID
+	AuthorType    string
+	AuthorID      pgtype.UUID
+	AuthorName    string
+	AuthorAvatar  string
+	EventType     pgtype.Text
+	Body          string
+	Metadata      []byte
+	ClientKey     pgtype.Text
+	EditedAt      pgtype.Timestamptz
+	DeletedAt     pgtype.Timestamptz
+	CreatedAt     pgtype.Timestamptz
+	ReplyID       pgtype.UUID
+	ReplyAuthor   string
+	ReplyBody     string
+	ReplyDeleted  bool
+	ReplyPhoto    bool
+	ThreadReplies int32
+	ThreadLast    pgtype.Timestamptz
+	ThreadFaces   []byte
 }
 
 // What a channel gained after the phone's newest message, oldest first: a live update's fetch.
@@ -1018,6 +1061,9 @@ func (q *Queries) ListChatMessagesSince(ctx context.Context, arg ListChatMessage
 			&i.ReplyBody,
 			&i.ReplyDeleted,
 			&i.ReplyPhoto,
+			&i.ThreadReplies,
+			&i.ThreadLast,
+			&i.ThreadFaces,
 		); err != nil {
 			return nil, err
 		}
@@ -1131,6 +1177,100 @@ func (q *Queries) ListChatReactions(ctx context.Context, messageIds []pgtype.UUI
 			&i.Emoji,
 			&i.UserID,
 			&i.Name,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listChatThread = `-- name: ListChatThread :many
+SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
+    coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
+    m.edited_at, m.deleted_at, m.created_at,
+    (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
+    coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
+    EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
+    -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
+    (SELECT count(*) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::int AS thread_replies,
+    (SELECT max(tr.created_at) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::timestamptz AS thread_last,
+    coalesce((SELECT jsonb_agg(jsonb_build_object('name', fu.full_name, 'avatar', coalesce(fu.avatar_url, '')) ORDER BY f.at DESC)
+        FROM (SELECT tr.author_id, max(tr.created_at) AS at FROM chat_messages tr
+            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_id IS NOT NULL
+            GROUP BY tr.author_id ORDER BY at DESC LIMIT 3) f
+        JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
+FROM chat_messages m
+LEFT JOIN users u ON u.id = m.author_id
+LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread
+LEFT JOIN users ru ON ru.id = r.author_id
+WHERE m.channel_id = $1 AND (m.id = $2 OR (m.thread_root_id = $2 AND m.in_thread))
+ORDER BY m.created_at, m.id
+LIMIT 500
+`
+
+type ListChatThreadParams struct {
+	ChannelID pgtype.UUID
+	RootID    pgtype.UUID
+}
+
+type ListChatThreadRow struct {
+	ID            pgtype.UUID
+	AuthorType    string
+	AuthorID      pgtype.UUID
+	AuthorName    string
+	AuthorAvatar  string
+	EventType     pgtype.Text
+	Body          string
+	Metadata      []byte
+	ClientKey     pgtype.Text
+	EditedAt      pgtype.Timestamptz
+	DeletedAt     pgtype.Timestamptz
+	CreatedAt     pgtype.Timestamptz
+	ReplyID       pgtype.UUID
+	ReplyAuthor   string
+	ReplyBody     string
+	ReplyDeleted  bool
+	ReplyPhoto    bool
+	ThreadReplies int32
+	ThreadLast    pgtype.Timestamptz
+	ThreadFaces   []byte
+}
+
+// A thread (task 079): its first message, then every reply in it, oldest first.
+func (q *Queries) ListChatThread(ctx context.Context, arg ListChatThreadParams) ([]ListChatThreadRow, error) {
+	rows, err := q.db.Query(ctx, listChatThread, arg.ChannelID, arg.RootID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListChatThreadRow
+	for rows.Next() {
+		var i ListChatThreadRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AuthorType,
+			&i.AuthorID,
+			&i.AuthorName,
+			&i.AuthorAvatar,
+			&i.EventType,
+			&i.Body,
+			&i.Metadata,
+			&i.ClientKey,
+			&i.EditedAt,
+			&i.DeletedAt,
+			&i.CreatedAt,
+			&i.ReplyID,
+			&i.ReplyAuthor,
+			&i.ReplyBody,
+			&i.ReplyDeleted,
+			&i.ReplyPhoto,
+			&i.ThreadReplies,
+			&i.ThreadLast,
+			&i.ThreadFaces,
 		); err != nil {
 			return nil, err
 		}
