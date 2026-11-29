@@ -7,7 +7,6 @@ import { Avatar } from "@tea-pos/ui/Avatar";
 import { ImagePreview } from "@tea-pos/ui/ImagePreview";
 import { isNight, weatherOf } from "@tea-pos/ui/weather";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { period } from "./events";
@@ -47,7 +46,6 @@ function Frame({
                     className="flex w-full items-center justify-center gap-1 rounded-xl bg-brand py-2.5 text-[15px] font-semibold text-white active:opacity-80"
                 >
                     {t(openLabel)}
-                    <ChevronRight size={18} />
                 </button>
             )}
         </div>
