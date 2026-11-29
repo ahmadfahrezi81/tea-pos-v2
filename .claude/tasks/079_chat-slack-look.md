@@ -1,6 +1,6 @@
 # Task 079 — Chat v2.1: the Slack look
 
-**Status: paused 2026-11-29, picked up next weekend. Done: steps 1, 2 (released 2026.11.21, #183), 2b and step 3's server side (#185), step 3's phone side (#187), released together as 2026.11.22. Not done: step 4's files (non-photo files as a row), step 4b (the release message after the apps are live, with Update), step 5 (weather and what chat says, ASCII first). See "Where it stands" below.**
+**Status: paused 2026-11-29, picked up next weekend. Done and released in 2026.11.22: steps 2b and 3 (#185, #187), with the fixes from trying it on staging (#189); steps 1 and 2 in 2026.11.21 (#183). Not done: step 4's files (non-photo files as a row), step 4b (the release message after the apps are live, with Update), step 5 (weather and what chat says, ASCII first). See "Where it stands" below.**
 
 ## The goal
 
@@ -58,6 +58,7 @@ Done:
 - Step 2b: white chat page and top bar, the box's top border, one card header with ⋮, no emoji.
 - Step 3: threads (the `in_thread` migration; replies stay in the thread, only its people are notified, they count in Activity, not the chat's unread), a tap on a message opens its thread, the thread screen as Slack's, the replies line under messages, the hold sheet as Slack's, quote-reply dropped, Activity and pushes open the thread.
 - Found on the way: going back from a chat starts the screen at the top (the iPhone showed black). To check on the owner's iPhone after 2026.11.22.
+- Fixes after trying it on staging (#189): a thread's first reply shows its name and photo; back from a thread lands at the chat's newest; deleting a reply updates its thread's count; a deleted thread message takes no more replies.
 
 Not done, next weekend:
 - Step 4: files that are not photos, as a row with name and size (not designed yet).
