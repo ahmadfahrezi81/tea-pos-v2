@@ -1,6 +1,6 @@
 # Task 079 — Chat v2.1: the Slack look
 
-**Status: step 1 built 2026-11-29 on `feat/chat-v21` (receipt signed as the payslip does, two lines, the store icon, the app badge A + C), with What's new 2026.11.21 in the same PR; Go tests pass (but the known `TestSellerCloseDay`); not tried on a phone. Steps 2 to 4 agreed; step 5 has its direction, drawn before it is built.**
+**Status: steps 1 and 2 built 2026-11-29 on `feat/chat-v21` and checked on production's data (read only): the receipt loads and opens whole; Slack rows (no bubbles, joined within 5 minutes, 17 px text, photos and screens as cards under the text, a yellow mention and tinted row, a white page). What's new 2026.11.21 in the same PR. Steps 3 to 5 next; owner: one PR.**
 
 ## The goal
 

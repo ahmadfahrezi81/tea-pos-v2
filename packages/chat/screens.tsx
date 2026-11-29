@@ -33,7 +33,8 @@ function Frame({
     const t = useT();
     return (
         // Inside the message's bubble (task 078: one bubble, a large one): a light panel, not a second bubble.
-        <div className="my-1.5 w-full overflow-hidden rounded-xl bg-slate-50">
+        // As Slack's link previews (task 079): a card under the text, a coloured edge on its left.
+        <div className="w-full overflow-hidden rounded-lg border border-slate-200 border-l-4 border-l-brand/70 bg-white">
             <div className="space-y-3 p-3">{children}</div>
             {open && (
                 <button
@@ -42,7 +43,7 @@ function Frame({
                         e.stopPropagation();
                         open();
                     }}
-                    className="flex w-full items-center justify-center gap-1 border-t border-slate-200 py-3 text-[15px] font-semibold text-brand active:bg-slate-100"
+                    className="flex w-full items-center justify-center gap-1 border-t border-slate-100 py-3 text-[15px] font-semibold text-brand active:bg-slate-50"
                 >
                     {t(openLabel)}
                     <ChevronRight size={18} />
@@ -246,7 +247,8 @@ function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
                 </div>
                 <Status status={s.status} />
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+            {/* Total pay on its own row: "Rp 1.240.000" does not fit a third of a phone. */}
+            <div className="grid grid-cols-2 gap-1.5">
                 <Tile
                     label={t("chat.orders")}
                     value={formatCount(s.orders)}
@@ -257,12 +259,12 @@ function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
                     value={formatCount(s.cups)}
                     tone="bg-orange-50 text-orange-900"
                 />
-                <Tile
-                    label={t("chat.totalPay")}
-                    value={formatMoney(s.total)}
-                    tone="bg-green-50 text-green-900"
-                />
             </div>
+            <Tile
+                label={t("chat.totalPay")}
+                value={formatMoney(s.total)}
+                tone="bg-green-50 text-green-900"
+            />
             {s.paidAt && (
                 <p className="text-[13px] text-gray-600">
                     {t("chat.paidOn")
@@ -384,7 +386,7 @@ export function RainCard({ hours }: { hours: Hour[] }) {
                     return (
                         <div
                             key={h.hour}
-                            className={`flex items-center justify-between rounded-xl py-2 pr-3 pl-2.5 ${i === 0 ? "bg-blue-50" : "bg-white"}`}
+                            className={`flex items-center justify-between rounded-xl py-2 pr-3 pl-2.5 ${i === 0 ? "bg-blue-50" : "bg-gray-50"}`}
                         >
                             <span
                                 className={`w-16 font-semibold ${i === 0 ? "text-blue-500" : "text-sm text-gray-800"}`}

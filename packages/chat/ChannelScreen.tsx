@@ -20,7 +20,6 @@ import {
     Bell,
     Camera,
     CircleAlert,
-    CheckCheck,
     Clock,
     Image as ImageIcon,
     MessagesSquare,
@@ -147,8 +146,9 @@ function Channel({ channelId }: { channelId: string }) {
 
     return (
         // As WhatsApp: a tap on the messages puts the keyboard away.
+        // White, as Slack (task 079): edge to edge, under the header to the box.
         <div
-            className="space-y-1 pb-2"
+            className="-mx-4 -mt-1.5 -mb-6 min-h-full bg-white px-4 pt-1.5 pb-4"
             onClick={(e) => {
                 // React passes clicks up from portals (the box, sheets): only the messages' own count.
                 if (!e.currentTarget.contains(e.target as Node)) return;
@@ -183,11 +183,9 @@ function Channel({ channelId }: { channelId: string }) {
                     <Message
                         m={m}
                         mine={m.authorId === me}
-                        grouped={
-                            i > 0 &&
-                            items[i - 1]!.authorId === m.authorId &&
-                            localDate(items[i - 1]!.at) === localDate(m.at)
-                        }
+                        grouped={joins(items[i - 1], m)}
+                        myName={myName}
+                        mentionsMe={mentions(m.body, myName)}
                         seen={m.id === lastMine?.id ? seenCount(others, m) : undefined}
                         onSeen={() => setSeenOf(m)}
                         names={channel.members.map((x) => x.name)}
@@ -216,11 +214,9 @@ function Channel({ channelId }: { channelId: string }) {
                 </Fragment>
             ))}
             {waiting.map((p, i) => {
-                const prev = i > 0 ? null : items.at(-1);
-                // Grouped as the sent one will be: after my own message the same day.
-                const grouped =
-                    i > 0 ||
-                    (!!prev && prev.authorId === me && localDate(prev.at) === localDate(p.at));
+                // Joined as the sent one will be.
+                const prev = i > 0 ? { authorId: me, at: waiting[i - 1]!.at } : items.at(-1);
+                const grouped = joins(prev, { authorId: me, at: p.at });
                 return (
                     <Outgoing
                         key={p.key}
@@ -322,7 +318,7 @@ function DayLine({ at }: { at: string }) {
     const locale = useLocale();
     return (
         <div data-day className="flex justify-center py-2">
-            <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-600">
+            <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-gray-600">
                 {dayLabel(at, t, locale)}
             </span>
         </div>
@@ -367,7 +363,7 @@ function FloatingDay() {
             <div
                 className={`flex justify-center pt-1 transition-opacity duration-300 ${shown && at ? "opacity-100" : "opacity-0"}`}
             >
-                <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-600 shadow-sm">
+                <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-gray-600 shadow-sm">
                     {at && dayLabel(at, t, locale)}
                 </span>
             </div>
@@ -387,18 +383,79 @@ function NewLine() {
 }
 
 /**
- * One geometry for every bubble: 10 px round with 12 px of side padding; what sits inside it (a
- * quote, photos) is 4 px in on every side and 6 px round, so the two curves run parallel.
- * Everyone's on the left, white, as wide as their content up to the full row (owner: long
- * automated content to come); the corner by the sender's photo is the tail.
+ * The Slack row (task 079): no bubbles. The photo, then the name and the time on one line, the
+ * text under it across the row; what a message carries (photos, a screen, reactions, a thread)
+ * sits under the text, full width. Text the size Slack and WhatsApp use on a phone.
  */
-const BUBBLE = "rounded-[10px] rounded-tl-[4px] bg-white px-3 py-1.5 text-gray-900";
-/** 4 px in from the bubble's sides (12 − 8), and from its top when first (6 − 2). */
-const INSET_X = "-mx-2";
-const INSET_TOP = "-mt-0.5";
-const INNER = "rounded-[6px]";
-/** Under the tail's 4 px corner, an inner corner of 2 px. */
-const TAIL_INNER = "rounded-tl-[2px]";
+const TEXT = "text-[17px] leading-6 text-gray-900 whitespace-pre-wrap break-words";
+/** The same person again within this long, the same day: no new name line, as Slack. */
+const JOIN_MS = 5 * 60_000;
+
+/** Whether a message names me (or everyone): its row is tinted, as Slack's. */
+function mentions(body: string, myName: string) {
+    return !!body && ((!!myName && body.includes(`@${myName}`)) || body.includes("@everyone"));
+}
+
+/** Whether a message joins the one before under its header (same author, day, a few minutes). */
+function joins(
+    prev: { authorId?: string; at: string } | undefined,
+    m: { authorId?: string; at: string },
+) {
+    return (
+        !!prev &&
+        prev.authorId === m.authorId &&
+        localDate(prev.at) === localDate(m.at) &&
+        Date.parse(m.at) - Date.parse(prev.at) < JOIN_MS
+    );
+}
+
+/** One row: the photo (or room for it), the name line unless joined, then the message's parts. */
+function Row({
+    id,
+    at,
+    grouped,
+    face,
+    name,
+    time,
+    tint,
+    rising,
+    hold,
+    children,
+}: {
+    id: string;
+    at?: string;
+    grouped: boolean;
+    face: ReactNode;
+    name: ReactNode;
+    time: ReactNode;
+    /** The row's colour: held, its menu open, or mentioning me. */
+    tint?: string;
+    rising?: boolean;
+    hold?: object;
+    children: ReactNode;
+}) {
+    return (
+        <div
+            data-message-id={id}
+            data-at={at}
+            {...hold}
+            className={`-mx-4 flex gap-2.5 px-4 select-none transition-colors duration-200 [-webkit-touch-callout:none] ${grouped ? "pt-0.5" : "pt-3"} ${tint ?? ""} ${rising ? "animate-rise-in" : ""}`}
+        >
+            <span className="w-9 shrink-0">{!grouped && face}</span>
+            <div className="min-w-0 flex-1">
+                {!grouped && (
+                    <p className="flex min-w-0 items-baseline gap-1.5">
+                        <span className="flex min-w-0 items-center gap-1.5 truncate text-[16px] font-bold leading-6 text-gray-900">
+                            {name}
+                        </span>
+                        <span className="shrink-0 text-[12px] text-gray-600">{time}</span>
+                    </p>
+                )}
+                {children}
+            </div>
+        </div>
+    );
+}
 
 function Message({
     m,
@@ -412,6 +469,8 @@ function Message({
     names,
     active,
     vip,
+    myName,
+    mentionsMe,
 }: {
     m: ChatMessage;
     mine: boolean;
@@ -430,176 +489,125 @@ function Message({
     active: boolean;
     /** A chat admin: the VIP badge beside the name. */
     vip: boolean;
+    /** My name, lit yellow where it is mentioned; the row tinted then (task 079). */
+    myName: string;
+    mentionsMe: boolean;
 }) {
     const t = useT();
     const locale = useLocale();
     const { handlers: hold, pressing } = useHold(onHold);
-    // The app's own message, as anyone's (task 077): from System, with its BOT badge (task 078),
-    // and the screen it is about under it, as wide as the chat.
+    const time = formatTime(m.at, locale);
+    const tint = pressing || active ? "bg-brand/10" : mentionsMe ? "bg-amber-50" : undefined;
+    // The app's own message, as anyone's: System with its BOT badge, and the screen it is about
+    // under the text, full width (task 079).
     if (m.event) {
         const hours = (m.data as { hours?: Parameters<typeof RainCard>[0]["hours"] } | undefined)
             ?.hours;
-        const screen = !!m.link && hasScreen(m.link);
         return (
-            <div
-                data-message-id={m.id}
-                data-at={m.at}
-                className={`-mx-4 px-4 ${grouped ? "" : "pt-2"}`}
+            <Row
+                id={m.id}
+                at={m.at}
+                grouped={grouped}
+                face={<SystemFace size={36} />}
+                name={
+                    <>
+                        {t("chat.system")}
+                        <BotBadge />
+                    </>
+                }
+                time={time}
+                tint={tint}
             >
-                <div className="flex items-start gap-2">
-                    <span className="w-8 shrink-0">{!grouped && <SystemFace />}</span>
-                    <div className="flex min-w-0 flex-1 flex-col items-start">
-                        <div
-                            className={`${screen || hours?.length ? "w-full" : "max-w-full"} ${BUBBLE} text-left`}
-                        >
-                            {!grouped && (
-                                <p className="flex items-center gap-1.5 text-[14px] font-semibold leading-5 text-brand">
-                                    {t("chat.system")}
-                                    <BotBadge />
-                                </p>
-                            )}
-                            <p className="text-[15px] leading-5 whitespace-pre-wrap break-words">
-                                {eventText(m, t, locale)}
-                            </p>
-                            {/* The screen it is about, inside the one bubble (task 078). */}
-                            {screen && <ScreenCard link={m.link!} />}
-                            {!!hours?.length && <RainCard hours={hours} />}
-                            <div className="flex justify-end pb-0.5">
-                                <span className="text-[11px] leading-none text-gray-500">
-                                    {formatTime(m.at, locale)}
-                                </span>
-                            </div>
-                        </div>
+                <p className={TEXT}>{eventText(m, t, locale)}</p>
+                {m.link && hasScreen(m.link) && (
+                    <div className="mt-1.5">
+                        <ScreenCard link={m.link} />
                     </div>
-                </div>
-            </div>
+                )}
+                {!!hours?.length && (
+                    <div className="mt-1.5">
+                        <RainCard hours={hours} />
+                    </div>
+                )}
+            </Row>
         );
     }
-    const time = formatTime(m.at, locale);
     const screen = !m.deleted && !!m.link && hasScreen(m.link);
-    const ticks = mine && seen !== undefined && seen > 0;
-    // As WhatsApp: name, photos, text and time in one bubble; the time sits on the text's last line.
-    const stamp = (
-        <span className="flex items-center gap-0.5 text-[11px] leading-none text-gray-500">
-            {m.editedAt && !m.deleted && <span>{t("chat.edited")}</span>}
-            {time}
-            {ticks && <CheckCheck size={14} strokeWidth={2.5} />}
-        </span>
-    );
-    // Room on the last line for the time (and "edited", and the ticks) so the text never runs under it.
-    // Mine always keep room for the clock or the ticks, so a sent bubble is as wide as it was sending.
-    const room = 2.75 + (mine ? 1.25 : 0) + (m.editedAt && !m.deleted ? 2.75 : 0);
-    const body = (m.body || m.deleted) && (
-        <p className="relative text-[15px] leading-5 whitespace-pre-wrap break-words">
-            {m.deleted ? (
-                <span className="italic text-gray-500">{t("chat.deleted")}</span>
-            ) : (
-                withMentions(m.body, names)
-            )}
-            <span className="inline-block" style={{ width: `${room}rem` }} />
-            <span className="absolute right-0 bottom-0.5">{stamp}</span>
-        </p>
-    );
     const q = m.replyTo;
-    // As WhatsApp: a flat block with a bar on its left, never a box inside a box.
-    const quote = q && (
-        <button
-            onClick={(e) => {
-                e.stopPropagation();
-                onQuote(q.id);
-            }}
-            className={`${INSET_X} ${grouped ? `${INSET_TOP} ${TAIL_INNER}` : "mt-0.5"} mb-1 flex w-[calc(100%+1rem)] min-w-40 overflow-hidden ${INNER} bg-slate-100 text-left text-[13px] leading-4`}
-        >
-            <span className="w-1 shrink-0 bg-brand" />
-            <span className="min-w-0 flex-1 px-2 py-1">
-                <span className="block truncate font-semibold text-brand">
-                    {q.author || t("chat.system")}
-                </span>
-                <span className={`line-clamp-2 text-gray-600 ${q.deleted ? "italic" : ""}`}>
-                    {q.deleted ? t("chat.deleted") : q.body || t("chat.photo")}
-                </span>
-            </span>
-        </button>
-    );
-    const first = grouped;
-    const photos =
-        !m.deleted && m.photos?.length ? (
-            <div
-                className={`${INSET_X} ${first && !quote ? INSET_TOP : "mt-0.5"} ${body ? "mb-1" : "-mb-0.5"}`}
-            >
-                <Photos
-                    photos={m.photos}
-                    corner={first && !quote ? TAIL_INNER : ""}
-                    stamp={
-                        body ? undefined : (
-                            <span className="flex items-center gap-0.5">
-                                {time}
-                                {ticks && <CheckCheck size={14} strokeWidth={2.5} />}
-                            </span>
-                        )
-                    }
-                />
-            </div>
-        ) : null;
-    const bubble = (
-        // The phone's own text menu stays off: holding a message opens ours.
-        <div
-            {...(m.deleted ? {} : hold)}
-            className={`${screen ? "w-full" : "max-w-full"} select-none ${BUBBLE} text-left transition-transform duration-200 [-webkit-touch-callout:none] ${pressing ? "scale-[0.97]" : ""}`}
-        >
-            {!grouped && (
-                <p className="flex items-center gap-1.5 text-[14px] font-semibold leading-5 text-brand">
-                    {m.author}
+    return (
+        <Row
+            id={m.id}
+            at={m.at}
+            grouped={grouped}
+            face={<Avatar url={m.avatar} size={36} />}
+            name={
+                <>
+                    <span className="truncate">{m.author}</span>
                     {vip && (
                         <Badge tone="brand" size="sm">
                             {t("chat.vip")}
                         </Badge>
                     )}
-                </p>
-            )}
-            {!m.deleted && quote}
-            {photos}
-            {!m.deleted && m.link && !screen && <LinkCard link={m.link} />}
-            {screen ? (
-                // One bubble (task 078): the words, the screen, then the time at the bottom.
-                <>
-                    {m.body && (
-                        <p className="text-[15px] leading-5 whitespace-pre-wrap break-words">
-                            {withMentions(m.body, names)}
-                        </p>
-                    )}
-                    <ScreenCard link={m.link!} />
-                    <div className="flex justify-end pb-0.5">{stamp}</div>
                 </>
-            ) : (
-                body || (!photos && <div className="flex justify-end pb-0.5">{stamp}</div>)
+            }
+            time={time}
+            tint={tint}
+            hold={m.deleted ? {} : hold}
+        >
+            {/* An older reply's quote (replies are threads now): kept for what was written. */}
+            {!m.deleted && q && (
+                <button
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onQuote(q.id);
+                    }}
+                    className="mt-0.5 mb-1 flex w-full overflow-hidden rounded-md bg-slate-100 text-left text-[14px] leading-5"
+                >
+                    <span className="w-1 shrink-0 bg-brand" />
+                    <span className="min-w-0 flex-1 px-2 py-1">
+                        <span className="block truncate font-semibold text-gray-900">
+                            {q.author || t("chat.system")}
+                        </span>
+                        <span className={`line-clamp-2 text-gray-600 ${q.deleted ? "italic" : ""}`}>
+                            {q.deleted ? t("chat.deleted") : q.body || t("chat.photo")}
+                        </span>
+                    </span>
+                </button>
             )}
-            {/* Reactions belong to the bubble: inside it, under the text. */}
+            {m.deleted ? (
+                <p className={`${TEXT} italic text-gray-600`}>{t("chat.deleted")}</p>
+            ) : (
+                m.body && (
+                    <p className={TEXT}>
+                        {withMentions(m.body, names, false, myName)}
+                        {m.editedAt && (
+                            <span className="ml-1 text-[13px] text-gray-600">
+                                ({t("chat.edited")})
+                            </span>
+                        )}
+                    </p>
+                )
+            )}
+            {!m.deleted && !!m.photos?.length && (
+                <div className="mt-1.5">
+                    <Photos photos={m.photos} />
+                </div>
+            )}
+            {screen && (
+                <div className="mt-1.5">
+                    <ScreenCard link={m.link!} />
+                </div>
+            )}
+            {!m.deleted && m.link && !screen && <LinkCard link={m.link} />}
             {!m.deleted && !!m.reactions?.length && (
                 <Reactions reactions={m.reactions} onToggle={(e) => onReact?.(e)} />
             )}
-        </div>
-    );
-    return (
-        <div
-            data-message-id={m.id}
-            data-at={m.at}
-            className={`-mx-4 px-4 transition-colors duration-200 ${grouped ? "" : "pt-2"} ${pressing || active ? "bg-brand/10" : ""}`}
-        >
-            <div className="flex items-start gap-2">
-                <span className="w-8 shrink-0">
-                    {!grouped && <Avatar url={m.avatar} size={32} />}
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                    {bubble}
-                    {mine && seen !== undefined && seen > 0 && (
-                        <button onClick={onSeen} className="text-[11px] text-brand">
-                            {t("chat.seenBy").replace("{n}", String(seen))}
-                        </button>
-                    )}
-                </div>
-            </div>
-        </div>
+            {mine && seen !== undefined && seen > 0 && (
+                <button onClick={onSeen} className="mt-0.5 text-[12px] font-medium text-brand">
+                    {t("chat.seenBy").replace("{n}", String(seen))}
+                </button>
+            )}
+        </Row>
     );
 }
 
@@ -642,93 +650,67 @@ function Outgoing({
             {!failed && <Clock size={12} strokeWidth={2.5} />}
         </span>
     );
-    const one = p.photos.length === 1;
     return (
-        <div
-            data-message-id={p.key}
-            className={`-mx-4 flex animate-rise-in items-start gap-2 px-4 ${grouped ? "" : "pt-2"}`}
+        <Row
+            id={p.key}
+            grouped={grouped}
+            rising
+            face={<Avatar url={me.avatar} size={36} />}
+            name={
+                <>
+                    <span className="truncate">{me.name}</span>
+                    {vip && (
+                        <Badge tone="brand" size="sm">
+                            {t("chat.vip")}
+                        </Badge>
+                    )}
+                </>
+            }
+            time={stamp}
         >
-            <span className="w-8 shrink-0">{!grouped && <Avatar url={me.avatar} size={32} />}</span>
-            <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                <div className="flex max-w-full items-center gap-2">
-                    <div
-                        onClick={() => failed && setMenu(true)}
-                        className={`max-w-full min-w-0 select-none ${BUBBLE} text-left`}
-                    >
-                        {!grouped && (
-                            <p className="flex items-center gap-1.5 text-[14px] font-semibold leading-5 text-brand">
-                                {me.name}
-                                {vip && (
-                                    <Badge tone="brand" size="sm">
-                                        {t("chat.vip")}
-                                    </Badge>
-                                )}
-                            </p>
-                        )}
-                        {q && (
-                            <span
-                                className={`${INSET_X} ${grouped ? `${INSET_TOP} ${TAIL_INNER}` : "mt-0.5"} mb-1 flex w-[calc(100%+1rem)] min-w-40 overflow-hidden ${INNER} bg-slate-100 text-left text-[13px] leading-4`}
-                            >
-                                <span className="w-1 shrink-0 bg-brand" />
-                                <span className="min-w-0 flex-1 px-2 py-1">
-                                    <span className="block truncate font-semibold text-brand">
-                                        {q.author || t("chat.system")}
-                                    </span>
-                                    <span className="line-clamp-2 text-gray-600">
-                                        {q.body || t("chat.photo")}
-                                    </span>
+            <div onClick={() => failed && setMenu(true)} className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                    {q && (
+                        <span className="mt-0.5 mb-1 flex w-full overflow-hidden rounded-md bg-slate-100 text-left text-[14px] leading-5">
+                            <span className="w-1 shrink-0 bg-brand" />
+                            <span className="min-w-0 flex-1 px-2 py-1">
+                                <span className="block truncate font-semibold text-gray-900">
+                                    {q.author || t("chat.system")}
+                                </span>
+                                <span className="line-clamp-2 text-gray-600">
+                                    {q.body || t("chat.photo")}
                                 </span>
                             </span>
-                        )}
-                        {p.photos.length > 0 && (
-                            <div
-                                className={`${INSET_X} ${grouped && !q ? INSET_TOP : "mt-0.5"} ${p.body ? "mb-1" : "-mb-0.5"}`}
-                            >
-                                <div
-                                    className={`relative grid gap-0.5 overflow-hidden ${INNER} ${grouped && !q ? TAIL_INNER : ""} ${one ? "grid-cols-1 w-56" : "grid-cols-2 w-60"}`}
-                                >
-                                    {p.photos.map((ph) => (
-                                        <img
-                                            key={ph.local}
-                                            src={ph.local}
-                                            alt=""
-                                            className={`block w-full rounded-[2px] object-cover ${one ? "h-auto" : "aspect-square"}`}
-                                        />
-                                    ))}
-                                    {!p.body && (
-                                        <span className="pointer-events-none absolute right-0 bottom-0 flex h-8 items-end justify-end rounded-br-[6px] bg-linear-to-tl from-black/45 via-black/15 to-transparent px-2 pb-1.5 pl-8 text-[11px] leading-none text-white">
-                                            {stamp}
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-                        {p.body && (
-                            <p className="relative text-[15px] leading-5 whitespace-pre-wrap break-words">
-                                {withMentions(p.body, names)}
-                                <span className="inline-block" style={{ width: "4rem" }} />
-                                <span className="absolute right-0 bottom-0.5 text-[11px] leading-none text-gray-500">
-                                    {stamp}
-                                </span>
-                            </p>
-                        )}
-                    </div>
-                    {failed && (
-                        <button
-                            onClick={() => setMenu(true)}
-                            aria-label={t("chat.notSentShort")}
-                            className="shrink-0 text-red-600 active:opacity-60"
-                        >
-                            <CircleAlert size={22} />
-                        </button>
+                        </span>
+                    )}
+                    {p.body && <p className={TEXT}>{withMentions(p.body, names)}</p>}
+                    {p.photos.length > 0 && (
+                        <div className="mt-1.5">
+                            <PhotoGrid
+                                photos={p.photos.map((ph) => ({
+                                    src: ph.local,
+                                    width: 0,
+                                    height: 0,
+                                }))}
+                            />
+                        </div>
                     )}
                 </div>
                 {failed && (
-                    <span className="text-[11px] font-semibold text-red-600">
-                        {t("chat.notSentShort")}
-                    </span>
+                    <button
+                        onClick={() => setMenu(true)}
+                        aria-label={t("chat.notSentShort")}
+                        className="shrink-0 text-red-600 active:opacity-60"
+                    >
+                        <CircleAlert size={22} />
+                    </button>
                 )}
             </div>
+            {failed && (
+                <span className="text-[12px] font-semibold text-red-600">
+                    {t("chat.notSentShort")}
+                </span>
+            )}
             {menu && (
                 <FailedMenu
                     onRetry={() => retry(queryClient, slug, p.key)}
@@ -736,7 +718,7 @@ function Outgoing({
                     onClose={() => setMenu(false)}
                 />
             )}
-        </div>
+        </Row>
     );
 }
 
@@ -901,8 +883,8 @@ function Composer({
     };
     return (
         <FooterSlot>
-            {/* The page's colour behind the corners (the typing banner's while it shows): the footer under it is white. */}
-            <div className="chat relative bg-slate-200 has-[[data-typing]]:bg-[color-mix(in_oklab,var(--accent-primary)_12%,white)] [&:has([data-typing])_[data-down]]:mb-12">
+            {/* The page's colour behind the corners, white as the messages (task 079); the typing banner's while it shows. */}
+            <div className="chat relative bg-white has-[[data-typing]]:bg-[color-mix(in_oklab,var(--accent-primary)_12%,white)] [&:has([data-typing])_[data-down]]:mb-12">
                 <Typing channelId={channelId} members={members} />
                 {/* Names for an @, in a card above the bar (owner: not inside it). */}
                 {suggestions.length > 0 && (
@@ -1165,51 +1147,65 @@ function Composer({
 }
 
 /** A message's photos: previews only, the space kept before they load; a tap opens the full one. */
+/**
+ * Photos as attachments under the text (task 079), as Slack: one full width up to a set height,
+ * two or more in a grid of squares.
+ */
+function PhotoGrid({
+    photos,
+    onOpen,
+}: {
+    photos: { src: string; width: number; height: number }[];
+    onOpen?: (i: number) => void;
+}) {
+    const one = photos.length === 1;
+    return (
+        <div className={`grid gap-1 ${one ? "grid-cols-1" : "grid-cols-2"}`}>
+            {photos.map((p, i) => (
+                <button
+                    key={i}
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onOpen?.(i);
+                    }}
+                    className="overflow-hidden rounded-lg bg-slate-200"
+                >
+                    <img
+                        src={p.src || undefined}
+                        width={p.width || undefined}
+                        height={p.height || undefined}
+                        loading="lazy"
+                        decoding="async"
+                        alt=""
+                        className={`block w-full object-cover ${one ? "max-h-72" : "aspect-square"}`}
+                        style={
+                            one && p.width ? { aspectRatio: `${p.width} / ${p.height}` } : undefined
+                        }
+                    />
+                </button>
+            ))}
+        </div>
+    );
+}
+
 function Photos({
     photos,
-    stamp,
-    corner = "",
 }: {
     photos: { url: string; previewUrl: string; width: number; height: number }[];
-    /** The corner under the bubble's tail, when the photos come first. */
-    corner?: string;
-    /** Photos with no text: the time sits on the last one, as WhatsApp. */
-    stamp?: ReactNode;
 }) {
     const t = useT();
     const [open, setOpen] = useState<string | null>(null);
-    const one = photos.length === 1;
     return (
         <>
-            <div
-                className={`relative grid gap-0.5 overflow-hidden ${INNER} ${corner} ${one ? "grid-cols-1 w-56" : "grid-cols-2 w-60"}`}
-            >
-                {photos.map((p, i) => (
-                    <button
-                        key={i}
-                        onClick={() => p.url && setOpen(p.url)}
-                        className={`overflow-hidden rounded-[2px] bg-slate-200`}
-                    >
-                        <img
-                            src={p.previewUrl || undefined}
-                            width={p.width}
-                            height={p.height}
-                            loading="lazy"
-                            decoding="async"
-                            alt=""
-                            className={`block w-full object-cover ${one ? "h-auto" : "aspect-square"}`}
-                            style={one ? { aspectRatio: `${p.width} / ${p.height}` } : undefined}
-                        />
-                    </button>
-                ))}
-                {stamp && (
-                    <span
-                        className={`pointer-events-none absolute right-0 bottom-0 flex h-8 items-end justify-end rounded-br-[6px] bg-linear-to-tl from-black/45 via-black/15 to-transparent px-2 pb-1.5 pl-8 text-[11px] leading-none text-white`}
-                    >
-                        {stamp}
-                    </span>
-                )}
-            </div>
+            <PhotoGrid
+                photos={photos.map((p) => ({
+                    src: p.previewUrl,
+                    width: p.width,
+                    height: p.height,
+                }))}
+                onOpen={(i) => photos[i]?.url && setOpen(photos[i]!.url)}
+            />
             {open && (
                 <ImagePreview
                     open
