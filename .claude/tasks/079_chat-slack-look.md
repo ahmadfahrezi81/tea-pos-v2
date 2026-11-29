@@ -36,7 +36,7 @@
      - Only the thread's people are notified: who wrote the message, and who replied.
      - Thread replies do not add to the chat's unread number; they show in Activity.
 4. **Photos and files** (item 7): photos inline, full width up to a set height, several in a grid, tap for full screen; files as a row with name and size. Item 9 turned out to be the receipt that does not load (owner, 2026-11-29): fixed in step 1.
-4b. **The release message after the apps are live, with an update button** (owner, release 2026.11.21; RFC item 15). Today the worker posts "What's new in …" as it starts, and a deploy starts the worker before the apps (`deploy.yml`: API, then the apps), so the message comes about a minute before the new build can be loaded. Suggested:
+4b. **The release message after the apps are live, with an update button** (owner, release 2026.11.21; RFC item 15), agreed 2026-11-29. Today the worker posts "What's new in …" as it starts, and a deploy starts the worker before the apps (`deploy.yml`: API, then the apps), so the message comes about a minute before the new build can be loaded. Decided:
    - The worker posts it only once the apps serve the new version: it reads each app's `version.json` (static, never cached) until it shows the release, then posts. No new link between the deploy and the worker.
    - The message gets two buttons: **Open What's new** and **Update the app**, which loads the new build at once (the shell's update, as the header's update does).
 5. **What chat says by itself, and weather** (items 13, 5), last. The owner's direction (2026-11-29), drawn in ASCII before it is built:
