@@ -8,14 +8,23 @@
 
 ## The plan, in order
 
-1. **Fix: the payslip's receipt** (RFC item 8). The receipt lives in a private bucket (`payroll-proofs`); the payslip screen signs it, the chat's payslip screen shows the raw address, so the image is blocked. Sign it the same way (`resolveLinks` gets the file storage). Small, first.
-2. **The Slack row** (items 1, 4, 11, 12): the foundation the rest sits on.
+1. **Fixes: the payslip's receipt, two lines, the store icon** (RFC items 8, 4).
+   - The Chats list's message shows one line: `ListRow`'s title is `truncate` (one line), so `line-clamp-2` inside it never wraps. The message line opts out.
+   - The store icon (as in group 2) on the list and the top bar.
+   - The receipt (RFC item 8). The receipt lives in a private bucket (`payroll-proofs`); the payslip screen signs it, the chat's payslip screen shows the raw address, so the image is blocked. Sign it the same way (`resolveLinks` gets the file storage). Small, first.
+2. **The Slack row** (items 1, 4, 11, 12), drawn and agreed 2026-11-29; the foundation the rest sits on.
    - No bubbles: photo, **name** and time on one line, the text under it, full width. The same person within a few minutes joins under one header. Replaces 2026.11.19's one large bubble.
    - A shared screen (and System's) is a full-width card under the text, as Slack's link previews.
-   - Store chats show the store's icon, not #.
+   - Store chats show the shop icon the Store tab uses (stores have no picture of their own), not #, on the list and in the chat's top bar.
+   - Photos are attachments under the text: one full width up to a set height, two or more in a grid.
+   - A thread under its message: the repliers' faces, "3 replies · last 09:40", tap to open.
    - My own name in a message has a yellow background; the row a light yellow tint.
    - Message text the size Slack and WhatsApp use (measured on the same phone first).
-3. **The hold menu** (items 6, 2, 10): a sheet from the bottom, quick reactions on top, then actions with icons (Reply in thread, Copy, Edit, Delete). System's messages get it too (react, reply, copy; no edit or delete). Buttons in messages look like buttons.
+3. **The hold sheet, as Slack's** (items 6, 2, 10), drawn and agreed 2026-11-29:
+   - The six reactions in a row at the top; three big tiles: **Reply** (opens the thread), **Copy**, **Seen by**; then **Edit message** (one's own), and **Delete message** in red (one's own, or a chat admin).
+   - **Reply only** (owner: "simple"): today's quote-reply in the chat is dropped; old quoted messages still show their quote.
+   - System's messages get the same sheet: reactions, Reply, Copy, Seen by; no Edit or Delete.
+   - Buttons in messages look like buttons.
 4. **Photos and files** (items 7, 9): photos inline, full width up to a set height, several in a grid, tap for full screen; files as a row with name and size. Item 9's misbehaviour is noted when the owner shows it.
 5. **Threads** (item 3): "3 replies" under a message opens the thread. Open question: does a thread reply also show in the channel (Slack's "also send to channel")?
 6. **What chat says by itself, and weather** (items 13, 5), last (the owner is still thinking): read a week of the app's own messages, then keep, quiet (no push) or drop each kind.
