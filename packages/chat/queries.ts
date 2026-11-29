@@ -18,6 +18,8 @@ export function useChannel(tenant: string, id: string) {
 export interface Thread {
     items: ChatMessage[];
     next?: string;
+    /** When the newest page was last read in full: what is held is read again an hour after. */
+    fetchedAt?: number;
 }
 
 const PAGE = 30;
@@ -47,10 +49,10 @@ export function useThread(tenant: string, id: string) {
         queryFn: async ({ signal }): Promise<Thread> => {
             const held = queryClient.getQueryData<Thread>(threadKey(tenant, id));
             const newest = held?.items.at(-1);
-            // Photo addresses last 6 hours: older held pages start again from the newest page.
-            const age =
-                Date.now() - (queryClient.getQueryState(threadKey(tenant, id))?.dataUpdatedAt ?? 0);
-            const fresh = age < FRESH_MS;
+            // Photo addresses last 6 hours, and held messages keep what they were read with: an
+            // hour after the last full read (not the last new message, which kept it fresh
+            // forever on a busy chat: task 079), start again from the newest page.
+            const fresh = Date.now() - (held?.fetchedAt ?? 0) < FRESH_MS;
             const path = { tenant, id };
             if (held && newest && fresh) {
                 const { data, error } = await api.GET(
@@ -68,7 +70,7 @@ export function useThread(tenant: string, id: string) {
                 signal,
             });
             if (error) throw error;
-            return { items: [...data.items].reverse(), next: data.next };
+            return { items: [...data.items].reverse(), next: data.next, fetchedAt: Date.now() };
         },
     });
 }
@@ -85,6 +87,7 @@ export async function loadEarlier(queryClient: QueryClient, tenant: string, id: 
     queryClient.setQueryData<Thread>(key, (now) => ({
         items: merge(now?.items ?? [], data.items),
         next: data.next,
+        fetchedAt: now?.fetchedAt,
     }));
 }
 
@@ -93,5 +96,6 @@ export function hold(queryClient: QueryClient, tenant: string, id: string, m: Ch
     queryClient.setQueryData<Thread>(threadKey(tenant, id), (now) => ({
         items: merge(now?.items ?? [], [m]),
         next: now?.next,
+        fetchedAt: now?.fetchedAt,
     }));
 }

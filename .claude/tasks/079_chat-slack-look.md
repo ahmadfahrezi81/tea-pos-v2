@@ -15,6 +15,7 @@
      - A: every push carries the person's unread total, and the service worker sets the badge from it, even with the app closed;
      - C: opening the app on any device sets the badge from the server and closes its lock-screen notifications for chats with nothing unread.
      - Left out for now: closing another device's old notifications as a push arrives (would need the read chats in every push).
+   - **Held messages refresh** (found checking the receipt, 2026-11-29): a chat keeps what it read and asks only for newer messages; "read again after an hour" counted from the last fetch, so a busy chat never refreshed: old cards kept old data, and photo addresses (6 hours) expired. Now it counts from the last full read (`Thread.fetchedAt`). Likely the "photos misbehave" of RFC item 9 too.
    - The receipt (RFC item 8). The receipt lives in a private bucket (`payroll-proofs`); the payslip screen signs it, the chat's payslip screen shows the raw address, so the image is blocked. Sign it the same way (`resolveLinks` gets the file storage). Small, first.
 2. **The Slack row** (items 1, 4, 11, 12), drawn and agreed 2026-11-29; the foundation the rest sits on.
    - No bubbles: photo, **name** and time on one line, the text under it, full width. The same person within a few minutes joins under one header. Replaces 2026.11.19's one large bubble.
