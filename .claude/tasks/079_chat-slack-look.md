@@ -1,6 +1,6 @@
 # Task 079 — Chat v2.1: the Slack look
 
-**Status: steps 1 and 2 released in 2026.11.21 (#183). Step 2b built 2026-11-29 on `feat/chat-v21-threads`, checked on production's data (read only): white chat page and top bar, the message box's top border, one card header with ⋮ (Refresh, Open) for every kind, no emoji in what System says. Next: step 3.**
+**Status: steps 1 and 2 released in 2026.11.21 (#183). Step 2b and step 3's server side (threads: the `in_thread` migration, the thread route, pushes to the thread's people; nothing on the phone uses it yet) go out first, in 2026.11.22, so the migration ships alone (owner, 2026-11-29). Next: step 3's phone side (the thread screen, the hold sheet).**
 
 ## The goal
 
