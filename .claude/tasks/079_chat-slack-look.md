@@ -25,6 +25,12 @@
    - A thread under its message: the repliers' faces, "3 replies · last 09:40", tap to open.
    - My own name in a message has a yellow background; the row a light yellow tint.
    - Message text the size Slack and WhatsApp use (measured on the same phone first).
+2b. **Polish after trying 2026.11.21's build** (owner, 2026-11-29; RFC item 16), before threads:
+   - **White, on chats only:** the chat screen's page and its top bar are white (the owner first kept the grey; now white). Other screens keep theirs.
+   - **The message box has a grey border,** as Slack's and Jira's, so it is plain where to type.
+   - **One header on every card, in every kind** (as Jira's card in Slack): an icon, a title and one line under it, and a **⋮** at its top right that opens a bottom sheet with more details and **Refresh**. A day, a pay period, a payslip, a release, the weather: all the same, so every app's and System's cards look alike. Drawn in ASCII before it is built.
+   - **No emoji in what System says** (📊 🌧 ☀️ 💰 💼 🎉): the card's icon says what it is. In Go's text (pushes) and the phone's.
+   - **Photos:** one photo alone, several sent at once under "2 attachments" (as Slack: photos sent one by one are separate messages). Built in step 2; checked on the phone after 2026.11.21.
 3. **Threads and the hold sheet, together** (items 3, 6, 2, 10): the sheet's Reply opens a thread, so they ship as one.
    - **The hold sheet, as Slack's**, drawn and agreed 2026-11-29:
      - The six reactions in a row at the top; three big tiles: **Reply** (opens the thread), **Copy**, **Seen by**; then **Edit message** (one's own), and **Delete message** in red (one's own, or a chat admin).
