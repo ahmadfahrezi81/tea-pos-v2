@@ -162,6 +162,7 @@
         "deleteMessage": "Delete message",
         "dayAt": "{day} at {time}",
         "replyInThread": "Reply in thread",
-        "addReaction": "Add a reaction"
+        "addReaction": "Add a reaction",
+        "threadClosed": "This message was deleted: no more replies"
     }
 }

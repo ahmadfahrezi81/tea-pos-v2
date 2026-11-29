@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -97,5 +98,22 @@ func TestChatThreads(t *testing.T) {
 	}
 	if len(targets) != 1 || targets[0].Endpoint != "https://push.test/seller" {
 		t.Errorf("pushed to %+v, want Seller A only", targets)
+	}
+
+	// Deleting the reply changes the first message too: live updates bring its count again.
+	var before, after time.Time
+	if err := pool.QueryRow(context.Background(), `SELECT changed_at FROM chat_messages WHERE id = $1`, root.ID).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	resp = a.Request(t, http.MethodDelete, "/tenants/tenant-a/chat/channels/"+general+"/messages/"+th.Body.Items[1].ID, "backoffice", testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice")))
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete the reply: %d", resp.StatusCode)
+	}
+	if err := pool.QueryRow(context.Background(), `SELECT changed_at FROM chat_messages WHERE id = $1`, root.ID).Scan(&after); err != nil {
+		t.Fatal(err)
+	}
+	got = messages(t, a, testkit.GuestA, "backoffice", general, "")
+	if !after.After(before) || len(got) != 1 || got[0].Thread != nil {
+		t.Errorf("after the delete: changed %v, %+v", after.After(before), got)
 	}
 }

@@ -153,10 +153,17 @@ func (q *Queries) CreateChatGroup(ctx context.Context, arg CreateChatGroupParams
 }
 
 const deleteChatMessage = `-- name: DeleteChatMessage :exec
-UPDATE chat_messages SET deleted_at = now(), changed_at = now() WHERE id = $1 AND deleted_at IS NULL
+WITH gone AS (
+    UPDATE chat_messages d SET deleted_at = now(), changed_at = now()
+    WHERE d.id = $1 AND d.deleted_at IS NULL
+    RETURNING d.thread_root_id, d.in_thread
+)
+UPDATE chat_messages root SET changed_at = now()
+FROM gone WHERE gone.in_thread AND root.id = gone.thread_root_id
 `
 
-// Soft: a "deleted" line stays where it was, its text and photos no longer shown.
+// Soft: a "deleted" line stays where it was, its text and photos no longer shown. A thread's
+// reply changes its first message too (one reply fewer), so live updates bring that again.
 func (q *Queries) DeleteChatMessage(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deleteChatMessage, id)
 	return err
