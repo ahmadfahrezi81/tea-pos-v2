@@ -14,6 +14,7 @@ import { cameraCameBackEmpty, openCamera } from "@tea-pos/ui/permissions";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import {
     ArrowDown,
     AtSign,
@@ -28,20 +29,28 @@ import {
     SendHorizontal,
     X,
 } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+    Fragment,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    useSyncExternalStore,
+    type ReactNode,
+} from "react";
 
 import { ChannelHeader } from "./ChannelInfo";
 import { eventText } from "./events";
 import { hasScreen, RainCard, ScreenCard } from "./screens";
 import { BotBadge, SystemFace } from "./SystemFace";
-import { channelName } from "./labels";
+import { channelName, listTime } from "./labels";
 import { LinkCard } from "./links";
 import { doneTyping, sayTyping, stoppedTyping, useTyping } from "./typing";
 import { forget, retry, send, snapshot, subscribe, type Pending } from "./outbox";
 import { FailedMenu, MessageMenu, useHold } from "./menu";
 import { withMentions } from "./mentions";
 import { Reactions, toggleReaction } from "./reactions";
-import { threadKey, useChannel, useThread, type ChatMessage, type Thread } from "./queries";
+import { patchMessage, useChannel, useReplies, useThread, type ChatMessage } from "./queries";
 import { goToMessage, useChannelScroll, useEarlier } from "./scroll";
 
 type Member = { id: string; name: string; avatar?: string; readAt?: string };
@@ -52,24 +61,42 @@ const READ_EVERY_MS = 5000;
 const EDIT_MS = 15 * 60 * 1000;
 const MAX_LENGTH = 4000;
 
-/** One channel: messages newest at the bottom, the box to write in (RFC: Chat (v2), screen 2). */
-export default function ChannelScreen({ channelId }: { channelId: string }) {
+/**
+ * One channel: messages newest at the bottom, the box to write in (RFC: Chat (v2), screen 2).
+ * With `root`, one message's thread (task 079): it, then its replies, the box replying there.
+ */
+export default function ChannelScreen({ channelId, root }: { channelId: string; root?: string }) {
+    // A chat leaves the page scrolled to its newest; the screen back keeps that unless reset
+    // (the iPhone painted it black until a scroll).
+    useLayoutEffect(
+        () => () => {
+            const s = document.getElementById("shell-scroll");
+            if (s) s.scrollTop = 0;
+        },
+        [],
+    );
     return (
         <div className="chat">
-            <Channel channelId={channelId} />
+            <Channel key={root} channelId={channelId} root={root} />
         </div>
     );
 }
 
-function Channel({ channelId }: { channelId: string }) {
+function Channel({ channelId, root }: { channelId: string; root?: string }) {
     const t = useT();
     const slug = useSlug();
     const meUser = useMe().data?.user;
     const me = meUser?.id ?? "";
     const myName = meUser?.fullName ?? "";
+    const locale = useLocale();
+    const navigate = useNavigate();
     const channel = useChannel(slug, channelId).data;
-    const thread = useThread(slug, channelId);
-    const outbox = useSyncExternalStore(subscribe, snapshot).filter((p) => p.channel === channelId);
+    const held = useThread(slug, channelId, !root);
+    const replies = useReplies(slug, channelId, root ?? "");
+    const thread = root ? replies : held;
+    const outbox = useSyncExternalStore(subscribe, snapshot).filter(
+        (p) => p.channel === channelId && p.thread === root,
+    );
     // A chat the owner cleared: what this phone saved from before it is hidden too, not only what
     // the server sends (task 078: a saved copy survived the clear, even past a restart).
     const cleared = channel?.clearedAt ? Date.parse(channel.clearedAt) : 0;
@@ -87,7 +114,10 @@ function Channel({ channelId }: { channelId: string }) {
     });
     const waiting = outbox.filter((p) => !sent.has(p.key));
 
-    useMarkRead(slug, channelId, items.at(-1)?.at);
+    // A thread's replies leave the chat's mark alone; read here, they leave Activity once
+    // nothing in the chat itself is unread (a later mark would pass over those).
+    const caughtUp = !channel?.lastAt || myRead >= channel.lastAt;
+    useMarkRead(slug, channelId, !root || caughtUp ? items.at(-1)?.at : undefined);
     // Their message came: they have stopped typing.
     const newest = items.at(-1);
     useEffect(() => {
@@ -96,7 +126,6 @@ function Channel({ channelId }: { channelId: string }) {
     const queryClient = useQueryClient();
     const [seenOf, setSeenOf] = useState<ChatMessage | null>(null);
     const [menuOf, setMenuOf] = useState<ChatMessage | null>(null);
-    const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
     const [editing, setEditing] = useState<ChatMessage | null>(null);
     // Whether the held message could still be edited when its menu opened (15 minutes).
     const [editable, setEditable] = useState(false);
@@ -106,10 +135,12 @@ function Channel({ channelId }: { channelId: string }) {
     const [jumpTo] = useState(jump);
 
     const ready = !!channel && !!thread.data;
-    const firstNew = items.find(
-        // Never opened before: no line, everything is new.
-        (m) => m.authorId !== me && !!readAtOpen && m.at > readAtOpen,
-    )?.id;
+    const firstNew = root
+        ? undefined
+        : items.find(
+              // Never opened before: no line, everything is new.
+              (m) => m.authorId !== me && !!readAtOpen && m.at > readAtOpen,
+          )?.id;
     const { end, away, fresh, toBottom } = useChannelScroll({
         ids: ready ? [...items.map((m) => m.id), ...waiting.map((p) => p.key)] : [],
         firstNew,
@@ -118,7 +149,12 @@ function Channel({ channelId }: { channelId: string }) {
     });
     // A message older than the first page: history loads until it is there.
     useEffect(() => {
-        if (ready && jumpTo && !document.querySelector(`[data-message-id="${CSS.escape(jumpTo)}"]`))
+        if (
+            !root &&
+            ready &&
+            jumpTo &&
+            !document.querySelector(`[data-message-id="${CSS.escape(jumpTo)}"]`)
+        )
             void goToMessage(queryClient, slug, channelId, jumpTo);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it opens
     }, [ready]);
@@ -130,6 +166,8 @@ function Channel({ channelId }: { channelId: string }) {
         !!thread.data?.next,
     );
 
+    if (root && replies.error)
+        return <EmptyState title={t("chat.threadGone")} icon={MessagesSquare} className="py-16" />;
     if (!channel || !thread.data)
         return (
             <div className="space-y-3">
@@ -143,6 +181,11 @@ function Channel({ channelId }: { channelId: string }) {
     const vips = new Set(channel.members.filter((m) => m.vip).map((m) => m.id));
     const lastMine = [...items].reverse().find((m) => m.authorId === me);
     const iAmAdmin = !!channel.members.find((m) => m.id === me)?.admin;
+    const focusBox = () =>
+        // In the tap itself, so the phone opens its keyboard.
+        document.querySelector<HTMLTextAreaElement>("[data-chat-box]")?.focus();
+    const openThread = (m: ChatMessage) =>
+        void navigate({ to: `/${slug}/chats/${channelId}/thread/${m.id}` });
 
     return (
         // As WhatsApp: a tap on the messages puts the keyboard away.
@@ -155,7 +198,7 @@ function Channel({ channelId }: { channelId: string }) {
                 if (a instanceof HTMLTextAreaElement) a.blur();
             }}
         >
-            <ChannelHeader channel={channel} me={me} />
+            {!root && <ChannelHeader channel={channel} me={me} />}
             <FloatingDay />
             {thread.data.next && (
                 <div
@@ -179,13 +222,14 @@ function Channel({ channelId }: { channelId: string }) {
                         <DayLine at={m.at} />
                     )}
                     {m.id === firstNew && <NewLine />}
+                    {root && i === 1 && <RepliesLine n={items.length - 1} />}
                     <Message
                         m={m}
                         mine={m.authorId === me}
                         grouped={joins(items[i - 1], m)}
                         myName={myName}
                         mentionsMe={mentions(m.body, myName)}
-                        seen={m.id === lastMine?.id ? seenCount(others, m) : undefined}
+                        seen={!root && m.id === lastMine?.id ? seenCount(others, m) : undefined}
                         onSeen={() => setSeenOf(m)}
                         names={channel.members.map((x) => x.name)}
                         onHold={() => {
@@ -207,6 +251,7 @@ function Channel({ channelId }: { channelId: string }) {
                                       )
                         }
                         active={menuOf?.id === m.id}
+                        onThread={root ? undefined : () => openThread(m)}
                         onQuote={(id) => void goToMessage(queryClient, slug, channelId, id)}
                         vip={!!m.authorId && vips.has(m.authorId)}
                     />
@@ -235,14 +280,12 @@ function Channel({ channelId }: { channelId: string }) {
                 readOnly={channel.readOnly}
                 kind={channel.kind}
                 members={channel.members}
-                replyTo={replyTo}
-                onCancelReply={() => setReplyTo(null)}
+                thread={root}
                 editing={editing}
                 onCancelEdit={() => setEditing(null)}
                 canEveryone={!!channel.members.find((x) => x.id === me)?.vip}
                 me={me}
                 onSent={() => {
-                    setReplyTo(null);
                     setEditing(null);
                     setSentHere((n) => n + 1);
                 }}
@@ -252,17 +295,19 @@ function Channel({ channelId }: { channelId: string }) {
                 <MessageMenu
                     m={menuOf}
                     channelId={channelId}
-                    names={channel.members.map((x) => x.name)}
-                    canReply={!channel.readOnly}
+                    text={menuOf.event ? eventText(menuOf, t, locale) : menuOf.body}
+                    canReply={!channel.readOnly && !menuOf.deleted}
                     canDelete={!menuOf.event && (menuOf.authorId === me || iAmAdmin)}
                     canEdit={
-                        !channel.readOnly && menuOf.authorId === me && !!menuOf.body && editable
+                        !channel.readOnly &&
+                        !menuOf.event &&
+                        menuOf.authorId === me &&
+                        !!menuOf.body &&
+                        editable
                     }
                     onEdit={() => {
-                        setReplyTo(null);
                         setEditing(menuOf);
-                        // In the tap itself, so the phone opens its keyboard.
-                        document.querySelector<HTMLTextAreaElement>("[data-chat-box]")?.focus();
+                        focusBox();
                     }}
                     onReact={
                         channel.readOnly
@@ -278,13 +323,8 @@ function Channel({ channelId }: { channelId: string }) {
                                       t("chat.notSentShort"),
                                   )
                     }
-                    mine={menuOf.authorId === me && !menuOf.event}
-                    onReply={() => {
-                        setEditing(null);
-                        setReplyTo(menuOf);
-                        // In the tap itself, so the phone opens its keyboard.
-                        document.querySelector<HTMLTextAreaElement>("[data-chat-box]")?.focus();
-                    }}
+                    // In a thread, Reply is its box; in the chat, it opens the message's thread.
+                    onReply={() => (root ? focusBox() : openThread(menuOf))}
                     onSeen={() => setSeenOf(menuOf)}
                     onClose={() => setMenuOf(null)}
                 />
@@ -366,6 +406,52 @@ function FloatingDay() {
                     {at && dayLabel(at, t, locale)}
                 </span>
             </div>
+        </div>
+    );
+}
+
+/** Under a message with replies, as Slack's: the repliers, how many, the last one's time. */
+function ThreadLine({
+    sum,
+    onOpen,
+}: {
+    sum: NonNullable<ChatMessage["thread"]>;
+    onOpen: () => void;
+}) {
+    const t = useT();
+    const locale = useLocale();
+    return (
+        <button
+            onClick={(e) => {
+                e.stopPropagation();
+                onOpen();
+            }}
+            className="mt-1 -ml-1 flex max-w-full items-center gap-2 rounded-lg px-1 py-1 text-left active:bg-slate-100"
+        >
+            <span className="flex shrink-0 gap-0.5">
+                {sum.faces.map((f, i) => (
+                    <Avatar key={i} url={f.avatar} size={22} />
+                ))}
+            </span>
+            <span className="shrink-0 text-[14px] font-bold text-brand">
+                {sum.replies === 1
+                    ? t("chat.oneReply")
+                    : t("chat.replies").replace("{n}", String(sum.replies))}
+            </span>
+            <span className="truncate text-[13px] text-gray-600">
+                {t("chat.lastReply").replace("{time}", listTime(sum.last, locale))}
+            </span>
+        </button>
+    );
+}
+
+/** In a thread, between its first message and the replies: how many, on a line. */
+function RepliesLine({ n }: { n: number }) {
+    const t = useT();
+    return (
+        <div className="flex items-center gap-2 pt-3 text-[13px] font-medium text-gray-600">
+            {n === 1 ? t("chat.oneReply") : t("chat.replies").replace("{n}", String(n))}
+            <span className="h-px flex-1 bg-slate-200" />
         </div>
     );
 }
@@ -470,6 +556,7 @@ function Message({
     vip,
     myName,
     mentionsMe,
+    onThread,
 }: {
     m: ChatMessage;
     mine: boolean;
@@ -491,12 +578,17 @@ function Message({
     /** My name, lit yellow where it is mentioned; the row tinted then (task 079). */
     myName: string;
     mentionsMe: boolean;
+    /** Its thread line tapped; absent inside the thread itself. */
+    onThread?: () => void;
 }) {
     const t = useT();
     const locale = useLocale();
     const { handlers: hold, pressing } = useHold(onHold);
     const time = formatTime(m.at, locale);
     const tint = pressing || active ? "bg-brand/10" : mentionsMe ? "bg-amber-50" : undefined;
+    const threadLine = onThread && m.thread && m.thread.replies > 0 && (
+        <ThreadLine sum={m.thread} onOpen={onThread} />
+    );
     // The app's own message, as anyone's: System with its BOT badge, and the screen it is about
     // under the text, full width (task 079).
     if (m.event) {
@@ -516,6 +608,7 @@ function Message({
                 }
                 time={time}
                 tint={tint}
+                hold={hold}
             >
                 <p className={TEXT}>{eventText(m, t, locale)}</p>
                 {m.link && hasScreen(m.link) && (
@@ -528,6 +621,10 @@ function Message({
                         <RainCard hours={hours} />
                     </div>
                 )}
+                {!!m.reactions?.length && (
+                    <Reactions reactions={m.reactions} onToggle={(e) => onReact?.(e)} />
+                )}
+                {threadLine}
             </Row>
         );
     }
@@ -601,6 +698,7 @@ function Message({
             {!m.deleted && !!m.reactions?.length && (
                 <Reactions reactions={m.reactions} onToggle={(e) => onReact?.(e)} />
             )}
+            {!m.deleted && threadLine}
             {mine && seen !== undefined && seen > 0 && (
                 <button onClick={onSeen} className="mt-0.5 text-[12px] font-medium text-brand">
                     {t("chat.seenBy").replace("{n}", String(seen))}
@@ -642,7 +740,6 @@ function Outgoing({
     const queryClient = useQueryClient();
     const [menu, setMenu] = useState(false);
     const failed = p.state === "failed";
-    const q = p.replyTo;
     const stamp = (
         <span className="flex items-center gap-0.5">
             {formatTime(p.at, locale)}
@@ -669,19 +766,6 @@ function Outgoing({
         >
             <div onClick={() => failed && setMenu(true)} className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
-                    {q && (
-                        <span className="mt-0.5 mb-1 flex w-full overflow-hidden rounded-md bg-slate-100 text-left text-[14px] leading-5">
-                            <span className="w-1 shrink-0 bg-brand" />
-                            <span className="min-w-0 flex-1 px-2 py-1">
-                                <span className="block truncate font-semibold text-gray-900">
-                                    {q.author || t("chat.system")}
-                                </span>
-                                <span className="line-clamp-2 text-gray-600">
-                                    {q.body || t("chat.photo")}
-                                </span>
-                            </span>
-                        </span>
-                    )}
                     {p.body && <p className={TEXT}>{withMentions(p.body, names)}</p>}
                     {p.photos.length > 0 && (
                         <div className="mt-1.5">
@@ -731,8 +815,7 @@ function Composer({
     readOnly,
     kind,
     members,
-    replyTo,
-    onCancelReply,
+    thread,
     editing,
     onCancelEdit,
     canEveryone,
@@ -745,9 +828,8 @@ function Composer({
     readOnly: boolean;
     kind: string;
     members: Member[];
-    /** The message being answered: quoted over the box. */
-    replyTo: ChatMessage | null;
-    onCancelReply: () => void;
+    /** In a thread: its first message; the box replies there (task 079). */
+    thread?: string;
     /** My message being edited: its text in the box, "Editing" over it. */
     editing: ChatMessage | null;
     onCancelEdit: () => void;
@@ -815,20 +897,11 @@ function Composer({
     // Shown at once; put back, with the reason, if Go refuses (useApiMutation shows it).
     const saveEdit = useApiMutation(
         async ({ m, text: next }: { m: ChatMessage; text: string }, headers) => {
-            const key = threadKey(slug, channelId);
-            const before = queryClient.getQueryData<Thread>(key);
-            queryClient.setQueryData<Thread>(key, (now) =>
-                now
-                    ? {
-                          ...now,
-                          items: now.items.map((x) =>
-                              x.id === m.id
-                                  ? { ...x, body: next, editedAt: new Date().toISOString() }
-                                  : x,
-                          ),
-                      }
-                    : now,
-            );
+            const undo = patchMessage(queryClient, slug, m.id, (x) => ({
+                ...x,
+                body: next,
+                editedAt: new Date().toISOString(),
+            }));
             const { error } = await api.PATCH(
                 "/tenants/{tenant}/chat/channels/{id}/messages/{message}",
                 {
@@ -838,7 +911,7 @@ function Composer({
                 },
             );
             if (error) {
-                queryClient.setQueryData(key, before);
+                undo();
                 throw error;
             }
         },
@@ -858,14 +931,7 @@ function Composer({
             channelId,
             body,
             photos.map((p) => p.file),
-            replyTo
-                ? {
-                      id: replyTo.id,
-                      author: replyTo.author,
-                      body: replyTo.body,
-                      photo: !!replyTo.photos?.length,
-                  }
-                : undefined,
+            thread,
         );
         onSent();
         photos.forEach((p) => URL.revokeObjectURL(p.url));
@@ -884,7 +950,7 @@ function Composer({
         <FooterSlot>
             {/* White as the chat's page (task 079); the typing banner's colour while it shows. */}
             <div className="chat relative bg-white has-[[data-typing]]:bg-[color-mix(in_oklab,var(--accent-primary)_12%,white)] [&:has([data-typing])_[data-down]]:mb-12">
-                <Typing channelId={channelId} members={members} />
+                {!thread && <Typing channelId={channelId} members={members} />}
                 {/* Names for an @, in a card above the bar (owner: not inside it). */}
                 {suggestions.length > 0 && (
                     <div className="absolute inset-x-1 bottom-full z-20 mb-1 overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-black/5">
@@ -962,31 +1028,6 @@ function Composer({
                                     </button>
                                 </div>
                             )}
-                            {replyTo && (
-                                // As WhatsApp: slim, a line on its left, no box around it.
-                                <div className="-mx-1 mb-1.5 flex items-stretch overflow-hidden rounded-lg bg-slate-100">
-                                    <span className="w-1 shrink-0 bg-brand" />
-                                    <span className="min-w-0 flex-1 px-2 py-1 text-[13px] leading-4">
-                                        <span className="block truncate font-semibold text-brand">
-                                            {t("chat.replyingTo").replace(
-                                                "{name}",
-                                                replyTo.author || t("chat.system"),
-                                            )}
-                                        </span>
-                                        <span className="line-clamp-1 text-gray-600">
-                                            {replyTo.body || t("chat.photo")}
-                                        </span>
-                                    </span>
-                                    <button
-                                        onPointerDown={(e) => e.preventDefault()}
-                                        onClick={onCancelReply}
-                                        aria-label={t("common.close")}
-                                        className="px-2.5 text-gray-600 active:opacity-60"
-                                    >
-                                        <X size={18} />
-                                    </button>
-                                </div>
-                            )}
                             {photos.length > 0 && (
                                 <div className="flex gap-2 pb-2">
                                     {photos.map((p) => (
@@ -1045,12 +1086,17 @@ function Composer({
                                         onChange={(e) => {
                                             setText(e.target.value);
                                             setCaret(e.target.selectionStart);
-                                            if (e.target.value.trim()) sayTyping(slug, channelId);
+                                            if (!thread && e.target.value.trim())
+                                                sayTyping(slug, channelId);
                                             // Grows with the text, up to about five lines.
                                             e.target.style.height = "auto";
                                             e.target.style.height = `${Math.min(e.target.scrollHeight, 128)}px`;
                                         }}
-                                        placeholder={t("chat.messageTo").replace("{name}", name)}
+                                        placeholder={
+                                            thread
+                                                ? t("chat.replyBox")
+                                                : t("chat.messageTo").replace("{name}", name)
+                                        }
                                         className="relative block h-10 max-h-32 w-full resize-none bg-transparent px-1 py-2.5 text-[16px] leading-5 text-transparent caret-gray-900 outline-none placeholder:text-gray-500"
                                     />
                                 </div>

@@ -53,7 +53,6 @@
         "reply": "Balas",
         "copy": "Salin",
         "copied": "Disalin",
-        "replyingTo": "Membalas {name}",
         "deleteConfirm": "Hapus pesan ini?",
         "deleteSub": "Pesan ini akan terlihat terhapus untuk semua orang.",
         "latest": "Pesan terbaru",
@@ -152,6 +151,14 @@
         "cardMenu": "Lainnya",
         "refresh": "Refresh",
         "weather": "Cuaca",
-        "nextHours": "Beberapa jam ke depan"
+        "nextHours": "Beberapa jam ke depan",
+        "thread": "Thread",
+        "threadGone": "Pesan ini sudah tidak ada",
+        "oneReply": "1 balasan",
+        "replies": "{n} balasan",
+        "lastReply": "terakhir {time}",
+        "replyBox": "Balas…",
+        "editMessage": "Edit pesan",
+        "deleteMessage": "Hapus pesan"
     }
 }

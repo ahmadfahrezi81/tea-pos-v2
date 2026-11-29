@@ -3,7 +3,7 @@ import { uploadPhoto } from "@tea-pos/api-client/files";
 import { shrinkPhoto } from "@tea-pos/ui/shrink";
 import type { QueryClient } from "@tanstack/react-query";
 
-import { hold } from "./queries";
+import { hold, holdReply } from "./queries";
 
 /** A message on its way: shown at once, with a clock, until the server's copy replaces it. */
 export interface Pending {
@@ -13,8 +13,8 @@ export interface Pending {
     at: string;
     state: "sending" | "failed";
     photos: OutPhoto[];
-    /** The message it answers, quoted above it. */
-    replyTo?: components["schemas"]["ChatQuote"];
+    /** The thread it replies in: its first message (task 079). */
+    thread?: string;
 }
 
 /** A photo on its way: the phone's own copy shows at once; uploaded once, kept across retries. */
@@ -63,6 +63,8 @@ const FINAL = new Set([
     "channel_not_found",
     "not_allowed",
     "not_in_tenant",
+    // The thread's first message was deleted meanwhile.
+    "message_not_found",
 ]);
 
 function set(key: string, state: Pending["state"]) {
@@ -97,23 +99,17 @@ async function attempt(queryClient: QueryClient, tenant: string, p: Pending) {
                     body: {
                         body: p.body,
                         photos: photos.length ? photos : undefined,
-                        replyTo: p.replyTo?.id,
+                        thread: p.thread,
                     },
                 },
             );
             if (data) {
-                // Go answers with the quote's id only: this phone already has the rest.
-                const quote = data.replyTo && p.replyTo ? p.replyTo : data.replyTo;
-                hold(queryClient, tenant, p.channel, { ...data, replyTo: quote });
+                if (p.thread) holdReply(queryClient, tenant, p.channel, p.thread, data);
+                else hold(queryClient, tenant, p.channel, data);
                 forget(p.key);
                 return;
             }
             if (FINAL.has(error?.code ?? "")) break;
-            // The message it answered was deleted meanwhile: sent without the quote.
-            if (error?.code === "message_not_found" && p.replyTo) {
-                p.replyTo = undefined;
-                continue;
-            }
         } catch {
             // No connection: tried again below.
         }
@@ -130,10 +126,10 @@ export function send(
     channel: string,
     body: string,
     files: Blob[] = [],
-    replyTo?: Pending["replyTo"],
+    thread?: string,
 ) {
     const p: Pending = {
-        replyTo,
+        thread,
         key: crypto.randomUUID(),
         channel,
         body,
