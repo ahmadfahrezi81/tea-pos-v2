@@ -1,6 +1,6 @@
 # Task 079 — Chat v2.1: the Slack look
 
-**Status: planned 2026-11-29, in build order (owner: "order it by execution; weather last, I'm still thinking"). Each group is drawn in ASCII and agreed before it is built. Agreed so far: groups 1, 2 and 3. Open: group 5's three thread rules; group 4's attachment bug (item 9) needs the owner to show it; group 6 waits on the owner.**
+**Status: planned 2026-11-29, in build order (owner: "order it by execution; weather last, I'm still thinking"). Each group is drawn in ASCII and agreed before it is built. Agreed so far: groups 1, 2 and 3. Open: group 3's three thread rules; group 4's attachment bug (item 9) needs the owner to show it; group 5 waits on the owner.**
 
 ## The goal
 
@@ -20,17 +20,18 @@
    - A thread under its message: the repliers' faces, "3 replies · last 09:40", tap to open.
    - My own name in a message has a yellow background; the row a light yellow tint.
    - Message text the size Slack and WhatsApp use (measured on the same phone first).
-3. **The hold sheet, as Slack's** (items 6, 2, 10), drawn and agreed 2026-11-29:
-   - The six reactions in a row at the top; three big tiles: **Reply** (opens the thread), **Copy**, **Seen by**; then **Edit message** (one's own), and **Delete message** in red (one's own, or a chat admin).
-   - **Reply only** (owner: "simple"): today's quote-reply in the chat is dropped; old quoted messages still show their quote.
-   - System's messages get the same sheet: reactions, Reply, Copy, Seen by; no Edit or Delete.
-   - Buttons in messages look like buttons.
+3. **Threads and the hold sheet, together** (items 3, 6, 2, 10): the sheet's Reply opens a thread, so they ship as one.
+   - **The hold sheet, as Slack's**, drawn and agreed 2026-11-29:
+     - The six reactions in a row at the top; three big tiles: **Reply** (opens the thread), **Copy**, **Seen by**; then **Edit message** (one's own), and **Delete message** in red (one's own, or a chat admin).
+     - **Reply only** (owner: "simple"): today's quote-reply in the chat is dropped; old quoted messages still show their quote.
+     - System's messages get the same sheet: reactions, Reply, Copy, Seen by; no Edit or Delete.
+     - Buttons in messages look like buttons.
+   - **Threads:** Reply on any message, System's too, opens its thread; the message shows the repliers' faces and "3 replies · last 09:40". Suggested, waiting on the owner:
+     - A thread reply stays in the thread; it does not show in the chat (Slack's "also send to channel" can come later).
+     - Only the thread's people are notified: who wrote the message, and who replied.
+     - Thread replies do not add to the chat's unread number; they show in Activity.
 4. **Photos and files** (items 7, 9): photos inline, full width up to a set height, several in a grid, tap for full screen; files as a row with name and size. Item 9's misbehaviour is noted when the owner shows it.
-5. **Threads** (item 3): Reply on any message, System's too, opens its thread; the message shows the repliers' faces and "3 replies · last 09:40". Suggested, waiting on the owner:
-   - A thread reply stays in the thread; it does not show in the chat (Slack's "also send to channel" can come later).
-   - Only the thread's people are notified: who wrote the message, and who replied.
-   - Thread replies do not add to the chat's unread number; they show in Activity.
-6. **What chat says by itself, and weather** (items 13, 5), last (the owner is still thinking): read a week of the app's own messages, then keep, quiet (no push) or drop each kind.
+5. **What chat says by itself, and weather** (items 13, 5), last (the owner is still thinking): read a week of the app's own messages, then keep, quiet (no push) or drop each kind.
 
 ## Done when
 
