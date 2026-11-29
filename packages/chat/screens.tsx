@@ -4,14 +4,28 @@ import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useApp } from "@tea-pos/shell/AppContext";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
+import { Sheet } from "@tea-pos/ui/Sheet";
 import { ImagePreview } from "@tea-pos/ui/ImagePreview";
 import { isNight, weatherOf } from "@tea-pos/ui/weather";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import {
+    CloudRain,
+    EllipsisVertical,
+    ExternalLink,
+    ReceiptText,
+    RefreshCw,
+    Sparkles,
+    Store,
+    Wallet,
+    type LucideIcon,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { period } from "./events";
 import type { ChatLink } from "./links";
 import { linkTo } from "./links";
+import { refreshThreads } from "./queries";
 
 // A shared screen in chat is the screen itself, in short (task 078, owner: "a copy of the real
 // screen"): the same layout and words as its page, live, as wide as the chat, and an Open button
@@ -20,20 +34,52 @@ import { linkTo } from "./links";
 type Person = NonNullable<ChatLink["day"]>["sellers"][number];
 
 /** The full-width frame every screen in chat sits in, with its Open button. */
+/** What every card says at its top (task 079, as Jira's card): the kind's icon, a title, a line. */
+export type Head = { icon: LucideIcon; title: string; line: string; status?: string };
+
 function Frame({
+    head,
     children,
     open,
     openLabel,
 }: {
+    head: Head;
     children: ReactNode;
     open: (() => void) | null;
     openLabel: MessageKey;
 }) {
     const t = useT();
+    const queryClient = useQueryClient();
+    const [menu, setMenu] = useState(false);
+    const Icon = head.icon;
     return (
-        // As Jira's cards in Slack (task 079): a plain card, its button below it on its own.
         <div className="w-full space-y-2">
             <div className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <div className="flex items-start gap-2.5 border-b border-slate-100 px-3 py-2.5">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
+                        <Icon size={20} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[16px] font-bold leading-5 text-gray-900">
+                            {head.title}
+                        </span>
+                        <span className="block truncate text-[13px] leading-5 text-gray-600">
+                            {head.line}
+                        </span>
+                    </span>
+                    {head.status && <Status status={head.status} />}
+                    <button
+                        type="button"
+                        aria-label={t("chat.cardMenu")}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setMenu(true);
+                        }}
+                        className="-mr-1 shrink-0 rounded-lg p-1 text-gray-600 active:bg-slate-100"
+                    >
+                        <EllipsisVertical size={20} />
+                    </button>
+                </div>
                 <div className="space-y-3 p-3">{children}</div>
             </div>
             {open && (
@@ -43,11 +89,42 @@ function Frame({
                         e.stopPropagation();
                         open();
                     }}
-                    className="flex w-full items-center justify-center gap-1 rounded-xl bg-brand py-2.5 text-[15px] font-semibold text-white active:opacity-80"
+                    className="flex w-full items-center justify-center rounded-xl bg-brand py-2.5 text-[15px] font-semibold text-white active:opacity-80"
                 >
                     {t(openLabel)}
                 </button>
             )}
+            <Sheet open={menu} onClose={() => setMenu(false)} title={head.title}>
+                <div className="chat space-y-3 pb-2">
+                    <p className="text-[15px] text-gray-600">{head.line}</p>
+                    <div className="overflow-hidden rounded-2xl bg-slate-100">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                refreshThreads(queryClient);
+                                setMenu(false);
+                            }}
+                            className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-[16px] font-medium text-gray-900 active:opacity-70"
+                        >
+                            <RefreshCw size={20} className="text-gray-700" />
+                            {t("chat.refresh")}
+                        </button>
+                        {open && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setMenu(false);
+                                    open();
+                                }}
+                                className="flex w-full items-center gap-3 border-t border-white px-4 py-3.5 text-left text-[16px] font-medium text-gray-900 active:opacity-70"
+                            >
+                                <ExternalLink size={20} className="text-gray-700" />
+                                {t(openLabel)}
+                            </button>
+                        )}
+                    </div>
+                </div>
+            </Sheet>
         </div>
     );
 }
@@ -120,21 +197,13 @@ function DayScreen({ d }: { d: NonNullable<ChatLink["day"]> }) {
     const locale = useLocale();
     return (
         <>
-            <div>
-                <div className="flex items-start justify-between gap-2">
-                    <p className="text-[17px] font-bold text-gray-900">
-                        {formatCalendarDay(d.date, locale, "long")}
-                    </p>
-                    <Status status={d.closed ? "closed" : "open"} />
-                </div>
+            {d.openedBy && (
                 <p className="text-[13px] text-gray-600">
-                    {d.store}
-                    {d.openedBy &&
-                        ` · ${t("chat.openedBy")
-                            .replace("{name}", d.openedBy)
-                            .replace("{time}", d.openedAt ? formatTime(d.openedAt, locale) : "")}`}
+                    {t("chat.openedBy")
+                        .replace("{name}", d.openedBy)
+                        .replace("{time}", d.openedAt ? formatTime(d.openedAt, locale) : "")}
                 </p>
-            </div>
+            )}
             <div className="grid grid-cols-3 gap-1.5">
                 <Tile
                     label={t("chat.sales")}
@@ -198,18 +267,8 @@ function DayScreen({ d }: { d: NonNullable<ChatLink["day"]> }) {
 /** A pay period, as the Pay tab at that week. */
 function PeriodScreen({ p }: { p: NonNullable<ChatLink["period"]> }) {
     const t = useT();
-    const locale = useLocale();
     return (
         <>
-            <div className="text-center">
-                <p className="font-mono text-xs font-bold uppercase tracking-widest text-gray-900">
-                    {weeks(p.start, p.end, t("chat.week"))}
-                </p>
-                <p className="text-[17px] font-bold text-gray-900">
-                    {formatCalendarDay(p.start, locale, "short")} –{" "}
-                    {formatCalendarDay(p.end, locale, "short")}
-                </p>
-            </div>
             <div className="grid grid-cols-2 gap-1.5">
                 <Tile
                     label={t("chat.toPay")}
@@ -239,13 +298,6 @@ function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
     const locale = useLocale();
     return (
         <>
-            <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                    <p className="truncate text-[17px] font-bold text-gray-900">{s.person}</p>
-                    <p className="text-[13px] text-gray-600">{period(s.start, s.end, locale)}</p>
-                </div>
-                <Status status={s.status} />
-            </div>
             {/* Total pay on its own row: "Rp 1.240.000" does not fit a third of a phone. */}
             <div className="grid grid-cols-2 gap-1.5">
                 <Tile
@@ -311,7 +363,6 @@ function ReleaseScreen({ link }: { link: ChatLink }) {
     const lines = note?.lines[locale] ?? note?.lines.en ?? [];
     return (
         <>
-            <p className="text-[17px] font-bold text-gray-900">{link.id}</p>
             {lines.length > 0 && (
                 <ul className="list-disc space-y-1 pl-5 text-[15px] text-gray-800">
                     {lines.map((l) => (
@@ -344,6 +395,8 @@ const OPEN: Partial<Record<ChatLink["kind"], MessageKey>> = {
  * there is nothing to draw (the message line says enough).
  */
 export function ScreenCard({ link }: { link: ChatLink }) {
+    const t = useT();
+    const locale = useLocale();
     const slug = useSlug();
     const navigate = useNavigate();
     const { id: app } = useApp();
@@ -359,13 +412,40 @@ export function ScreenCard({ link }: { link: ChatLink }) {
               })
         : null;
     let body: ReactNode = null;
-    if (link.day) body = <DayScreen d={link.day} />;
-    else if (link.period) body = <PeriodScreen p={link.period} />;
-    else if (link.payslip) body = <PayslipScreen s={link.payslip} />;
-    else if (link.kind === "whats_new" && link.notes?.length) body = <ReleaseScreen link={link} />;
-    if (!body) return null;
+    let head: Head | null = null;
+    if (link.day) {
+        const d = link.day;
+        head = {
+            icon: Store,
+            title: d.store,
+            line: `${t("chat.linkDay")} · ${formatCalendarDay(d.date, locale, "short")}`,
+            status: d.closed ? "closed" : "open",
+        };
+        body = <DayScreen d={d} />;
+    } else if (link.period) {
+        const p = link.period;
+        head = {
+            icon: Wallet,
+            title: weeks(p.start, p.end, t("chat.week")),
+            line: `${t("chat.linkPayPeriod")} · ${period(p.start, p.end, locale)}`,
+        };
+        body = <PeriodScreen p={p} />;
+    } else if (link.payslip) {
+        const s = link.payslip;
+        head = {
+            icon: ReceiptText,
+            title: s.person,
+            line: `${t("chat.linkPayout")} · ${period(s.start, s.end, locale)}`,
+            status: s.status,
+        };
+        body = <PayslipScreen s={s} />;
+    } else if (link.kind === "whats_new" && link.notes?.length) {
+        head = { icon: Sparkles, title: link.id, line: t("chat.linkWhatsNew") };
+        body = <ReleaseScreen link={link} />;
+    }
+    if (!body || !head) return null;
     return (
-        <Frame open={open} openLabel={OPEN[link.kind] ?? "chat.openDay"}>
+        <Frame head={head} open={open} openLabel={OPEN[link.kind] ?? "chat.openDay"}>
             {body}
         </Frame>
     );
@@ -378,7 +458,11 @@ export function RainCard({ hours }: { hours: Hour[] }) {
     const t = useT();
     if (!hours.length) return null;
     return (
-        <Frame open={null} openLabel="chat.openDay">
+        <Frame
+            head={{ icon: CloudRain, title: t("chat.weather"), line: t("chat.nextHours") }}
+            open={null}
+            openLabel="chat.openDay"
+        >
             <div className="space-y-1">
                 {hours.map((h, i) => {
                     const w = weatherOf(h.code, isNight(h.hour));

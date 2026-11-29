@@ -1,6 +1,6 @@
 # Task 079 — Chat v2.1: the Slack look
 
-**Status: steps 1 and 2 built 2026-11-29 on `feat/chat-v21` and checked on production's data (read only): the receipt loads and opens whole; Slack rows (no bubbles, joined within 5 minutes, 17 px text, photos and screens as cards under the text, a yellow mention and tinted row; the page stays the light grey, owner). What's new 2026.11.21 in the same PR. Steps 3 to 5 next; owner: one PR.**
+**Status: steps 1 and 2 released in 2026.11.21 (#183). Step 2b built 2026-11-29 on `feat/chat-v21-threads`, checked on production's data (read only): white chat page and top bar, the message box's top border, one card header with ⋮ (Refresh, Open) for every kind, no emoji in what System says. Next: step 3.**
 
 ## The goal
 
@@ -27,7 +27,7 @@
    - Message text the size Slack and WhatsApp use (measured on the same phone first).
 2b. **Polish after trying 2026.11.21's build** (owner, 2026-11-29; RFC item 16), before threads:
    - **White, on chats only:** the chat screen's page and its top bar are white (the owner first kept the grey; now white). Other screens keep theirs.
-   - **The message box has a grey border,** as Slack's and Jira's, so it is plain where to type.
+   - **The message box: a grey border along its rounded top only,** full width, as Slack's (owner: not a box inset with a border all round).
    - **One header on every card, in every kind** (as Jira's card in Slack): an icon, a title and one line under it, and a **⋮** at its top right that opens a bottom sheet with more details and **Refresh**. A day, a pay period, a payslip, a release, the weather: all the same, so every app's and System's cards look alike. Drawn in ASCII before it is built.
    - **No emoji in what System says** (📊 🌧 ☀️ 💰 💼 🎉): the card's icon says what it is. In Go's text (pushes) and the phone's.
    - **Photos:** one photo alone, several sent at once under "2 attachments" (as Slack: photos sent one by one are separate messages). Built in step 2; checked on the phone after 2026.11.21.

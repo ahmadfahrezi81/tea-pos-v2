@@ -317,7 +317,7 @@ function DayLine({ at }: { at: string }) {
     const locale = useLocale();
     return (
         <div data-day className="flex justify-center py-2">
-            <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-600">
+            <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-gray-600">
                 {dayLabel(at, t, locale)}
             </span>
         </div>
@@ -362,7 +362,7 @@ function FloatingDay() {
             <div
                 className={`flex justify-center pt-1 transition-opacity duration-300 ${shown && at ? "opacity-100" : "opacity-0"}`}
             >
-                <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-600 shadow-sm">
+                <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-gray-600 shadow-sm">
                     {at && dayLabel(at, t, locale)}
                 </span>
             </div>
@@ -882,8 +882,8 @@ function Composer({
     };
     return (
         <FooterSlot>
-            {/* The page's colour behind the corners (the typing banner's while it shows): the footer under it is white. */}
-            <div className="chat relative bg-slate-200 has-[[data-typing]]:bg-[color-mix(in_oklab,var(--accent-primary)_12%,white)] [&:has([data-typing])_[data-down]]:mb-12">
+            {/* White as the chat's page (task 079); the typing banner's colour while it shows. */}
+            <div className="chat relative bg-white has-[[data-typing]]:bg-[color-mix(in_oklab,var(--accent-primary)_12%,white)] [&:has([data-typing])_[data-down]]:mb-12">
                 <Typing channelId={channelId} members={members} />
                 {/* Names for an @, in a card above the bar (owner: not inside it). */}
                 {suggestions.length > 0 && (
@@ -924,7 +924,8 @@ function Composer({
                         )}
                     </button>
                 )}
-                <div className="overflow-hidden rounded-t-xl bg-white px-3 py-2">
+                {/* As Slack's: full width, a grey border along its rounded top only (task 079). */}
+                <div className="overflow-hidden rounded-t-2xl border border-b-0 border-slate-300 bg-white px-3 py-2">
                     {readOnly ? (
                         <p className="py-2 text-center text-sm text-gray-500">
                             {t(
