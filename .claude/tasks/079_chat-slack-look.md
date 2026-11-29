@@ -11,6 +11,10 @@
 1. **Fixes: the payslip's receipt, two lines, the store icon** (RFC items 8, 4).
    - The Chats list's message shows one line: `ListRow`'s title is `truncate` (one line), so `line-clamp-2` inside it never wraps. The message line opts out.
    - The store icon (as in group 2) on the list and the top bar.
+   - **The app badge stays right across devices** (owner, 2026-11-29; RFC item 14). Today each app sets its icon's number only while open, and a push leaves it alone, so another device (an iPad, the other app) keeps an old number. Silent background updates are not allowed for web apps (iPhone and Chrome make every push show), so:
+     - A: every push carries the person's unread total, and the service worker sets the badge from it, even with the app closed;
+     - C: opening the app on any device sets the badge from the server and closes its lock-screen notifications for chats with nothing unread.
+     - Left out for now: closing another device's old notifications as a push arrives (would need the read chats in every push).
    - The receipt (RFC item 8). The receipt lives in a private bucket (`payroll-proofs`); the payslip screen signs it, the chat's payslip screen shows the raw address, so the image is blocked. Sign it the same way (`resolveLinks` gets the file storage). Small, first.
 2. **The Slack row** (items 1, 4, 11, 12), drawn and agreed 2026-11-29; the foundation the rest sits on.
    - No bubbles: photo, **name** and time on one line, the text under it, full width. The same person within a few minutes joins under one header. Replaces 2026.11.19's one large bubble.
