@@ -91,6 +91,16 @@ export async function loadEarlier(queryClient: QueryClient, tenant: string, id: 
     }));
 }
 
+/**
+ * A card's ⋮ → Refresh (task 079): every held chat reads its newest page again in full, so its
+ * cards show the latest (a held page otherwise keeps what it was read with for up to an hour).
+ */
+export function refreshThreads(queryClient: QueryClient) {
+    for (const [key, data] of queryClient.getQueriesData<Thread>({ queryKey: ["chat-messages"] }))
+        if (data) queryClient.setQueryData<Thread>(key, { ...data, fetchedAt: 0 });
+    void queryClient.invalidateQueries({ queryKey: ["chat-messages"] });
+}
+
 /** A message the server saved, put where it belongs without asking again. */
 export function hold(queryClient: QueryClient, tenant: string, id: string, m: ChatMessage) {
     queryClient.setQueryData<Thread>(threadKey(tenant, id), (now) => ({

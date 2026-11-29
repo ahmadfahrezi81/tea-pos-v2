@@ -1,6 +1,6 @@
 # Task 079 — Chat v2.1: the Slack look
 
-**Status: steps 1 and 2 built 2026-11-29 on `feat/chat-v21` and checked on production's data (read only): the receipt loads and opens whole; Slack rows (no bubbles, joined within 5 minutes, 17 px text, photos and screens as cards under the text, a yellow mention and tinted row; the page stays the light grey, owner). What's new 2026.11.21 in the same PR. Steps 3 to 5 next; owner: one PR.**
+**Status: steps 1 and 2 released in 2026.11.21 (#183). Step 2b and step 3's server side (threads: the `in_thread` migration, the thread route, pushes to the thread's people; nothing on the phone uses it yet) go out first, in 2026.11.22, so the migration ships alone (owner, 2026-11-29). Next: step 3's phone side (the thread screen, the hold sheet).**
 
 ## The goal
 
@@ -25,6 +25,12 @@
    - A thread under its message: the repliers' faces, "3 replies · last 09:40", tap to open.
    - My own name in a message has a yellow background; the row a light yellow tint.
    - Message text the size Slack and WhatsApp use (measured on the same phone first).
+2b. **Polish after trying 2026.11.21's build** (owner, 2026-11-29; RFC item 16), before threads:
+   - **White, on chats only:** the chat screen's page and its top bar are white (the owner first kept the grey; now white). Other screens keep theirs.
+   - **The message box: a grey border along its rounded top only,** full width, as Slack's (owner: not a box inset with a border all round).
+   - **One header on every card, in every kind** (as Jira's card in Slack): an icon, a title and one line under it, and a **⋮** at its top right that opens a bottom sheet with more details and **Refresh**. A day, a pay period, a payslip, a release, the weather: all the same, so every app's and System's cards look alike. Drawn in ASCII before it is built.
+   - **No emoji in what System says** (📊 🌧 ☀️ 💰 💼 🎉): the card's icon says what it is. In Go's text (pushes) and the phone's.
+   - **Photos:** one photo alone, several sent at once under "2 attachments" (as Slack: photos sent one by one are separate messages). Built in step 2; checked on the phone after 2026.11.21.
 3. **Threads and the hold sheet, together** (items 3, 6, 2, 10): the sheet's Reply opens a thread, so they ship as one.
    - **The hold sheet, as Slack's**, drawn and agreed 2026-11-29:
      - The six reactions in a row at the top; three big tiles: **Reply** (opens the thread), **Copy**, **Seen by**; then **Edit message** (one's own), and **Delete message** in red (one's own, or a chat admin).
@@ -36,6 +42,9 @@
      - Only the thread's people are notified: who wrote the message, and who replied.
      - Thread replies do not add to the chat's unread number; they show in Activity.
 4. **Photos and files** (item 7): photos inline, full width up to a set height, several in a grid, tap for full screen; files as a row with name and size. Item 9 turned out to be the receipt that does not load (owner, 2026-11-29): fixed in step 1.
+4b. **The release message after the apps are live, with an update button** (owner, release 2026.11.21; RFC item 15), agreed 2026-11-29. Today the worker posts "What's new in …" as it starts, and a deploy starts the worker before the apps (`deploy.yml`: API, then the apps), so the message comes about a minute before the new build can be loaded. Decided:
+   - The worker posts it only once the apps serve the new version: it reads each app's `version.json` (static, never cached) until it shows the release, then posts. No new link between the deploy and the worker.
+   - The message gets two buttons: **Open What's new** and **Update the app**, which loads the new build at once (the shell's update, as the header's update does).
 5. **What chat says by itself, and weather** (items 13, 5), last. The owner's direction (2026-11-29), drawn in ASCII before it is built:
    - **One weather message per store per day that updates itself**, as Jira's messages in Slack change when the issue does; each change also goes into that message's thread. So weather stops taking the chat's height.
    - **Rain at 90%** (not 20%); while it keeps raining, keep posting in the thread; and say ahead of time when it is about to stop.

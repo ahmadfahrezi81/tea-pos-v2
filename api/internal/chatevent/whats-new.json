@@ -1,5 +1,22 @@
 [
     {
+        "version": "2026.11.22",
+        "date": "2026-11-29",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "Chat is white now, with a cleaner message box.",
+                "Every card in chat has the same header; its ⋮ refreshes it or opens the screen.",
+                "System's messages no longer use emoji."
+            ],
+            "id": [
+                "Chat sekarang putih, dengan kotak pesan yang lebih rapi.",
+                "Setiap kartu di chat punya judul yang sama; tombol ⋮ untuk refresh atau membuka layarnya.",
+                "Pesan System tidak lagi memakai emoji."
+            ]
+        }
+    },
+    {
         "version": "2026.11.21",
         "date": "2026-11-29",
         "apps": ["backoffice"],

@@ -366,6 +366,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/chat/channels/{id}/threads/{message}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A thread: its first message, then its replies, oldest first */
+        get: operations["listChatThread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/chat/channels/{id}/typing": {
         parameters: {
             query?: never;
@@ -1489,6 +1506,13 @@ export interface components {
             reactions?: components["schemas"]["ChatReaction"][] | null;
             /** @description The message this one answers, quoted above it */
             replyTo?: components["schemas"]["ChatQuote"];
+            /** @description Its thread, when it has replies */
+            thread?: components["schemas"]["ChatThreadSum"];
+            /**
+             * Format: uuid
+             * @description A reply in a thread: the thread's first message, to open
+             */
+            threadRoot?: string;
             /** @description A reply to one of the caller's messages */
             toMe?: boolean;
             unread: boolean;
@@ -1666,6 +1690,8 @@ export interface components {
             reactions?: components["schemas"]["ChatReaction"][] | null;
             /** @description The message this one answers, quoted above it */
             replyTo?: components["schemas"]["ChatQuote"];
+            /** @description Its thread, when it has replies */
+            thread?: components["schemas"]["ChatThreadSum"];
         };
         ChatPeopleOutputBody: {
             /** @description Everyone with a chat level: who a group can be made of */
@@ -1719,6 +1745,17 @@ export interface components {
             emoji: string;
             mine?: boolean;
             names: string[];
+        };
+        ChatThreadOutputBody: {
+            /** @description The thread's first message, then its replies, oldest first */
+            items: components["schemas"]["ChatMessage"][];
+        };
+        ChatThreadSum: {
+            faces: components["schemas"]["ChatFace"][];
+            /** Format: date-time */
+            last: string;
+            /** Format: int64 */
+            replies: number;
         };
         ClaimEligibleOutputBody: {
             userIds: string[];
@@ -2512,9 +2549,14 @@ export interface components {
             photos?: components["schemas"]["ChatPhotoInput"][] | null;
             /**
              * Format: uuid
-             * @description A message of the same channel this one answers
+             * @description Old phones' quoted reply in the chat; new ones reply in a thread
              */
             replyTo?: string;
+            /**
+             * Format: uuid
+             * @description A reply in this message's thread: it stays there, not in the chat (task 079)
+             */
+            thread?: string;
         };
         PreviewPerson: {
             avatar?: string;
@@ -3834,6 +3876,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listChatThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+                message: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatThreadOutputBody"];
+                };
             };
             /** @description Error */
             default: {

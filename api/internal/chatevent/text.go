@@ -21,7 +21,7 @@ func Text(event string, d map[string]any, lang string) string {
 	switch event {
 	case DaySummary:
 		cups := num(d["cups"])
-		s := pick("📊 Today: ", "📊 Hari ini: ") + count(cups) + " cups · " + Money(num(d["sales"]))
+		s := pick("Today: ", "Hari ini: ") + count(cups) + " cups · " + Money(num(d["sales"]))
 		if prev, ok := d["prevCups"]; ok && prev != nil {
 			diff := cups - num(prev)
 			s += " · " + signed(diff) + pick(" cups on yesterday", " cups dari kemarin")
@@ -40,27 +40,27 @@ func Text(event string, d map[string]any, lang string) string {
 		return s
 	case RainStarted:
 		if _, ok := d["from"]; ok {
-			return fmt.Sprintf(pick("🌧 Rain likely from %s to %s, most at %s (%s%%)", "🌧 Kemungkinan hujan dari %s sampai %s, paling deras %s (%s%%)"),
+			return fmt.Sprintf(pick("Rain likely from %s to %s, most at %s (%s%%)", "Kemungkinan hujan dari %s sampai %s, paling deras %s (%s%%)"),
 				clock(d["from"]), clock(d["to"]), clock(d["peak"]), count(num(d["peakChance"])))
 		}
-		return pick("🌧 Rain likely in the next 2 hours (", "🌧 Kemungkinan hujan dalam 2 jam ke depan (") + count(num(d["chance"])) + "%)"
+		return pick("Rain likely in the next 2 hours (", "Kemungkinan hujan dalam 2 jam ke depan (") + count(num(d["chance"])) + "%)"
 	case RainStopped:
 		if _, ok := d["hours"]; ok {
-			return fmt.Sprintf(pick("☀️ No more rain expected for the next 3 hours (%s%%)", "☀️ Tidak ada hujan untuk 3 jam ke depan (%s%%)"), count(num(d["chance"])))
+			return fmt.Sprintf(pick("No more rain expected for the next 3 hours (%s%%)", "Tidak ada hujan untuk 3 jam ke depan (%s%%)"), count(num(d["chance"])))
 		}
-		return pick("☀️ Rain chance down to ", "☀️ Peluang hujan turun ke ") + count(num(d["chance"])) + "%"
+		return pick("Rain chance down to ", "Peluang hujan turun ke ") + count(num(d["chance"])) + "%"
 	case PayoutPaid:
 		period := Period(str(d["start"]), str(d["end"]), lang)
 		total := Money(num(d["total"]))
 		if d["vip"] == true {
-			return fmt.Sprintf(pick("💰 %s paid %s %s for %s", "💰 %s membayar %s %s untuk %s"), str(d["payer"]), str(d["name"]), total, period)
+			return fmt.Sprintf(pick("%s paid %s %s for %s", "%s membayar %s %s untuk %s"), str(d["payer"]), str(d["name"]), total, period)
 		}
-		return fmt.Sprintf(pick("💰 Your pay for %s was paid: %s", "💰 Gaji kamu untuk %s sudah dibayar: %s"), period, total)
+		return fmt.Sprintf(pick("Your pay for %s was paid: %s", "Gaji kamu untuk %s sudah dibayar: %s"), period, total)
 	case PayTotal:
 		period := Period(str(d["start"]), str(d["end"]), lang)
-		return fmt.Sprintf(pick("💼 Pay for %s: %s for %s people", "💼 Gaji %s: %s untuk %s orang"), period, Money(num(d["total"])), count(num(d["people"])))
+		return fmt.Sprintf(pick("Pay for %s: %s for %s people", "Gaji %s: %s untuk %s orang"), period, Money(num(d["total"])), count(num(d["people"])))
 	case Release:
-		return pick("🎉 What's new in ", "🎉 Yang baru di ") + str(d["version"])
+		return pick("What's new in ", "Yang baru di ") + str(d["version"])
 	}
 	return ""
 }

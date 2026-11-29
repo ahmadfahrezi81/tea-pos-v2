@@ -96,6 +96,7 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 	river.AddWorker(workers, &ReleaseWorker{Events: events})
 	river.AddWorker(workers, &CleanupWorker{Queries: d.Queries})
 	river.AddWorker(workers, &ChatPushWorker{Queries: d.Queries, Push: d.Push})
+	river.AddWorker(workers, &ChatThreadPushWorker{Queries: d.Queries, Push: d.Push})
 
 	var periodic []*river.PeriodicJob
 	for _, s := range Schedules {

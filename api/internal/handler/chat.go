@@ -13,6 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/riverqueue/river"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
@@ -179,6 +180,32 @@ func registerChat(api huma.API, d Deps) {
 			return out, attachExtras(ctx, d, out.Body.Items, caller.UserID)
 		})
 
+	route(api, op("listChatThread", http.MethodGet, "/channels/{id}/threads/{message}", "A thread: its first message, then its replies, oldest first"), chatAccess,
+		func(ctx context.Context, in *contract.ChatThreadInput) (*contract.ChatThreadOutput, error) {
+			caller, _ := auth.CallerFrom(ctx)
+			ch, err := chatChannel(ctx, d.Queries, caller, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			root, err := chatMessageIn(ctx, d.Queries, ch.ID, in.Msg)
+			if err != nil {
+				return nil, err
+			}
+			rows, err := d.Queries.ListChatThread(ctx, store.ListChatThreadParams{ChannelID: ch.ID, RootID: root.ID})
+			if err != nil {
+				return nil, err
+			}
+			out := &contract.ChatThreadOutput{}
+			out.Body.Items = make([]contract.ChatMessage, len(rows))
+			for i, r := range rows {
+				out.Body.Items[i] = chatMessage(store.ListChatMessagesRow(r))
+			}
+			if err := resolveLinks(ctx, d.Files, d.Queries, caller, out.Body.Items); err != nil {
+				return nil, err
+			}
+			return out, attachExtras(ctx, d, out.Body.Items, caller.UserID)
+		})
+
 	route(api, huma.Operation{
 		OperationID: "postChatMessage", Method: http.MethodPost, Path: "/tenants/{tenant}/chat/channels/{id}/messages",
 		Summary: "Post a message; the same Idempotency-Key never posts twice", Tags: []string{"chat"},
@@ -219,9 +246,21 @@ func registerChat(api huma.API, d Deps) {
 			if err != nil {
 				return nil, err
 			}
+			// A reply in a thread (task 079): its first message is of this channel and not itself a reply.
+			var thread pgtype.UUID
+			if in.Body.Thread != "" {
+				root, err := chatMessageIn(ctx, q, ch.ID, in.Body.Thread)
+				if err != nil {
+					return nil, err
+				}
+				if root.InThread || root.DeletedAt.Valid {
+					return nil, errMessageNotFound
+				}
+				thread = root.ID
+			}
 			// A reply answers a message of this same channel, never one elsewhere.
 			var replyTo pgtype.UUID
-			if in.Body.ReplyTo != "" {
+			if in.Body.ReplyTo != "" && !thread.Valid {
 				m, err := chatMessageIn(ctx, q, ch.ID, in.Body.ReplyTo)
 				if err != nil {
 					return nil, err
@@ -230,7 +269,8 @@ func registerChat(api huma.API, d Deps) {
 			}
 			row, err := q.InsertChatMessage(ctx, store.InsertChatMessageParams{
 				TenantID: caller.TenantID, ChannelID: ch.ID, AuthorID: caller.UserID, Body: body,
-				ClientKey: pgtype.Text{String: in.Key, Valid: in.Key != ""}, ReplyTo: replyTo, Metadata: meta,
+				ClientKey: pgtype.Text{String: in.Key, Valid: in.Key != ""}, ReplyTo: replyOrThread(replyTo, thread), Metadata: meta,
+				InThread: thread.Valid,
 			})
 			if err != nil {
 				return nil, err
@@ -243,7 +283,13 @@ func registerChat(api huma.API, d Deps) {
 					return nil, err
 				}
 			}
-			if err := q.SetChatChannelLast(ctx, store.SetChatChannelLastParams{MessageID: row.ID, At: row.CreatedAt, ID: ch.ID}); err != nil {
+			// A thread reply stays in its thread: the chat's last message and its read mark do not move;
+			// the first message changes (its reply count), so live updates bring it again.
+			if thread.Valid {
+				if err := q.TouchChatMessage(ctx, thread); err != nil {
+					return nil, err
+				}
+			} else if err := q.SetChatChannelLast(ctx, store.SetChatChannelLastParams{MessageID: row.ID, At: row.CreatedAt, ID: ch.ID}); err != nil {
 				return nil, err
 			}
 			// A chat admin writing in a channel they are not in follows it, so they hear the answer.
@@ -252,9 +298,11 @@ func registerChat(api huma.API, d Deps) {
 					return nil, err
 				}
 			}
-			// The author has read their own message.
-			if _, err := q.MarkChatRead(ctx, store.MarkChatReadParams{UserID: caller.UserID, ChannelID: ch.ID, At: row.CreatedAt}); err != nil {
-				return nil, err
+			// The author has read their own message (a thread reply leaves the chat's mark alone).
+			if !thread.Valid {
+				if _, err := q.MarkChatRead(ctx, store.MarkChatReadParams{UserID: caller.UserID, ChannelID: ch.ID, At: row.CreatedAt}); err != nil {
+					return nil, err
+				}
 			}
 			members, err := q.ListChatMembers(ctx, ch.ID)
 			if err != nil {
@@ -274,7 +322,11 @@ func registerChat(api huma.API, d Deps) {
 			}
 			// The push, in the same transaction: a message saved is a push that will be tried.
 			if tx, ok := idem.Tx(ctx); ok && d.Jobs != nil {
-				if err := jobs.Insert(ctx, d.Jobs, tx, jobs.ChatPushArgs{ChannelID: ch.ID.String()}); err != nil {
+				var args river.JobArgs = jobs.ChatPushArgs{ChannelID: ch.ID.String()}
+				if thread.Valid {
+					args = jobs.ChatThreadPushArgs{MessageID: row.ID.String()}
+				}
+				if err := jobs.Insert(ctx, d.Jobs, tx, args); err != nil {
 					return nil, err
 				}
 			}
@@ -282,7 +334,7 @@ func registerChat(api huma.API, d Deps) {
 				ID: row.ID.String(), AuthorID: caller.UserID.String(), Author: name, Avatar: avatar,
 				Body: body, ClientKey: in.Key, At: nano(row.CreatedAt),
 			}}
-			if replyTo.Valid {
+			if replyTo.Valid && !thread.Valid {
 				// The phone fetches the quote with the page; its own copy already shows it.
 				out.Body.ReplyTo = &contract.ChatQuote{ID: replyTo.String()}
 			}
@@ -357,6 +409,7 @@ func registerChat(api huma.API, d Deps) {
 						EditedAt: r.EditedAt, CreatedAt: r.CreatedAt,
 					}),
 					ChannelID: r.ChannelID.String(), ChannelKind: r.ChannelKind, ChannelName: r.ChannelName, Unread: r.Unread, ToMe: r.ToMe,
+					ThreadRoot: uuidString(r.ThreadRoot),
 					MentionsMe: r.MentionsMe,
 				}
 			})
@@ -584,6 +637,21 @@ func data(raw []byte) map[string]any {
 }
 
 // readAt is how far someone has read; "" when they never opened the channel.
+// replyOrThread is what thread_root_id holds: the thread's first message, or an old quote.
+func replyOrThread(reply, thread pgtype.UUID) pgtype.UUID {
+	if thread.Valid {
+		return thread
+	}
+	return reply
+}
+
+func uuidString(u pgtype.UUID) string {
+	if !u.Valid {
+		return ""
+	}
+	return u.String()
+}
+
 func readAt(t pgtype.Timestamptz) string {
 	if !t.Valid || t.InfinityModifier != pgtype.Finite {
 		return ""
@@ -639,6 +707,10 @@ func chatMessage(r store.ListChatMessagesRow) contract.ChatMessage {
 		m.Event, m.Data = r.EventType.String, data(r.Metadata)
 	}
 	m.Link = linkOf(r.Metadata)
+	if r.ThreadReplies > 0 {
+		m.Thread = &contract.ChatThreadSum{Replies: int(r.ThreadReplies), Last: nano(r.ThreadLast), Faces: []contract.ChatFace{}}
+		_ = json.Unmarshal(r.ThreadFaces, &m.Thread.Faces)
+	}
 	if r.ClientKey.Valid {
 		m.ClientKey = r.ClientKey.String
 	}
