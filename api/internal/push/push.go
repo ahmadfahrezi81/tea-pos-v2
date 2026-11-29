@@ -40,6 +40,8 @@ type Message struct {
 	URL   string `json:"url"`
 	// Icon: the sender's photo where the phone shows one (Android); else the app's icon.
 	Icon string `json:"icon,omitempty"`
+	// Badge: the person's unread total, for the app's icon even with the app closed (task 079).
+	Badge int `json:"badge"`
 }
 
 // ErrGone: the phone dropped this subscription (404 or 410); delete it.

@@ -1,6 +1,6 @@
 # Task 079 — Chat v2.1: the Slack look
 
-**Status: planned 2026-11-29, in build order (owner: "order it by execution; weather last, I'm still thinking"). Each group is drawn in ASCII and agreed before it is built. Agreed so far: groups 1, 2 and 3. Agreed: groups 1 to 4, and group 5's direction (its design is drawn before it is built).**
+**Status: step 1 built 2026-11-29 on `feat/chat-v21` (receipt signed as the payslip does, two lines, the store icon, the app badge A + C), with What's new 2026.11.21 in the same PR; Go tests pass (but the known `TestSellerCloseDay`); not tried on a phone. Steps 2 to 4 agreed; step 5 has its direction, drawn before it is built.**
 
 ## The goal
 

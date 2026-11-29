@@ -280,7 +280,7 @@ function ChannelRow({ channel: c }: { channel: ChatChannel }) {
                     </span>
                     {/* Two lines, as WhatsApp (task 078). */}
                     <span
-                        className={`line-clamp-2 self-start text-sm leading-5 break-words ${typing ? "font-normal text-brand" : unread ? "font-semibold text-gray-900" : "font-normal text-gray-600"}`}
+                        className={`line-clamp-2 self-start text-sm leading-5 break-words whitespace-normal ${typing ? "font-normal text-brand" : unread ? "font-semibold text-gray-900" : "font-normal text-gray-600"}`}
                     >
                         {typing ? t("chat.typing") : lastLine(c, t, locale)}
                     </span>

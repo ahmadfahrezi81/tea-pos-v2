@@ -19,7 +19,7 @@ SELECT m.id, m.author_type, m.author_id, m.body, m.created_at,
     coalesce(m.event_type, '')::text AS event_type, m.metadata,
     coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
     (SELECT count(*) FROM chat_message_photos p WHERE p.message_id = m.id)::int AS photos,
-    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug
+    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id
 FROM chat_messages m
 JOIN chat_channels c ON c.id = m.channel_id
 JOIN tenants t ON t.id = c.tenant_id
@@ -70,3 +70,27 @@ WHERE c.id = @channel_id
 UPDATE chat_channels SET last_pushed_message_id = @message_id
 WHERE id = @channel_id AND last_pushed_message_id IS DISTINCT FROM @message_id
 RETURNING id;
+
+-- name: ChatUnreadTotal :one
+-- A person's unread messages across their chats (stops at 100), carried in each push so the
+-- phone's app badge is right even with the app closed (task 079); as the Chats tab counts them.
+SELECT count(*)::int FROM (
+    SELECT 1
+    FROM chat_channels c
+    JOIN tenants t ON t.id = c.tenant_id
+    JOIN chat_messages m ON m.channel_id = c.id
+    LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = @user_id AND x.app = 'chat'
+    LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = @user_id
+    WHERE c.tenant_id = @tenant_id
+      AND (CASE c.kind
+        WHEN 'general' THEN true
+        WHEN 'admin' THEN t.owner_id = @user_id OR x.access IN ('vip', 'admin')
+        WHEN 'personal' THEN c.user_id = @user_id
+        WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
+        WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
+        ELSE false
+      END OR (r.followed_at IS NOT NULL AND c.kind <> 'personal'))
+      AND m.created_at > greatest(coalesce(r.last_read_at, '-infinity'), coalesce(c.cleared_at, '-infinity'))
+      AND m.deleted_at IS NULL AND m.author_id IS DISTINCT FROM @user_id
+    LIMIT 100
+) u;

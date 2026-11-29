@@ -1,5 +1,24 @@
 [
     {
+        "version": "2026.11.21",
+        "date": "2026-11-29",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "A payslip shared in chat now shows its receipt photo.",
+                "The chat list shows two lines of the latest message.",
+                "Store chats show the store icon.",
+                "The number on the app icon stays right across your phones, even with the app closed."
+            ],
+            "id": [
+                "Slip gaji yang dibagikan di chat sekarang menampilkan foto bukti transfernya.",
+                "Daftar chat menunjukkan dua baris pesan terbaru.",
+                "Chat toko menampilkan ikon toko.",
+                "Angka di ikon aplikasi tetap benar di semua HP kamu, walau aplikasinya tertutup."
+            ]
+        }
+    },
+    {
         "version": "2026.11.20",
         "date": "2026-11-22",
         "apps": ["backoffice"],
