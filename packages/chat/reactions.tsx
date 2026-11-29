@@ -2,6 +2,8 @@ import { api } from "@tea-pos/api-client";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { toast } from "@tea-pos/ui/toast";
 import type { QueryClient } from "@tanstack/react-query";
+import { useT } from "@tea-pos/i18n/react";
+import { SmilePlus } from "lucide-react";
 import { useState } from "react";
 
 import { EMOJI } from "./labels";
@@ -105,10 +107,14 @@ function Chip({
 export function Reactions({
     reactions,
     onToggle,
+    onAdd,
 }: {
     reactions: Reaction[];
     onToggle: (emoji: string) => void;
+    /** A thread's first message (task 079): the button to add one, always there, as Slack's. */
+    onAdd?: () => void;
 }) {
+    const t = useT();
     const [who, setWho] = useState<Reaction | null>(null);
     return (
         <>
@@ -116,6 +122,15 @@ export function Reactions({
                 {reactions.map((r) => (
                     <Chip key={r.emoji} r={r} onToggle={onToggle} onWho={setWho} />
                 ))}
+                {onAdd && (
+                    <button
+                        onClick={onAdd}
+                        aria-label={t("chat.addReaction")}
+                        className="flex h-6 items-center rounded-full bg-slate-100 px-2 text-gray-700 active:opacity-70"
+                    >
+                        <SmilePlus size={15} />
+                    </button>
+                )}
             </span>
             {who && (
                 <Sheet open onClose={() => setWho(null)} title={who.emoji}>

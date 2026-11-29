@@ -159,6 +159,9 @@
         "lastReply": "last {time}",
         "replyBox": "Reply…",
         "editMessage": "Edit message",
-        "deleteMessage": "Delete message"
+        "deleteMessage": "Delete message",
+        "dayAt": "{day} at {time}",
+        "replyInThread": "Reply in thread",
+        "addReaction": "Add a reaction"
     }
 }

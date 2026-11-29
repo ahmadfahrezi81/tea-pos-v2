@@ -159,6 +159,9 @@
         "lastReply": "terakhir {time}",
         "replyBox": "Balas…",
         "editMessage": "Edit pesan",
-        "deleteMessage": "Hapus pesan"
+        "deleteMessage": "Hapus pesan",
+        "dayAt": "{day} pukul {time}",
+        "replyInThread": "Balas di thread",
+        "addReaction": "Tambah reaksi"
     }
 }

@@ -3,6 +3,7 @@ import { useMe } from "@tea-pos/api-client/me";
 import { addDays, formatDate, formatTime, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { FooterSlot } from "@tea-pos/shell/FooterSlotContext";
+import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { useSearchParam } from "@tea-pos/shell/searchParam";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
 import { useSlug } from "@tea-pos/shell/tenant";
@@ -22,6 +23,7 @@ import {
     Camera,
     CircleAlert,
     Clock,
+    EllipsisVertical,
     Image as ImageIcon,
     MessagesSquare,
     PenLine,
@@ -43,7 +45,7 @@ import { ChannelHeader } from "./ChannelInfo";
 import { eventText } from "./events";
 import { hasScreen, RainCard, ScreenCard } from "./screens";
 import { BotBadge, SystemFace } from "./SystemFace";
-import { channelName, listTime } from "./labels";
+import { channelName, KIND_ICON, listTime } from "./labels";
 import { LinkCard } from "./links";
 import { doneTyping, sayTyping, stoppedTyping, useTyping } from "./typing";
 import { forget, retry, send, snapshot, subscribe, type Pending } from "./outbox";
@@ -198,7 +200,11 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 if (a instanceof HTMLTextAreaElement) a.blur();
             }}
         >
-            {!root && <ChannelHeader channel={channel} me={me} />}
+            {root ? (
+                <ThreadHeader channel={channel} />
+            ) : (
+                <ChannelHeader channel={channel} me={me} />
+            )}
             <FloatingDay />
             {thread.data.next && (
                 <div
@@ -218,12 +224,16 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
             )}
             {items.map((m, i) => (
                 <Fragment key={m.id}>
-                    {(i === 0 || localDate(items[i - 1]!.at) !== localDate(m.at)) && (
+                    {/* A thread shows its first message's day by its name: a line only where its
+                        replies cross into another day. */}
+                    {(root
+                        ? i > 1 && localDate(items[i - 1]!.at) !== localDate(m.at)
+                        : i === 0 || localDate(items[i - 1]!.at) !== localDate(m.at)) && (
                         <DayLine at={m.at} />
                     )}
                     {m.id === firstNew && <NewLine />}
-                    {root && i === 1 && <RepliesLine n={items.length - 1} />}
                     <Message
+                        root={!!root && i === 0}
                         m={m}
                         mine={m.authorId === me}
                         grouped={joins(items[i - 1], m)}
@@ -255,6 +265,16 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         onQuote={(id) => void goToMessage(queryClient, slug, channelId, id)}
                         vip={!!m.authorId && vips.has(m.authorId)}
                     />
+                    {root && i === 0 && (
+                        <RepliesBar
+                            n={items.length - 1 + waiting.length}
+                            onReply={channel.readOnly ? undefined : focusBox}
+                            onMore={() => {
+                                setMenuOf(m);
+                                setEditable(Date.now() - Date.parse(m.at) < EDIT_MS);
+                            }}
+                        />
+                    )}
                 </Fragment>
             ))}
             {waiting.map((p, i) => {
@@ -445,14 +465,67 @@ function ThreadLine({
     );
 }
 
-/** In a thread, between its first message and the replies: how many, on a line. */
-function RepliesLine({ n }: { n: number }) {
+/**
+ * In a thread, under its first message, as Slack's: how many replies between two lines, and ⋮
+ * for the message's sheet. None yet: "Reply in thread", which opens the keyboard.
+ */
+function RepliesBar({
+    n,
+    onReply,
+    onMore,
+}: {
+    n: number;
+    onReply?: () => void;
+    onMore: () => void;
+}) {
     const t = useT();
     return (
-        <div className="flex items-center gap-2 pt-3 text-[13px] font-medium text-gray-600">
-            {n === 1 ? t("chat.oneReply") : t("chat.replies").replace("{n}", String(n))}
-            <span className="h-px flex-1 bg-slate-200" />
+        <div className="mt-3 flex items-center border-y border-slate-200">
+            {n > 0 ? (
+                <p className="flex-1 py-3 text-[16px] font-semibold text-gray-900">
+                    {n === 1 ? t("chat.oneReply") : t("chat.replies").replace("{n}", String(n))}
+                </p>
+            ) : (
+                <button
+                    onClick={onReply}
+                    disabled={!onReply}
+                    className="flex flex-1 items-center gap-2 py-3 text-left text-[16px] font-semibold text-gray-900 active:opacity-60 disabled:text-gray-600"
+                >
+                    <MessagesSquare size={20} />
+                    {t("chat.replyInThread")}
+                </button>
+            )}
+            <button
+                onClick={onMore}
+                aria-label={t("chat.cardMenu")}
+                className="-mr-2 flex size-11 items-center justify-center text-gray-800 active:opacity-60"
+            >
+                <EllipsisVertical size={20} />
+            </button>
         </div>
+    );
+}
+
+/** A thread's top bar, as Slack's: "Thread", and the chat it is in under it (a tap goes there). */
+function ThreadHeader({
+    channel,
+}: {
+    channel: Parameters<typeof channelName>[0] & { id: string; kind: keyof typeof KIND_ICON };
+}) {
+    const t = useT();
+    const slug = useSlug();
+    const navigate = useNavigate();
+    const Icon = KIND_ICON[channel.kind];
+    return (
+        <HeaderTitle onClick={() => void navigate({ to: `/${slug}/chats/${channel.id}` })}>
+            <span className="block min-w-0">
+                <span className="block text-lg font-bold leading-tight">{t("chat.thread")}</span>
+                <span className="flex min-w-0 items-center gap-1 text-xs font-medium tracking-normal text-brand">
+                    <Icon size={12} strokeWidth={2.5} className="shrink-0" />
+                    <span className="truncate">{channelName(channel, t)}</span>
+                </span>
+            </span>
+        </HeaderTitle>
     );
 }
 
@@ -505,6 +578,8 @@ function Row({
     tint,
     rising,
     hold,
+    onTap,
+    big,
     children,
 }: {
     id: string;
@@ -517,6 +592,10 @@ function Row({
     tint?: string;
     rising?: boolean;
     hold?: object;
+    /** A tap on the row, not on something in it (a photo, a card, a reaction): its thread. */
+    onTap?: () => void;
+    /** A thread's first message, as Slack's: the photo, name and date on top, then its parts across. */
+    big?: boolean;
     children: ReactNode;
 }) {
     return (
@@ -524,20 +603,44 @@ function Row({
             data-message-id={id}
             data-at={at}
             {...hold}
+            onClick={(e) => {
+                // With the keyboard up, a tap only puts it away (the screen's own handler).
+                if (!onTap || document.activeElement instanceof HTMLTextAreaElement) return;
+                const inner = (e.target as Element).closest("button, a, img, input");
+                if (inner && e.currentTarget.contains(inner)) return;
+                onTap();
+            }}
             className={`-mx-4 flex gap-2.5 px-4 select-none transition-colors duration-200 [-webkit-touch-callout:none] ${grouped ? "pt-0.5" : "pt-3"} ${tint ?? ""} ${rising ? "animate-rise-in" : ""}`}
         >
-            <span className="w-9 shrink-0">{!grouped && face}</span>
-            <div className="min-w-0 flex-1">
-                {!grouped && (
-                    <p className="flex min-w-0 items-baseline gap-1.5">
-                        <span className="flex min-w-0 items-center gap-1.5 truncate text-[16px] font-bold leading-6 text-gray-900">
-                            {name}
-                        </span>
-                        <span className="shrink-0 text-[12px] text-gray-600">{time}</span>
-                    </p>
-                )}
-                {children}
-            </div>
+            {big ? (
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-3">
+                        {face}
+                        <div className="min-w-0">
+                            <p className="flex min-w-0 items-center gap-1.5 truncate text-[17px] font-bold leading-6 text-gray-900">
+                                {name}
+                            </p>
+                            <p className="text-[13px] text-gray-600">{time}</p>
+                        </div>
+                    </div>
+                    <div className="mt-2.5">{children}</div>
+                </div>
+            ) : (
+                <>
+                    <span className="w-9 shrink-0">{!grouped && face}</span>
+                    <div className="min-w-0 flex-1">
+                        {!grouped && (
+                            <p className="flex min-w-0 items-baseline gap-1.5">
+                                <span className="flex min-w-0 items-center gap-1.5 truncate text-[16px] font-bold leading-6 text-gray-900">
+                                    {name}
+                                </span>
+                                <span className="shrink-0 text-[12px] text-gray-600">{time}</span>
+                            </p>
+                        )}
+                        {children}
+                    </div>
+                </>
+            )}
         </div>
     );
 }
@@ -557,6 +660,7 @@ function Message({
     myName,
     mentionsMe,
     onThread,
+    root,
 }: {
     m: ChatMessage;
     mine: boolean;
@@ -580,11 +684,26 @@ function Message({
     mentionsMe: boolean;
     /** Its thread line tapped; absent inside the thread itself. */
     onThread?: () => void;
+    /** The thread's first message, drawn large. */
+    root?: boolean;
 }) {
     const t = useT();
     const locale = useLocale();
     const { handlers: hold, pressing } = useHold(onHold);
-    const time = formatTime(m.at, locale);
+    const time = root
+        ? t("chat.dayAt")
+              .replace("{day}", dayLabel(m.at, t, locale))
+              .replace("{time}", formatTime(m.at, locale))
+        : formatTime(m.at, locale);
+    const size = root ? 44 : 36;
+    // Under a thread's first message, the add button shows even with no reactions yet.
+    const reactions = (!!m.reactions?.length || (root && onReact)) && (
+        <Reactions
+            reactions={m.reactions ?? []}
+            onToggle={(e) => onReact?.(e)}
+            onAdd={root && onReact ? onHold : undefined}
+        />
+    );
     const tint = pressing || active ? "bg-brand/10" : mentionsMe ? "bg-amber-50" : undefined;
     const threadLine = onThread && m.thread && m.thread.replies > 0 && (
         <ThreadLine sum={m.thread} onOpen={onThread} />
@@ -599,7 +718,7 @@ function Message({
                 id={m.id}
                 at={m.at}
                 grouped={grouped}
-                face={<SystemFace size={36} />}
+                face={<SystemFace size={size} />}
                 name={
                     <>
                         {t("chat.system")}
@@ -609,6 +728,8 @@ function Message({
                 time={time}
                 tint={tint}
                 hold={hold}
+                onTap={onThread}
+                big={root}
             >
                 <p className={TEXT}>{eventText(m, t, locale)}</p>
                 {m.link && hasScreen(m.link) && (
@@ -621,9 +742,7 @@ function Message({
                         <RainCard hours={hours} />
                     </div>
                 )}
-                {!!m.reactions?.length && (
-                    <Reactions reactions={m.reactions} onToggle={(e) => onReact?.(e)} />
-                )}
+                {reactions}
                 {threadLine}
             </Row>
         );
@@ -635,7 +754,7 @@ function Message({
             id={m.id}
             at={m.at}
             grouped={grouped}
-            face={<Avatar url={m.avatar} size={36} />}
+            face={<Avatar url={m.avatar} size={size} />}
             name={
                 <>
                     <span className="truncate">{m.author}</span>
@@ -649,6 +768,8 @@ function Message({
             time={time}
             tint={tint}
             hold={m.deleted ? {} : hold}
+            onTap={m.deleted ? undefined : onThread}
+            big={root}
         >
             {/* An older reply's quote (replies are threads now): kept for what was written. */}
             {!m.deleted && q && (
@@ -695,9 +816,7 @@ function Message({
                 </div>
             )}
             {!m.deleted && m.link && !screen && <LinkCard link={m.link} />}
-            {!m.deleted && !!m.reactions?.length && (
-                <Reactions reactions={m.reactions} onToggle={(e) => onReact?.(e)} />
-            )}
+            {!m.deleted && reactions}
             {!m.deleted && threadLine}
             {mine && seen !== undefined && seen > 0 && (
                 <button onClick={onSeen} className="mt-0.5 text-[12px] font-medium text-brand">
