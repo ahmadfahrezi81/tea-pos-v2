@@ -13,7 +13,6 @@
         "message": "Pesan",
         "send": "Kirim",
         "newMessages": "Pesan baru",
-        "seenBy": "Dilihat {n}",
         "seenByTitle": "Dilihat oleh",
         "notYet": "Belum",
         "notSent": "Gagal terkirim · Ketuk untuk coba lagi",
@@ -168,6 +167,7 @@
         "reactions": "Reaksi",
         "tapToRemove": "Ketuk untuk menghapus",
         "systemAbout": "Aplikasi ini sendiri. System memposting yang terjadi: cuaca di setiap toko, periode gaji dan slip gaji, ringkasan setiap hari, dan yang baru di setiap rilis. System tidak membaca atau membalas pesan.",
-        "about": "Tentang"
+        "about": "Tentang",
+        "seenByNobody": "Tidak ada orang lain di chat ini."
     }
 }
