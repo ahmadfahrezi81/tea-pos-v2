@@ -166,6 +166,7 @@
         "threadClosed": "Pesan ini sudah dihapus: tidak bisa dibalas lagi",
         "all": "Semua",
         "reactions": "Reaksi",
-        "tapToRemove": "Ketuk untuk menghapus"
+        "tapToRemove": "Ketuk untuk menghapus",
+        "systemAbout": "Aplikasi ini sendiri. System memposting yang terjadi: cuaca di setiap toko, periode gaji dan slip gaji, ringkasan setiap hari, dan yang baru di setiap rilis. System tidak membaca atau membalas pesan."
     }
 }

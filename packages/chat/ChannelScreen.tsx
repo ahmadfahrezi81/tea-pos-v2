@@ -12,6 +12,7 @@ import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { ImagePreview } from "@tea-pos/ui/ImagePreview";
 import { cameraCameBackEmpty, openCamera } from "@tea-pos/ui/permissions";
+import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
@@ -132,9 +133,12 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     }, [channelId, newest?.id, newest?.authorId]);
     const queryClient = useQueryClient();
     const [seenOf, setSeenOf] = useState<ChatMessage | null>(null);
-    const [person, setPerson] = useState<{ name: string; avatar?: string; vip: boolean } | null>(
-        null,
-    );
+    const [person, setPerson] = useState<{
+        name: string;
+        avatar?: string;
+        vip?: boolean;
+        system?: boolean;
+    } | null>(null);
     const [menuOf, setMenuOf] = useState<ChatMessage | null>(null);
     const [editing, setEditing] = useState<ChatMessage | null>(null);
     // Whether the held message could still be edited when its menu opened (15 minutes).
@@ -273,11 +277,15 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         onThread={root ? undefined : () => openThread(m)}
                         people={channel.members}
                         onPerson={() =>
-                            setPerson({
-                                name: m.author ?? "",
-                                avatar: m.avatar,
-                                vip: !!m.authorId && vips.has(m.authorId),
-                            })
+                            setPerson(
+                                m.event
+                                    ? { name: t("chat.system"), system: true }
+                                    : {
+                                          name: m.author ?? "",
+                                          avatar: m.avatar,
+                                          vip: !!m.authorId && vips.has(m.authorId),
+                                      },
+                            )
                         }
                         onQuote={(id) => void goToMessage(queryClient, slug, channelId, id)}
                         vip={!!m.authorId && vips.has(m.authorId)}
@@ -388,28 +396,50 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
 }
 
 /**
- * A photo tapped, as Slack's and WhatsApp's: who that is, large. Only the photo, the name and the
- * VIP badge: nothing more about them is shown in chat (task 080).
+ * A photo tapped, as WhatsApp's: the photo large and the name under it, nothing at the top. Only
+ * that and the VIP badge: nothing more about a person is shown in chat. System's says what it
+ * does, as Slack's for an app (task 080).
  */
 function PersonSheet({
     name,
     avatar,
     vip,
+    system,
     onClose,
 }: {
     name: string;
     avatar?: string;
-    vip: boolean;
+    vip?: boolean;
+    system?: boolean;
     onClose: () => void;
 }) {
     const t = useT();
+    const [open, setOpen] = useState(true);
+    const close = () => {
+        setOpen(false);
+        setTimeout(onClose, 200);
+    };
     return (
-        <Sheet open onClose={onClose} title={name}>
-            <div className="chat flex flex-col items-center gap-3 pt-2 pb-6">
-                <Avatar url={avatar} size={112} />
-                {vip && <Badge tone="brand">{t("chat.vip")}</Badge>}
+        <Drawer open={open} onClose={close} label={name} className="px-4 pt-5 pb-8">
+            <DrawerHandle />
+            <div className="chat flex flex-col items-center gap-2 pt-3 text-center">
+                {system ? <SystemFace size={112} /> : <Avatar url={avatar} size={112} />}
+                <p className="mt-1 flex items-center gap-2 text-xl font-bold text-gray-900">
+                    {name}
+                    {system && <BotBadge />}
+                    {vip && (
+                        <Badge tone="brand" size="sm">
+                            {t("chat.vip")}
+                        </Badge>
+                    )}
+                </p>
+                {system && (
+                    <p className="max-w-80 text-[15px] leading-6 text-gray-600">
+                        {t("chat.systemAbout")}
+                    </p>
+                )}
             </div>
-        </Sheet>
+        </Drawer>
     );
 }
 
@@ -788,7 +818,15 @@ function Message({
                 id={m.id}
                 at={m.at}
                 grouped={grouped}
-                face={<SystemFace size={size} />}
+                face={
+                    <button
+                        onClick={onPerson}
+                        aria-label={t("chat.system")}
+                        className="block rounded-[30%] active:opacity-70"
+                    >
+                        <SystemFace size={size} />
+                    </button>
+                }
                 name={
                     <>
                         {t("chat.system")}
