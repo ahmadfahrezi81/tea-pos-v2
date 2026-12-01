@@ -1,5 +1,22 @@
 [
     {
+        "version": "2026.12.1",
+        "date": "2026-12-01",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "The replies under a message are a proper button now; tap it to open the thread.",
+                "The add-reaction button in a thread opens just the six reactions.",
+                "Messages have a little more room, and every card shows who sent it."
+            ],
+            "id": [
+                "Balasan di bawah pesan sekarang berupa tombol; ketuk untuk membuka thread.",
+                "Tombol tambah reaksi di thread hanya membuka enam reaksi.",
+                "Pesan sedikit lebih lega, dan setiap kartu menunjukkan pengirimnya."
+            ]
+        }
+    },
+    {
         "version": "2026.11.22",
         "date": "2026-11-29",
         "apps": ["backoffice"],

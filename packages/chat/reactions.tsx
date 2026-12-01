@@ -1,4 +1,5 @@
 import { api } from "@tea-pos/api-client";
+import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { toast } from "@tea-pos/ui/toast";
 import type { QueryClient } from "@tanstack/react-query";
@@ -107,31 +108,39 @@ function Chip({
 export function Reactions({
     reactions,
     onToggle,
-    onAdd,
+    canAdd,
 }: {
     reactions: Reaction[];
     onToggle: (emoji: string) => void;
     /** A thread's first message (task 079): the button to add one, always there, as Slack's. */
-    onAdd?: () => void;
+    canAdd?: boolean;
 }) {
     const t = useT();
     const [who, setWho] = useState<Reaction | null>(null);
+    const [picking, setPicking] = useState(false);
     return (
         <>
             <span className="mt-1 mb-0.5 flex flex-wrap gap-1">
                 {reactions.map((r) => (
                     <Chip key={r.emoji} r={r} onToggle={onToggle} onWho={setWho} />
                 ))}
-                {onAdd && (
+                {canAdd && (
                     <button
-                        onClick={onAdd}
+                        onClick={() => setPicking(true)}
                         aria-label={t("chat.addReaction")}
-                        className="flex h-6 items-center rounded-full bg-slate-100 px-2 text-gray-700 active:opacity-70"
+                        className="flex h-6 items-center rounded-full border border-slate-300 bg-white px-2 text-gray-700 active:bg-slate-100"
                     >
                         <SmilePlus size={15} />
                     </button>
                 )}
             </span>
+            {picking && (
+                <ReactionSheet
+                    reactions={reactions}
+                    onPick={onToggle}
+                    onClose={() => setPicking(false)}
+                />
+            )}
             {who && (
                 <Sheet open onClose={() => setWho(null)} title={who.emoji}>
                     <div className="pb-4">
@@ -147,5 +156,51 @@ export function Reactions({
                 </Sheet>
             )}
         </>
+    );
+}
+
+/** The add-reaction button's own sheet, as Slack's: only the six reactions (task 080). */
+function ReactionSheet({
+    reactions,
+    onPick,
+    onClose,
+}: {
+    reactions: Reaction[];
+    onPick: (emoji: string) => void;
+    onClose: () => void;
+}) {
+    const t = useT();
+    const [open, setOpen] = useState(true);
+    const close = (then?: () => void) => {
+        setOpen(false);
+        setTimeout(() => {
+            onClose();
+            then?.();
+        }, 200);
+    };
+    return (
+        <Drawer
+            open={open}
+            onClose={() => close()}
+            label={t("chat.addReaction")}
+            className="px-4 pt-5 pb-4"
+        >
+            <DrawerHandle />
+            <div className="flex justify-between pt-2">
+                {EMOJI.map((e) => {
+                    const on = !!reactions.find((r) => r.emoji === e)?.mine;
+                    return (
+                        <button
+                            key={e}
+                            onClick={() => close(() => onPick(e))}
+                            aria-pressed={on}
+                            className={`flex size-12 items-center justify-center rounded-full text-[26px] transition-transform active:scale-90 ${on ? "bg-brand/15 ring-1 ring-brand/40" : "bg-slate-100"}`}
+                        >
+                            {e}
+                        </button>
+                    );
+                })}
+            </div>
+        </Drawer>
     );
 }

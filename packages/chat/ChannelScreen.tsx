@@ -19,6 +19,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
     ArrowDown,
     AtSign,
+    ChevronRight,
     Bell,
     Camera,
     CircleAlert,
@@ -241,7 +242,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         m={m}
                         mine={m.authorId === me}
                         // In a thread, the first reply always has its own name and photo.
-                        grouped={!(root && i === 1) && joins(items[i - 1], m)}
+                        grouped={!(root && i === 1) && !hasCard(m) && joins(items[i - 1], m)}
                         myName={myName}
                         mentionsMe={mentions(m.body, myName)}
                         seen={!root && m.id === lastMine?.id ? seenCount(others, m) : undefined}
@@ -444,7 +445,10 @@ function FloatingDay() {
     );
 }
 
-/** Under a message with replies, as Slack's: the repliers, how many, the last one's time. */
+/**
+ * Under a message with replies, as Slack's: a full-width button with the repliers, how many, and
+ * the last one's time (task 080: it did not look like one).
+ */
 function ThreadLine({
     sum,
     onOpen,
@@ -460,7 +464,7 @@ function ThreadLine({
                 e.stopPropagation();
                 onOpen();
             }}
-            className="mt-1 -ml-1 flex max-w-full items-center gap-2 rounded-lg px-1 py-1 text-left active:bg-slate-100"
+            className="mt-1.5 flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-left active:bg-slate-100"
         >
             <span className="flex shrink-0 gap-0.5">
                 {sum.faces.map((f, i) => (
@@ -472,9 +476,10 @@ function ThreadLine({
                     ? t("chat.oneReply")
                     : t("chat.replies").replace("{n}", String(sum.replies))}
             </span>
-            <span className="truncate text-[13px] text-gray-600">
+            <span className="min-w-0 flex-1 truncate text-[13px] text-gray-600">
                 {t("chat.lastReply").replace("{time}", listTime(sum.last, locale))}
             </span>
+            <ChevronRight size={18} className="shrink-0 text-gray-500" />
         </button>
     );
 }
@@ -568,6 +573,11 @@ function mentions(body: string, myName: string) {
     return !!body && ((!!myName && body.includes(`@${myName}`)) || body.includes("@everyone"));
 }
 
+/** A message with a card (System's, a shared screen): its name and photo always show (task 080). */
+function hasCard(m: ChatMessage) {
+    return !!m.event || (!m.deleted && !!m.link && hasScreen(m.link));
+}
+
 /** Whether a message joins the one before under its header (same author, day, a few minutes). */
 function joins(
     prev: { authorId?: string; at: string } | undefined,
@@ -624,7 +634,7 @@ function Row({
                 if (inner && e.currentTarget.contains(inner)) return;
                 onTap();
             }}
-            className={`-mx-4 flex gap-2.5 px-4 select-none transition-colors duration-200 [-webkit-touch-callout:none] ${grouped ? "pt-0.5" : "pt-3"} ${tint ?? ""} ${rising ? "animate-rise-in" : ""}`}
+            className={`-mx-4 flex gap-2.5 px-4 select-none transition-colors duration-200 [-webkit-touch-callout:none] ${grouped ? "pt-0.5 pb-1" : "pt-2 pb-1"} ${tint ?? ""} ${rising ? "animate-rise-in" : ""}`}
         >
             {big ? (
                 <div className="min-w-0 flex-1">
@@ -715,7 +725,7 @@ function Message({
         <Reactions
             reactions={m.reactions ?? []}
             onToggle={(e) => onReact?.(e)}
-            onAdd={root && onReact ? onHold : undefined}
+            canAdd={!!root && !!onReact}
         />
     );
     const tint = pressing || active ? "bg-brand/10" : mentionsMe ? "bg-amber-50" : undefined;

@@ -1,0 +1,22 @@
+# Task 080 — Chat polish after threads
+
+**Status: built 2026-12-01 (the owner's go: the easy items first, one PR, then a release); not tried in a browser (no local server running): the owner tries it on staging.**
+
+## The goal
+
+The easy items of [[Feedback] RFC: Chat polish after threads](https://app.notion.com/p/42995a7154058157bda5d229a4fbc735): items 1, 2, 3, 4 and 7.
+
+## The plan
+
+1. **Room under every row** (items 1, 2): `Row` in `packages/chat/ChannelScreen.tsx` gets space below as well as above, so a held row's highlight covers it evenly and joined rows (in a thread too) sit a little apart.
+2. **The thread line is a real button** (item 3): full width of the message, a light border, the faces, "3 replies", the last time and a chevron.
+3. **The add-reaction button** (item 4): looks like a button (bordered, the chips' size); a tap opens a small sheet with the six reactions (`packages/chat/reactions.tsx`), not the whole hold sheet.
+4. **A header before every card** (item 7): a message from System, or one with a shared screen, never joins the one above; its name and photo always show.
+
+## Done when
+
+- Format, lint, typecheck and tests pass; the owner tries it on staging.
+
+## Not in this task
+
+Item 5 (photo previews): measured on the Galaxy M11 first. What chat says by itself: its own RFC.
