@@ -75,11 +75,11 @@ function Chip({ r, onWho }: { r: Reaction; onWho: (emoji: string) => void }) {
             onPointerDown={(e) => e.stopPropagation()}
             onContextMenu={(e) => e.stopPropagation()}
             onClick={() => onWho(r.emoji)}
-            className={`flex h-6 select-none items-center gap-1 rounded-full px-2 text-[13px] leading-none [-webkit-touch-callout:none] active:opacity-70 ${look}`}
+            className={`flex h-8 select-none items-center gap-1 rounded-full px-2.5 text-[16px] leading-none [-webkit-touch-callout:none] active:opacity-70 ${look}`}
         >
             <span>{r.emoji}</span>
             {r.names.length > 1 && (
-                <span className="font-semibold tabular-nums">{r.names.length}</span>
+                <span className="text-[14px] font-semibold tabular-nums">{r.names.length}</span>
             )}
         </button>
     );
@@ -106,7 +106,7 @@ export function Reactions({
     const [picking, setPicking] = useState(false);
     return (
         <>
-            <span className="mt-1 mb-0.5 flex flex-wrap gap-1">
+            <span className="mt-1.5 mb-0.5 flex flex-wrap gap-1.5">
                 {reactions.map((r) => (
                     <Chip key={r.emoji} r={r} onWho={setWho} />
                 ))}
@@ -114,9 +114,9 @@ export function Reactions({
                     <button
                         onClick={() => setPicking(true)}
                         aria-label={t("chat.addReaction")}
-                        className="flex h-6 items-center rounded-full border border-slate-300 bg-white px-2 text-gray-700 active:bg-slate-100"
+                        className="flex h-8 items-center rounded-full border border-slate-300 bg-white px-2.5 text-gray-700 active:bg-slate-100"
                     >
-                        <SmilePlus size={15} />
+                        <SmilePlus size={19} />
                     </button>
                 )}
             </span>
