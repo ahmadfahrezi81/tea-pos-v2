@@ -192,9 +192,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
             </div>
         );
 
-    const others = channel.members.filter((m) => m.id !== me);
     const vips = new Set(channel.members.filter((m) => m.vip).map((m) => m.id));
-    const lastMine = [...items].reverse().find((m) => m.authorId === me);
     const iAmAdmin = !!channel.members.find((m) => m.id === me)?.admin;
     const focusBox = () =>
         // In the tap itself, so the phone opens its keyboard.
@@ -248,13 +246,10 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     <Message
                         root={!!root && i === 0}
                         m={m}
-                        mine={m.authorId === me}
                         // In a thread, the first reply always has its own name and photo.
                         grouped={!(root && i === 1) && !hasCard(m) && joins(items[i - 1], m)}
                         myName={myName}
                         mentionsMe={mentions(m.body, myName)}
-                        seen={!root && m.id === lastMine?.id ? seenCount(others, m) : undefined}
-                        onSeen={() => setSeenOf(m)}
                         names={channel.members.map((x) => x.name)}
                         onHold={() => {
                             setMenuOf(m);
@@ -392,7 +387,9 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
             {seenOf && (
                 <SeenBy
                     message={seenOf}
-                    members={others.filter((m) => m.id !== seenOf.authorId)}
+                    // Everyone but its author, me too: on someone else's message I am one who saw it.
+                    members={channel.members.filter((m) => m.id !== seenOf.authorId)}
+                    me={me}
                     onClose={() => setSeenOf(null)}
                 />
             )}
@@ -450,10 +447,6 @@ function PersonSheet({
             )}
         </Drawer>
     );
-}
-
-function seenCount(others: Member[], m: ChatMessage): number {
-    return others.filter((o) => (o.readAt ?? "") >= m.at).length;
 }
 
 function dayLabel(at: string, t: ReturnType<typeof useT>, locale: ReturnType<typeof useLocale>) {
@@ -545,7 +538,7 @@ function ThreadLine({
         >
             <span className="flex shrink-0 gap-0.5">
                 {sum.faces.map((f, i) => (
-                    <Avatar key={i} url={f.avatar} size={26} />
+                    <Avatar key={i} url={f.avatar} size={30} />
                 ))}
             </span>
             <span className="shrink-0 text-[16px] font-bold text-brand">
@@ -747,10 +740,7 @@ function Row({
 
 function Message({
     m,
-    mine,
     grouped,
-    seen,
-    onSeen,
     onHold,
     onReact,
     onQuote,
@@ -765,10 +755,7 @@ function Message({
     onPerson,
 }: {
     m: ChatMessage;
-    mine: boolean;
     grouped: boolean;
-    seen?: number;
-    onSeen: () => void;
     /** Held down: the message's menu. */
     onHold: () => void;
     /** A reaction tapped under it; absent where nobody posts. */
@@ -943,11 +930,6 @@ function Message({
             {!m.deleted && m.link && !screen && <LinkCard link={m.link} />}
             {!m.deleted && reactions}
             {!m.deleted && threadLine}
-            {mine && seen !== undefined && seen > 0 && (
-                <button onClick={onSeen} className="mt-0.5 text-[12px] font-medium text-brand">
-                    {t("chat.seenBy").replace("{n}", String(seen))}
-                </button>
-            )}
         </Row>
     );
 }
@@ -1521,10 +1503,12 @@ function Photos({
 function SeenBy({
     message,
     members,
+    me,
     onClose,
 }: {
     message: ChatMessage;
     members: Member[];
+    me: string;
     onClose: () => void;
 }) {
     const t = useT();
@@ -1539,13 +1523,18 @@ function SeenBy({
             className="flex items-center gap-3 py-2.5 border-b border-slate-100 last:border-b-0"
         >
             <Avatar url={m.avatar} size={32} />
-            <span className="flex-1 truncate text-[16px] text-gray-900">{m.name}</span>
+            <span className="flex-1 truncate text-[16px] text-gray-900">
+                {m.id === me ? t("chat.you") : m.name}
+            </span>
             {at && <span className="text-sm text-gray-500">{formatTime(at, locale)}</span>}
         </div>
     );
     return (
         <Sheet open onClose={onClose} title={t("chat.seenByTitle")}>
             <div className="pb-4">
+                {members.length === 0 && (
+                    <p className="py-4 text-[15px] text-gray-600">{t("chat.seenByNobody")}</p>
+                )}
                 {seen.map((m) => row(m, m.readAt))}
                 {notYet.length > 0 && (
                     <>

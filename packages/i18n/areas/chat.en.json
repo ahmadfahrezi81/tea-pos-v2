@@ -13,7 +13,6 @@
         "message": "Message",
         "send": "Send",
         "newMessages": "New messages",
-        "seenBy": "Seen by {n}",
         "seenByTitle": "Seen by",
         "notYet": "Not yet",
         "notSent": "Not sent · Tap to retry",
@@ -168,6 +167,7 @@
         "reactions": "Reactions",
         "tapToRemove": "Tap to remove",
         "systemAbout": "The app itself. It posts what happens: the weather at each store, pay periods and payslips, each day's summary, and what's new in a release. It does not read or answer messages.",
-        "about": "About"
+        "about": "About",
+        "seenByNobody": "Nobody else is in this chat."
     }
 }
