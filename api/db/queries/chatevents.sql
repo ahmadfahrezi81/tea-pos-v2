@@ -51,29 +51,32 @@ SELECT DISTINCT tenant_id FROM chat_channels WHERE kind = 'general';
 SELECT (COALESCE((SELECT sum(pc.total_commission) FROM payroll_commissions pc WHERE pc.payout_id = @payout_id::uuid AND pc.status = 'approved'), 0)
     + COALESCE((SELECT sum(cl.amount) FROM payroll_claims cl WHERE cl.payout_id = @payout_id::uuid AND cl.status = 'approved'), 0))::bigint AS total;
 
--- name: OpenStoresForRain :many
--- Stores open now (today's day not closed), with their place, for the rain alerts.
+-- name: ActiveStoresForWeather :many
+-- Every active store, with its place, for today's weather card (task 081).
 SELECT st.id, st.tenant_id, COALESCE(st.latitude, 0)::float8 AS lat, COALESCE(st.longitude, 0)::float8 AS lng,
     (st.latitude IS NOT NULL AND st.longitude IS NOT NULL)::bool AS placed
 FROM stores st
-JOIN store_daily_summaries d ON d.store_id = st.id AND d.date = @today::date AND d.closed_at IS NULL
 WHERE st.status = 'active';
 
--- name: RainChance :one
--- A cell's highest chance of rain over these hours of a day; -1 when none is known.
-SELECT COALESCE(max(precipitation_probability), -1)::float8
-FROM weather_hours
-WHERE cell = @cell AND date = @date::date AND hour = ANY(@hours::smallint[]);
+-- name: ChatEventByKey :one
+-- The app's message posted once in a channel under this key (today's weather card).
+SELECT id, metadata FROM chat_messages
+WHERE channel_id = @channel_id AND event_key = @event_key AND deleted_at IS NULL;
 
--- name: LastRainEvent :one
--- The store channel's last rain message today: whether rain was last said to be coming.
-SELECT COALESCE((
-    SELECT m.event_type FROM chat_messages m
-    JOIN chat_channels c ON c.id = m.channel_id
-    WHERE c.kind = 'store' AND c.store_id = @store_id
-        AND m.event_type IN ('rain_started', 'rain_stopped') AND m.created_at >= @since
-    ORDER BY m.created_at DESC LIMIT 1
-), '')::text;
+-- name: UpdateChatEvent :exec
+-- The app's message changed in place (task 081): its numbers and English text; live updates bring it.
+UPDATE chat_messages SET metadata = @metadata, body = @body, changed_at = now() WHERE id = @id;
+
+-- name: InsertChatThreadEvent :one
+-- The app's line in one of its message's threads (task 081); its first message changes too.
+WITH line AS (
+    INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, metadata, thread_root_id, in_thread)
+    VALUES (@tenant_id, @channel_id, 'system', @event_type, @body, @metadata, @root_id, true)
+    RETURNING id
+), touched AS (
+    UPDATE chat_messages SET changed_at = now() WHERE id = @root_id
+)
+SELECT id FROM line;
 
 -- name: UserName :one
 SELECT full_name FROM users WHERE id = @id;
