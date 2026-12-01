@@ -163,6 +163,9 @@
         "dayAt": "{day} at {time}",
         "replyInThread": "Reply in thread",
         "addReaction": "Add a reaction",
-        "threadClosed": "This message was deleted: no more replies"
+        "threadClosed": "This message was deleted: no more replies",
+        "all": "All",
+        "reactions": "Reactions",
+        "tapToRemove": "Tap to remove"
     }
 }

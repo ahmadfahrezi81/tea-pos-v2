@@ -132,6 +132,9 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     }, [channelId, newest?.id, newest?.authorId]);
     const queryClient = useQueryClient();
     const [seenOf, setSeenOf] = useState<ChatMessage | null>(null);
+    const [person, setPerson] = useState<{ name: string; avatar?: string; vip: boolean } | null>(
+        null,
+    );
     const [menuOf, setMenuOf] = useState<ChatMessage | null>(null);
     const [editing, setEditing] = useState<ChatMessage | null>(null);
     // Whether the held message could still be edited when its menu opened (15 minutes).
@@ -268,6 +271,14 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         }
                         active={menuOf?.id === m.id}
                         onThread={root ? undefined : () => openThread(m)}
+                        people={channel.members}
+                        onPerson={() =>
+                            setPerson({
+                                name: m.author ?? "",
+                                avatar: m.avatar,
+                                vip: !!m.authorId && vips.has(m.authorId),
+                            })
+                        }
                         onQuote={(id) => void goToMessage(queryClient, slug, channelId, id)}
                         vip={!!m.authorId && vips.has(m.authorId)}
                     />
@@ -364,6 +375,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     onClose={() => setMenuOf(null)}
                 />
             )}
+            {person && <PersonSheet {...person} onClose={() => setPerson(null)} />}
             {seenOf && (
                 <SeenBy
                     message={seenOf}
@@ -372,6 +384,32 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 />
             )}
         </div>
+    );
+}
+
+/**
+ * A photo tapped, as Slack's and WhatsApp's: who that is, large. Only the photo, the name and the
+ * VIP badge: nothing more about them is shown in chat (task 080).
+ */
+function PersonSheet({
+    name,
+    avatar,
+    vip,
+    onClose,
+}: {
+    name: string;
+    avatar?: string;
+    vip: boolean;
+    onClose: () => void;
+}) {
+    const t = useT();
+    return (
+        <Sheet open onClose={onClose} title={name}>
+            <div className="chat flex flex-col items-center gap-3 pt-2 pb-6">
+                <Avatar url={avatar} size={112} />
+                {vip && <Badge tone="brand">{t("chat.vip")}</Badge>}
+            </div>
+        </Sheet>
     );
 }
 
@@ -685,6 +723,8 @@ function Message({
     mentionsMe,
     onThread,
     root,
+    people,
+    onPerson,
 }: {
     m: ChatMessage;
     mine: boolean;
@@ -710,6 +750,10 @@ function Message({
     onThread?: () => void;
     /** The thread's first message, drawn large. */
     root?: boolean;
+    /** The chat's people: photos in who reacted. */
+    people: Member[];
+    /** A photo tapped: who that is (task 080). */
+    onPerson: () => void;
 }) {
     const t = useT();
     const locale = useLocale();
@@ -726,6 +770,8 @@ function Message({
             reactions={m.reactions ?? []}
             onToggle={(e) => onReact?.(e)}
             canAdd={!!root && !!onReact}
+            people={people}
+            myName={myName}
         />
     );
     const tint = pressing || active ? "bg-brand/10" : mentionsMe ? "bg-amber-50" : undefined;
@@ -778,7 +824,15 @@ function Message({
             id={m.id}
             at={m.at}
             grouped={grouped}
-            face={<Avatar url={m.avatar} size={size} />}
+            face={
+                <button
+                    onClick={onPerson}
+                    aria-label={m.author}
+                    className="block rounded-[30%] active:opacity-70"
+                >
+                    <Avatar url={m.avatar} size={size} />
+                </button>
+            }
             name={
                 <>
                     <span className="truncate">{m.author}</span>

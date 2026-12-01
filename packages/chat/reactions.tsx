@@ -1,4 +1,5 @@
 import { api } from "@tea-pos/api-client";
+import { Avatar } from "@tea-pos/ui/Avatar";
 import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { toast } from "@tea-pos/ui/toast";
@@ -8,7 +9,6 @@ import { SmilePlus } from "lucide-react";
 import { useState } from "react";
 
 import { EMOJI } from "./labels";
-import { useHold } from "./menu";
 import { patchMessage, type ChatMessage } from "./queries";
 
 type Reaction = NonNullable<ChatMessage["reactions"]>[number];
@@ -64,36 +64,17 @@ function removeOnce(names: string[], name: string) {
     return i < 0 ? names.slice(1) : [...names.slice(0, i), ...names.slice(i + 1)];
 }
 
-/** One emoji under a bubble: a tap adds or takes back mine; held, who used it. */
-function Chip({
-    r,
-    onToggle,
-    onWho,
-}: {
-    r: Reaction;
-    onToggle: (emoji: string) => void;
-    onWho: (r: Reaction) => void;
-}) {
-    const { handlers } = useHold(() => onWho(r));
-    // Inside a bubble that has its own hold: the chip's touch is the chip's alone.
-    const own = {
-        ...handlers,
-        onPointerDown: (e: React.PointerEvent) => {
-            e.stopPropagation();
-            handlers.onPointerDown(e);
-        },
-        onContextMenu: (e: React.MouseEvent) => {
-            e.stopPropagation();
-            handlers.onContextMenu(e);
-        },
-    };
+/** One emoji under a message and how many; mine lit. A tap shows who (task 080, as WhatsApp). */
+function Chip({ r, onWho }: { r: Reaction; onWho: (emoji: string) => void }) {
     const look = r.mine
         ? "bg-brand/10 text-brand ring-1 ring-brand/30"
         : "bg-slate-100 text-gray-700";
     return (
         <button
-            {...own}
-            onClick={() => onToggle(r.emoji)}
+            // Inside a row that has its own hold: the chip's touch is the chip's alone.
+            onPointerDown={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.stopPropagation()}
+            onClick={() => onWho(r.emoji)}
             className={`flex h-6 select-none items-center gap-1 rounded-full px-2 text-[13px] leading-none [-webkit-touch-callout:none] active:opacity-70 ${look}`}
         >
             <span>{r.emoji}</span>
@@ -104,25 +85,30 @@ function Chip({
     );
 }
 
-/** Inside a bubble, under its text: each emoji and how many; mine lit; a tap adds or takes back mine. */
+/** Under a message: each emoji and how many; a tap opens who reacted, where mine can be taken back. */
 export function Reactions({
     reactions,
     onToggle,
     canAdd,
+    people = [],
+    myName = "",
 }: {
     reactions: Reaction[];
     onToggle: (emoji: string) => void;
     /** A thread's first message (task 079): the button to add one, always there, as Slack's. */
     canAdd?: boolean;
+    /** The chat's people: their photos in the sheet of who reacted. */
+    people?: { name: string; avatar?: string }[];
+    myName?: string;
 }) {
     const t = useT();
-    const [who, setWho] = useState<Reaction | null>(null);
+    const [who, setWho] = useState<string | null>(null);
     const [picking, setPicking] = useState(false);
     return (
         <>
             <span className="mt-1 mb-0.5 flex flex-wrap gap-1">
                 {reactions.map((r) => (
-                    <Chip key={r.emoji} r={r} onToggle={onToggle} onWho={setWho} />
+                    <Chip key={r.emoji} r={r} onWho={setWho} />
                 ))}
                 {canAdd && (
                     <button
@@ -141,21 +127,94 @@ export function Reactions({
                     onClose={() => setPicking(false)}
                 />
             )}
-            {who && (
-                <Sheet open onClose={() => setWho(null)} title={who.emoji}>
-                    <div className="pb-4">
-                        {who.names.map((n, i) => (
-                            <p
-                                key={i}
-                                className="border-b border-slate-100 py-2.5 text-[16px] text-gray-900 last:border-b-0"
-                            >
-                                {n}
-                            </p>
-                        ))}
-                    </div>
-                </Sheet>
+            {who !== null && (
+                <WhoReacted
+                    reactions={reactions}
+                    first={who}
+                    people={people}
+                    myName={myName}
+                    onRemove={(e) => {
+                        setWho(null);
+                        onToggle(e);
+                    }}
+                    onClose={() => setWho(null)}
+                />
             )}
         </>
+    );
+}
+
+/**
+ * Who reacted, as WhatsApp's: All and each emoji with its count along the top, then each person
+ * with their photo, name and emoji. Mine says so, and a tap takes it back.
+ */
+function WhoReacted({
+    reactions,
+    first,
+    people,
+    myName,
+    onRemove,
+    onClose,
+}: {
+    reactions: Reaction[];
+    first: string;
+    people: { name: string; avatar?: string }[];
+    myName: string;
+    onRemove: (emoji: string) => void;
+    onClose: () => void;
+}) {
+    const t = useT();
+    const [only, setOnly] = useState<string>(first);
+    const total = reactions.reduce((n, r) => n + r.names.length, 0);
+    const rows = reactions
+        .filter((r) => !only || r.emoji === only)
+        .flatMap((r) =>
+            r.names.map((name, i) => ({
+                key: `${r.emoji}-${i}`,
+                emoji: r.emoji,
+                name,
+                mine: r.mine && name === myName,
+            })),
+        );
+    const tab = (key: string, label: string) => (
+        <button
+            key={key}
+            onClick={() => setOnly(key)}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-[14px] font-semibold ${only === key ? "bg-brand/15 text-brand" : "bg-slate-100 text-gray-700"}`}
+        >
+            {label}
+        </button>
+    );
+    return (
+        <Sheet open onClose={onClose} title={t("chat.reactions")}>
+            <div className="chat pb-4">
+                <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-2">
+                    {tab("", `${t("chat.all")} ${total}`)}
+                    {reactions.map((r) => tab(r.emoji, `${r.emoji} ${r.names.length}`))}
+                </div>
+                {rows.map((x) => (
+                    <button
+                        key={x.key}
+                        disabled={!x.mine}
+                        onClick={() => onRemove(x.emoji)}
+                        className="flex w-full items-center gap-3 border-b border-slate-100 py-2.5 text-left last:border-b-0 enabled:active:bg-slate-50"
+                    >
+                        <Avatar url={people.find((p) => p.name === x.name)?.avatar} size={36} />
+                        <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[16px] text-gray-900">
+                                {x.mine ? t("chat.you") : x.name}
+                            </span>
+                            {x.mine && (
+                                <span className="block text-[13px] text-gray-600">
+                                    {t("chat.tapToRemove")}
+                                </span>
+                            )}
+                        </span>
+                        <span className="text-[22px]">{x.emoji}</span>
+                    </button>
+                ))}
+            </div>
+        </Sheet>
     );
 }
 

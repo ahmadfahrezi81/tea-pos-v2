@@ -7,11 +7,13 @@
             "en": [
                 "The replies under a message are a proper button now; tap it to open the thread.",
                 "The add-reaction button in a thread opens just the six reactions.",
+                "Tap a reaction to see who reacted; tap someone's photo to see it large with their name.",
                 "Messages have a little more room, and every card shows who sent it."
             ],
             "id": [
                 "Balasan di bawah pesan sekarang berupa tombol; ketuk untuk membuka thread.",
                 "Tombol tambah reaksi di thread hanya membuka enam reaksi.",
+                "Ketuk reaksi untuk melihat siapa saja yang bereaksi; ketuk foto seseorang untuk melihatnya besar dengan namanya.",
                 "Pesan sedikit lebih lega, dan setiap kartu menunjukkan pengirimnya."
             ]
         }

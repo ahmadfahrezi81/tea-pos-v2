@@ -163,6 +163,9 @@
         "dayAt": "{day} pukul {time}",
         "replyInThread": "Balas di thread",
         "addReaction": "Tambah reaksi",
-        "threadClosed": "Pesan ini sudah dihapus: tidak bisa dibalas lagi"
+        "threadClosed": "Pesan ini sudah dihapus: tidak bisa dibalas lagi",
+        "all": "Semua",
+        "reactions": "Reaksi",
+        "tapToRemove": "Ketuk untuk menghapus"
     }
 }
