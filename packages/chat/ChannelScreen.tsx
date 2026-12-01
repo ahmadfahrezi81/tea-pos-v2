@@ -822,8 +822,9 @@ function Message({
     // The app's own message, as anyone's: System with its BOT badge, and the screen it is about
     // under the text, full width (task 079).
     if (m.event) {
-        const hours = (m.data as { hours?: Parameters<typeof RainCard>[0]["hours"] } | undefined)
-            ?.hours;
+        const weather = m.data as
+            { hours?: Parameters<typeof RainCard>[0]["hours"]; date?: string } | undefined;
+        const hours = weather?.hours;
         return (
             <Row
                 id={m.id}
@@ -858,7 +859,10 @@ function Message({
                 )}
                 {!!hours?.length && (
                     <div className="mt-1.5">
-                        <RainCard hours={hours} />
+                        <RainCard
+                            hours={hours}
+                            date={m.event === "weather_day" ? weather?.date : undefined}
+                        />
                     </div>
                 )}
                 {reactions}

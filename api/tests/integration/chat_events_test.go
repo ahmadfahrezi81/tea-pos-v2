@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"testing"
 	"time"
 
@@ -143,52 +144,96 @@ func TestChatPayTotal(t *testing.T) {
 	}
 }
 
-// TestChatRain: rain coming is said once, and its end once, only while the store is open.
-func TestChatRain(t *testing.T) {
+// TestChatWeather: one card per store a day from 06:00, changed in place; rain coming, its end
+// moving and its stop said once each in its thread, a wobble around 90% never flipping it.
+func TestChatWeather(t *testing.T) {
 	pool := testkit.DB(t)
 	ctx := context.Background()
-	execT(t, pool, `INSERT INTO public.store_daily_summaries (store_id, tenant_id, opened_by, date) VALUES ($1, $2, $3, '2026-10-01')`,
-		storeACentral, tenantA, testkit.SellerA)
-	rain := func(chance int) {
+	forecast := func(from, to, chance int) {
 		t.Helper()
 		execT(t, pool, `INSERT INTO weather_hours (cell, date, hour, temperature, precipitation_probability, weather_code)
-			SELECT $1, '2026-10-01', h, 27, $2, 1000 FROM generate_series(10, 13) h
+			SELECT $1, '2026-10-01', h, 27, $4, 1000 FROM generate_series($2::int, $3::int) h
 			ON CONFLICT (cell, date, hour) DO UPDATE SET precipitation_probability = EXCLUDED.precipitation_probability`,
-			weather.V1Cell(), chance)
+			weather.V1Cell(), from, to, chance)
 	}
 	p := chatevent.Poster{Pool: pool}
-	at := time.Date(2026, 10, 1, 10, 20, 0, 0, domain.WIB)
-	for _, chance := range []int{10, 70, 80, 15, 5} {
-		rain(chance)
-		if err := p.Rain(ctx, at); err != nil {
+	run := func(hour, minute int) {
+		t.Helper()
+		if err := p.Weather(ctx, time.Date(2026, 10, 1, hour, minute, 0, 0, domain.WIB)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	var said []string
-	rows, err := pool.Query(ctx, `SELECT m.event_type FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id
-		WHERE c.store_id = $1 ORDER BY m.created_at`, storeACentral)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for rows.Next() {
-		var e string
-		if err := rows.Scan(&e); err != nil {
+	said := func() (cards int, lines []string) {
+		t.Helper()
+		rows, err := pool.Query(ctx, `SELECT m.event_type, m.body FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id
+			WHERE c.store_id = $1 ORDER BY m.created_at`, storeACentral)
+		if err != nil {
 			t.Fatal(err)
 		}
-		said = append(said, e)
+		defer rows.Close()
+		for rows.Next() {
+			var e, body string
+			if err := rows.Scan(&e, &body); err != nil {
+				t.Fatal(err)
+			}
+			if e == chatevent.WeatherDay {
+				cards++
+			} else {
+				lines = append(lines, body)
+			}
+		}
+		return cards, lines
 	}
-	if len(said) != 2 || said[0] != chatevent.RainStarted || said[1] != chatevent.RainStopped {
-		t.Errorf("Central: %v, want started then stopped", said)
+
+	forecast(0, 23, 10)
+	run(5, 40) // before 06:00: nothing
+	if n, _ := said(); n != 0 {
+		t.Fatalf("a card before 06:00: %d", n)
 	}
-	var body string
-	if err := pool.QueryRow(ctx, `SELECT body FROM chat_messages WHERE event_type = 'rain_started'`).Scan(&body); err != nil {
+	run(6, 0)
+	run(6, 20)
+	if n, lines := said(); n != 1 || len(lines) != 0 {
+		t.Fatalf("06:00: %d cards, lines %v", n, lines)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id WHERE c.store_id = $1`, storeANorth); n != 1 {
+		t.Errorf("North (active, not open): %d cards, want 1", n)
+	}
+
+	forecast(10, 13, 95)
+	run(9, 0) // rain within two hours
+	forecast(10, 13, 85)
+	run(9, 20) // a wobble: still the same spell
+	forecast(12, 13, 50)
+	run(10, 0) // raining; it ends sooner
+	run(11, 0) // the next hour under 70%: stopping
+	run(12, 0) // over
+	n, lines := said()
+	want := []string{"Rain from 10:00, about 4 hours (95%)", "Rain now until about 12:00", "Rain stopping around 12:00"}
+	if n != 1 || !reflect.DeepEqual(lines, want) {
+		t.Errorf("the day: %d cards, lines %q, want %q", n, lines, want)
+	}
+	var inThread int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id
+		WHERE c.store_id = $1 AND m.event_type = 'weather_line' AND m.in_thread AND m.thread_root_id IS NOT NULL`, storeACentral).Scan(&inThread); err != nil || inThread != 3 {
+		t.Errorf("lines in the thread: %d %v", inThread, err)
+	}
+	// The card itself changed in place: its hours are now's.
+	var meta []byte
+	if err := pool.QueryRow(ctx, `SELECT m.metadata FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id
+		WHERE c.store_id = $1 AND m.event_type = 'weather_day'`, storeACentral).Scan(&meta); err != nil {
 		t.Fatal(err)
 	}
-	if body != "Rain likely from 10:00 to 14:00, most at 10:00 (70%)" {
-		t.Errorf("rain started says %q", body)
+	var card struct {
+		Hours []struct{ Hour int } `json:"hours"`
 	}
-	if n := count(t, pool, `SELECT count(*) FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id WHERE c.store_id = $1`, storeANorth); n != 0 {
-		t.Errorf("North (not open): %d messages", n)
+	if err := json.Unmarshal(meta, &card); err != nil || len(card.Hours) == 0 || card.Hours[0].Hour != 12 {
+		t.Errorf("the card's hours: %s", meta)
+	}
+	// A line's push goes to the chat's people: its first message is System's.
+	var root bool
+	if err := pool.QueryRow(ctx, `SELECT (rt.author_id IS NULL) FROM chat_messages m JOIN chat_messages rt ON rt.id = m.thread_root_id
+		WHERE m.event_type = 'weather_line' LIMIT 1`).Scan(&root); err != nil || !root {
+		t.Errorf("a line's first message is not System's: %v", err)
 	}
 }
 

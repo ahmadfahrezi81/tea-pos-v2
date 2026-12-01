@@ -49,6 +49,31 @@ func Text(event string, d map[string]any, lang string) string {
 			return fmt.Sprintf(pick("No more rain expected for the next 3 hours (%s%%)", "Tidak ada hujan untuk 3 jam ke depan (%s%%)"), count(num(d["chance"])))
 		}
 		return pick("Rain chance down to ", "Peluang hujan turun ke ") + count(num(d["chance"])) + "%"
+	case WeatherDay:
+		if _, ok := d["from"]; ok {
+			return fmt.Sprintf(pick("Rain %s–%s (%s%%)", "Hujan %s–%s (%s%%)"), clock(d["from"]), clock(d["to"]), count(num(d["peakChance"])))
+		}
+		return pick("No rain expected in the next hours", "Tidak ada hujan dalam beberapa jam ke depan")
+	case WeatherLine:
+		switch str(d["kind"]) {
+		case LineComing:
+			n := int(num(d["to"]) - num(d["from"]))
+			long := pick(fmt.Sprintf("about %d hours", n), fmt.Sprintf("sekitar %d jam", n))
+			if n <= 1 {
+				long = pick("about an hour", "sekitar satu jam")
+			}
+			return fmt.Sprintf(pick("Rain from %s, %s (%s%%)", "Hujan mulai %s, %s (%s%%)"), clock(d["from"]), long, count(num(d["chance"])))
+		case LineUntil:
+			if d["raining"] == true {
+				return fmt.Sprintf(pick("Rain now until about %s", "Hujan sekarang sampai sekitar %s"), clock(d["to"]))
+			}
+			return fmt.Sprintf(pick("Rain from %s, now until about %s", "Hujan mulai %s, sekarang sampai sekitar %s"), clock(d["from"]), clock(d["to"]))
+		case LineStopping:
+			return fmt.Sprintf(pick("Rain stopping around %s", "Hujan berhenti sekitar %s"), clock(d["to"]))
+		case LineOff:
+			return pick("No rain expected after all", "Ternyata tidak jadi hujan")
+		}
+		return ""
 	case PayoutPaid:
 		period := Period(str(d["start"]), str(d["end"]), lang)
 		total := Money(num(d["total"]))

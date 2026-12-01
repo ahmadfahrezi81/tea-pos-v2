@@ -96,13 +96,15 @@ SELECT count(*)::int FROM (
 ) u;
 
 -- name: ChatThreadMessage :one
--- A thread reply, as its push says it (task 079), with its thread's first message.
+-- A thread reply, as its push says it (task 079), with its thread's first message (System's: task 081).
 SELECT m.id, m.author_type, m.author_id, m.body, m.created_at,
     coalesce(m.event_type, '')::text AS event_type, m.metadata,
     coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
     (SELECT count(*) FROM chat_message_photos p WHERE p.message_id = m.id)::int AS photos,
-    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id
+    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id,
+    (rt.author_id IS NULL)::bool AS root_system
 FROM chat_messages m
+JOIN chat_messages rt ON rt.id = m.thread_root_id
 JOIN chat_channels c ON c.id = m.channel_id
 JOIN tenants t ON t.id = c.tenant_id
 LEFT JOIN stores s ON s.id = c.store_id
