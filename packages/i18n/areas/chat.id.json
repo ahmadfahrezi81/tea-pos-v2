@@ -168,6 +168,16 @@
         "tapToRemove": "Ketuk untuk menghapus",
         "systemAbout": "Aplikasi ini sendiri. System memposting yang terjadi: cuaca di setiap toko, periode gaji dan slip gaji, ringkasan setiap hari, dan yang baru di setiap rilis. System tidak membaca atau membalas pesan.",
         "about": "Tentang",
+        "evWeatherRain": "Hujan {from}–{to} ({n}%)",
+        "evWeatherNone": "Tidak ada hujan dalam beberapa jam ke depan",
+        "evLineComing": "Hujan mulai {from}, {long} ({n}%)",
+        "evAboutHours": "sekitar {n} jam",
+        "evAboutHour": "sekitar satu jam",
+        "evLineUntilNow": "Hujan sekarang sampai sekitar {to}",
+        "evLineUntil": "Hujan mulai {from}, sekarang sampai sekitar {to}",
+        "evLineStopping": "Hujan berhenti sekitar {to}",
+        "evLineOff": "Ternyata tidak jadi hujan",
+        "weatherToday": "Cuaca hari ini",
         "seenByNobody": "Tidak ada orang lain di chat ini."
     }
 }

@@ -168,6 +168,16 @@
         "tapToRemove": "Tap to remove",
         "systemAbout": "The app itself. It posts what happens: the weather at each store, pay periods and payslips, each day's summary, and what's new in a release. It does not read or answer messages.",
         "about": "About",
+        "evWeatherRain": "Rain {from}–{to} ({n}%)",
+        "evWeatherNone": "No rain expected in the next hours",
+        "evLineComing": "Rain from {from}, {long} ({n}%)",
+        "evAboutHours": "about {n} hours",
+        "evAboutHour": "about an hour",
+        "evLineUntilNow": "Rain now until about {to}",
+        "evLineUntil": "Rain from {from}, now until about {to}",
+        "evLineStopping": "Rain stopping around {to}",
+        "evLineOff": "No rain expected after all",
+        "weatherToday": "Today's weather",
         "seenByNobody": "Nobody else is in this chat."
     }
 }

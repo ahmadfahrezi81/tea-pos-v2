@@ -85,16 +85,12 @@ export function WeatherSheet({ open, onClose }: { open: boolean; onClose: () => 
                                         {t(`weather.${w.key}` as MessageKey)}
                                     </p>
                                 </div>
+                                {/* The chance of rain is the hour's number; no temperature (task 081). */}
                                 {h.rainChance > 0 && (
-                                    <div className="flex items-center gap-1 w-14 justify-end">
-                                        <p className="text-xs font-bold text-white bg-cyan-400 rounded-sm px-1 py-0.5">
-                                            {h.rainChance}%
-                                        </p>
-                                    </div>
+                                    <p className="rounded-md bg-blue-700 px-2 py-0.5 text-[15px] font-bold tabular-nums text-white">
+                                        {h.rainChance}%
+                                    </p>
                                 )}
-                                <p className="text-sm font-semibold text-gray-900 w-11 text-right">
-                                    {h.temperature}°C
-                                </p>
                             </div>
                         );
                     })}

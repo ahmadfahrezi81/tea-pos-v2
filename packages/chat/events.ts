@@ -52,6 +52,41 @@ export function eventText(
             }
             return parts.join(" · ");
         }
+        // Today's weather card and the lines in its thread (task 081).
+        case "weather_day":
+            if (typeof d?.from === "number")
+                return fill("chat.evWeatherRain", {
+                    from: clock(d.from),
+                    to: clock(num(d.to)),
+                    n: formatCount(num(d.peakChance)),
+                });
+            return t("chat.evWeatherNone");
+        case "weather_line": {
+            const from = clock(num(d?.from));
+            const to = clock(num(d?.to));
+            switch (d?.kind) {
+                case "coming": {
+                    const n = num(d?.to) - num(d?.from);
+                    return fill("chat.evLineComing", {
+                        from,
+                        long:
+                            n <= 1
+                                ? t("chat.evAboutHour")
+                                : t("chat.evAboutHours").replace("{n}", String(n)),
+                        n: formatCount(num(d?.chance)),
+                    });
+                }
+                case "until":
+                    return d?.raining
+                        ? fill("chat.evLineUntilNow", { to })
+                        : fill("chat.evLineUntil", { from, to });
+                case "stopping":
+                    return fill("chat.evLineStopping", { to });
+                case "off":
+                    return t("chat.evLineOff");
+            }
+            return m.body;
+        }
         case "rain_started":
             // With its hours (task 078): when it starts, ends and peaks.
             if (typeof d?.from === "number")

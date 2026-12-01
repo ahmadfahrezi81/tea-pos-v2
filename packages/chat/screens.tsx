@@ -454,12 +454,21 @@ export function ScreenCard({ link }: { link: ChatLink }) {
 type Hour = { hour: number; code: number; chance: number; temp: number };
 
 /** Rain's proof (task 078): the coming hours, as the weather sheet draws them. */
-export function RainCard({ hours }: { hours: Hour[] }) {
+/**
+ * The coming hours, as the weather sheet draws them. Today's card (task 081) has its date; the
+ * chance of rain is each hour's main number (no temperature: in the tropics it hardly changes).
+ */
+export function RainCard({ hours, date }: { hours: Hour[]; date?: string }) {
     const t = useT();
+    const locale = useLocale();
     if (!hours.length) return null;
     return (
         <Frame
-            head={{ icon: CloudRain, title: t("chat.weather"), line: t("chat.nextHours") }}
+            head={{
+                icon: CloudRain,
+                title: t(date ? "chat.weatherToday" : "chat.weather"),
+                line: date ? formatCalendarDay(date, locale, "short") : t("chat.nextHours"),
+            }}
             open={null}
             openLabel="chat.openDay"
         >
@@ -482,14 +491,12 @@ export function RainCard({ hours }: { hours: Hour[] }) {
                                     {t(`weather.${w.key}` as MessageKey)}
                                 </span>
                             </span>
+                            {/* Dark, as older eyes read it (the cyan was under 2:1). */}
                             {h.chance > 0 && (
-                                <span className="mr-2 rounded-sm bg-cyan-400 px-1 py-0.5 text-xs font-bold text-white">
+                                <span className="rounded-md bg-blue-700 px-2 py-0.5 text-[15px] font-bold tabular-nums text-white">
                                     {Math.round(h.chance)}%
                                 </span>
                             )}
-                            <span className="w-11 text-right text-sm font-semibold text-gray-900">
-                                {Math.round(h.temp)}°C
-                            </span>
                         </div>
                     );
                 })}

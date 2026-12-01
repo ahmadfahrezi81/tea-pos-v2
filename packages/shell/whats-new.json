@@ -5,12 +5,16 @@
         "apps": ["backoffice"],
         "lines": {
             "en": [
+                "Weather is one card a day in each store's chat, kept up to date; rain coming, how long it lasts and when it stops go in its thread, and notify you.",
+                "Rain is said at 90% (not 20%), and the chance of rain is bigger and easier to read; no temperature.",
                 "The replies under a message are a proper button now; tap it to open the thread.",
                 "The add-reaction button in a thread opens just the six reactions.",
                 "Tap a reaction to see who reacted; tap someone's photo to see it large, or System's to see what it does.",
                 "Messages have a little more room, and every card shows who sent it."
             ],
             "id": [
+                "Cuaca sekarang satu kartu sehari di chat setiap toko, selalu diperbarui; hujan datang, berapa lama, dan kapan berhenti ada di thread-nya, dengan notifikasi.",
+                "Hujan dikabarkan mulai 90% (bukan 20%), dan peluang hujan lebih besar dan mudah dibaca; tanpa suhu.",
                 "Balasan di bawah pesan sekarang berupa tombol; ketuk untuk membuka thread.",
                 "Tombol tambah reaksi di thread hanya membuka enam reaksi.",
                 "Ketuk reaksi untuk melihat siapa saja yang bereaksi; ketuk foto seseorang untuk melihatnya besar, atau foto System untuk melihat fungsinya.",

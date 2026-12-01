@@ -14,12 +14,7 @@ import (
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/weather"
 )
-
-// RainThreshold: rain is said to be coming when this hour's or the next two's chance reaches it,
-// and gone when all three fall below it again.
-const RainThreshold = 20
 
 // whatsNew is packages/shell/whats-new.json, copied by `generate` (CI fails on a stale copy).
 //
@@ -45,6 +40,8 @@ type Poster struct {
 	Pool *pgxpool.Pool
 	// Queue for a job's transaction: the worker's own River client, from the job's context.
 	Queue func(ctx context.Context) Queue
+	// ThreadQueue, the same for a line in one of the app's threads (task 081).
+	ThreadQueue func(ctx context.Context) ThreadQueue
 	// WhatsNew overrides the embedded What's new (tests).
 	WhatsNew []byte
 }
@@ -160,94 +157,6 @@ func (p Poster) PayTotals(ctx context.Context, now time.Time) error {
 		}
 	}
 	return nil
-}
-
-// Rain tells each open store's chat when rain is coming, and when it is not any more, from its
-// cell's forecast (the v1 point's for a store with no place yet). Run after each fetch.
-func (p Poster) Rain(ctx context.Context, now time.Time) error {
-	q := store.New(p.Pool)
-	now = now.In(domain.WIB)
-	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, domain.WIB)
-	stores, err := q.OpenStoresForRain(ctx, date(now))
-	if err != nil {
-		return err
-	}
-	var hours []int16
-	for h := now.Hour(); h <= now.Hour()+2 && h <= 23; h++ {
-		hours = append(hours, int16(h))
-	}
-	for _, s := range stores {
-		cell := weather.V1Cell()
-		if s.Placed {
-			cell = domain.Cell(s.Lat, s.Lng)
-		}
-		chance, err := q.RainChance(ctx, store.RainChanceParams{Cell: cell, Date: date(now), Hours: hours})
-		if err != nil {
-			return err
-		}
-		if chance < 0 {
-			continue
-		}
-		last, err := q.LastRainEvent(ctx, store.LastRainEventParams{StoreID: s.ID, Since: pgtype.Timestamptz{Time: midnight, Valid: true}})
-		if err != nil {
-			return err
-		}
-		event := ""
-		switch {
-		case chance >= RainThreshold && last != RainStarted:
-			event = RainStarted
-		case chance < RainThreshold && last == RainStarted:
-			event = RainStopped
-		}
-		if event == "" {
-			continue
-		}
-		data, err := rainData(ctx, q, cell, now, chance)
-		if err != nil {
-			return err
-		}
-		if _, err := p.post(ctx, Event{Tenant: s.TenantID, Where: Store(s.ID), Type: event, Data: data}); err != nil {
-			return fmt.Errorf("rain %s: %w", s.ID, err)
-		}
-	}
-	return nil
-}
-
-// rainHoursShown: the card shows now and the next few hours, as the weather sheet does.
-const rainHoursShown = 5
-
-// rainData is the rain message's proof (task 078): the coming hours as the weather sheet draws
-// them, and when rain starts, ends and peaks, so the sentence above them says so.
-func rainData(ctx context.Context, q *store.Queries, cell string, now time.Time, chance float64) (map[string]any, error) {
-	var want []int16
-	for h := now.Hour(); h < now.Hour()+rainHoursShown && h <= 23; h++ {
-		want = append(want, int16(h))
-	}
-	rows, err := q.RainHours(ctx, store.RainHoursParams{Cell: cell, Date: date(now), Hours: want})
-	if err != nil {
-		return nil, err
-	}
-	hours := make([]map[string]any, len(rows))
-	from, to, peak, most := -1, -1, -1, -1.0
-	for i, r := range rows {
-		hours[i] = map[string]any{"hour": r.Hour, "code": r.WeatherCode, "chance": r.Chance, "temp": r.Temperature}
-		if r.Chance >= RainThreshold {
-			if from < 0 {
-				from = int(r.Hour)
-			}
-			if to < 0 || int(r.Hour) == to {
-				to = int(r.Hour) + 1 // rain runs until the end of this hour
-			}
-		}
-		if r.Chance > most {
-			most, peak = r.Chance, int(r.Hour)
-		}
-	}
-	data := map[string]any{"chance": chance, "hours": hours}
-	if from >= 0 {
-		data["from"], data["to"], data["peak"], data["peakChance"] = from, to, peak, most
-	}
-	return data, nil
 }
 
 // Releases posts the newest What's new version to General in every tenant that uses chat,
