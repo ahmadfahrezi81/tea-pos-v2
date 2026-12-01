@@ -50,7 +50,11 @@ export function useHold(onHold: () => void) {
             if (e.button !== 0) return;
             fired.current = false;
             start.current = { x: e.clientX, y: e.clientY };
-            setPressing(true);
+            // A finger on a button in it (Reply, a reaction, a photo) lights that button only,
+            // not the whole message (task 080); holding it still opens the menu.
+            const control = (e.target as Element).closest("button, a, input, textarea");
+            if (!control || !e.currentTarget.contains(control) || control === e.currentTarget)
+                setPressing(true);
             timer.current = window.setTimeout(fire, HOLD_MS);
         },
         onPointerMove: (e: ReactPointerEvent) => {

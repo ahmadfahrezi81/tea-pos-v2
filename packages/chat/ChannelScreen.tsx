@@ -140,6 +140,8 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
         system?: boolean;
     } | null>(null);
     const [menuOf, setMenuOf] = useState<ChatMessage | null>(null);
+    // The message held down stays lit while its menu is open; one opened from a ⋮ does not (task 080).
+    const [heldId, setHeldId] = useState<string | null>(null);
     const [editing, setEditing] = useState<ChatMessage | null>(null);
     // Whether the held message could still be edited when its menu opened (15 minutes).
     const [editable, setEditable] = useState(false);
@@ -257,6 +259,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         names={channel.members.map((x) => x.name)}
                         onHold={() => {
                             setMenuOf(m);
+                            setHeldId(m.id);
                             setEditable(Date.now() - Date.parse(m.at) < EDIT_MS);
                         }}
                         onReact={
@@ -273,7 +276,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                                           t("chat.notSentShort"),
                                       )
                         }
-                        active={menuOf?.id === m.id}
+                        active={heldId === m.id}
                         onThread={root ? undefined : () => openThread(m)}
                         people={channel.members}
                         onPerson={() =>
@@ -380,7 +383,10 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     onSeen={
                         root && menuOf.id !== items[0]?.id ? undefined : () => setSeenOf(menuOf)
                     }
-                    onClose={() => setMenuOf(null)}
+                    onClose={() => {
+                        setMenuOf(null);
+                        setHeldId(null);
+                    }}
                 />
             )}
             {person && <PersonSheet {...person} onClose={() => setPerson(null)} />}
@@ -803,7 +809,8 @@ function Message({
         <Reactions
             reactions={m.reactions ?? []}
             onToggle={(e) => onReact?.(e)}
-            canAdd={!!root && !!onReact}
+            // As Slack: beside reactions already there, and always under a thread's first message.
+            canAdd={!!onReact && (!!root || !!m.reactions?.length)}
             people={people}
             myName={myName}
         />

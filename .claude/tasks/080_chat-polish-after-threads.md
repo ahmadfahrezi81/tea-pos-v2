@@ -13,7 +13,9 @@ The easy items of [[Feedback] RFC: Chat polish after threads](https://app.notion
 3. **The add-reaction button** (item 4): looks like a button (bordered, the chips' size); a tap opens a small sheet with the six reactions (`packages/chat/reactions.tsx`), not the whole hold sheet.
 4. **Who reacted** (owner, 2026-12-01, as WhatsApp): a tap on a reaction opens a sheet: All and each emoji with its count, then each person with photo, name and emoji; mine says "Tap to remove".
 5. **A photo tapped** (owner, 2026-12-01, as WhatsApp): a sheet with the photo large and the name under it (nothing at the top), and the VIP badge; nothing more about the person. System's photo shows what System does, as Slack's for an app.
-6. **A header before every card** (item 7): a message from System, or one with a shared screen, never joins the one above; its name and photo always show.
+6. **The add-reaction button beside reactions** (owner, 2026-12-01, as Slack): wherever a message already has reactions, not only under a thread's first message.
+7. **Light only what is pressed** (owner, 2026-12-01): a finger on a button in a message (Reply, a reaction, a photo) lights that button, not the whole message; a menu opened from a ⋮ leaves the message unlit. Holding the message still lights it.
+8. **A header before every card** (item 7): a message from System, or one with a shared screen, never joins the one above; its name and photo always show.
 
 ## Done when
 
