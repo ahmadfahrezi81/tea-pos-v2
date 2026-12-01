@@ -12,6 +12,7 @@ import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { ImagePreview } from "@tea-pos/ui/ImagePreview";
 import { cameraCameBackEmpty, openCamera } from "@tea-pos/ui/permissions";
+import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
@@ -19,6 +20,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
     ArrowDown,
     AtSign,
+    ChevronRight,
     Bell,
     Camera,
     CircleAlert,
@@ -131,7 +133,15 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     }, [channelId, newest?.id, newest?.authorId]);
     const queryClient = useQueryClient();
     const [seenOf, setSeenOf] = useState<ChatMessage | null>(null);
+    const [person, setPerson] = useState<{
+        name: string;
+        avatar?: string;
+        vip?: boolean;
+        system?: boolean;
+    } | null>(null);
     const [menuOf, setMenuOf] = useState<ChatMessage | null>(null);
+    // The message held down stays lit while its menu is open; one opened from a ⋮ does not (task 080).
+    const [heldId, setHeldId] = useState<string | null>(null);
     const [editing, setEditing] = useState<ChatMessage | null>(null);
     // Whether the held message could still be edited when its menu opened (15 minutes).
     const [editable, setEditable] = useState(false);
@@ -241,7 +251,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         m={m}
                         mine={m.authorId === me}
                         // In a thread, the first reply always has its own name and photo.
-                        grouped={!(root && i === 1) && joins(items[i - 1], m)}
+                        grouped={!(root && i === 1) && !hasCard(m) && joins(items[i - 1], m)}
                         myName={myName}
                         mentionsMe={mentions(m.body, myName)}
                         seen={!root && m.id === lastMine?.id ? seenCount(others, m) : undefined}
@@ -249,6 +259,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         names={channel.members.map((x) => x.name)}
                         onHold={() => {
                             setMenuOf(m);
+                            setHeldId(m.id);
                             setEditable(Date.now() - Date.parse(m.at) < EDIT_MS);
                         }}
                         onReact={
@@ -265,8 +276,20 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                                           t("chat.notSentShort"),
                                       )
                         }
-                        active={menuOf?.id === m.id}
+                        active={heldId === m.id}
                         onThread={root ? undefined : () => openThread(m)}
+                        people={channel.members}
+                        onPerson={() =>
+                            setPerson(
+                                m.event
+                                    ? { name: t("chat.system"), system: true }
+                                    : {
+                                          name: m.author ?? "",
+                                          avatar: m.avatar,
+                                          vip: !!m.authorId && vips.has(m.authorId),
+                                      },
+                            )
+                        }
                         onQuote={(id) => void goToMessage(queryClient, slug, channelId, id)}
                         vip={!!m.authorId && vips.has(m.authorId)}
                     />
@@ -360,9 +383,13 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     onSeen={
                         root && menuOf.id !== items[0]?.id ? undefined : () => setSeenOf(menuOf)
                     }
-                    onClose={() => setMenuOf(null)}
+                    onClose={() => {
+                        setMenuOf(null);
+                        setHeldId(null);
+                    }}
                 />
             )}
+            {person && <PersonSheet {...person} onClose={() => setPerson(null)} />}
             {seenOf && (
                 <SeenBy
                     message={seenOf}
@@ -371,6 +398,58 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 />
             )}
         </div>
+    );
+}
+
+/**
+ * A photo tapped, as WhatsApp's: the photo large and the name under it, nothing at the top. Only
+ * that and the VIP badge: nothing more about a person is shown in chat. System's says what it
+ * does, as Slack's for an app (task 080).
+ */
+function PersonSheet({
+    name,
+    avatar,
+    vip,
+    system,
+    onClose,
+}: {
+    name: string;
+    avatar?: string;
+    vip?: boolean;
+    system?: boolean;
+    onClose: () => void;
+}) {
+    const t = useT();
+    const [open, setOpen] = useState(true);
+    const close = () => {
+        setOpen(false);
+        setTimeout(onClose, 200);
+    };
+    return (
+        <Drawer open={open} onClose={close} label={name} className="px-4 pt-5 pb-8">
+            <DrawerHandle />
+            <div className="chat flex flex-col items-center gap-2 pt-3">
+                {system ? <SystemFace size={112} /> : <Avatar url={avatar} size={112} />}
+                <p className="mt-1 flex items-center gap-2 text-xl font-bold text-gray-900">
+                    {name}
+                    {system && <BotBadge />}
+                    {vip && (
+                        <Badge tone="brand" size="sm">
+                            {t("chat.vip")}
+                        </Badge>
+                    )}
+                </p>
+            </div>
+            {/* What it does: left, under its own label, as Slack's About for an app. */}
+            {system && (
+                <div className="chat mt-5 rounded-xl bg-slate-100 px-4 py-3">
+                    <p className="text-[13px] font-semibold text-gray-600">{t("chat.about")}</p>
+                    <p className="mt-1 text-[15px] leading-6 text-gray-900">
+                        {t("chat.systemAbout")}
+                    </p>
+                </div>
+            )}
+        </Drawer>
     );
 }
 
@@ -444,7 +523,10 @@ function FloatingDay() {
     );
 }
 
-/** Under a message with replies, as Slack's: the repliers, how many, the last one's time. */
+/**
+ * Under a message with replies, as Slack's: a full-width button with the repliers, how many, and
+ * the last one's time (task 080: it did not look like one).
+ */
 function ThreadLine({
     sum,
     onOpen,
@@ -460,7 +542,7 @@ function ThreadLine({
                 e.stopPropagation();
                 onOpen();
             }}
-            className="mt-1 -ml-1 flex max-w-full items-center gap-2 rounded-lg px-1 py-1 text-left active:bg-slate-100"
+            className="mt-1.5 flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-left active:bg-slate-100"
         >
             <span className="flex shrink-0 gap-0.5">
                 {sum.faces.map((f, i) => (
@@ -472,9 +554,10 @@ function ThreadLine({
                     ? t("chat.oneReply")
                     : t("chat.replies").replace("{n}", String(sum.replies))}
             </span>
-            <span className="truncate text-[13px] text-gray-600">
+            <span className="min-w-0 flex-1 truncate text-[13px] text-gray-600">
                 {t("chat.lastReply").replace("{time}", listTime(sum.last, locale))}
             </span>
+            <ChevronRight size={18} className="shrink-0 text-gray-500" />
         </button>
     );
 }
@@ -568,6 +651,11 @@ function mentions(body: string, myName: string) {
     return !!body && ((!!myName && body.includes(`@${myName}`)) || body.includes("@everyone"));
 }
 
+/** A message with a card (System's, a shared screen): its name and photo always show (task 080). */
+function hasCard(m: ChatMessage) {
+    return !!m.event || (!m.deleted && !!m.link && hasScreen(m.link));
+}
+
 /** Whether a message joins the one before under its header (same author, day, a few minutes). */
 function joins(
     prev: { authorId?: string; at: string } | undefined,
@@ -624,7 +712,7 @@ function Row({
                 if (inner && e.currentTarget.contains(inner)) return;
                 onTap();
             }}
-            className={`-mx-4 flex gap-2.5 px-4 select-none transition-colors duration-200 [-webkit-touch-callout:none] ${grouped ? "pt-0.5" : "pt-3"} ${tint ?? ""} ${rising ? "animate-rise-in" : ""}`}
+            className={`-mx-4 flex gap-2.5 px-4 select-none transition-colors duration-200 [-webkit-touch-callout:none] ${grouped ? "pt-0.5 pb-1" : "pt-2 pb-1"} ${tint ?? ""} ${rising ? "animate-rise-in" : ""}`}
         >
             {big ? (
                 <div className="min-w-0 flex-1">
@@ -675,6 +763,8 @@ function Message({
     mentionsMe,
     onThread,
     root,
+    people,
+    onPerson,
 }: {
     m: ChatMessage;
     mine: boolean;
@@ -700,6 +790,10 @@ function Message({
     onThread?: () => void;
     /** The thread's first message, drawn large. */
     root?: boolean;
+    /** The chat's people: photos in who reacted. */
+    people: Member[];
+    /** A photo tapped: who that is (task 080). */
+    onPerson: () => void;
 }) {
     const t = useT();
     const locale = useLocale();
@@ -715,7 +809,10 @@ function Message({
         <Reactions
             reactions={m.reactions ?? []}
             onToggle={(e) => onReact?.(e)}
-            onAdd={root && onReact ? onHold : undefined}
+            // As Slack: beside reactions already there, and always under a thread's first message.
+            canAdd={!!onReact && (!!root || !!m.reactions?.length)}
+            people={people}
+            myName={myName}
         />
     );
     const tint = pressing || active ? "bg-brand/10" : mentionsMe ? "bg-amber-50" : undefined;
@@ -732,7 +829,15 @@ function Message({
                 id={m.id}
                 at={m.at}
                 grouped={grouped}
-                face={<SystemFace size={size} />}
+                face={
+                    <button
+                        onClick={onPerson}
+                        aria-label={t("chat.system")}
+                        className="block rounded-[30%] active:opacity-70"
+                    >
+                        <SystemFace size={size} />
+                    </button>
+                }
                 name={
                     <>
                         {t("chat.system")}
@@ -768,7 +873,15 @@ function Message({
             id={m.id}
             at={m.at}
             grouped={grouped}
-            face={<Avatar url={m.avatar} size={size} />}
+            face={
+                <button
+                    onClick={onPerson}
+                    aria-label={m.author}
+                    className="block rounded-[30%] active:opacity-70"
+                >
+                    <Avatar url={m.avatar} size={size} />
+                </button>
+            }
             name={
                 <>
                     <span className="truncate">{m.author}</span>
