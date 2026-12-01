@@ -20,7 +20,6 @@ import { useNavigate } from "@tanstack/react-router";
 import {
     ArrowDown,
     AtSign,
-    ChevronRight,
     Bell,
     Camera,
     CircleAlert,
@@ -524,8 +523,8 @@ function FloatingDay() {
 }
 
 /**
- * Under a message with replies, as Slack's: a full-width button with the repliers, how many, and
- * the last one's time (task 080: it did not look like one).
+ * Under a message with replies, as Slack's: the repliers, how many, and the last one's time, no
+ * border, big enough to tap; the whole line opens the thread (task 080).
  */
 function ThreadLine({
     sum,
@@ -542,22 +541,21 @@ function ThreadLine({
                 e.stopPropagation();
                 onOpen();
             }}
-            className="mt-1.5 flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-left active:bg-slate-100"
+            className="-mx-1 mt-1 flex w-[calc(100%+0.5rem)] items-center gap-2 rounded-lg px-1 py-1 text-left active:bg-slate-100"
         >
             <span className="flex shrink-0 gap-0.5">
                 {sum.faces.map((f, i) => (
-                    <Avatar key={i} url={f.avatar} size={22} />
+                    <Avatar key={i} url={f.avatar} size={26} />
                 ))}
             </span>
-            <span className="shrink-0 text-[14px] font-bold text-brand">
+            <span className="shrink-0 text-[16px] font-bold text-brand">
                 {sum.replies === 1
                     ? t("chat.oneReply")
                     : t("chat.replies").replace("{n}", String(sum.replies))}
             </span>
-            <span className="min-w-0 flex-1 truncate text-[13px] text-gray-600">
+            <span className="min-w-0 flex-1 truncate text-[15px] text-gray-600">
                 {t("chat.lastReply").replace("{time}", listTime(sum.last, locale))}
             </span>
-            <ChevronRight size={18} className="shrink-0 text-gray-500" />
         </button>
     );
 }
@@ -712,7 +710,7 @@ function Row({
                 if (inner && e.currentTarget.contains(inner)) return;
                 onTap();
             }}
-            className={`-mx-4 flex gap-2.5 px-4 select-none transition-colors duration-200 [-webkit-touch-callout:none] ${grouped ? "pt-0.5 pb-1" : "pt-2 pb-1"} ${tint ?? ""} ${rising ? "animate-rise-in" : ""}`}
+            className={`-mx-4 flex gap-2.5 px-4 select-none transition-colors duration-200 [-webkit-touch-callout:none] ${grouped ? "py-1" : "py-2"} ${tint ?? ""} ${rising ? "animate-rise-in" : ""}`}
         >
             {big ? (
                 <div className="min-w-0 flex-1">
