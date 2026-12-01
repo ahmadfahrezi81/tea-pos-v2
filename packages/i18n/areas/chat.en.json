@@ -13,7 +13,6 @@
         "message": "Message",
         "send": "Send",
         "newMessages": "New messages",
-        "seenBy": "Seen by {n}",
         "seenByTitle": "Seen by",
         "notYet": "Not yet",
         "notSent": "Not sent · Tap to retry",
@@ -178,6 +177,7 @@
         "evLineUntil": "Rain from {from}, now until about {to}",
         "evLineStopping": "Rain stopping around {to}",
         "evLineOff": "No rain expected after all",
-        "weatherToday": "Today's weather"
+        "weatherToday": "Today's weather",
+        "seenByNobody": "Nobody else is in this chat."
     }
 }
