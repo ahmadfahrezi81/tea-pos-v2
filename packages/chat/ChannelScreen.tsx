@@ -422,7 +422,7 @@ function PersonSheet({
     return (
         <Drawer open={open} onClose={close} label={name} className="px-4 pt-5 pb-8">
             <DrawerHandle />
-            <div className="chat flex flex-col items-center gap-2 pt-3 text-center">
+            <div className="chat flex flex-col items-center gap-2 pt-3">
                 {system ? <SystemFace size={112} /> : <Avatar url={avatar} size={112} />}
                 <p className="mt-1 flex items-center gap-2 text-xl font-bold text-gray-900">
                     {name}
@@ -433,12 +433,16 @@ function PersonSheet({
                         </Badge>
                     )}
                 </p>
-                {system && (
-                    <p className="max-w-80 text-[15px] leading-6 text-gray-600">
+            </div>
+            {/* What it does: left, under its own label, as Slack's About for an app. */}
+            {system && (
+                <div className="chat mt-5 rounded-xl bg-slate-100 px-4 py-3">
+                    <p className="text-[13px] font-semibold text-gray-600">{t("chat.about")}</p>
+                    <p className="mt-1 text-[15px] leading-6 text-gray-900">
                         {t("chat.systemAbout")}
                     </p>
-                )}
-            </div>
+                </div>
+            )}
         </Drawer>
     );
 }

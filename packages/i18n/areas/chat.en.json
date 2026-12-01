@@ -167,6 +167,7 @@
         "all": "All",
         "reactions": "Reactions",
         "tapToRemove": "Tap to remove",
-        "systemAbout": "The app itself. It posts what happens: the weather at each store, pay periods and payslips, each day's summary, and what's new in a release. It does not read or answer messages."
+        "systemAbout": "The app itself. It posts what happens: the weather at each store, pay periods and payslips, each day's summary, and what's new in a release. It does not read or answer messages.",
+        "about": "About"
     }
 }

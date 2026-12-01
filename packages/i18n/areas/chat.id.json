@@ -167,6 +167,7 @@
         "all": "Semua",
         "reactions": "Reaksi",
         "tapToRemove": "Ketuk untuk menghapus",
-        "systemAbout": "Aplikasi ini sendiri. System memposting yang terjadi: cuaca di setiap toko, periode gaji dan slip gaji, ringkasan setiap hari, dan yang baru di setiap rilis. System tidak membaca atau membalas pesan."
+        "systemAbout": "Aplikasi ini sendiri. System memposting yang terjadi: cuaca di setiap toko, periode gaji dan slip gaji, ringkasan setiap hari, dan yang baru di setiap rilis. System tidak membaca atau membalas pesan.",
+        "about": "Tentang"
     }
 }
