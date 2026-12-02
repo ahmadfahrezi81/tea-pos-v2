@@ -1,4 +1,4 @@
-import { formatCalendarDay, formatCount, formatMoney } from "@tea-pos/format";
+import { formatCalendarDay, formatCount, formatMoney, isoWeek } from "@tea-pos/format";
 import type { Locale, MessageKey } from "@tea-pos/i18n";
 
 type T = (key: MessageKey) => string;
@@ -54,13 +54,8 @@ export function eventText(
         }
         // Today's weather card and the lines in its thread (task 081).
         case "weather_day":
-            if (typeof d?.from === "number")
-                return fill("chat.evWeatherRain", {
-                    from: clock(d.from),
-                    to: clock(num(d.to)),
-                    n: formatCount(num(d.peakChance)),
-                });
-            return t("chat.evWeatherNone");
+            // The day it is for, simply (task 082); its rain is on the card.
+            return `${formatCalendarDay(str(d?.date), locale, "short")} · ${t("chat.week")} ${isoWeek(str(d?.date))}`;
         case "weather_line": {
             const from = clock(num(d?.from));
             const to = clock(num(d?.to));
@@ -120,4 +115,13 @@ export function eventText(
             return fill("chat.evRelease", { version: str(d?.version) });
     }
     return m.body || m.event || "";
+}
+
+/** Today's weather card's rain, under its title: when, and how likely (task 082). */
+export function weatherSummary(d: Data, t: T): string {
+    if (typeof d?.from !== "number") return t("chat.evWeatherNone");
+    return t("chat.evWeatherRain")
+        .replace("{from}", clock(d.from))
+        .replace("{to}", clock(num(d.to)))
+        .replace("{n}", formatCount(num(d.peakChance)));
 }

@@ -199,22 +199,36 @@ func TestChatWeather(t *testing.T) {
 		t.Errorf("North (active, not open): %d cards, want 1", n)
 	}
 
+	// Rain seen coming once, then gone: a forecast's wobble, nothing said.
+	forecast(8, 8, 95)
+	run(7, 0)
+	forecast(8, 8, 10)
+	run(7, 20)
 	forecast(10, 13, 95)
-	run(9, 0) // rain within two hours
+	run(9, 0)  // rain within two hours, once
+	run(9, 20) // and again: said
 	forecast(10, 13, 85)
-	run(9, 20) // a wobble: still the same spell
+	run(9, 40) // a wobble: still the same spell
 	forecast(12, 13, 50)
-	run(10, 0) // raining; it ends sooner
+	run(10, 0) // raining; it ends two hours sooner
 	run(11, 0) // the next hour under 70%: stopping
 	run(12, 0) // over
+	// Rain said coming, then gone on two runs in a row before it began: no rain after all.
+	forecast(15, 16, 95)
+	run(14, 0)
+	run(14, 20)
+	forecast(15, 16, 10)
+	run(14, 40)
+	run(15, 0)
 	n, lines := said()
-	want := []string{"Rain from 10:00, about 4 hours (95%)", "Rain now until about 12:00", "Rain stopping around 12:00"}
+	want := []string{"Rain from 10:00, about 4 hours (95%)", "Rain now until about 12:00", "Rain stopping around 12:00",
+		"Rain from 15:00, about 2 hours (95%)", "No rain expected after all"}
 	if n != 1 || !reflect.DeepEqual(lines, want) {
 		t.Errorf("the day: %d cards, lines %q, want %q", n, lines, want)
 	}
 	var inThread int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id
-		WHERE c.store_id = $1 AND m.event_type = 'weather_line' AND m.in_thread AND m.thread_root_id IS NOT NULL`, storeACentral).Scan(&inThread); err != nil || inThread != 3 {
+		WHERE c.store_id = $1 AND m.event_type = 'weather_line' AND m.in_thread AND m.thread_root_id IS NOT NULL`, storeACentral).Scan(&inThread); err != nil || inThread != 5 {
 		t.Errorf("lines in the thread: %d %v", inThread, err)
 	}
 	// The card itself changed in place: its hours are now's.
@@ -226,7 +240,7 @@ func TestChatWeather(t *testing.T) {
 	var card struct {
 		Hours []struct{ Hour int } `json:"hours"`
 	}
-	if err := json.Unmarshal(meta, &card); err != nil || len(card.Hours) == 0 || card.Hours[0].Hour != 12 {
+	if err := json.Unmarshal(meta, &card); err != nil || len(card.Hours) == 0 || card.Hours[0].Hour != 15 {
 		t.Errorf("the card's hours: %s", meta)
 	}
 	// A line's push goes to the chat's people: its first message is System's.

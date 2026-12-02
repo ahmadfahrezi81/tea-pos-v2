@@ -43,7 +43,7 @@ import {
 } from "react";
 
 import { ChannelHeader } from "./ChannelInfo";
-import { eventText } from "./events";
+import { eventText, weatherSummary } from "./events";
 import { hasScreen, RainCard, ScreenCard } from "./screens";
 import { BotBadge, SystemFace } from "./SystemFace";
 import { channelName, KIND_ICON, listTime } from "./labels";
@@ -522,9 +522,12 @@ function FloatingDay() {
 function ThreadLine({
     sum,
     onOpen,
+    system,
 }: {
     sum: NonNullable<ChatMessage["thread"]>;
     onOpen: () => void;
+    /** System's message: its own lines are System's, so its face leads (task 082). */
+    system?: boolean;
 }) {
     const t = useT();
     const locale = useLocale();
@@ -537,16 +540,17 @@ function ThreadLine({
             className="-mx-1 mt-1 flex w-[calc(100%+0.5rem)] items-center gap-2 rounded-lg px-1 py-1 text-left active:bg-slate-100"
         >
             <span className="flex shrink-0 gap-0.5">
-                {sum.faces.map((f, i) => (
-                    <Avatar key={i} url={f.avatar} size={30} />
+                {system && <SystemFace size={26} />}
+                {sum.faces.slice(0, system ? 2 : 3).map((f, i) => (
+                    <Avatar key={i} url={f.avatar} size={26} />
                 ))}
             </span>
-            <span className="shrink-0 text-[16px] font-bold text-brand">
+            <span className="shrink-0 text-[15px] font-bold text-brand">
                 {sum.replies === 1
                     ? t("chat.oneReply")
                     : t("chat.replies").replace("{n}", String(sum.replies))}
             </span>
-            <span className="min-w-0 flex-1 truncate text-[15px] text-gray-600">
+            <span className="min-w-0 flex-1 truncate text-[14px] text-gray-600">
                 {t("chat.lastReply").replace("{time}", listTime(sum.last, locale))}
             </span>
         </button>
@@ -697,8 +701,14 @@ function Row({
             data-at={at}
             {...hold}
             onClick={(e) => {
-                // With the keyboard up, a tap only puts it away (the screen's own handler).
-                if (!onTap || document.activeElement instanceof HTMLTextAreaElement) return;
+                // With the keyboard up, a tap only puts it away (the screen's own handler); a tap in
+                // a portal (a photo's full preview, a sheet) is not on the row.
+                if (
+                    !onTap ||
+                    document.activeElement instanceof HTMLTextAreaElement ||
+                    !e.currentTarget.contains(e.target as Node)
+                )
+                    return;
                 const inner = (e.target as Element).closest("button, a, img, input");
                 if (inner && e.currentTarget.contains(inner)) return;
                 onTap();
@@ -802,7 +812,7 @@ function Message({
     );
     const tint = pressing || active ? "bg-brand/10" : mentionsMe ? "bg-amber-50" : undefined;
     const threadLine = onThread && m.thread && m.thread.replies > 0 && (
-        <ThreadLine sum={m.thread} onOpen={onThread} />
+        <ThreadLine sum={m.thread} onOpen={onThread} system={!!m.event} />
     );
     // The app's own message, as anyone's: System with its BOT badge, and the screen it is about
     // under the text, full width (task 079).
@@ -832,7 +842,8 @@ function Message({
                 }
                 time={time}
                 tint={tint}
-                hold={hold}
+                // A thread's first message is not held: its ⋮ has the menu (task 082).
+                hold={root ? {} : hold}
                 onTap={onThread}
                 big={root}
             >
@@ -846,7 +857,9 @@ function Message({
                     <div className="mt-1.5">
                         <RainCard
                             hours={hours}
-                            date={m.event === "weather_day" ? weather?.date : undefined}
+                            summary={
+                                m.event === "weather_day" ? weatherSummary(m.data, t) : undefined
+                            }
                         />
                     </div>
                 )}
@@ -883,7 +896,7 @@ function Message({
             }
             time={time}
             tint={tint}
-            hold={m.deleted ? {} : hold}
+            hold={m.deleted || root ? {} : hold}
             onTap={m.deleted ? undefined : onThread}
             big={root}
         >
