@@ -47,7 +47,9 @@ export function useHold(onHold: () => void) {
     };
     const handlers = {
         onPointerDown: (e: ReactPointerEvent) => {
-            if (e.button !== 0) return;
+            // React passes events up from portals (a photo's full preview, a sheet): a finger
+            // there, zooming a photo, never holds the message under it.
+            if (e.button !== 0 || !e.currentTarget.contains(e.target as Node)) return;
             fired.current = false;
             start.current = { x: e.clientX, y: e.clientY };
             // A finger on a button in it (Reply, a reaction, a photo) lights that button only,
@@ -64,6 +66,7 @@ export function useHold(onHold: () => void) {
         onPointerUp: cancel,
         onPointerCancel: cancel,
         onContextMenu: (e: React.MouseEvent) => {
+            if (!e.currentTarget.contains(e.target as Node)) return;
             e.preventDefault();
             if (!fired.current) {
                 cancel();

@@ -1,5 +1,22 @@
 [
     {
+        "version": "2026.12.2",
+        "date": "2026-12-02",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "The weather thread says less: rain is said once two forecasts agree, and only big changes after that.",
+                "The weather card is easier to read: the day and week on top, one text size, the chance of rain in dark blue.",
+                "Zooming a photo no longer opens the message's menu."
+            ],
+            "id": [
+                "Thread cuaca lebih tenang: hujan dikabarkan setelah dua prakiraan sama, lalu hanya perubahan besar.",
+                "Kartu cuaca lebih mudah dibaca: hari dan minggu di atas, satu ukuran teks, peluang hujan biru tua.",
+                "Memperbesar foto tidak lagi membuka menu pesan."
+            ]
+        }
+    },
+    {
         "version": "2026.12.1",
         "date": "2026-12-01",
         "apps": ["backoffice"],

@@ -458,16 +458,16 @@ type Hour = { hour: number; code: number; chance: number; temp: number };
  * The coming hours, as the weather sheet draws them. Today's card (task 081) has its date; the
  * chance of rain is each hour's main number (no temperature: in the tropics it hardly changes).
  */
-export function RainCard({ hours, date }: { hours: Hour[]; date?: string }) {
+export function RainCard({ hours, summary }: { hours: Hour[]; summary?: string }) {
     const t = useT();
-    const locale = useLocale();
     if (!hours.length) return null;
     return (
         <Frame
             head={{
                 icon: CloudRain,
-                title: t(date ? "chat.weatherToday" : "chat.weather"),
-                line: date ? formatCalendarDay(date, locale, "short") : t("chat.nextHours"),
+                title: t(summary ? "chat.weatherToday" : "chat.weather"),
+                // Today's card (task 082): its rain under the title; the date is in its message.
+                line: summary ?? t("chat.nextHours"),
             }}
             open={null}
             openLabel="chat.openDay"
@@ -478,22 +478,23 @@ export function RainCard({ hours, date }: { hours: Hour[]; date?: string }) {
                     return (
                         <div
                             key={h.hour}
-                            className={`flex items-center justify-between rounded-xl py-2 pr-3 pl-2.5 ${i === 0 ? "bg-blue-50" : "bg-gray-50"}`}
+                            className={`flex items-center justify-between rounded-xl py-2 pr-3 pl-2.5 text-[15px] ${i === 0 ? "bg-blue-50" : "bg-gray-50"}`}
                         >
+                            {/* One size for the time, the weather and its chance (task 082). */}
                             <span
-                                className={`w-16 font-semibold ${i === 0 ? "text-blue-500" : "text-sm text-gray-800"}`}
+                                className={`w-16 font-semibold ${i === 0 ? "text-blue-700" : "text-gray-900"}`}
                             >
                                 {i === 0 ? t("chat.now") : `${String(h.hour).padStart(2, "0")}:00`}
                             </span>
-                            <span className="flex flex-1 items-center gap-1.5">
-                                <w.icon size={22} className="text-gray-900" />
-                                <span className="text-[14px] font-medium text-gray-600">
+                            <span className="flex flex-1 items-center gap-2">
+                                <w.icon size={26} className="text-gray-900" />
+                                <span className="font-medium text-gray-700">
                                     {t(`weather.${w.key}` as MessageKey)}
                                 </span>
                             </span>
-                            {/* Dark, as older eyes read it (the cyan was under 2:1). */}
+                            {/* Dark blue, as older eyes read it (the cyan was under 2:1). */}
                             {h.chance > 0 && (
-                                <span className="rounded-md bg-blue-700 px-2 py-0.5 text-[15px] font-bold tabular-nums text-white">
+                                <span className="font-bold tabular-nums text-blue-700">
                                     {Math.round(h.chance)}%
                                 </span>
                             )}

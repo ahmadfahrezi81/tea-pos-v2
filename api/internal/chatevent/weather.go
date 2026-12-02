@@ -27,12 +27,23 @@ const (
 	cardHours = 5
 )
 
-// spell is a rain spell the card's thread has told of: its hours [From, To), and whether its
-// stop was said. Kept in the card, so each run knows what was said.
+// spell is a rain spell the card's thread has told of: its hours [From, To), the end it last
+// said, whether it was seen raining and its stop said, and a doubt (its rain gone on one run).
+// Kept in the card, so each run knows what was said.
 type spell struct {
-	From int  `json:"from"`
-	To   int  `json:"to"`
-	Stop bool `json:"stop,omitempty"`
+	From   int  `json:"from"`
+	To     int  `json:"to"`
+	Said   int  `json:"said"`
+	Rained bool `json:"rained,omitempty"`
+	Stop   bool `json:"stop,omitempty"`
+	Doubt  bool `json:"doubt,omitempty"`
+}
+
+// state is what the card keeps between runs: the spell told of, or rain seen coming on one run
+// only (said once a second run agrees: the hourly forecast changes often, task 082).
+type state struct {
+	Spell   *spell `json:"spell,omitempty"`
+	Pending bool   `json:"pending,omitempty"`
 }
 
 // Weather keeps each active store's weather card for today (task 081): posted once from 06:00,
@@ -91,20 +102,16 @@ func weatherCard(ctx context.Context, tx pgx.Tx, queue ThreadQueue, tenant, stor
 		return err
 	}
 	var old map[string]any
-	var st *spell
-	if found && json.Unmarshal(card.Metadata, &old) == nil {
-		if raw, err := json.Marshal(old["spell"]); err == nil && string(raw) != "null" {
-			st = &spell{}
-			if json.Unmarshal(raw, st) != nil {
-				st = nil
-			}
-		}
+	var st state
+	if found {
+		_ = json.Unmarshal(card.Metadata, &old)
+		_ = json.Unmarshal(card.Metadata, &st)
 	}
 	chance := map[int]float64{}
 	for _, r := range rows {
 		chance[int(r.Hour)] = r.Chance
 	}
-	st, lines := nextSpell(st, chance, now.Hour())
+	st, lines := next(st, chance, now.Hour())
 	data := cardData(rows, chance, now, st)
 
 	if !found {
@@ -159,47 +166,77 @@ func peak(chance map[int]float64, from, to int) float64 {
 	return most
 }
 
-// nextSpell is the spell after this run and the lines it says: rain coming (an hour of the next
-// two at RainStart%), its end moving, its stop (the next hour under RainKeep%), or no rain after
-// all before it began.
-func nextSpell(st *spell, chance map[int]float64, now int) (*spell, []map[string]any) {
+// next is the state after this run and the lines it says (task 082: fewer, and only when two
+// runs agree):
+//   - coming: an hour of the next two at RainStart%, on two runs in a row;
+//   - until: the end moves two hours or more from the one last said;
+//   - stopping: once, while it rains (this hour at RainKeep%) and the next hour is under it;
+//   - off: its rain gone on two runs in a row, before it was seen raining.
+func next(s state, chance map[int]float64, now int) (state, []map[string]any) {
+	st := s.Spell
 	if st != nil && now >= st.To {
 		st = nil
 	}
+	if st != nil && st.Said == 0 {
+		st.Said = st.To // a card from before task 082
+	}
 	if st == nil {
+		start := -1
 		for h := now; h <= now+2 && h <= 23; h++ {
 			if chance[h] >= RainStart {
-				to := extend(chance, h)
-				return &spell{From: h, To: to}, []map[string]any{{"kind": LineComing, "from": h, "to": to, "chance": peak(chance, h, to)}}
+				start = h
+				break
 			}
 		}
-		return nil, nil
-	}
-	raining := now >= st.From
-	to := extend(chance, max(now, st.From))
-	switch {
-	case !raining && to == st.From:
-		return nil, []map[string]any{{"kind": LineOff}}
-	case raining && to <= now:
-		if st.Stop {
-			return nil, nil
+		if start < 0 {
+			return state{}, nil
 		}
-		return nil, []map[string]any{{"kind": LineStopping, "to": now}}
+		if !s.Pending {
+			return state{Pending: true}, nil
+		}
+		to := extend(chance, start)
+		return state{Spell: &spell{From: start, To: to, Said: to}},
+			[]map[string]any{{"kind": LineComing, "from": start, "to": to, "chance": peak(chance, start, to)}}
+	}
+	from := max(now, st.From)
+	to := extend(chance, from)
+	if to <= from {
+		// No rain from here: said only when the next run agrees.
+		if !st.Doubt {
+			st.Doubt = true
+			return state{Spell: st}, nil
+		}
+		switch {
+		case !st.Rained:
+			return state{}, []map[string]any{{"kind": LineOff}}
+		case !st.Stop:
+			return state{}, []map[string]any{{"kind": LineStopping, "to": now}}
+		}
+		return state{}, nil
+	}
+	st.Doubt = false
+	if now >= st.From && chance[now] >= RainKeep {
+		st.Rained = true
 	}
 	var lines []map[string]any
-	if raining && !st.Stop && to-now <= 1 {
-		st.Stop = true
+	switch {
+	case st.Rained && !st.Stop && to-now <= 1:
+		st.Stop, st.Said = true, to
 		lines = append(lines, map[string]any{"kind": LineStopping, "to": to})
-	} else if to != st.To {
-		lines = append(lines, map[string]any{"kind": LineUntil, "from": st.From, "to": to, "raining": raining})
+	case to-st.Said >= 2 || st.Said-to >= 2:
+		st.Said = to
+		// Longer again after its stop was said: its new stop is said in turn.
+		st.Stop = st.Stop && to-now <= 1
+		lines = append(lines, map[string]any{"kind": LineUntil, "from": st.From, "to": to, "raining": st.Rained})
 	}
 	st.To = to
-	return st, lines
+	return state{Spell: st}, lines
 }
 
 // cardData is the card's numbers: the coming hours as the weather sheet draws them, and the
 // day's rain from now (the spell told of, else the next one forecast).
-func cardData(rows []store.RainHoursRow, chance map[int]float64, now time.Time, st *spell) map[string]any {
+func cardData(rows []store.RainHoursRow, chance map[int]float64, now time.Time, s state) map[string]any {
+	st := s.Spell
 	var hours []map[string]any
 	for _, r := range rows {
 		if h := int(r.Hour); h >= now.Hour() && h < now.Hour()+cardHours {
@@ -223,6 +260,9 @@ func cardData(rows []store.RainHoursRow, chance map[int]float64, now time.Time, 
 	}
 	if st != nil {
 		data["spell"] = st
+	}
+	if s.Pending {
+		data["pending"] = true
 	}
 	return data
 }
