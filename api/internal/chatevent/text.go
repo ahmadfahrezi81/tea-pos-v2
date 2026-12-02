@@ -50,10 +50,21 @@ func Text(event string, d map[string]any, lang string) string {
 		}
 		return pick("Rain chance down to ", "Peluang hujan turun ke ") + count(num(d["chance"])) + "%"
 	case WeatherDay:
-		if _, ok := d["from"]; ok {
-			return fmt.Sprintf(pick("Rain %s–%s (%s%%)", "Hujan %s–%s (%s%%)"), clock(d["from"]), clock(d["to"]), count(num(d["peakChance"])))
+		// The day it is for, simply (task 082); its rain is on the card.
+		day, err := time.Parse(time.DateOnly, str(d["date"]))
+		if err != nil {
+			return pick("Today's weather", "Cuaca hari ini")
 		}
-		return pick("No rain expected in the next hours", "Tidak ada hujan dalam beberapa jam ke depan")
+		_, week := day.ISOWeek()
+		names := [...]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
+		if !en {
+			names = [...]string{"Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"}
+		}
+		month := day.Format("Jan")
+		if !en {
+			month = monthsID[day.Month()-1]
+		}
+		return fmt.Sprintf("%s %d %s · %s %d", names[day.Weekday()], day.Day(), month, "Week", week)
 	case WeatherLine:
 		switch str(d["kind"]) {
 		case LineComing:
