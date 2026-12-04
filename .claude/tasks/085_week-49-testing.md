@@ -41,7 +41,9 @@
 ### Store delete (task 084, item 3)
 
 8. **Delete store** — Store settings, a store, Delete store at the bottom: the red confirmation; once deleted, gone from the pickers, the Store tab and chat's list; in v1, shown as inactive. Tried on a local copy of staging with the migration applied (`scripts/local-db.sh backoffice`, launch entry `backoffice-localdb`): staging itself lacks `stores.deleted_at` until the merge, and the local app on staging's database fails on /me with this branch's Go.
-   - **Status: to try.**
+   - **Status: feedback, fixed** (2026-12-04), to try again:
+     - the Delete button under the form, with Save below it, looked messy: Delete moved into the header's ⋯ menu (as chat's), the page keeps only the form and Save;
+     - latitude and longitude moved under the address (they were under the status).
 
 ### Still to build (task 084)
 
