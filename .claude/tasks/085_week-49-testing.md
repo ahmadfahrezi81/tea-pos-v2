@@ -22,8 +22,10 @@
 ### The repo (task 084, item 4)
 7. **README** — on GitHub, the repo's front page.
 
+### Store delete (task 084, item 3)
+8. **Delete store** — Store settings, a store, Delete store at the bottom: the red confirmation; once deleted, gone from the pickers, the Store tab and chat's list; in v1, shown as inactive. Try it on a demo store on staging.
+
 ### Still to build (task 084)
-8. **Store soft delete** (item 3).
 9. **More, cleaner, both apps, and Flags** (item 5).
 10. **Payouts as one message, a payslip card per line, the receipt as an attachment** (item 6).
 11. **Help centre** (item 7).

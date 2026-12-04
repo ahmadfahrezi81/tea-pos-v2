@@ -13,6 +13,7 @@ const TONE = {
     green: "bg-green-600",
     orange: "bg-orange-500",
     gray: "bg-gray-700",
+    red: "bg-red-600",
 } as const;
 
 /**

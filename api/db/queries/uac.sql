@@ -20,7 +20,7 @@ SELECT u.id, u.full_name, u.email, COALESCE(u.avatar_url, '')::text AS avatar_ur
     ), '{}')::uuid[] AS claim_type_ids,
     coalesce(ARRAY(
         SELECT s.id FROM user_store_assignments sa JOIN stores s ON s.id = sa.store_id
-        WHERE sa.user_id = u.id AND s.tenant_id = a.tenant_id ORDER BY s.name
+        WHERE sa.user_id = u.id AND s.tenant_id = a.tenant_id AND s.deleted_at IS NULL ORDER BY s.name
     ), '{}')::uuid[] AS store_ids
 FROM user_tenant_assignments a
 JOIN users u ON u.id = a.user_id

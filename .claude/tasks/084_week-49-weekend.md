@@ -1,6 +1,6 @@
 # Task 084 — Week 49 weekend (2026-12-04 to 2026-12-06)
 
-**Status: planned 2026-12-04 with the owner. Tonight: items 1-4, one PR (`fix/chat-weekend-dec-5`), then a release. Built so far: 1, 2, 4. Item 3 waits on the owner (v1 still reads stores). Items 5 and 6 drawn and agreed. Testing with the owner: task 085.**
+**Status: planned 2026-12-04 with the owner. Tonight: items 1-4, one PR (`fix/chat-weekend-dec-5`), then a release. Built: 1, 2, 3, 4. Items 5 and 6 drawn and agreed. Testing with the owner: task 085.**
 
 ## The goal
 
@@ -14,8 +14,9 @@ What the owner moved to In progress for the weekend, in the order it is built. E
    - the message gets two buttons: **Open What's new**, and **Update the app** (loads the new build at once, as the header's update does).
 3. **Store soft delete** (card: [Feedback] Store soft delete, item 26):
    - `stores.deleted_at`, one additive migration;
-   - Delete and Restore in Store settings (owner and admins), with a confirmation;
-   - a deleted store is hidden everywhere (lists, pickers, chat's store channels, weather, the seller app), its history kept.
+   - Delete in Store settings (admins), with a confirmation; **no Restore button** (owner, 2026-12-04): in an emergency it is brought back by hand;
+   - a deleted store is hidden in v2 (Store settings, the pickers, the Store tab's live list, chat's channel list), its history kept; its status becomes `inactive`, which v1 shows (v1 reads the same table until January); weather skips it (inactive);
+   - the rule written in `CLAUDE.md`: business data is never hard deleted.
 4. **tea-pos-v2 README** (card of the same name): what tea-pos is, the apps, the stack, how it is built and shipped, how to run it. The repo is public.
 
 ## Tonight, drawn for the owner's pick (built tomorrow)

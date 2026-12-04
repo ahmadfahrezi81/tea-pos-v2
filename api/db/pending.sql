@@ -175,3 +175,7 @@ ALTER TABLE public.chat_channels ADD COLUMN cleared_at timestamptz;
 -- Threads (task 079): a reply in a thread stays in its thread, not in the chat. Additive only:
 -- old replies (quoted in the chat) keep false and still show where they were.
 ALTER TABLE public.chat_messages ADD COLUMN in_thread boolean NOT NULL DEFAULT false;
+
+-- 20261204144102_store_deleted_at.sql
+-- A deleted store (task 084): hidden in v2, kept with its history; never hard deleted.
+ALTER TABLE public.stores ADD COLUMN IF NOT EXISTS deleted_at timestamptz;

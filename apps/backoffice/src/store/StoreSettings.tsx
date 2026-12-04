@@ -2,7 +2,7 @@ import { $api, api, type components } from "@tea-pos/api-client";
 import { STALE } from "@tea-pos/api-client/query";
 import type { MessageKey } from "@tea-pos/i18n";
 import { useT } from "@tea-pos/i18n/react";
-import { FormFooter } from "@tea-pos/shell/FormFooter";
+import { ConfirmSheet, FormFooter } from "@tea-pos/shell/FormFooter";
 import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
@@ -205,6 +205,12 @@ export function StoreSettingsEdit({ storeId }: { storeId: string }) {
     const { canWrite } = useAccess();
     const { data } = useStore(storeId);
     const [form, setForm] = useState<(Form & { id: string }) | null>(null);
+    const [deleting, setDeleting] = useState(false);
+    // Soft (task 084): hidden everywhere, its history kept; inactive in v1.
+    const remove = useApiMutation<unknown, object>(async (_, headers) => {
+        const res = await api.DELETE(onePath, { params: { path: { tenant, storeId } }, headers });
+        if (res.error) throw res.error;
+    });
     // Seeded during render once the store arrives, so the form never paints empty first.
     if (data && form?.id !== data.id) setForm({ id: data.id, ...toForm(data) });
     const save = useApiMutation<unknown, Change>(
@@ -228,6 +234,31 @@ export function StoreSettingsEdit({ storeId }: { storeId: string }) {
         <div className="space-y-4">
             <HeaderTitle>{data.name}</HeaderTitle>
             <Fields form={form} set={(f) => setForm({ ...f, id: data.id })} disabled={!canWrite} />
+            {canWrite && (
+                <button
+                    type="button"
+                    onClick={() => setDeleting(true)}
+                    className="w-full rounded-xl border border-red-200 bg-white py-3 text-[15px] font-semibold text-red-600 active:bg-red-50"
+                >
+                    {t("storeSettings.delete")}
+                </button>
+            )}
+            {deleting && (
+                <ConfirmSheet
+                    title={t("storeSettings.deleteConfirm").replace("{name}", data.name)}
+                    message={t("storeSettings.deleteBody")}
+                    emoji="convenienceStore"
+                    tone="red"
+                    label={t("storeSettings.delete")}
+                    busyLabel={t("storeSettings.deleting")}
+                    onConfirm={async () => {
+                        await remove.mutateAsync({});
+                        refetch();
+                        router.history.back();
+                    }}
+                    onCancel={() => setDeleting(false)}
+                />
+            )}
             {canWrite && (
                 <FormFooter
                     label={t("storeSettings.save")}

@@ -59,3 +59,45 @@ func TestStoreSettings(t *testing.T) {
 		t.Errorf("a guest reading: %d %+v", resp.StatusCode, list.Stores)
 	}
 }
+
+// TestStoreDelete: a deleted store is gone from v2's lists, inactive for v1, its row and history
+// kept; deleting it again answers the same; a guest cannot.
+func TestStoreDelete(t *testing.T) {
+	pool := testkit.DB(t)
+	a := testkit.NewAPI(t, pool, "")
+	admin := testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice"))
+	guest := testkit.Session(a.SignIn(t, testkit.GuestA, "backoffice"))
+	del := func(who *http.Cookie, n int) int {
+		resp := a.Send(t, http.MethodDelete, "/tenants/tenant-a/store-settings/"+storeANorth, "backoffice", "", nil, who)
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if s := del(guest, 0); s != 403 {
+		t.Errorf("a guest deleting: %d", s)
+	}
+	if s := del(admin, 1); s != 204 {
+		t.Fatalf("delete: %d", s)
+	}
+	if s := del(admin, 2); s != 204 {
+		t.Errorf("delete again: %d", s)
+	}
+	var status string
+	var deleted bool
+	if err := pool.QueryRow(t.Context(), `SELECT status, deleted_at IS NOT NULL FROM stores WHERE id = $1`, storeANorth).Scan(&status, &deleted); err != nil || status != "inactive" || !deleted {
+		t.Errorf("the row: %q deleted %v %v", status, deleted, err)
+	}
+	resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/store-settings", "backoffice", admin)
+	defer resp.Body.Close()
+	var list struct{ Stores []contract.StoreSettings }
+	_ = json.NewDecoder(resp.Body).Decode(&list)
+	for _, s := range list.Stores {
+		if s.ID == storeANorth {
+			t.Error("Store settings still lists it")
+		}
+	}
+	got := a.Request(t, http.MethodGet, "/tenants/tenant-a/store-settings/"+storeANorth, "backoffice", admin)
+	got.Body.Close()
+	if got.StatusCode != 404 {
+		t.Errorf("reading it: %d", got.StatusCode)
+	}
+}

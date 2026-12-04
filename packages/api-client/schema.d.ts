@@ -1029,7 +1029,8 @@ export interface paths {
         /** Change a store's name, address, hours, status and location, at once */
         put: operations["updateStore"];
         post?: never;
-        delete?: never;
+        /** Delete a store: hidden everywhere, its history kept (soft, never hard) */
+        delete: operations["deleteStore"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5397,6 +5398,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StoreSettings"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
