@@ -1,6 +1,6 @@
 # Task 084 — Week 49 weekend (2026-12-04 to 2026-12-06)
 
-**Status: planned 2026-12-04 with the owner. Tonight: items 1-4, one PR (`fix/chat-weekend-dec-5`), then a release.**
+**Status: planned 2026-12-04 with the owner. Tonight: items 1-4, one PR (`fix/chat-weekend-dec-5`), then a release. Built so far: 1, 2, 4. Item 3 waits on the owner (v1 still reads stores). Items 5 and 6 drawn and agreed. Testing with the owner: task 085.**
 
 ## The goal
 
@@ -20,8 +20,10 @@ What the owner moved to In progress for the weekend, in the order it is built. E
 
 ## Tonight, drawn for the owner's pick (built tomorrow)
 
-5. **More, cleaner, in both apps** (card of the same name): sections You, App, Owner; Help, Settings, Patch notes, App info; one shared component in `packages/shell`; backoffice drops weather from More.
-6. **Payouts as one message** (card: What chat says by itself, item 3): the weekly pay period message stays one; each person paid is a line in its thread.
+5. **More, cleaner, in both apps** (card of the same name), drawn and agreed 2026-12-04: sections You, App, Owner; Help, Settings, Patch notes, App info; one shared component in `packages/shell`; backoffice drops weather from More, Advanced becomes Settings.
+   - **Flags** (owner, 2026-12-04): in the seller app's Owner section, a Flags row: switches the owner turns on and off on their own phone, for anything added later. "Look past the POS gate" moves in as the first.
+6. **Payouts as one message** (card: What chat says by itself, item 3), drawn and agreed 2026-12-04: the weekly pay period message in VIP stays one; each person paid is a line in its thread, **with that payslip's own card** (as the single payout message shows it today), so it is plain to everyone; "Everyone is paid" when the last one is.
+   - **The payslip card a little shorter**, and **its receipt under the card as an attachment** (as photos sit under a message), not inside the card.
 
 ## Tomorrow and Sunday
 
