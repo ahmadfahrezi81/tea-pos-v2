@@ -539,6 +539,9 @@ export function RainCard({
     );
 }
 
+/** Whether a What's new card has asked for the served build yet (this page load). */
+let peeked = false;
+
 /**
  * What's new's second button (task 084): loads the new build at once, as the header's update does.
  * Only on the message of the release the server has now (version.json), and only while this
@@ -549,7 +552,11 @@ function UpdateButton({ version }: { version: string }) {
     const update = useAppUpdate();
     const { served, peek } = update;
     useEffect(() => {
-        if (served === undefined) peek();
+        // Once for every card on screen: several What's new cards ask a single time.
+        if (served === undefined && !peeked) {
+            peeked = true;
+            peek();
+        }
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the card shows
     }, []);
     const servedRelease = served?.split("@")[1]?.split("+")[0];

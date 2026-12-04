@@ -239,11 +239,10 @@ export interface Place {
     top: number;
 }
 
-const places = new Map<string, Place>();
-
 /**
  * Remembers where the reader is in a chat as a thread opens (task 083), so back from it the
- * chat opens there, as Slack's, not at its newest.
+ * chat opens there, as Slack's, not at its newest. Kept in the chat's own history entry: back
+ * brings it, and a chat opened anew (a new entry) starts at its newest as before.
  */
 export function rememberPlace(channel: string) {
     const s = scroller();
@@ -252,18 +251,20 @@ export function rememberPlace(channel: string) {
     const first = [...s.querySelectorAll<HTMLElement>("[data-message-id]")].find(
         (el) => el.getBoundingClientRect().bottom > top + 8,
     );
-    if (first?.dataset.messageId)
-        places.set(channel, {
-            id: first.dataset.messageId,
-            top: first.getBoundingClientRect().top - top,
-        });
+    if (!first?.dataset.messageId) return;
+    const chatPlace = {
+        channel,
+        id: first.dataset.messageId,
+        top: first.getBoundingClientRect().top - top,
+    };
+    window.history.replaceState({ ...window.history.state, chatPlace }, "");
 }
 
-/** The place remembered for a chat, once. */
+/** The place this history entry keeps for a chat, if it is one of its threads' way back. */
 export function takePlace(channel: string): Place | undefined {
-    const p = places.get(channel);
-    places.delete(channel);
-    return p;
+    const p = (window.history.state as { chatPlace?: Place & { channel: string } } | null)
+        ?.chatPlace;
+    return p?.channel === channel ? { id: p.id, top: p.top } : undefined;
 }
 
 /**

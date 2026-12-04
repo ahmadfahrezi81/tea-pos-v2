@@ -67,18 +67,18 @@ func TestStoreDelete(t *testing.T) {
 	a := testkit.NewAPI(t, pool, "")
 	admin := testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice"))
 	guest := testkit.Session(a.SignIn(t, testkit.GuestA, "backoffice"))
-	del := func(who *http.Cookie, n int) int {
+	del := func(who *http.Cookie) int {
 		resp := a.Send(t, http.MethodDelete, "/tenants/tenant-a/store-settings/"+storeANorth, "backoffice", "", nil, who)
 		resp.Body.Close()
 		return resp.StatusCode
 	}
-	if s := del(guest, 0); s != 403 {
+	if s := del(guest); s != 403 {
 		t.Errorf("a guest deleting: %d", s)
 	}
-	if s := del(admin, 1); s != 204 {
+	if s := del(admin); s != 204 {
 		t.Fatalf("delete: %d", s)
 	}
-	if s := del(admin, 2); s != 204 {
+	if s := del(admin); s != 204 {
 		t.Errorf("delete again: %d", s)
 	}
 	var status string
