@@ -2,6 +2,9 @@ import { formatCalendarDay, formatCount, formatMoney, formatTime, weeks } from "
 import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useApp } from "@tea-pos/shell/AppContext";
+import { useAppUpdate } from "@tea-pos/shell/AppUpdate";
+import { APP_TAG } from "@tea-pos/api-client/status";
+import { toast } from "@tea-pos/ui/toast";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Sheet } from "@tea-pos/ui/Sheet";
@@ -42,11 +45,14 @@ function Frame({
     children,
     open,
     openLabel,
+    extra,
 }: {
     head: Head;
     children: ReactNode;
     open: (() => void) | null;
     openLabel: MessageKey;
+    /** Under the Open button: What's new's Update the app (task 084). */
+    extra?: ReactNode;
 }) {
     const t = useT();
     const queryClient = useQueryClient();
@@ -94,6 +100,7 @@ function Frame({
                     {t(openLabel)}
                 </button>
             )}
+            {extra}
             <Sheet open={menu} onClose={() => setMenu(false)} title={head.title}>
                 <div className="chat space-y-3 pb-2">
                     <p className="text-[15px] text-gray-600">{head.line}</p>
@@ -445,7 +452,12 @@ export function ScreenCard({ link }: { link: ChatLink }) {
     }
     if (!body || !head) return null;
     return (
-        <Frame head={head} open={open} openLabel={OPEN[link.kind] ?? "chat.openDay"}>
+        <Frame
+            head={head}
+            open={open}
+            openLabel={OPEN[link.kind] ?? "chat.openDay"}
+            extra={link.kind === "whats_new" ? <UpdateButton version={link.id} /> : undefined}
+        >
             {body}
         </Frame>
     );
@@ -521,4 +533,46 @@ export function RainCard({
             )}
         </Frame>
     );
+}
+
+/**
+ * What's new's second button (task 084): loads the new build at once, as the header's update does;
+ * gone when this phone runs that release or a later one.
+ */
+function UpdateButton({ version }: { version: string }) {
+    const t = useT();
+    const update = useAppUpdate();
+    if (!older(APP_TAG.split("@")[1]?.split("+")[0] ?? "", version)) return null;
+    const label =
+        update.phase === "ready"
+            ? t("shell.updateRestart")
+            : update.phase === "downloading"
+              ? t("shell.updateDownloading")
+              : t("chat.updateApp");
+    return (
+        <button
+            type="button"
+            disabled={update.phase === "downloading"}
+            onClick={async (e) => {
+                e.stopPropagation();
+                if (update.phase === "ready") return void update.apply();
+                const r = await update.checkNow();
+                if (r === "latest") toast(t("more.updateIsLatest"), { kind: "success" });
+                else if (r === "offline") toast(t("more.updateOffline"), { kind: "error" });
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white py-2.5 text-[15px] font-semibold text-gray-900 active:bg-slate-100 disabled:opacity-60"
+        >
+            <RefreshCw size={18} />
+            {label}
+        </button>
+    );
+}
+
+/** A release before `than` (2026.12.2 before 2026.12.10); a build that is no release (staging, dev) is. */
+function older(mine: string, than: string): boolean {
+    const a = mine.split(".").map(Number);
+    const b = than.split(".").map(Number);
+    if (a.length !== 3 || a.some(Number.isNaN)) return true;
+    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! < b[i]!;
+    return false;
 }

@@ -182,6 +182,7 @@
         "weatherOver": "The day is over",
         "noRainToday": "No rain this day",
         "rainedAt": "Rained {hours}",
-        "rainNotKept": "Its rain was not kept"
+        "rainNotKept": "Its rain was not kept",
+        "updateApp": "Update the app"
     }
 }

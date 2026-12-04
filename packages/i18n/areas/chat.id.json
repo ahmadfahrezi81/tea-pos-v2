@@ -182,6 +182,7 @@
         "weatherOver": "Hari itu sudah lewat",
         "noRainToday": "Tidak hujan hari itu",
         "rainedAt": "Hujan {hours}",
-        "rainNotKept": "Hujannya tidak tercatat"
+        "rainNotKept": "Hujannya tidak tercatat",
+        "updateApp": "Perbarui aplikasi"
     }
 }
