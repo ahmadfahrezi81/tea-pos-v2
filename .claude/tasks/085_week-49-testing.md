@@ -1,6 +1,6 @@
 # Task 085 — Week 49: testing with the owner
 
-**Status: in progress 2026-12-04. Items 1, 3, 4 and 6 gone through with the owner; next: 5, 7, 8. Updated after every item.**
+**Status: in progress 2026-12-04. Items 1, 3, 4 and 6 gone through with the owner; next: 7, 8 (5 is seen on the release). Updated after every item.**
 
 ## How
 
@@ -20,8 +20,9 @@
    - **Status: OK** (2026-12-04).
    - Feedback: the old photos still looked blurry (their previews are 240 px). Tried swapping in the full photo for them; the owner chose to keep them as they are, light: nobody uses chat yet and a chat can be cleared. New photos get 720 px previews.
 4. **A past weather day's recap** — a store chat: yesterday's card says "The day is over" and when it rained; today's shows the hours.
-   - **Status: to try** (shown on Laladon STG; the owner's word pending).
-   - Yesterday's card says "Its rain was not kept": it was made before the change. From tonight, a finished day says when it rained.
+   - **Status: feedback, fixed** (2026-12-04), to see on staging tonight:
+     - the card shows the 3 hours before now too, dimmed, then Now, then 3 after (it showed only now and after);
+     - a finished day: a **Done** badge on the card, its rain under the title ("Rained 13:00–19:00", "No rain this day"), no hours; cards from before say "The day is over" (they said "Its rain was not kept", which read oddly).
 
 ### The release message (task 084, item 2)
 

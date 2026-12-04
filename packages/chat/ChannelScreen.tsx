@@ -833,7 +833,8 @@ function Message({
     // under the text, full width (task 079).
     if (m.event) {
         const weather = m.data as
-            { hours?: Parameters<typeof RainCard>[0]["hours"]; date?: string } | undefined;
+            | { hours?: Parameters<typeof RainCard>[0]["hours"]; date?: string; now?: number }
+            | undefined;
         const hours = weather?.hours;
         return (
             <Row
@@ -872,6 +873,7 @@ function Message({
                     <div className="mt-1.5">
                         <RainCard
                             hours={hours}
+                            now={m.event === "weather_day" ? weather?.now : undefined}
                             summary={
                                 m.event === "weather_day" ? weatherSummary(m.data, t) : undefined
                             }

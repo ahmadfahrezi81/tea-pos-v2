@@ -239,10 +239,12 @@ func TestChatWeather(t *testing.T) {
 	}
 	var card struct {
 		Hours  []struct{ Hour int } `json:"hours"`
+		Now    int                  `json:"now"`
 		Rained [][2]int             `json:"rained"`
 	}
-	// It rained 10:00-12:00 (95%, then 85%); 8:00 was forecast once, never rain.
-	if err := json.Unmarshal(meta, &card); err != nil || len(card.Hours) == 0 || card.Hours[0].Hour != 15 ||
+	// The hours from three before now to three after; it rained 10:00-12:00 (95%, then 85%);
+	// 8:00 was forecast once, never rain.
+	if err := json.Unmarshal(meta, &card); err != nil || len(card.Hours) != 7 || card.Hours[0].Hour != 12 || card.Now != 15 ||
 		!reflect.DeepEqual(card.Rained, [][2]int{{10, 12}}) {
 		t.Errorf("the card's hours: %s", meta)
 	}

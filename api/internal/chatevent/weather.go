@@ -23,8 +23,9 @@ const (
 	RainKeep  = 70
 	// CardFrom: today's weather card is posted at the first run from this hour (WIB).
 	CardFrom = 6
-	// cardHours: the card shows now and the next few hours, as the weather sheet does.
-	cardHours = 5
+	// The card shows a few hours before now and after it (task 085: the owner wanted to see
+	// the hours just gone too).
+	hoursBefore, hoursAfter = 3, 3
 )
 
 // spell is a rain spell the card's thread has told of: its hours [From, To), the end it last
@@ -239,11 +240,11 @@ func cardData(rows []store.RainHoursRow, chance map[int]float64, now time.Time, 
 	st := s.Spell
 	var hours []map[string]any
 	for _, r := range rows {
-		if h := int(r.Hour); h >= now.Hour() && h < now.Hour()+cardHours {
+		if h := int(r.Hour); h >= now.Hour()-hoursBefore && h <= now.Hour()+hoursAfter {
 			hours = append(hours, map[string]any{"hour": r.Hour, "code": r.WeatherCode, "chance": r.Chance, "temp": r.Temperature})
 		}
 	}
-	data := map[string]any{"date": now.Format(time.DateOnly), "hours": hours}
+	data := map[string]any{"date": now.Format(time.DateOnly), "hours": hours, "now": now.Hour()}
 	// The hours it rained so far (task 083): the card's recap once the day is over.
 	rained := [][2]int{} // [] when it has not rained: kept either way
 	for h := CardFrom; h < now.Hour(); h++ {

@@ -87,7 +87,7 @@ function Frame({
                         <EllipsisVertical size={20} />
                     </button>
                 </div>
-                <div className="space-y-3 p-3">{children}</div>
+                {children && <div className="space-y-3 p-3">{children}</div>}
             </div>
             {open && (
                 <button
@@ -150,6 +150,7 @@ const STATUS: Record<string, [MessageKey, string]> = {
     skipped: ["chat.skipped", "bg-slate-100 text-gray-700"],
     open: ["chat.dayOpen", "bg-amber-100 text-amber-800"],
     closed: ["chat.dayClosed", "bg-slate-100 text-gray-700"],
+    over: ["chat.weatherDone", "bg-slate-100 text-gray-700"],
 };
 
 function Status({ status }: { status: string }) {
@@ -473,12 +474,15 @@ type Hour = { hour: number; code: number; chance: number; temp: number };
  */
 export function RainCard({
     hours,
+    now,
     summary,
     recap,
 }: {
     hours: Hour[];
+    /** The hour it was read at (task 085): the hours before it are dimmed. None: the first is now. */
+    now?: number;
     summary?: string;
-    /** A day that is over (task 083): when it rained, in place of the hours, stale by now. */
+    /** A day that is over: when it rained, under the title, with a Done badge; no hours. */
     recap?: string;
 }) {
     const t = useT();
@@ -489,29 +493,28 @@ export function RainCard({
                 icon: CloudRain,
                 title: t(summary && !recap ? "chat.weatherToday" : "chat.weather"),
                 // Today's card (task 082): its rain under the title; the date is in its message.
-                line: recap ? t("chat.weatherOver") : (summary ?? t("chat.nextHours")),
+                line: recap ?? summary ?? t("chat.nextHours"),
+                status: recap ? "over" : undefined,
             }}
             open={null}
             openLabel="chat.openDay"
         >
-            {recap ? (
-                <p className="rounded-xl bg-gray-50 px-3 py-2.5 text-[15px] font-medium text-gray-700">
-                    {recap}
-                </p>
-            ) : (
+            {!recap && (
                 <div className="space-y-1">
                     {hours.map((h, i) => {
                         const w = weatherOf(h.code, isNight(h.hour));
+                        const isNow = now === undefined ? i === 0 : h.hour === now;
+                        const past = now !== undefined && h.hour < now;
                         return (
                             <div
                                 key={h.hour}
-                                className={`flex items-center justify-between rounded-xl py-2 pr-3 pl-2.5 text-[15px] ${i === 0 ? "bg-blue-50" : "bg-gray-50"}`}
+                                className={`flex items-center justify-between rounded-xl py-2 pr-3 pl-2.5 text-[15px] ${isNow ? "bg-blue-50" : "bg-gray-50"} ${past ? "opacity-50" : ""}`}
                             >
                                 {/* One size for the time, the weather and its chance (task 082). */}
                                 <span
-                                    className={`w-16 font-semibold ${i === 0 ? "text-blue-700" : "text-gray-900"}`}
+                                    className={`w-16 font-semibold ${isNow ? "text-blue-700" : "text-gray-900"}`}
                                 >
-                                    {i === 0
+                                    {isNow
                                         ? t("chat.now")
                                         : `${String(h.hour).padStart(2, "0")}:00`}
                                 </span>

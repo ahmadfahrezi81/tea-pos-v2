@@ -129,7 +129,7 @@ export function weatherSummary(d: Data, t: T): string {
 /** A weather day that is over (task 083): the hours it rained, or none. */
 export function weatherRecap(d: Data, t: T): string {
     // A card from before task 083 did not keep its rain.
-    if (!Array.isArray(d?.rained)) return t("chat.rainNotKept");
+    if (!Array.isArray(d?.rained)) return t("chat.weatherOver");
     const rained = d.rained as [number, number][];
     if (!rained.length) return t("chat.noRainToday");
     return t("chat.rainedAt").replace(
