@@ -24,8 +24,11 @@ export interface OutPhoto {
     uploaded?: components["schemas"]["ChatPhotoInput"];
 }
 
-/** The longest side of the preview the message list loads (about 20 KB). */
-const PREVIEW_SIDE = 320;
+/**
+ * The longest side of the preview the message list loads: sharp full width on a phone's screen
+ * (320 looked blurry on an iPhone and the M11, task 083), about 50 KB.
+ */
+const PREVIEW_SIDE = 720;
 
 /** Both sizes shrunk on the phone and uploaded straight to Storage, then remembered. */
 async function upload(tenant: string, photo: OutPhoto) {

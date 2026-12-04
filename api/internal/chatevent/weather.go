@@ -244,6 +244,19 @@ func cardData(rows []store.RainHoursRow, chance map[int]float64, now time.Time, 
 		}
 	}
 	data := map[string]any{"date": now.Format(time.DateOnly), "hours": hours}
+	// The hours it rained so far (task 083): the card's recap once the day is over.
+	rained := [][2]int{} // [] when it has not rained: kept either way
+	for h := CardFrom; h < now.Hour(); h++ {
+		if chance[h] < RainKeep {
+			continue
+		}
+		if n := len(rained); n > 0 && rained[n-1][1] == h {
+			rained[n-1][1] = h + 1
+		} else {
+			rained = append(rained, [2]int{h, h + 1})
+		}
+	}
+	data["rained"] = rained
 	from, to := -1, -1
 	if st != nil {
 		from, to = st.From, st.To

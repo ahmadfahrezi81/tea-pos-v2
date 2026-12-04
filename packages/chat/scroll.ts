@@ -21,6 +21,7 @@ export function useChannelScroll({
     firstNew,
     jumpTo,
     sent,
+    place,
 }: {
     /** Every message shown, oldest first, held and waiting. */
     ids: string[];
@@ -30,6 +31,8 @@ export function useChannelScroll({
     jumpTo?: string;
     /** Messages this phone has sent while here: each one goes to the bottom. */
     sent: number;
+    /** Where the reader was before opening a thread: back from it, the chat opens there. */
+    place?: Place;
 }) {
     const end = useRef<HTMLDivElement>(null);
     const opened = useRef(false);
@@ -53,14 +56,22 @@ export function useChannelScroll({
         const added = was && newest !== was ? count - 1 - ids.lastIndexOf(was) : 0;
         if (!opened.current) {
             opened.current = true;
+            placed.current = firstNew;
+            const back = place && !jumpTo ? messageEl(place.id) : null;
+            if (back) {
+                s.scrollTop +=
+                    back.getBoundingClientRect().top - s.getBoundingClientRect().top - place!.top;
+                repaint(s);
+                return;
+            }
             const at = jumpTo ?? firstNew;
             const el = at ? messageEl(at) : null;
-            placed.current = firstNew;
             if (el) {
                 s.scrollTop +=
                     el.getBoundingClientRect().top - s.getBoundingClientRect().top - ABOVE;
                 if (jumpTo) flash(el);
             } else toEnd(s);
+            repaint(s);
             return;
         }
         if (firstNew && !placed.current && !jumpTo && !awayRef.current) {
@@ -220,4 +231,48 @@ export async function goToMessage(
         await loadEarlier(queryClient, tenant, channel);
         await new Promise((r) => requestAnimationFrame(r));
     }
+}
+
+/** A spot in a chat: a message on screen and how far from the top it sat. */
+export interface Place {
+    id: string;
+    top: number;
+}
+
+const places = new Map<string, Place>();
+
+/**
+ * Remembers where the reader is in a chat as a thread opens (task 083), so back from it the
+ * chat opens there, as Slack's, not at its newest.
+ */
+export function rememberPlace(channel: string) {
+    const s = scroller();
+    if (!s) return;
+    const top = s.getBoundingClientRect().top;
+    const first = [...s.querySelectorAll<HTMLElement>("[data-message-id]")].find(
+        (el) => el.getBoundingClientRect().bottom > top + 8,
+    );
+    if (first?.dataset.messageId)
+        places.set(channel, {
+            id: first.dataset.messageId,
+            top: first.getBoundingClientRect().top - top,
+        });
+}
+
+/** The place remembered for a chat, once. */
+export function takePlace(channel: string): Place | undefined {
+    const p = places.get(channel);
+    places.delete(channel);
+    return p;
+}
+
+/**
+ * Safari on an iPhone may not paint a scroll area after a jump far in it (a blank page until the
+ * finger moves it, task 083): a one-pixel move on the next frame makes it.
+ */
+export function repaint(s: HTMLElement) {
+    requestAnimationFrame(() => {
+        s.scrollTop += 1;
+        s.scrollTop -= 1;
+    });
 }

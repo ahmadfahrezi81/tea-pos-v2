@@ -43,7 +43,7 @@ import {
 } from "react";
 
 import { ChannelHeader } from "./ChannelInfo";
-import { eventText, weatherSummary } from "./events";
+import { eventText, weatherRecap, weatherSummary } from "./events";
 import { hasScreen, RainCard, ScreenCard } from "./screens";
 import { BotBadge, SystemFace } from "./SystemFace";
 import { channelName, KIND_ICON, listTime } from "./labels";
@@ -54,7 +54,14 @@ import { FailedMenu, MessageMenu, useHold } from "./menu";
 import { withMentions } from "./mentions";
 import { Reactions, toggleReaction } from "./reactions";
 import { patchMessage, useChannel, useReplies, useThread, type ChatMessage } from "./queries";
-import { goToMessage, useChannelScroll, useEarlier } from "./scroll";
+import {
+    goToMessage,
+    rememberPlace,
+    repaint,
+    takePlace,
+    useChannelScroll,
+    useEarlier,
+} from "./scroll";
 
 type Member = { id: string; name: string; avatar?: string; readAt?: string };
 
@@ -78,7 +85,10 @@ export default function ChannelScreen({ channelId, root }: { channelId: string; 
     useLayoutEffect(
         () => () => {
             const s = document.getElementById("shell-scroll");
-            if (s && !PLACES_ITSELF.test(window.location.pathname)) s.scrollTop = 0;
+            if (s && !PLACES_ITSELF.test(window.location.pathname)) {
+                s.scrollTop = 0;
+                repaint(s);
+            }
         },
         [],
     );
@@ -156,11 +166,14 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
               // Never opened before: no line, everything is new.
               (m) => m.authorId !== me && !!readAtOpen && m.at > readAtOpen,
           )?.id;
+    // Back from one of its threads: where the reader was (task 083).
+    const [place] = useState(() => (root ? undefined : takePlace(channelId)));
     const { end, away, fresh, toBottom } = useChannelScroll({
         ids: ready ? [...items.map((m) => m.id), ...waiting.map((p) => p.key)] : [],
         firstNew,
         jumpTo: jumpTo || undefined,
         sent: sentHere,
+        place,
     });
     // A message older than the first page: history loads until it is there.
     useEffect(() => {
@@ -197,8 +210,10 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     const focusBox = () =>
         // In the tap itself, so the phone opens its keyboard.
         document.querySelector<HTMLTextAreaElement>("[data-chat-box]")?.focus();
-    const openThread = (m: ChatMessage) =>
+    const openThread = (m: ChatMessage) => {
+        rememberPlace(channelId);
         void navigate({ to: `/${slug}/chats/${channelId}/thread/${m.id}` });
+    };
 
     return (
         // As WhatsApp: a tap on the messages puts the keyboard away.
@@ -859,6 +874,12 @@ function Message({
                             hours={hours}
                             summary={
                                 m.event === "weather_day" ? weatherSummary(m.data, t) : undefined
+                            }
+                            recap={
+                                // A card of a day that is over: no hours, when it rained.
+                                m.event === "weather_day" && (weather?.date ?? "") < localDate()
+                                    ? weatherRecap(m.data, t)
+                                    : undefined
                             }
                         />
                     </div>

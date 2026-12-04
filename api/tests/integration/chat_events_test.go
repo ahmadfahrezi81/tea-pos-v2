@@ -238,9 +238,12 @@ func TestChatWeather(t *testing.T) {
 		t.Fatal(err)
 	}
 	var card struct {
-		Hours []struct{ Hour int } `json:"hours"`
+		Hours  []struct{ Hour int } `json:"hours"`
+		Rained [][2]int             `json:"rained"`
 	}
-	if err := json.Unmarshal(meta, &card); err != nil || len(card.Hours) == 0 || card.Hours[0].Hour != 15 {
+	// It rained 10:00-12:00 (95%, then 85%); 8:00 was forecast once, never rain.
+	if err := json.Unmarshal(meta, &card); err != nil || len(card.Hours) == 0 || card.Hours[0].Hour != 15 ||
+		!reflect.DeepEqual(card.Rained, [][2]int{{10, 12}}) {
 		t.Errorf("the card's hours: %s", meta)
 	}
 	// A line's push goes to the chat's people: its first message is System's.

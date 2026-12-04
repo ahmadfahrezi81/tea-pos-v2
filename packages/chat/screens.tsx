@@ -458,50 +458,67 @@ type Hour = { hour: number; code: number; chance: number; temp: number };
  * The coming hours, as the weather sheet draws them. Today's card (task 081) has its date; the
  * chance of rain is each hour's main number (no temperature: in the tropics it hardly changes).
  */
-export function RainCard({ hours, summary }: { hours: Hour[]; summary?: string }) {
+export function RainCard({
+    hours,
+    summary,
+    recap,
+}: {
+    hours: Hour[];
+    summary?: string;
+    /** A day that is over (task 083): when it rained, in place of the hours, stale by now. */
+    recap?: string;
+}) {
     const t = useT();
-    if (!hours.length) return null;
+    if (!hours.length && !recap) return null;
     return (
         <Frame
             head={{
                 icon: CloudRain,
-                title: t(summary ? "chat.weatherToday" : "chat.weather"),
+                title: t(summary && !recap ? "chat.weatherToday" : "chat.weather"),
                 // Today's card (task 082): its rain under the title; the date is in its message.
-                line: summary ?? t("chat.nextHours"),
+                line: recap ? t("chat.weatherOver") : (summary ?? t("chat.nextHours")),
             }}
             open={null}
             openLabel="chat.openDay"
         >
-            <div className="space-y-1">
-                {hours.map((h, i) => {
-                    const w = weatherOf(h.code, isNight(h.hour));
-                    return (
-                        <div
-                            key={h.hour}
-                            className={`flex items-center justify-between rounded-xl py-2 pr-3 pl-2.5 text-[15px] ${i === 0 ? "bg-blue-50" : "bg-gray-50"}`}
-                        >
-                            {/* One size for the time, the weather and its chance (task 082). */}
-                            <span
-                                className={`w-16 font-semibold ${i === 0 ? "text-blue-700" : "text-gray-900"}`}
+            {recap ? (
+                <p className="rounded-xl bg-gray-50 px-3 py-2.5 text-[15px] font-medium text-gray-700">
+                    {recap}
+                </p>
+            ) : (
+                <div className="space-y-1">
+                    {hours.map((h, i) => {
+                        const w = weatherOf(h.code, isNight(h.hour));
+                        return (
+                            <div
+                                key={h.hour}
+                                className={`flex items-center justify-between rounded-xl py-2 pr-3 pl-2.5 text-[15px] ${i === 0 ? "bg-blue-50" : "bg-gray-50"}`}
                             >
-                                {i === 0 ? t("chat.now") : `${String(h.hour).padStart(2, "0")}:00`}
-                            </span>
-                            <span className="flex flex-1 items-center gap-2">
-                                <w.icon size={26} className="text-gray-900" />
-                                <span className="font-medium text-gray-700">
-                                    {t(`weather.${w.key}` as MessageKey)}
+                                {/* One size for the time, the weather and its chance (task 082). */}
+                                <span
+                                    className={`w-16 font-semibold ${i === 0 ? "text-blue-700" : "text-gray-900"}`}
+                                >
+                                    {i === 0
+                                        ? t("chat.now")
+                                        : `${String(h.hour).padStart(2, "0")}:00`}
                                 </span>
-                            </span>
-                            {/* Dark blue, as older eyes read it (the cyan was under 2:1). */}
-                            {h.chance > 0 && (
-                                <span className="font-bold tabular-nums text-blue-700">
-                                    {Math.round(h.chance)}%
+                                <span className="flex flex-1 items-center gap-2">
+                                    <w.icon size={26} className="text-gray-900" />
+                                    <span className="font-medium text-gray-700">
+                                        {t(`weather.${w.key}` as MessageKey)}
+                                    </span>
                                 </span>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
+                                {/* Dark blue, as older eyes read it (the cyan was under 2:1). */}
+                                {h.chance > 0 && (
+                                    <span className="font-bold tabular-nums text-blue-700">
+                                        {Math.round(h.chance)}%
+                                    </span>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
         </Frame>
     );
 }

@@ -125,3 +125,15 @@ export function weatherSummary(d: Data, t: T): string {
         .replace("{to}", clock(num(d.to)))
         .replace("{n}", formatCount(num(d.peakChance)));
 }
+
+/** A weather day that is over (task 083): the hours it rained, or none. */
+export function weatherRecap(d: Data, t: T): string {
+    // A card from before task 083 did not keep its rain.
+    if (!Array.isArray(d?.rained)) return t("chat.rainNotKept");
+    const rained = d.rained as [number, number][];
+    if (!rained.length) return t("chat.noRainToday");
+    return t("chat.rainedAt").replace(
+        "{hours}",
+        rained.map(([a, b]) => `${clock(a)}–${clock(b)}`).join(", "),
+    );
+}

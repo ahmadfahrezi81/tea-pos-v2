@@ -1,5 +1,22 @@
 [
     {
+        "version": "2026.12.3",
+        "date": "2026-12-05",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "Back from a thread, the chat is where you left it.",
+                "Photos in chat are sharp before you open them (new photos).",
+                "A weather card of a past day says when it rained."
+            ],
+            "id": [
+                "Kembali dari thread, chat ada di tempat kamu tadi.",
+                "Foto di chat tajam sebelum dibuka (foto baru).",
+                "Kartu cuaca hari yang sudah lewat menunjukkan kapan hujan."
+            ]
+        }
+    },
+    {
         "version": "2026.12.2",
         "date": "2026-12-02",
         "apps": ["backoffice"],

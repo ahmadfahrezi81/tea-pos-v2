@@ -178,6 +178,10 @@
         "evLineStopping": "Rain stopping around {to}",
         "evLineOff": "No rain expected after all",
         "weatherToday": "Today's weather",
-        "seenByNobody": "Nobody else is in this chat."
+        "seenByNobody": "Nobody else is in this chat.",
+        "weatherOver": "The day is over",
+        "noRainToday": "No rain this day",
+        "rainedAt": "Rained {hours}",
+        "rainNotKept": "Its rain was not kept"
     }
 }
