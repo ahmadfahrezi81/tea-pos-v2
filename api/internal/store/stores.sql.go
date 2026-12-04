@@ -44,10 +44,31 @@ func (q *Queries) CreateStore(ctx context.Context, arg CreateStoreParams) (pgtyp
 	return id, err
 }
 
+const deleteStore = `-- name: DeleteStore :execrows
+UPDATE stores SET deleted_at = coalesce(deleted_at, now()), status = 'inactive', updated_at = now()
+WHERE id = $1 AND tenant_id = $2
+`
+
+type DeleteStoreParams struct {
+	ID       pgtype.UUID
+	TenantID pgtype.UUID
+}
+
+// Soft (task 084): hidden in v2, inactive in v1 (which reads status), its history kept; no
+// cascade. Brought back by hand in an emergency: deleted_at cleared, the status set again.
+// Again on a deleted store: the same answer, its first date kept.
+func (q *Queries) DeleteStore(ctx context.Context, arg DeleteStoreParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteStore, arg.ID, arg.TenantID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getStoreSettings = `-- name: GetStoreSettings :one
 SELECT id, name, coalesce(address, '')::text AS address, latitude, longitude, status, open_time, close_time
 FROM stores
-WHERE id = $1 AND tenant_id = $2
+WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
 `
 
 type GetStoreSettingsParams struct {
@@ -85,7 +106,7 @@ func (q *Queries) GetStoreSettings(ctx context.Context, arg GetStoreSettingsPara
 const listStoreSettings = `-- name: ListStoreSettings :many
 SELECT id, name, coalesce(address, '')::text AS address, latitude, longitude, status, open_time, close_time
 FROM stores
-WHERE tenant_id = $1
+WHERE tenant_id = $1 AND deleted_at IS NULL
 ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'fake' THEN 1 ELSE 2 END, name
 `
 
@@ -134,7 +155,7 @@ const updateStore = `-- name: UpdateStore :execrows
 UPDATE stores
 SET name = $1, address = nullif($2::text, ''), latitude = $3, longitude = $4,
     status = $5, open_time = $6, close_time = $7, updated_at = now()
-WHERE id = $8 AND tenant_id = $9
+WHERE id = $8 AND tenant_id = $9 AND deleted_at IS NULL
 `
 
 type UpdateStoreParams struct {

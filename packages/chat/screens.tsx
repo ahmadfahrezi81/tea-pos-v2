@@ -2,6 +2,9 @@ import { formatCalendarDay, formatCount, formatMoney, formatTime, weeks } from "
 import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useApp } from "@tea-pos/shell/AppContext";
+import { useAppUpdate } from "@tea-pos/shell/AppUpdate";
+import { APP_TAG } from "@tea-pos/api-client/status";
+import { toast } from "@tea-pos/ui/toast";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Sheet } from "@tea-pos/ui/Sheet";
@@ -12,6 +15,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
     CloudRain,
     EllipsisVertical,
+    Download,
     ExternalLink,
     ReceiptText,
     RefreshCw,
@@ -20,7 +24,7 @@ import {
     Wallet,
     type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { period } from "./events";
 import type { ChatLink } from "./links";
@@ -42,11 +46,14 @@ function Frame({
     children,
     open,
     openLabel,
+    extra,
 }: {
     head: Head;
     children: ReactNode;
     open: (() => void) | null;
     openLabel: MessageKey;
+    /** Under the Open button: What's new's Update the app (task 084). */
+    extra?: ReactNode;
 }) {
     const t = useT();
     const queryClient = useQueryClient();
@@ -80,7 +87,7 @@ function Frame({
                         <EllipsisVertical size={20} />
                     </button>
                 </div>
-                <div className="space-y-3 p-3">{children}</div>
+                {children && <div className="space-y-3 p-3">{children}</div>}
             </div>
             {open && (
                 <button
@@ -94,6 +101,7 @@ function Frame({
                     {t(openLabel)}
                 </button>
             )}
+            {extra}
             <Sheet open={menu} onClose={() => setMenu(false)} title={head.title}>
                 <div className="chat space-y-3 pb-2">
                     <p className="text-[15px] text-gray-600">{head.line}</p>
@@ -142,6 +150,7 @@ const STATUS: Record<string, [MessageKey, string]> = {
     skipped: ["chat.skipped", "bg-slate-100 text-gray-700"],
     open: ["chat.dayOpen", "bg-amber-100 text-amber-800"],
     closed: ["chat.dayClosed", "bg-slate-100 text-gray-700"],
+    over: ["chat.weatherDone", "bg-slate-100 text-gray-700"],
 };
 
 function Status({ status }: { status: string }) {
@@ -445,7 +454,12 @@ export function ScreenCard({ link }: { link: ChatLink }) {
     }
     if (!body || !head) return null;
     return (
-        <Frame head={head} open={open} openLabel={OPEN[link.kind] ?? "chat.openDay"}>
+        <Frame
+            head={head}
+            open={open}
+            openLabel={OPEN[link.kind] ?? "chat.openDay"}
+            extra={link.kind === "whats_new" ? <UpdateButton version={link.id} /> : undefined}
+        >
             {body}
         </Frame>
     );
@@ -458,50 +472,124 @@ type Hour = { hour: number; code: number; chance: number; temp: number };
  * The coming hours, as the weather sheet draws them. Today's card (task 081) has its date; the
  * chance of rain is each hour's main number (no temperature: in the tropics it hardly changes).
  */
-export function RainCard({ hours, summary }: { hours: Hour[]; summary?: string }) {
+export function RainCard({
+    hours,
+    now,
+    summary,
+    recap,
+}: {
+    hours: Hour[];
+    /** The hour it was read at (task 085): the hours before it are dimmed. None: the first is now. */
+    now?: number;
+    summary?: string;
+    /** A day that is over: when it rained, under the title, with a Done badge; no hours. */
+    recap?: string;
+}) {
     const t = useT();
-    if (!hours.length) return null;
+    if (!hours.length && !recap) return null;
     return (
         <Frame
             head={{
                 icon: CloudRain,
-                title: t(summary ? "chat.weatherToday" : "chat.weather"),
+                title: t(summary && !recap ? "chat.weatherToday" : "chat.weather"),
                 // Today's card (task 082): its rain under the title; the date is in its message.
-                line: summary ?? t("chat.nextHours"),
+                line: recap ?? summary ?? t("chat.nextHours"),
+                status: recap ? "over" : undefined,
             }}
             open={null}
             openLabel="chat.openDay"
         >
-            <div className="space-y-1">
-                {hours.map((h, i) => {
-                    const w = weatherOf(h.code, isNight(h.hour));
-                    return (
-                        <div
-                            key={h.hour}
-                            className={`flex items-center justify-between rounded-xl py-2 pr-3 pl-2.5 text-[15px] ${i === 0 ? "bg-blue-50" : "bg-gray-50"}`}
-                        >
-                            {/* One size for the time, the weather and its chance (task 082). */}
-                            <span
-                                className={`w-16 font-semibold ${i === 0 ? "text-blue-700" : "text-gray-900"}`}
+            {!recap && (
+                <div className="space-y-1">
+                    {hours.map((h, i) => {
+                        const w = weatherOf(h.code, isNight(h.hour));
+                        const isNow = now === undefined ? i === 0 : h.hour === now;
+                        const past = now !== undefined && h.hour < now;
+                        return (
+                            <div
+                                key={h.hour}
+                                className={`flex items-center justify-between rounded-xl py-2 pr-3 pl-2.5 text-[15px] ${isNow ? "bg-blue-50" : "bg-gray-50"} ${past ? "opacity-50" : ""}`}
                             >
-                                {i === 0 ? t("chat.now") : `${String(h.hour).padStart(2, "0")}:00`}
-                            </span>
-                            <span className="flex flex-1 items-center gap-2">
-                                <w.icon size={26} className="text-gray-900" />
-                                <span className="font-medium text-gray-700">
-                                    {t(`weather.${w.key}` as MessageKey)}
+                                {/* One size for the time, the weather and its chance (task 082). */}
+                                <span
+                                    className={`w-16 font-semibold ${isNow ? "text-blue-700" : "text-gray-900"}`}
+                                >
+                                    {isNow
+                                        ? t("chat.now")
+                                        : `${String(h.hour).padStart(2, "0")}:00`}
                                 </span>
-                            </span>
-                            {/* Dark blue, as older eyes read it (the cyan was under 2:1). */}
-                            {h.chance > 0 && (
-                                <span className="font-bold tabular-nums text-blue-700">
-                                    {Math.round(h.chance)}%
+                                <span className="flex flex-1 items-center gap-2">
+                                    <w.icon size={26} className="text-gray-900" />
+                                    <span className="font-medium text-gray-700">
+                                        {t(`weather.${w.key}` as MessageKey)}
+                                    </span>
                                 </span>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
+                                {/* Dark blue, as older eyes read it (the cyan was under 2:1). */}
+                                {h.chance > 0 && (
+                                    <span className="font-bold tabular-nums text-blue-700">
+                                        {Math.round(h.chance)}%
+                                    </span>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
         </Frame>
     );
+}
+
+/** Whether a What's new card has asked for the served build yet (this page load). */
+let peeked = false;
+
+/**
+ * What's new's second button (task 084): loads the new build at once, as the header's update does.
+ * Only on the message of the release the server has now (version.json), and only while this
+ * phone is on an older one and has not downloaded it yet (owner, task 085).
+ */
+function UpdateButton({ version }: { version: string }) {
+    const t = useT();
+    const update = useAppUpdate();
+    const { served, peek } = update;
+    useEffect(() => {
+        // Once for every card on screen: several What's new cards ask a single time.
+        if (served === undefined && !peeked) {
+            peeked = true;
+            peek();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the card shows
+    }, []);
+    const servedRelease = served?.split("@")[1]?.split("+")[0];
+    if (
+        servedRelease !== version ||
+        !older(APP_TAG.split("@")[1]?.split("+")[0] ?? "", version) ||
+        update.phase === "ready"
+    )
+        return null;
+    return (
+        <button
+            type="button"
+            disabled={update.phase === "downloading"}
+            onClick={async (e) => {
+                e.stopPropagation();
+                const r = await update.checkNow();
+                if (r === "latest") toast(t("more.updateIsLatest"), { kind: "success" });
+                else if (r === "offline") toast(t("more.updateOffline"), { kind: "error" });
+            }}
+            // Red, as More's Update now (task 085).
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-500 py-2.5 text-[15px] font-semibold text-white active:opacity-80 disabled:opacity-60"
+        >
+            <Download size={18} strokeWidth={2.5} />
+            {update.phase === "downloading" ? t("shell.updateDownloading") : t("chat.updateApp")}
+        </button>
+    );
+}
+
+/** A release before `than` (2026.12.2 before 2026.12.10); a build that is no release (staging, dev) is. */
+function older(mine: string, than: string): boolean {
+    const a = mine.split(".").map(Number);
+    const b = than.split(".").map(Number);
+    if (a.length !== 3 || a.some(Number.isNaN)) return true;
+    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! < b[i]!;
+    return false;
 }

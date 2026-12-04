@@ -68,7 +68,7 @@ LEFT JOIN LATERAL (
     FROM store_daily_summaries d
     WHERE d.store_id = s.id AND d.date BETWEEN @from_date::date AND @to_date::date
 ) m ON true
-WHERE s.tenant_id = @tenant_id
+WHERE s.tenant_id = @tenant_id AND s.deleted_at IS NULL
 ORDER BY ss.started_at IS NULL, s.name;
 
 -- name: StoresLiveSellers :many

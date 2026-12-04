@@ -320,6 +320,7 @@ type Store struct {
 	Status    string
 	OpenTime  string
 	CloseTime string
+	DeletedAt pgtype.Timestamptz
 }
 
 type StoreDailySummary struct {

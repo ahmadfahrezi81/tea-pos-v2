@@ -111,7 +111,7 @@ LEFT JOIN stores s ON s.id = c.store_id
 LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = @user_id
 LEFT JOIN chat_messages m ON m.id = c.last_message_id
 LEFT JOIN users au ON au.id = m.author_id
-WHERE c.tenant_id = @tenant_id AND (CASE c.kind
+WHERE c.tenant_id = @tenant_id AND s.deleted_at IS NULL AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id

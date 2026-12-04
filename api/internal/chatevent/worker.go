@@ -159,8 +159,21 @@ func (p Poster) PayTotals(ctx context.Context, now time.Time) error {
 	return nil
 }
 
+// NewestRelease is What's new's newest version (notes, else the embedded file), or "".
+func NewestRelease(notes []byte) string {
+	if notes == nil {
+		notes = whatsNew
+	}
+	var entries []ReleaseEntry
+	if json.Unmarshal(notes, &entries) != nil || len(entries) == 0 {
+		return ""
+	}
+	return entries[0].Version
+}
+
 // Releases posts the newest What's new version to General in every tenant that uses chat,
-// once: the worker runs it as it starts, so after each release's deploy.
+// once: the worker runs it as it starts, so after each release's deploy; on production only once
+// both apps serve the release (jobs.ReleaseWorker, task 084).
 func (p Poster) Releases(ctx context.Context) error {
 	notes := whatsNew
 	if p.WhatsNew != nil {

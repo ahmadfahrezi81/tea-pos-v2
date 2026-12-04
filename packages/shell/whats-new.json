@@ -1,5 +1,26 @@
 [
     {
+        "version": "2026.12.3",
+        "date": "2026-12-05",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "Back from a thread, the chat is where you left it.",
+                "Photos in chat are sharp before you open them (new photos).",
+                "A weather card of a past day says when it rained.",
+                "The What's new message comes once the new version is ready, with a button to update the app.",
+                "A store can be deleted in Store settings; its days, orders and pay stay in the history."
+            ],
+            "id": [
+                "Kembali dari thread, chat ada di tempat kamu tadi.",
+                "Foto di chat tajam sebelum dibuka (foto baru).",
+                "Kartu cuaca hari yang sudah lewat menunjukkan kapan hujan.",
+                "Pesan Yang baru muncul setelah versi baru siap, dengan tombol untuk memperbarui aplikasi.",
+                "Toko bisa dihapus di Pengaturan toko; hari, pesanan, dan gajinya tetap ada di riwayat."
+            ]
+        }
+    },
+    {
         "version": "2026.12.2",
         "date": "2026-12-02",
         "apps": ["backoffice"],

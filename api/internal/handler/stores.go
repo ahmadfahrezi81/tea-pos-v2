@@ -115,6 +115,27 @@ func registerStores(api huma.API, d Deps) {
 			}
 			return &contract.StoreSettingsOutput{Body: storeSettings(s)}, nil
 		})
+
+	route(api, huma.Operation{
+		OperationID: "deleteStore", Method: http.MethodDelete, Path: "/tenants/{tenant}/store-settings/{storeId}",
+		Summary: "Delete a store: hidden everywhere, its history kept (soft, never hard)", Tags: []string{"store"},
+		DefaultStatus: http.StatusNoContent,
+	}, write.Repeatable(),
+		func(ctx context.Context, in *contract.StoreSettingsInput) (*struct{}, error) {
+			caller, _ := auth.CallerFrom(ctx)
+			id, err := uuid(in.StoreID, errStoreNotFound)
+			if err != nil {
+				return nil, err
+			}
+			n, err := d.Queries.DeleteStore(ctx, store.DeleteStoreParams{ID: id, TenantID: caller.TenantID})
+			if err != nil {
+				return nil, err
+			}
+			if n == 0 {
+				return nil, errStoreNotFound
+			}
+			return nil, announceStores(ctx, d.Queries, caller)
+		})
 }
 
 // checkStore trims and checks what the contract cannot: a name, and opening before closing.

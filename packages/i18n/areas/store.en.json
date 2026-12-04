@@ -136,6 +136,10 @@
         "confirmCreate": "Add {name}?",
         "confirmCreateBody": "Who works there is set in UAC, under a person's stores.",
         "noteTitle": "Weather and the map",
-        "noteBody": "The location places the store for its weather; leave it empty if you don't know it."
+        "noteBody": "The location places the store for its weather; leave it empty if you don't know it.",
+        "delete": "Delete store",
+        "deleting": "Deleting…",
+        "deleteConfirm": "Delete {name}?",
+        "deleteBody": "It disappears from every screen and picker. Its days, orders and pay stay in the history."
     }
 }

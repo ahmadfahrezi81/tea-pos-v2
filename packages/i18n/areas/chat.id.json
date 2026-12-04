@@ -178,6 +178,11 @@
         "evLineStopping": "Hujan berhenti sekitar {to}",
         "evLineOff": "Ternyata tidak jadi hujan",
         "weatherToday": "Cuaca hari ini",
-        "seenByNobody": "Tidak ada orang lain di chat ini."
+        "seenByNobody": "Tidak ada orang lain di chat ini.",
+        "weatherOver": "Hari itu sudah lewat",
+        "noRainToday": "Tidak hujan hari itu",
+        "rainedAt": "Hujan {hours}",
+        "updateApp": "Perbarui aplikasi",
+        "weatherDone": "Selesai"
     }
 }

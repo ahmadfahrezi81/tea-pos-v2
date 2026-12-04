@@ -76,7 +76,7 @@ SELECT s.id, s.tenant_id, s.name, s.status, s.open_time, s.close_time, a.is_defa
 FROM user_store_assignments a
 JOIN stores s ON s.id = a.store_id
 JOIN user_tenant_assignments t ON t.tenant_id = s.tenant_id AND t.user_id = a.user_id
-WHERE a.user_id = $1
+WHERE a.user_id = $1 AND s.deleted_at IS NULL
 ORDER BY s.name
 `
 
@@ -127,7 +127,7 @@ SELECT s.id, s.tenant_id, s.name, s.status, s.open_time, s.close_time,
     ) AS is_default
 FROM stores s
 JOIN user_tenant_assignments t ON t.tenant_id = s.tenant_id
-WHERE t.user_id = $1
+WHERE t.user_id = $1 AND s.deleted_at IS NULL
 ORDER BY s.name
 `
 
