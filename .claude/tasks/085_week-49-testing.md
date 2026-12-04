@@ -1,39 +1,49 @@
 # Task 085 — Week 49: testing with the owner
 
-**Status: the list grows as week 49's work is built (task 084). At the end, the owner and Claude go through it one by one: Claude opens each screen in the local app, the owner gives feedback.**
+**Status: in progress 2026-12-04. Items 1, 3, 4 and 6 gone through with the owner; next: 5, 7, 8. Updated after every item.**
 
 ## How
 
 - Local app on staging (`pnpm backoffice`, `pnpm seller`), production's data read only where a thing only shows there (`pnpm backoffice:prod`).
-- One item at a time: Claude navigates to it and says what to look at; the owner's feedback is written under the item, fixed, and checked again.
+- One item at a time: Claude opens the screen and says what to look at; the owner's feedback goes under the item, is fixed, and the item's status says where it stands.
+- Status per item: **to try**, **feedback** (being fixed), **OK** (the owner is happy), **on staging** (only seen there or on a phone).
 
-## The changes to try
+## The changes
 
 ### Chat (task 083)
+
 1. **Back from a thread lands where you were** — General, scroll up far, open a thread, go back.
-2. **Safari's blank after a jump** — same steps, on the iPhone.
+   - **Status: OK** (2026-12-04).
+2. **Safari's blank after a jump** — the same steps, on the iPhone.
+   - **Status: on staging** (the owner's iPhone, after the merge).
 3. **Sharper photo previews** — send a new photo in a chat; compare with an old one.
+   - **Status: OK** (2026-12-04).
+   - Feedback: the old photos still looked blurry (their previews are 240 px). Tried swapping in the full photo for them; the owner chose to keep them as they are, light: nobody uses chat yet and a chat can be cleared. New photos get 720 px previews.
 4. **A past weather day's recap** — a store chat: yesterday's card says "The day is over" and when it rained; today's shows the hours.
+   - **Status: to try** (shown on Laladon STG; the owner's word pending).
+   - Yesterday's card says "Its rain was not kept": it was made before the change. From tonight, a finished day says when it rained.
 
 ### The release message (task 084, item 2)
-5. **Posted only once both apps serve the release** — seen on the next production release: the message comes after the apps update, not before.
-6. **Update the app** — General, the newest What's new card: the second button; gone on cards of releases this phone already has.
+
+5. **Posted only once both apps serve the release** — on the next production release, the message comes after the apps update, not before.
+   - **Status: on staging** (seen on the release).
+6. **Update the app** — the What's new message's second button.
+   - **Status: OK** (2026-12-04), after two changes:
+     - red, as More's Update now, with its download icon;
+     - only on the message of the release the server has now, and only while this phone has not updated or downloaded it (it showed on every What's new card). Locally it never shows (the local app has no release number): seen on staging or production.
 
 ### The repo (task 084, item 4)
-7. **README** — on GitHub, the repo's front page.
+
+7. **README** — on GitHub, the repo's front page (after the push), or `README.md` here.
+   - **Status: to try.**
 
 ### Store delete (task 084, item 3)
-8. **Delete store** — Store settings, a store, Delete store at the bottom: the red confirmation; once deleted, gone from the pickers, the Store tab and chat's list; in v1, shown as inactive. Try it on a demo store on staging.
+
+8. **Delete store** — Store settings, a store, Delete store at the bottom: the red confirmation; once deleted, gone from the pickers, the Store tab and chat's list; in v1, shown as inactive. Try it on a demo store on staging (local Go restarted first: the route is new).
+   - **Status: to try.**
 
 ### Still to build (task 084)
+
 9. **More, cleaner, both apps, and Flags** (item 5).
 10. **Payouts as one message, a payslip card per line, the receipt as an attachment** (item 6).
 11. **Help centre** (item 7).
-
-## Feedback
-
-Written here as it comes.
-
-- **6, Update the app (2026-12-04):** red, as More's Update now, with its download icon. Done.
-- **6, Update the app (2026-12-04):** only on the message of the release the server has now, and only while this phone has not updated or downloaded it. Done. Locally the button never shows (the local app has no release number): seen on staging or production.
-- **3, photo previews (2026-12-04):** old photos stay as they are (their 240 px previews, light); the owner can clear a chat any time, nobody uses it yet. New photos: 720 px previews.
