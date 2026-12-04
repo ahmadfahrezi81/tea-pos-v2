@@ -27,3 +27,6 @@ coverage/
 # Cloudflare
 .wrangler/
 .dev.vars
+
+# TanStack Router writes its route tree through a temp folder here
+.tanstack/

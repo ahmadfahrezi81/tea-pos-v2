@@ -1,0 +1,52 @@
+# Task 085 — Week 49: testing with the owner
+
+**Status: tonight's items gone through 2026-12-04: 1, 3, 4, 6, 7, 8 OK; 2 and 5 to see on staging and the release. Items 9-11 come with tomorrow's build. Updated after every item.**
+
+## How
+
+- Local app on staging (`pnpm backoffice`, `pnpm seller`), production's data read only where a thing only shows there (`pnpm backoffice:prod`).
+- One item at a time: Claude opens the screen and says what to look at; the owner's feedback goes under the item, is fixed, and the item's status says where it stands.
+- Status per item: **to try**, **feedback** (being fixed), **OK** (the owner is happy), **on staging** (only seen there or on a phone).
+
+## The changes
+
+### Chat (task 083)
+
+1. **Back from a thread lands where you were** — General, scroll up far, open a thread, go back.
+   - **Status: OK** (2026-12-04).
+2. **Safari's blank after a jump** — the same steps, on the iPhone.
+   - **Status: on staging** (the owner's iPhone, after the merge).
+3. **Sharper photo previews** — send a new photo in a chat; compare with an old one.
+   - **Status: OK** (2026-12-04).
+   - Feedback: the old photos still looked blurry (their previews are 240 px). Tried swapping in the full photo for them; the owner chose to keep them as they are, light: nobody uses chat yet and a chat can be cleared. New photos get 720 px previews.
+4. **A past weather day's recap** — a store chat: yesterday's card says "The day is over" and when it rained; today's shows the hours.
+   - **Status: feedback, fixed** (2026-12-04), to see on staging tonight:
+     - the card shows the 3 hours before now too, dimmed, then Now, then 3 after (it showed only now and after);
+     - a finished day: a **Done** badge on the card, its rain under the title ("Rained 13:00–19:00", "No rain this day"), no hours; cards from before say "The day is over" (they said "Its rain was not kept", which read oddly).
+
+### The release message (task 084, item 2)
+
+5. **Posted only once both apps serve the release** — on the next production release, the message comes after the apps update, not before.
+   - **Status: on staging** (seen on the release).
+6. **Update the app** — the What's new message's second button.
+   - **Status: OK** (2026-12-04), after two changes:
+     - red, as More's Update now, with its download icon;
+     - only on the message of the release the server has now, and only while this phone has not updated or downloaded it (it showed on every What's new card). Locally it never shows (the local app has no release number): seen on staging or production.
+
+### The repo (task 084, item 4)
+
+7. **README** — on GitHub, the repo's front page (after the push), or `README.md` here.
+   - **Status: OK** (2026-12-04): simple, as the owner wants. Checked for anything secret (the repo is public): no keys, tokens, passwords or private addresses; only tool names, the public app addresses, and a laptop-only test database URL that CLAUDE.md shows too.
+
+### Store delete (task 084, item 3)
+
+8. **Delete store** — Store settings, a store, Delete store at the bottom: the red confirmation; once deleted, gone from the pickers, the Store tab and chat's list; in v1, shown as inactive. Tried on a local copy of staging with the migration applied (`scripts/local-db.sh backoffice`, launch entry `backoffice-localdb`): staging itself lacks `stores.deleted_at` until the merge, and the local app on staging's database fails on /me with this branch's Go.
+   - **Status: OK** (2026-12-04), after:
+     - the Delete button under the form, with Save below it, looked messy: Delete moved into the header's ⋯ menu (as chat's), the page keeps only the form and Save;
+     - latitude and longitude moved under the address (they were under the status).
+
+### Still to build (task 084)
+
+9. **More, cleaner, both apps, and Flags** (item 5).
+10. **Payouts as one message, a payslip card per line, the receipt as an attachment** (item 6).
+11. **Help centre** (item 7).

@@ -137,7 +137,7 @@ LEFT JOIN LATERAL (
     FROM store_daily_summaries d
     WHERE d.store_id = s.id AND d.date BETWEEN $3::date AND $4::date
 ) m ON true
-WHERE s.tenant_id = $5
+WHERE s.tenant_id = $5 AND s.deleted_at IS NULL
 ORDER BY ss.started_at IS NULL, s.name
 `
 

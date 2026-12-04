@@ -4,26 +4,45 @@
         {
             "name": "backoffice",
             "runtimeExecutable": "pnpm",
-            "runtimeArgs": ["backoffice"],
+            "runtimeArgs": [
+                "backoffice"
+            ],
             "port": 5173
         },
         {
             "name": "backoffice-prod",
             "runtimeExecutable": "pnpm",
-            "runtimeArgs": ["backoffice:prod"],
+            "runtimeArgs": [
+                "backoffice:prod"
+            ],
             "port": 5173
         },
         {
             "name": "seller",
             "runtimeExecutable": "pnpm",
-            "runtimeArgs": ["seller"],
+            "runtimeArgs": [
+                "seller"
+            ],
             "port": 5174
         },
         {
             "name": "seller-prod",
             "runtimeExecutable": "pnpm",
-            "runtimeArgs": ["seller:prod"],
+            "runtimeArgs": [
+                "seller:prod"
+            ],
             "port": 5174
+        },
+        {
+            "name": "backoffice-localdb",
+            "runtimeExecutable": "pnpm",
+            "runtimeArgs": [
+                "exec",
+                "bash",
+                "scripts/local-db.sh",
+                "backoffice"
+            ],
+            "port": 5173
         }
     ]
 }

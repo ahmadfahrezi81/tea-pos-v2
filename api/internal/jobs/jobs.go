@@ -105,7 +105,11 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 	river.AddWorker(workers, &WeatherWorker{Fetcher: d.Weather, Events: events})
 	river.AddWorker(workers, &DaySummaryWorker{Events: events})
 	river.AddWorker(workers, &PayTotalWorker{Events: events})
-	river.AddWorker(workers, &ReleaseWorker{Events: events})
+	release := &ReleaseWorker{Events: events}
+	if env == "prod" {
+		release.Apps = prodApps
+	}
+	river.AddWorker(workers, release)
 	river.AddWorker(workers, &CleanupWorker{Queries: d.Queries})
 	river.AddWorker(workers, &ChatPushWorker{Queries: d.Queries, Push: d.Push})
 	river.AddWorker(workers, &ChatThreadPushWorker{Queries: d.Queries, Push: d.Push})
@@ -191,20 +195,6 @@ type PayTotalWorker struct {
 
 func (w *PayTotalWorker) Work(ctx context.Context, _ *river.Job[PayTotalArgs]) error {
 	return w.Events.PayTotals(ctx, time.Now())
-}
-
-// ReleaseArgs links the newest What's new in General, once per version.
-type ReleaseArgs struct{}
-
-func (ReleaseArgs) Kind() string { return "release" }
-
-type ReleaseWorker struct {
-	river.WorkerDefaults[ReleaseArgs]
-	Events chatevent.Poster
-}
-
-func (w *ReleaseWorker) Work(ctx context.Context, _ *river.Job[ReleaseArgs]) error {
-	return w.Events.Releases(ctx)
 }
 
 // CleanupArgs drops what is only kept for a while: Idempotency-Keys after 24 hours (017e).

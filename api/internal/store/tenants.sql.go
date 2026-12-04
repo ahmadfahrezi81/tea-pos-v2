@@ -31,7 +31,7 @@ func (q *Queries) GetTenantBySlug(ctx context.Context, slug string) (GetTenantBy
 }
 
 const storeInTenant = `-- name: StoreInTenant :one
-SELECT EXISTS (SELECT 1 FROM stores WHERE id = $1 AND tenant_id = $2)
+SELECT EXISTS (SELECT 1 FROM stores WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL)
 `
 
 type StoreInTenantParams struct {
