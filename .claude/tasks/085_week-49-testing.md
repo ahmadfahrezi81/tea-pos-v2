@@ -1,6 +1,6 @@
 # Task 085 — Week 49: testing with the owner
 
-**Status: in progress 2026-12-04. Items 1, 3, 4 and 6 gone through with the owner; next: 7, 8 (5 is seen on the release). Updated after every item.**
+**Status: in progress 2026-12-04. Items 1, 3, 4 and 6 gone through with the owner; next: 8 (5 is seen on the release). Updated after every item.**
 
 ## How
 
@@ -36,7 +36,7 @@
 ### The repo (task 084, item 4)
 
 7. **README** — on GitHub, the repo's front page (after the push), or `README.md` here.
-   - **Status: to try.**
+   - **Status: OK** (2026-12-04): simple, as the owner wants. Checked for anything secret (the repo is public): no keys, tokens, passwords or private addresses; only tool names, the public app addresses, and a laptop-only test database URL that CLAUDE.md shows too.
 
 ### Store delete (task 084, item 3)
 
