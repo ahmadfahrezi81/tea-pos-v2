@@ -15,6 +15,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
     CloudRain,
     EllipsisVertical,
+    Download,
     ExternalLink,
     ReceiptText,
     RefreshCw,
@@ -23,7 +24,7 @@ import {
     Wallet,
     type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { period } from "./events";
 import type { ChatLink } from "./links";
@@ -536,34 +537,40 @@ export function RainCard({
 }
 
 /**
- * What's new's second button (task 084): loads the new build at once, as the header's update does;
- * gone when this phone runs that release or a later one.
+ * What's new's second button (task 084): loads the new build at once, as the header's update does.
+ * Only on the message of the release the server has now (version.json), and only while this
+ * phone is on an older one and has not downloaded it yet (owner, task 085).
  */
 function UpdateButton({ version }: { version: string }) {
     const t = useT();
     const update = useAppUpdate();
-    if (!older(APP_TAG.split("@")[1]?.split("+")[0] ?? "", version)) return null;
-    const label =
+    const { served, peek } = update;
+    useEffect(() => {
+        if (served === undefined) peek();
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the card shows
+    }, []);
+    const servedRelease = served?.split("@")[1]?.split("+")[0];
+    if (
+        servedRelease !== version ||
+        !older(APP_TAG.split("@")[1]?.split("+")[0] ?? "", version) ||
         update.phase === "ready"
-            ? t("shell.updateRestart")
-            : update.phase === "downloading"
-              ? t("shell.updateDownloading")
-              : t("chat.updateApp");
+    )
+        return null;
     return (
         <button
             type="button"
             disabled={update.phase === "downloading"}
             onClick={async (e) => {
                 e.stopPropagation();
-                if (update.phase === "ready") return void update.apply();
                 const r = await update.checkNow();
                 if (r === "latest") toast(t("more.updateIsLatest"), { kind: "success" });
                 else if (r === "offline") toast(t("more.updateOffline"), { kind: "error" });
             }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white py-2.5 text-[15px] font-semibold text-gray-900 active:bg-slate-100 disabled:opacity-60"
+            // Red, as More's Update now (task 085).
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-500 py-2.5 text-[15px] font-semibold text-white active:opacity-80 disabled:opacity-60"
         >
-            <RefreshCw size={18} />
-            {label}
+            <Download size={18} strokeWidth={2.5} />
+            {update.phase === "downloading" ? t("shell.updateDownloading") : t("chat.updateApp")}
         </button>
     );
 }

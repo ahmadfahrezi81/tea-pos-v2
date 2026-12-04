@@ -33,3 +33,7 @@
 ## Feedback
 
 Written here as it comes.
+
+- **6, Update the app (2026-12-04):** red, as More's Update now, with its download icon. Done.
+- **6, Update the app (2026-12-04):** only on the message of the release the server has now, and only while this phone has not updated or downloaded it. Done. Locally the button never shows (the local app has no release number): seen on staging or production.
+- **3, photo previews (2026-12-04):** old photos stay as they are (their 240 px previews, light); the owner can clear a chat any time, nobody uses it yet. New photos: 720 px previews.
