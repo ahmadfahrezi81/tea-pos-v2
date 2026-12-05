@@ -1,5 +1,6 @@
+import { SalesCard } from "@tea-pos/shell/SalesCard";
 import type { components } from "@tea-pos/api-client";
-import { formatDate, formatDay, formatMoney, localDate } from "@tea-pos/format";
+import { formatDate, formatDay, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 
 import { useSlug } from "@tea-pos/shell/tenant";
@@ -11,7 +12,6 @@ import { useState } from "react";
 import { RangeBar, useRange } from "./range";
 import { ALL, useDays, useSalesDays, useStoreId } from "./sales";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
-import { Tile } from "@tea-pos/ui/Tile";
 import { ICON } from "@tea-pos/ui/icon";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { DayCard, DayMenu } from "@tea-pos/shell/DayCard";
@@ -70,33 +70,21 @@ export function AnalyticsMonth() {
             )}
 
             {/* The totals and the cups by day: one card. */}
-            <div className="bg-white rounded-2xl">
-                <div className="grid grid-cols-4 gap-1.5 p-3">
-                    <Tile
-                        label={t("analytics.orders")}
-                        value={list && String(total((d) => d.orders))}
-                        className="bg-blue-100"
-                        color="text-blue-900"
-                    />
-                    <Tile
-                        label={t("analytics.cups")}
-                        value={list && String(total((d) => d.cups))}
-                        className="bg-orange-100"
-                        color="text-orange-900"
-                    />
-                    <Tile
-                        label={t("analytics.totalSales")}
-                        value={list && formatMoney(total((d) => d.sales))}
-                        className="col-span-2 bg-green-100"
-                        color="text-green-900"
-                    />
-                </div>
+            <SalesCard
+                totals={
+                    list && {
+                        orders: total((d) => d.orders),
+                        cups: total((d) => d.cups),
+                        sales: total((d) => d.sales),
+                    }
+                }
+            >
                 {perDay.data && perDay.data.days.length > 0 && (
                     <Link
                         to="/$tenant/store/$storeId/analytics/charts"
                         params={{ tenant: slug, storeId }}
                         search={{ from, to }}
-                        className="block px-2 pb-1"
+                        className="block"
                     >
                         <AreaChart
                             points={perDay.data.days.map((d) => ({
@@ -109,7 +97,7 @@ export function AnalyticsMonth() {
                         />
                     </Link>
                 )}
-            </div>
+            </SalesCard>
 
             <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold text-gray-800">{label}</h3>

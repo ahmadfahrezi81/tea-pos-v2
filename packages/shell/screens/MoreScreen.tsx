@@ -7,7 +7,6 @@ import { rowIcon, SettingsGroup, SettingsRow } from "../frame/Settings";
 import { UpdateNow } from "../frame/update/UpdateNow";
 import { useUpdateText } from "../frame/update/useUpdateText";
 import { useSlug } from "../session/tenant";
-import { LATEST, seen } from "../lib/whatsNew";
 import { APP_VERSION } from "../lib/version";
 
 /**
@@ -24,7 +23,6 @@ export function MoreScreen({ rows, before }: { rows?: ReactNode; before?: ReactN
     // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(() => peek(), []);
     if (!slug) return null;
-    const unseen = LATEST !== "" && seen() !== LATEST;
     return (
         <div className="space-y-4">
             {before}
@@ -34,7 +32,6 @@ export function MoreScreen({ rows, before }: { rows?: ReactNode; before?: ReactN
                     to={`/${slug}/whats-new`}
                     icon={<ScrollText {...rowIcon} />}
                     label={t("more.patchNotes")}
-                    dot={unseen}
                 />
             </SettingsGroup>
             <SettingsGroup title={t("more.app")}>
