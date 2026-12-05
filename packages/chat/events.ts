@@ -1,4 +1,4 @@
-import { formatCalendarDay, formatCount, formatMoney } from "@tea-pos/format";
+import { formatCalendarDay, formatCount, formatMoney, isoWeek } from "@tea-pos/format";
 import type { Locale, MessageKey } from "@tea-pos/i18n";
 
 type T = (key: MessageKey) => string;
@@ -52,6 +52,36 @@ export function eventText(
             }
             return parts.join(" · ");
         }
+        // Today's weather card and the lines in its thread (task 081).
+        case "weather_day":
+            // The day it is for, simply (task 082); its rain is on the card.
+            return `${formatCalendarDay(str(d?.date), locale, "short")} · ${t("chat.week")} ${isoWeek(str(d?.date))}`;
+        case "weather_line": {
+            const from = clock(num(d?.from));
+            const to = clock(num(d?.to));
+            switch (d?.kind) {
+                case "coming": {
+                    const n = num(d?.to) - num(d?.from);
+                    return fill("chat.evLineComing", {
+                        from,
+                        long:
+                            n <= 1
+                                ? t("chat.evAboutHour")
+                                : t("chat.evAboutHours").replace("{n}", String(n)),
+                        n: formatCount(num(d?.chance)),
+                    });
+                }
+                case "until":
+                    return d?.raining
+                        ? fill("chat.evLineUntilNow", { to })
+                        : fill("chat.evLineUntil", { from, to });
+                case "stopping":
+                    return fill("chat.evLineStopping", { to });
+                case "off":
+                    return t("chat.evLineOff");
+            }
+            return m.body;
+        }
         case "rain_started":
             // With its hours (task 078): when it starts, ends and peaks.
             if (typeof d?.from === "number")
@@ -81,8 +111,34 @@ export function eventText(
                 total: formatMoney(num(d?.total)),
                 n: formatCount(num(d?.people)),
             });
+        case "pay_all_paid":
+            return fill("chat.evPayAllPaid", {
+                period: period(str(d?.start), str(d?.end), locale),
+                total: formatMoney(num(d?.total)),
+            });
         case "release":
             return fill("chat.evRelease", { version: str(d?.version) });
     }
     return m.body || m.event || "";
+}
+
+/** Today's weather card's rain, under its title: when, and how likely (task 082). */
+export function weatherSummary(d: Data, t: T): string {
+    if (typeof d?.from !== "number") return t("chat.evWeatherNone");
+    return t("chat.evWeatherRain")
+        .replace("{from}", clock(d.from))
+        .replace("{to}", clock(num(d.to)))
+        .replace("{n}", formatCount(num(d.peakChance)));
+}
+
+/** A weather day that is over (task 083): the hours it rained, or none. */
+export function weatherRecap(d: Data, t: T): string {
+    // A card from before task 083 did not keep its rain.
+    if (!Array.isArray(d?.rained)) return t("chat.weatherOver");
+    const rained = d.rained as [number, number][];
+    if (!rained.length) return t("chat.noRainToday");
+    return t("chat.rainedAt").replace(
+        "{hours}",
+        rained.map(([a, b]) => `${clock(a)}–${clock(b)}`).join(", "),
+    );
 }

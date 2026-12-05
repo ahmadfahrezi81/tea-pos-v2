@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"testing"
 	"time"
 
@@ -72,7 +73,8 @@ func TestChatDaySummary(t *testing.T) {
 	}
 }
 
-// TestChatPayoutPaid: paying someone tells them in their Notifications and VIP, nobody else.
+// TestChatPayoutPaid: paying someone tells them in their Notifications and VIP (in the pay
+// period's thread), nobody else.
 func TestChatPayoutPaid(t *testing.T) {
 	pool := testkit.DB(t)
 	execT(t, pool, `INSERT INTO payroll_payouts (id, tenant_id, user_id, start_date, end_date) VALUES
@@ -93,9 +95,27 @@ func TestChatPayoutPaid(t *testing.T) {
 	if len(mine) != 1 || mine[0].Body != "Your pay for 28 Sep–11 Oct was paid: Rp 15.000" {
 		t.Fatalf("Seller A's Notifications: %+v", mine)
 	}
-	vip := events(messages(t, a, testkit.AdminA, "backoffice", channelOf(t, a, testkit.AdminA, "backoffice", "admin", ""), ""), chatevent.PayoutPaid)
-	if len(vip) != 1 || vip[0].Body != "Admin A paid Seller A Rp 15.000 for 28 Sep–11 Oct" || vip[0].Link == nil || vip[0].Link.Kind != chatevent.LinkPayout {
-		t.Fatalf("VIP: %+v", vip)
+	// VIP: the period's message once (posted now, the morning's had not come), the payout and
+	// "Everyone is paid" in its thread, not in the chat (task 084).
+	admin := channelOf(t, a, testkit.AdminA, "backoffice", "admin", "")
+	all := messages(t, a, testkit.AdminA, "backoffice", admin, "")
+	if n := len(events(all, chatevent.PayoutPaid)); n != 0 {
+		t.Errorf("payouts in VIP's chat: %d, want 0 (in the thread)", n)
+	}
+	period := events(all, chatevent.PayTotal)
+	if len(period) != 1 || period[0].Body != "Pay for 28 Sep–11 Oct: Rp 15.000 for 1 people" {
+		t.Fatalf("VIP's period: %+v", period)
+	}
+	resp = a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+admin+"/threads/"+period[0].ID, "backoffice", testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice")))
+	var th contract.ChatThreadOutput
+	if err := json.NewDecoder(resp.Body).Decode(&th.Body); err != nil || len(th.Body.Items) != 3 {
+		t.Fatalf("the period's thread: %v %+v", err, th.Body.Items)
+	}
+	if l := th.Body.Items[1]; l.Event != chatevent.PayoutPaid || l.Body != "Admin A paid Seller A Rp 15.000 for 28 Sep–11 Oct" || l.Link == nil || l.Link.Kind != chatevent.LinkPayout {
+		t.Errorf("the payout's line: %+v", l)
+	}
+	if l := th.Body.Items[2]; l.Event != chatevent.PayAllPaid || l.Body != "Everyone is paid for 28 Sep–11 Oct: Rp 15.000" {
+		t.Errorf("the last line: %+v", l)
 	}
 	for _, c := range chatChannels(t, a, testkit.GuestA, "backoffice") {
 		if c.Last != nil && c.Last.Event == chatevent.PayoutPaid {
@@ -143,52 +163,115 @@ func TestChatPayTotal(t *testing.T) {
 	}
 }
 
-// TestChatRain: rain coming is said once, and its end once, only while the store is open.
-func TestChatRain(t *testing.T) {
+// TestChatWeather: one card per store a day from 06:00, changed in place; rain coming, its end
+// moving and its stop said once each in its thread, a wobble around 90% never flipping it.
+func TestChatWeather(t *testing.T) {
 	pool := testkit.DB(t)
 	ctx := context.Background()
-	execT(t, pool, `INSERT INTO public.store_daily_summaries (store_id, tenant_id, opened_by, date) VALUES ($1, $2, $3, '2026-10-01')`,
-		storeACentral, tenantA, testkit.SellerA)
-	rain := func(chance int) {
+	forecast := func(from, to, chance int) {
 		t.Helper()
 		execT(t, pool, `INSERT INTO weather_hours (cell, date, hour, temperature, precipitation_probability, weather_code)
-			SELECT $1, '2026-10-01', h, 27, $2, 1000 FROM generate_series(10, 13) h
+			SELECT $1, '2026-10-01', h, 27, $4, 1000 FROM generate_series($2::int, $3::int) h
 			ON CONFLICT (cell, date, hour) DO UPDATE SET precipitation_probability = EXCLUDED.precipitation_probability`,
-			weather.V1Cell(), chance)
+			weather.V1Cell(), from, to, chance)
 	}
 	p := chatevent.Poster{Pool: pool}
-	at := time.Date(2026, 10, 1, 10, 20, 0, 0, domain.WIB)
-	for _, chance := range []int{10, 70, 80, 15, 5} {
-		rain(chance)
-		if err := p.Rain(ctx, at); err != nil {
+	run := func(hour, minute int) {
+		t.Helper()
+		if err := p.Weather(ctx, time.Date(2026, 10, 1, hour, minute, 0, 0, domain.WIB)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	var said []string
-	rows, err := pool.Query(ctx, `SELECT m.event_type FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id
-		WHERE c.store_id = $1 ORDER BY m.created_at`, storeACentral)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for rows.Next() {
-		var e string
-		if err := rows.Scan(&e); err != nil {
+	said := func() (cards int, lines []string) {
+		t.Helper()
+		rows, err := pool.Query(ctx, `SELECT m.event_type, m.body FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id
+			WHERE c.store_id = $1 ORDER BY m.created_at`, storeACentral)
+		if err != nil {
 			t.Fatal(err)
 		}
-		said = append(said, e)
+		defer rows.Close()
+		for rows.Next() {
+			var e, body string
+			if err := rows.Scan(&e, &body); err != nil {
+				t.Fatal(err)
+			}
+			if e == chatevent.WeatherDay {
+				cards++
+			} else {
+				lines = append(lines, body)
+			}
+		}
+		return cards, lines
 	}
-	if len(said) != 2 || said[0] != chatevent.RainStarted || said[1] != chatevent.RainStopped {
-		t.Errorf("Central: %v, want started then stopped", said)
+
+	forecast(0, 23, 10)
+	run(5, 40) // before 06:00: nothing
+	if n, _ := said(); n != 0 {
+		t.Fatalf("a card before 06:00: %d", n)
 	}
-	var body string
-	if err := pool.QueryRow(ctx, `SELECT body FROM chat_messages WHERE event_type = 'rain_started'`).Scan(&body); err != nil {
+	run(6, 0)
+	run(6, 20)
+	if n, lines := said(); n != 1 || len(lines) != 0 {
+		t.Fatalf("06:00: %d cards, lines %v", n, lines)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id WHERE c.store_id = $1`, storeANorth); n != 1 {
+		t.Errorf("North (active, not open): %d cards, want 1", n)
+	}
+
+	// Rain seen coming once, then gone: a forecast's wobble, nothing said.
+	forecast(8, 8, 95)
+	run(7, 0)
+	forecast(8, 8, 10)
+	run(7, 20)
+	forecast(10, 13, 95)
+	run(9, 0)  // rain within two hours, once
+	run(9, 20) // and again: said
+	forecast(10, 13, 85)
+	run(9, 40) // a wobble: still the same spell
+	forecast(12, 13, 50)
+	run(10, 0) // raining; it ends two hours sooner
+	run(11, 0) // the next hour under 70%: stopping
+	run(12, 0) // over
+	// Rain said coming, then gone on two runs in a row before it began: no rain after all.
+	forecast(15, 16, 95)
+	run(14, 0)
+	run(14, 20)
+	forecast(15, 16, 10)
+	run(14, 40)
+	run(15, 0)
+	n, lines := said()
+	want := []string{"Rain from 10:00, about 4 hours (95%)", "Rain now until about 12:00", "Rain stopping around 12:00",
+		"Rain from 15:00, about 2 hours (95%)", "No rain expected after all"}
+	if n != 1 || !reflect.DeepEqual(lines, want) {
+		t.Errorf("the day: %d cards, lines %q, want %q", n, lines, want)
+	}
+	var inThread int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id
+		WHERE c.store_id = $1 AND m.event_type = 'weather_line' AND m.in_thread AND m.thread_root_id IS NOT NULL`, storeACentral).Scan(&inThread); err != nil || inThread != 5 {
+		t.Errorf("lines in the thread: %d %v", inThread, err)
+	}
+	// The card itself changed in place: its hours are now's.
+	var meta []byte
+	if err := pool.QueryRow(ctx, `SELECT m.metadata FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id
+		WHERE c.store_id = $1 AND m.event_type = 'weather_day'`, storeACentral).Scan(&meta); err != nil {
 		t.Fatal(err)
 	}
-	if body != "Rain likely from 10:00 to 14:00, most at 10:00 (70%)" {
-		t.Errorf("rain started says %q", body)
+	var card struct {
+		Hours  []struct{ Hour int } `json:"hours"`
+		Now    int                  `json:"now"`
+		Rained [][2]int             `json:"rained"`
 	}
-	if n := count(t, pool, `SELECT count(*) FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id WHERE c.store_id = $1`, storeANorth); n != 0 {
-		t.Errorf("North (not open): %d messages", n)
+	// The hours from three before now to three after; it rained 10:00-12:00 (95%, then 85%);
+	// 8:00 was forecast once, never rain.
+	if err := json.Unmarshal(meta, &card); err != nil || len(card.Hours) != 7 || card.Hours[0].Hour != 12 || card.Now != 15 ||
+		!reflect.DeepEqual(card.Rained, [][2]int{{10, 12}}) {
+		t.Errorf("the card's hours: %s", meta)
+	}
+	// A line's push goes to the chat's people: its first message is System's.
+	var root bool
+	if err := pool.QueryRow(ctx, `SELECT (rt.author_id IS NULL) FROM chat_messages m JOIN chat_messages rt ON rt.id = m.thread_root_id
+		WHERE m.event_type = 'weather_line' LIMIT 1`).Scan(&root); err != nil || !root {
+		t.Errorf("a line's first message is not System's: %v", err)
 	}
 }
 

@@ -184,6 +184,9 @@ components:
         event:
           description: A system message's kind, written in the reader's language
           type: string
+        forward:
+          $ref: "#/components/schemas/ChatForward"
+          description: "A message forwarded here: a copy of it as it was (task 089)"
         id:
           format: uuid
           type: string
@@ -385,6 +388,72 @@ components:
       required:
         - name
       type: object
+    ChatForward:
+      additionalProperties: false
+      properties:
+        at:
+          format: date-time
+          type: string
+        author:
+          description: Absent on a system message
+          type: string
+        avatar:
+          type: string
+        body:
+          type: string
+        channelId:
+          format: uuid
+          type: string
+        channelKind:
+          enum:
+            - general
+            - store
+            - group
+            - admin
+            - personal
+          type: string
+        channelName:
+          type: string
+        data:
+          additionalProperties: {}
+          type: object
+        event:
+          type: string
+        link:
+          $ref: "#/components/schemas/ChatLink"
+        messageId:
+          format: uuid
+          type: string
+        open:
+          description: The reader is in its chat and may open it there
+          type: boolean
+        photo:
+          $ref: "#/components/schemas/ChatPhoto"
+          description: Its first photo
+        root:
+          description: Its thread's first message, when it was a reply in one
+          format: uuid
+          type: string
+      required:
+        - channelId
+        - channelKind
+        - messageId
+        - body
+        - at
+      type: object
+    ChatForwardInput:
+      additionalProperties: false
+      properties:
+        channel:
+          format: uuid
+          type: string
+        message:
+          format: uuid
+          type: string
+      required:
+        - channel
+        - message
+      type: object
     ChatGroupBody:
       additionalProperties: false
       properties:
@@ -560,6 +629,9 @@ components:
         event:
           description: A system message's kind, written in the reader's language
           type: string
+        forward:
+          $ref: "#/components/schemas/ChatForward"
+          description: "A message forwarded here: a copy of it as it was (task 089)"
         id:
           format: uuid
           type: string
@@ -677,6 +749,9 @@ components:
         event:
           description: A system message's kind, written in the reader's language
           type: string
+        forward:
+          description: "A forwarded message: the line says so when it has no text"
+          type: boolean
         mine:
           type: boolean
       required:
@@ -2447,6 +2522,9 @@ components:
           description: May be empty with photos
           maxLength: 4000
           type: string
+        forward:
+          $ref: "#/components/schemas/ChatForwardInput"
+          description: A message forwarded here, from a chat the sender reads; the text may then be empty (task 089)
         link:
           $ref: "#/components/schemas/ChatLinkInput"
           description: A backoffice screen shared here; the text may then be empty
@@ -6049,6 +6127,38 @@ paths:
         idempotent: true
         signedIn: true
   /tenants/{tenant}/store-settings/{storeId}:
+    delete:
+      operationId: deleteStore
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: storeId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "Delete a store: hidden everywhere, its history kept (soft, never hard)"
+      tags:
+        - store
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        repeatable: true
+        signedIn: true
     get:
       operationId: getStoreSettings
       parameters:

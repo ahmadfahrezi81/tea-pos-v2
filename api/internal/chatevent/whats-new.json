@@ -1,5 +1,66 @@
 [
     {
+        "version": "2026.12.3",
+        "date": "2026-12-05",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "Back from a thread, the chat is where you left it.",
+                "Photos in chat are sharp before you open them (new photos).",
+                "A weather card of a past day says when it rained.",
+                "The What's new message comes once the new version is ready, with a button to update the app.",
+                "A store can be deleted in Store settings; its days, orders and pay stay in the history."
+            ],
+            "id": [
+                "Kembali dari thread, chat ada di tempat kamu tadi.",
+                "Foto di chat tajam sebelum dibuka (foto baru).",
+                "Kartu cuaca hari yang sudah lewat menunjukkan kapan hujan.",
+                "Pesan Yang baru muncul setelah versi baru siap, dengan tombol untuk memperbarui aplikasi.",
+                "Toko bisa dihapus di Pengaturan toko; hari, pesanan, dan gajinya tetap ada di riwayat."
+            ]
+        }
+    },
+    {
+        "version": "2026.12.2",
+        "date": "2026-12-02",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "The weather thread says less: rain is said once two forecasts agree, and only big changes after that.",
+                "The weather card is easier to read: the day and week on top, one text size, the chance of rain in dark blue.",
+                "Zooming a photo no longer opens the message's menu."
+            ],
+            "id": [
+                "Thread cuaca lebih tenang: hujan dikabarkan setelah dua prakiraan sama, lalu hanya perubahan besar.",
+                "Kartu cuaca lebih mudah dibaca: hari dan minggu di atas, satu ukuran teks, peluang hujan biru tua.",
+                "Memperbesar foto tidak lagi membuka menu pesan."
+            ]
+        }
+    },
+    {
+        "version": "2026.12.1",
+        "date": "2026-12-01",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "Weather is one card a day in each store's chat, kept up to date; rain coming, how long it lasts and when it stops go in its thread, and notify you.",
+                "Rain is said at 90% (not 20%), and the chance of rain is bigger and easier to read; no temperature.",
+                "The replies under a message are a proper button now; tap it to open the thread.",
+                "The add-reaction button in a thread opens just the six reactions.",
+                "Tap a reaction to see who reacted; tap someone's photo to see it large, or System's to see what it does.",
+                "Messages have a little more room, and every card shows who sent it."
+            ],
+            "id": [
+                "Cuaca sekarang satu kartu sehari di chat setiap toko, selalu diperbarui; hujan datang, berapa lama, dan kapan berhenti ada di thread-nya, dengan notifikasi.",
+                "Hujan dikabarkan mulai 90% (bukan 20%), dan peluang hujan lebih besar dan mudah dibaca; tanpa suhu.",
+                "Balasan di bawah pesan sekarang berupa tombol; ketuk untuk membuka thread.",
+                "Tombol tambah reaksi di thread hanya membuka enam reaksi.",
+                "Ketuk reaksi untuk melihat siapa saja yang bereaksi; ketuk foto seseorang untuk melihatnya besar, atau foto System untuk melihat fungsinya.",
+                "Pesan sedikit lebih lega, dan setiap kartu menunjukkan pengirimnya."
+            ]
+        }
+    },
+    {
         "version": "2026.11.22",
         "date": "2026-11-29",
         "apps": ["backoffice"],

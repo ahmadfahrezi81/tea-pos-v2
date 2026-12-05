@@ -16,17 +16,20 @@ import { useState } from "react";
 import { channelName, KIND_ICON } from "./labels";
 
 export type ShareLink = { kind: "day" | "pay_period" | "payout"; id: string };
+export type ShareForward = { channel: string; message: string };
 
 /**
- * Share a backoffice screen into one of my chats (Step 75): pick the chat, add a message if
- * wanted, send. The toast after it opens that chat.
+ * Share a backoffice screen (Step 75), or forward a message (task 089), into one of my chats: pick
+ * the chat, add a message if wanted, send. The toast after it opens that chat.
  */
 export default function ShareSheet({
     link,
+    forward,
     open,
     onClose,
 }: {
-    link: ShareLink;
+    link?: ShareLink;
+    forward?: ShareForward;
     open: boolean;
     onClose: () => void;
 }) {
@@ -43,7 +46,7 @@ export default function ShareSheet({
         const { data, error } = await api.POST("/tenants/{tenant}/chat/channels/{id}/messages", {
             params: { path: { tenant: slug, id: body.channel } },
             headers,
-            body: { body: body.text, link },
+            body: { body: body.text, link, forward },
         });
         if (error) throw error;
         return data;
@@ -57,7 +60,7 @@ export default function ShareSheet({
         : mine;
 
     return (
-        <Sheet open={open} onClose={onClose} title={t("chat.shareTo")}>
+        <Sheet open={open} onClose={onClose} title={t(forward ? "chat.forwardTo" : "chat.shareTo")}>
             <div className="chat space-y-3 pb-2">
                 <SearchBox
                     value={q}
@@ -100,17 +103,24 @@ export default function ShareSheet({
                         onClose();
                         setPicked("");
                         setText("");
-                        toast(t("chat.sharedTo").replace("{name}", c ? channelName(c, t) : ""), {
-                            kind: "success",
-                            action: {
-                                label: t("chat.open"),
-                                onClick: () => void navigate({ to: `/${slug}/chats/${picked}` }),
+                        toast(
+                            t(forward ? "chat.forwardedTo" : "chat.sharedTo").replace(
+                                "{name}",
+                                c ? channelName(c, t) : "",
+                            ),
+                            {
+                                kind: "success",
+                                action: {
+                                    label: t("chat.open"),
+                                    onClick: () =>
+                                        void navigate({ to: `/${slug}/chats/${picked}` }),
+                                },
                             },
-                        });
+                        );
                     }}
                     className="w-full rounded-xl bg-brand py-3 text-[16px] font-semibold text-white disabled:opacity-40"
                 >
-                    {t("chat.send")}
+                    {t(forward ? "chat.forward" : "chat.send")}
                 </ActionButton>
             </div>
         </Sheet>

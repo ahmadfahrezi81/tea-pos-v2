@@ -12,6 +12,7 @@ import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { ImagePreview } from "@tea-pos/ui/ImagePreview";
 import { cameraCameBackEmpty, openCamera } from "@tea-pos/ui/permissions";
+import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
@@ -42,7 +43,7 @@ import {
 } from "react";
 
 import { ChannelHeader } from "./ChannelInfo";
-import { eventText } from "./events";
+import { eventText, weatherRecap, weatherSummary } from "./events";
 import { hasScreen, RainCard, ScreenCard } from "./screens";
 import { BotBadge, SystemFace } from "./SystemFace";
 import { channelName, KIND_ICON, listTime } from "./labels";
@@ -50,10 +51,19 @@ import { LinkCard } from "./links";
 import { doneTyping, sayTyping, stoppedTyping, useTyping } from "./typing";
 import { forget, retry, send, snapshot, subscribe, type Pending } from "./outbox";
 import { FailedMenu, MessageMenu, useHold } from "./menu";
+import { ForwardCard } from "./forward";
+import ShareSheet from "./ShareSheet";
 import { withMentions } from "./mentions";
 import { Reactions, toggleReaction } from "./reactions";
 import { patchMessage, useChannel, useReplies, useThread, type ChatMessage } from "./queries";
-import { goToMessage, useChannelScroll, useEarlier } from "./scroll";
+import {
+    goToMessage,
+    rememberPlace,
+    repaint,
+    takePlace,
+    useChannelScroll,
+    useEarlier,
+} from "./scroll";
 
 type Member = { id: string; name: string; avatar?: string; readAt?: string };
 
@@ -77,7 +87,10 @@ export default function ChannelScreen({ channelId, root }: { channelId: string; 
     useLayoutEffect(
         () => () => {
             const s = document.getElementById("shell-scroll");
-            if (s && !PLACES_ITSELF.test(window.location.pathname)) s.scrollTop = 0;
+            if (s && !PLACES_ITSELF.test(window.location.pathname)) {
+                s.scrollTop = 0;
+                repaint(s);
+            }
         },
         [],
     );
@@ -131,7 +144,16 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     }, [channelId, newest?.id, newest?.authorId]);
     const queryClient = useQueryClient();
     const [seenOf, setSeenOf] = useState<ChatMessage | null>(null);
+    const [forwardOf, setForwardOf] = useState<ChatMessage | null>(null);
+    const [person, setPerson] = useState<{
+        name: string;
+        avatar?: string;
+        vip?: boolean;
+        system?: boolean;
+    } | null>(null);
     const [menuOf, setMenuOf] = useState<ChatMessage | null>(null);
+    // The message held down stays lit while its menu is open; one opened from a ⋮ does not (task 080).
+    const [heldId, setHeldId] = useState<string | null>(null);
     const [editing, setEditing] = useState<ChatMessage | null>(null);
     // Whether the held message could still be edited when its menu opened (15 minutes).
     const [editable, setEditable] = useState(false);
@@ -147,11 +169,14 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
               // Never opened before: no line, everything is new.
               (m) => m.authorId !== me && !!readAtOpen && m.at > readAtOpen,
           )?.id;
+    // Back from one of its threads: where the reader was (task 083).
+    const [place] = useState(() => (root ? undefined : takePlace(channelId)));
     const { end, away, fresh, toBottom } = useChannelScroll({
         ids: ready ? [...items.map((m) => m.id), ...waiting.map((p) => p.key)] : [],
         firstNew,
         jumpTo: jumpTo || undefined,
         sent: sentHere,
+        place,
     });
     // A message older than the first page: history loads until it is there.
     useEffect(() => {
@@ -183,15 +208,15 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
             </div>
         );
 
-    const others = channel.members.filter((m) => m.id !== me);
     const vips = new Set(channel.members.filter((m) => m.vip).map((m) => m.id));
-    const lastMine = [...items].reverse().find((m) => m.authorId === me);
     const iAmAdmin = !!channel.members.find((m) => m.id === me)?.admin;
     const focusBox = () =>
         // In the tap itself, so the phone opens its keyboard.
         document.querySelector<HTMLTextAreaElement>("[data-chat-box]")?.focus();
-    const openThread = (m: ChatMessage) =>
+    const openThread = (m: ChatMessage) => {
+        rememberPlace(channelId);
         void navigate({ to: `/${slug}/chats/${channelId}/thread/${m.id}` });
+    };
 
     return (
         // As WhatsApp: a tap on the messages puts the keyboard away.
@@ -239,16 +264,14 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     <Message
                         root={!!root && i === 0}
                         m={m}
-                        mine={m.authorId === me}
                         // In a thread, the first reply always has its own name and photo.
-                        grouped={!(root && i === 1) && joins(items[i - 1], m)}
+                        grouped={!(root && i === 1) && !hasCard(m) && joins(items[i - 1], m)}
                         myName={myName}
                         mentionsMe={mentions(m.body, myName)}
-                        seen={!root && m.id === lastMine?.id ? seenCount(others, m) : undefined}
-                        onSeen={() => setSeenOf(m)}
                         names={channel.members.map((x) => x.name)}
                         onHold={() => {
                             setMenuOf(m);
+                            setHeldId(m.id);
                             setEditable(Date.now() - Date.parse(m.at) < EDIT_MS);
                         }}
                         onReact={
@@ -265,8 +288,20 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                                           t("chat.notSentShort"),
                                       )
                         }
-                        active={menuOf?.id === m.id}
+                        active={heldId === m.id}
                         onThread={root ? undefined : () => openThread(m)}
+                        people={channel.members}
+                        onPerson={() =>
+                            setPerson(
+                                m.event
+                                    ? { name: t("chat.system"), system: true }
+                                    : {
+                                          name: m.author ?? "",
+                                          avatar: m.avatar,
+                                          vip: !!m.authorId && vips.has(m.authorId),
+                                      },
+                            )
+                        }
                         onQuote={(id) => void goToMessage(queryClient, slug, channelId, id)}
                         vip={!!m.authorId && vips.has(m.authorId)}
                     />
@@ -360,13 +395,27 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     onSeen={
                         root && menuOf.id !== items[0]?.id ? undefined : () => setSeenOf(menuOf)
                     }
-                    onClose={() => setMenuOf(null)}
+                    onForward={menuOf.deleted ? undefined : () => setForwardOf(menuOf)}
+                    onClose={() => {
+                        setMenuOf(null);
+                        setHeldId(null);
+                    }}
+                />
+            )}
+            {person && <PersonSheet {...person} onClose={() => setPerson(null)} />}
+            {forwardOf && (
+                <ShareSheet
+                    forward={{ channel: channelId, message: forwardOf.id }}
+                    open
+                    onClose={() => setForwardOf(null)}
                 />
             )}
             {seenOf && (
                 <SeenBy
                     message={seenOf}
-                    members={others.filter((m) => m.id !== seenOf.authorId)}
+                    // Everyone but its author, me too: on someone else's message I am one who saw it.
+                    members={channel.members.filter((m) => m.id !== seenOf.authorId)}
+                    me={me}
                     onClose={() => setSeenOf(null)}
                 />
             )}
@@ -374,8 +423,56 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     );
 }
 
-function seenCount(others: Member[], m: ChatMessage): number {
-    return others.filter((o) => (o.readAt ?? "") >= m.at).length;
+/**
+ * A photo tapped, as WhatsApp's: the photo large and the name under it, nothing at the top. Only
+ * that and the VIP badge: nothing more about a person is shown in chat. System's says what it
+ * does, as Slack's for an app (task 080).
+ */
+function PersonSheet({
+    name,
+    avatar,
+    vip,
+    system,
+    onClose,
+}: {
+    name: string;
+    avatar?: string;
+    vip?: boolean;
+    system?: boolean;
+    onClose: () => void;
+}) {
+    const t = useT();
+    const [open, setOpen] = useState(true);
+    const close = () => {
+        setOpen(false);
+        setTimeout(onClose, 200);
+    };
+    return (
+        <Drawer open={open} onClose={close} label={name} className="px-4 pt-5 pb-8">
+            <DrawerHandle />
+            <div className="chat flex flex-col items-center gap-2 pt-3">
+                {system ? <SystemFace size={112} /> : <Avatar url={avatar} size={112} />}
+                <p className="mt-1 flex items-center gap-2 text-xl font-bold text-gray-900">
+                    {name}
+                    {system && <BotBadge />}
+                    {vip && (
+                        <Badge tone="brand" size="sm">
+                            {t("chat.vip")}
+                        </Badge>
+                    )}
+                </p>
+            </div>
+            {/* What it does: left, under its own label, as Slack's About for an app. */}
+            {system && (
+                <div className="chat mt-5 rounded-xl bg-slate-100 px-4 py-3">
+                    <p className="text-[13px] font-semibold text-gray-600">{t("chat.about")}</p>
+                    <p className="mt-1 text-[15px] leading-6 text-gray-900">
+                        {t("chat.systemAbout")}
+                    </p>
+                </div>
+            )}
+        </Drawer>
+    );
 }
 
 function dayLabel(at: string, t: ReturnType<typeof useT>, locale: ReturnType<typeof useLocale>) {
@@ -444,13 +541,19 @@ function FloatingDay() {
     );
 }
 
-/** Under a message with replies, as Slack's: the repliers, how many, the last one's time. */
+/**
+ * Under a message with replies, as Slack's: the repliers, how many, and the last one's time, no
+ * border, big enough to tap; the whole line opens the thread (task 080).
+ */
 function ThreadLine({
     sum,
     onOpen,
+    system,
 }: {
     sum: NonNullable<ChatMessage["thread"]>;
     onOpen: () => void;
+    /** System's message: its own lines are System's, so its face leads (task 082). */
+    system?: boolean;
 }) {
     const t = useT();
     const locale = useLocale();
@@ -460,19 +563,20 @@ function ThreadLine({
                 e.stopPropagation();
                 onOpen();
             }}
-            className="mt-1 -ml-1 flex max-w-full items-center gap-2 rounded-lg px-1 py-1 text-left active:bg-slate-100"
+            className="-mx-1 mt-1 flex w-[calc(100%+0.5rem)] items-center gap-2 rounded-lg px-1 py-1 text-left active:bg-slate-100"
         >
             <span className="flex shrink-0 gap-0.5">
-                {sum.faces.map((f, i) => (
-                    <Avatar key={i} url={f.avatar} size={22} />
+                {system && <SystemFace size={26} />}
+                {sum.faces.slice(0, system ? 2 : 3).map((f, i) => (
+                    <Avatar key={i} url={f.avatar} size={26} />
                 ))}
             </span>
-            <span className="shrink-0 text-[14px] font-bold text-brand">
+            <span className="shrink-0 text-[15px] font-bold text-brand">
                 {sum.replies === 1
                     ? t("chat.oneReply")
                     : t("chat.replies").replace("{n}", String(sum.replies))}
             </span>
-            <span className="truncate text-[13px] text-gray-600">
+            <span className="min-w-0 flex-1 truncate text-[14px] text-gray-600">
                 {t("chat.lastReply").replace("{time}", listTime(sum.last, locale))}
             </span>
         </button>
@@ -568,6 +672,11 @@ function mentions(body: string, myName: string) {
     return !!body && ((!!myName && body.includes(`@${myName}`)) || body.includes("@everyone"));
 }
 
+/** A message with a card (System's, a shared screen): its name and photo always show (task 080). */
+function hasCard(m: ChatMessage) {
+    return !!m.event || (!m.deleted && !!m.link && hasScreen(m.link));
+}
+
 /** Whether a message joins the one before under its header (same author, day, a few minutes). */
 function joins(
     prev: { authorId?: string; at: string } | undefined,
@@ -618,13 +727,19 @@ function Row({
             data-at={at}
             {...hold}
             onClick={(e) => {
-                // With the keyboard up, a tap only puts it away (the screen's own handler).
-                if (!onTap || document.activeElement instanceof HTMLTextAreaElement) return;
+                // With the keyboard up, a tap only puts it away (the screen's own handler); a tap in
+                // a portal (a photo's full preview, a sheet) is not on the row.
+                if (
+                    !onTap ||
+                    document.activeElement instanceof HTMLTextAreaElement ||
+                    !e.currentTarget.contains(e.target as Node)
+                )
+                    return;
                 const inner = (e.target as Element).closest("button, a, img, input");
                 if (inner && e.currentTarget.contains(inner)) return;
                 onTap();
             }}
-            className={`-mx-4 flex gap-2.5 px-4 select-none transition-colors duration-200 [-webkit-touch-callout:none] ${grouped ? "pt-0.5" : "pt-3"} ${tint ?? ""} ${rising ? "animate-rise-in" : ""}`}
+            className={`-mx-4 flex gap-2.5 px-4 select-none transition-colors duration-200 [-webkit-touch-callout:none] ${grouped ? "py-1" : "py-2"} ${tint ?? ""} ${rising ? "animate-rise-in" : ""}`}
         >
             {big ? (
                 <div className="min-w-0 flex-1">
@@ -661,10 +776,7 @@ function Row({
 
 function Message({
     m,
-    mine,
     grouped,
-    seen,
-    onSeen,
     onHold,
     onReact,
     onQuote,
@@ -675,12 +787,11 @@ function Message({
     mentionsMe,
     onThread,
     root,
+    people,
+    onPerson,
 }: {
     m: ChatMessage;
-    mine: boolean;
     grouped: boolean;
-    seen?: number;
-    onSeen: () => void;
     /** Held down: the message's menu. */
     onHold: () => void;
     /** A reaction tapped under it; absent where nobody posts. */
@@ -700,6 +811,10 @@ function Message({
     onThread?: () => void;
     /** The thread's first message, drawn large. */
     root?: boolean;
+    /** The chat's people: photos in who reacted. */
+    people: Member[];
+    /** A photo tapped: who that is (task 080). */
+    onPerson: () => void;
 }) {
     const t = useT();
     const locale = useLocale();
@@ -715,24 +830,37 @@ function Message({
         <Reactions
             reactions={m.reactions ?? []}
             onToggle={(e) => onReact?.(e)}
-            onAdd={root && onReact ? onHold : undefined}
+            // As Slack: beside reactions already there, and always under a thread's first message.
+            canAdd={!!onReact && (!!root || !!m.reactions?.length)}
+            people={people}
+            myName={myName}
         />
     );
     const tint = pressing || active ? "bg-brand/10" : mentionsMe ? "bg-amber-50" : undefined;
     const threadLine = onThread && m.thread && m.thread.replies > 0 && (
-        <ThreadLine sum={m.thread} onOpen={onThread} />
+        <ThreadLine sum={m.thread} onOpen={onThread} system={!!m.event} />
     );
     // The app's own message, as anyone's: System with its BOT badge, and the screen it is about
     // under the text, full width (task 079).
     if (m.event) {
-        const hours = (m.data as { hours?: Parameters<typeof RainCard>[0]["hours"] } | undefined)
-            ?.hours;
+        const weather = m.data as
+            | { hours?: Parameters<typeof RainCard>[0]["hours"]; date?: string; now?: number }
+            | undefined;
+        const hours = weather?.hours;
         return (
             <Row
                 id={m.id}
                 at={m.at}
                 grouped={grouped}
-                face={<SystemFace size={size} />}
+                face={
+                    <button
+                        onClick={onPerson}
+                        aria-label={t("chat.system")}
+                        className="block rounded-[30%] active:opacity-70"
+                    >
+                        <SystemFace size={size} />
+                    </button>
+                }
                 name={
                     <>
                         {t("chat.system")}
@@ -741,7 +869,8 @@ function Message({
                 }
                 time={time}
                 tint={tint}
-                hold={hold}
+                // A thread's first message is not held: its ⋮ has the menu (task 082).
+                hold={root ? {} : hold}
                 onTap={onThread}
                 big={root}
             >
@@ -753,7 +882,19 @@ function Message({
                 )}
                 {!!hours?.length && (
                     <div className="mt-1.5">
-                        <RainCard hours={hours} />
+                        <RainCard
+                            hours={hours}
+                            now={m.event === "weather_day" ? weather?.now : undefined}
+                            summary={
+                                m.event === "weather_day" ? weatherSummary(m.data, t) : undefined
+                            }
+                            recap={
+                                // A card of a day that is over: no hours, when it rained.
+                                m.event === "weather_day" && (weather?.date ?? "") < localDate()
+                                    ? weatherRecap(m.data, t)
+                                    : undefined
+                            }
+                        />
                     </div>
                 )}
                 {reactions}
@@ -768,7 +909,15 @@ function Message({
             id={m.id}
             at={m.at}
             grouped={grouped}
-            face={<Avatar url={m.avatar} size={size} />}
+            face={
+                <button
+                    onClick={onPerson}
+                    aria-label={m.author}
+                    className="block rounded-[30%] active:opacity-70"
+                >
+                    <Avatar url={m.avatar} size={size} />
+                </button>
+            }
             name={
                 <>
                     <span className="truncate">{m.author}</span>
@@ -781,7 +930,7 @@ function Message({
             }
             time={time}
             tint={tint}
-            hold={m.deleted ? {} : hold}
+            hold={m.deleted || root ? {} : hold}
             onTap={m.deleted ? undefined : onThread}
             big={root}
         >
@@ -830,13 +979,9 @@ function Message({
                 </div>
             )}
             {!m.deleted && m.link && !screen && <LinkCard link={m.link} />}
+            {!m.deleted && m.forward && <ForwardCard fw={m.forward} />}
             {!m.deleted && reactions}
             {!m.deleted && threadLine}
-            {mine && seen !== undefined && seen > 0 && (
-                <button onClick={onSeen} className="mt-0.5 text-[12px] font-medium text-brand">
-                    {t("chat.seenBy").replace("{n}", String(seen))}
-                </button>
-            )}
         </Row>
     );
 }
@@ -1410,10 +1555,12 @@ function Photos({
 function SeenBy({
     message,
     members,
+    me,
     onClose,
 }: {
     message: ChatMessage;
     members: Member[];
+    me: string;
     onClose: () => void;
 }) {
     const t = useT();
@@ -1428,13 +1575,18 @@ function SeenBy({
             className="flex items-center gap-3 py-2.5 border-b border-slate-100 last:border-b-0"
         >
             <Avatar url={m.avatar} size={32} />
-            <span className="flex-1 truncate text-[16px] text-gray-900">{m.name}</span>
+            <span className="flex-1 truncate text-[16px] text-gray-900">
+                {m.id === me ? t("chat.you") : m.name}
+            </span>
             {at && <span className="text-sm text-gray-500">{formatTime(at, locale)}</span>}
         </div>
     );
     return (
         <Sheet open onClose={onClose} title={t("chat.seenByTitle")}>
             <div className="pb-4">
+                {members.length === 0 && (
+                    <p className="py-4 text-[15px] text-gray-600">{t("chat.seenByNobody")}</p>
+                )}
                 {seen.map((m) => row(m, m.readAt))}
                 {notYet.length > 0 && (
                     <>

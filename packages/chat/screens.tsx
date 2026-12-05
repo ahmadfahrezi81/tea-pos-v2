@@ -2,6 +2,9 @@ import { formatCalendarDay, formatCount, formatMoney, formatTime, weeks } from "
 import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useApp } from "@tea-pos/shell/AppContext";
+import { useAppUpdate } from "@tea-pos/shell/AppUpdate";
+import { APP_TAG } from "@tea-pos/api-client/status";
+import { toast } from "@tea-pos/ui/toast";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Sheet } from "@tea-pos/ui/Sheet";
@@ -12,6 +15,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
     CloudRain,
     EllipsisVertical,
+    Download,
     ExternalLink,
     ReceiptText,
     RefreshCw,
@@ -20,7 +24,7 @@ import {
     Wallet,
     type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { period } from "./events";
 import type { ChatLink } from "./links";
@@ -42,11 +46,17 @@ function Frame({
     children,
     open,
     openLabel,
+    extra,
+    attachment,
 }: {
     head: Head;
     children: ReactNode;
     open: (() => void) | null;
     openLabel: MessageKey;
+    /** Under the Open button: What's new's Update the app (task 084). */
+    extra?: ReactNode;
+    /** Under the card, as a photo under a message: a payslip's receipt (task 084). */
+    attachment?: ReactNode;
 }) {
     const t = useT();
     const queryClient = useQueryClient();
@@ -80,8 +90,9 @@ function Frame({
                         <EllipsisVertical size={20} />
                     </button>
                 </div>
-                <div className="space-y-3 p-3">{children}</div>
+                {children && <div className="space-y-3 p-3">{children}</div>}
             </div>
+            {attachment}
             {open && (
                 <button
                     type="button"
@@ -94,6 +105,7 @@ function Frame({
                     {t(openLabel)}
                 </button>
             )}
+            {extra}
             <Sheet open={menu} onClose={() => setMenu(false)} title={head.title}>
                 <div className="chat space-y-3 pb-2">
                     <p className="text-[15px] text-gray-600">{head.line}</p>
@@ -142,6 +154,7 @@ const STATUS: Record<string, [MessageKey, string]> = {
     skipped: ["chat.skipped", "bg-slate-100 text-gray-700"],
     open: ["chat.dayOpen", "bg-amber-100 text-amber-800"],
     closed: ["chat.dayClosed", "bg-slate-100 text-gray-700"],
+    over: ["chat.weatherDone", "bg-slate-100 text-gray-700"],
 };
 
 function Status({ status }: { status: string }) {
@@ -291,15 +304,13 @@ function PeriodScreen({ p }: { p: NonNullable<ChatLink["period"]> }) {
     );
 }
 
-/** A payslip, as its top. */
+/** A payslip, as its top, in one row; who paid and when under it. */
 function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
     const t = useT();
-    const [receipt, setReceipt] = useState(false);
     const locale = useLocale();
     return (
         <>
-            {/* Total pay on its own row: "Rp 1.240.000" does not fit a third of a phone. */}
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-4 gap-1.5">
                 <Tile
                     label={t("chat.orders")}
                     value={formatCount(s.orders)}
@@ -310,14 +321,16 @@ function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
                     value={formatCount(s.cups)}
                     tone="bg-orange-50 text-orange-900"
                 />
+                <div className="col-span-2">
+                    <Tile
+                        label={t("chat.totalPay")}
+                        value={formatMoney(s.total)}
+                        tone="bg-green-50 text-green-900"
+                    />
+                </div>
             </div>
-            <Tile
-                label={t("chat.totalPay")}
-                value={formatMoney(s.total)}
-                tone="bg-green-50 text-green-900"
-            />
             {s.paidAt && (
-                <p className="text-[13px] text-gray-600">
+                <p className="text-[13px] text-gray-900">
                     {t("chat.paidOn")
                         .replace(
                             "{date}",
@@ -326,31 +339,37 @@ function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
                         .replace("{name}", s.paidBy || "—")}
                 </p>
             )}
-            {s.receipt && (
-                <>
-                    {/* Tap for the whole receipt, as a photo in chat (task 079). */}
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            setReceipt(true);
-                        }}
-                        className="block"
-                    >
-                        <img
-                            src={s.receipt}
-                            alt={t("chat.receipt")}
-                            className="max-h-48 rounded-xl object-cover"
-                        />
-                    </button>
-                    <ImagePreview
-                        open={receipt}
-                        onClose={() => setReceipt(false)}
-                        src={s.receipt}
-                        title={`${t("chat.receipt")} · ${s.person}`}
-                    />
-                </>
-            )}
+        </>
+    );
+}
+
+/** A payslip's transfer receipt under its card, as a photo in chat: tap for the whole of it. */
+function Receipt({ src, person }: { src: string; person: string }) {
+    const t = useT();
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <button
+                type="button"
+                onClick={(e) => {
+                    e.stopPropagation();
+                    setOpen(true);
+                }}
+                className="block overflow-hidden rounded-xl border border-slate-200 active:opacity-80"
+            >
+                <img
+                    src={src}
+                    alt={t("chat.receipt")}
+                    loading="lazy"
+                    className="max-h-40 object-cover"
+                />
+            </button>
+            <ImagePreview
+                open={open}
+                onClose={() => setOpen(false)}
+                src={src}
+                title={`${t("chat.receipt")} · ${person}`}
+            />
         </>
     );
 }
@@ -445,7 +464,17 @@ export function ScreenCard({ link }: { link: ChatLink }) {
     }
     if (!body || !head) return null;
     return (
-        <Frame head={head} open={open} openLabel={OPEN[link.kind] ?? "chat.openDay"}>
+        <Frame
+            head={head}
+            open={open}
+            openLabel={OPEN[link.kind] ?? "chat.openDay"}
+            extra={link.kind === "whats_new" ? <UpdateButton version={link.id} /> : undefined}
+            attachment={
+                link.payslip?.receipt ? (
+                    <Receipt src={link.payslip.receipt} person={link.payslip.person} />
+                ) : undefined
+            }
+        >
             {body}
         </Frame>
     );
@@ -454,46 +483,128 @@ export function ScreenCard({ link }: { link: ChatLink }) {
 type Hour = { hour: number; code: number; chance: number; temp: number };
 
 /** Rain's proof (task 078): the coming hours, as the weather sheet draws them. */
-export function RainCard({ hours }: { hours: Hour[] }) {
+/**
+ * The coming hours, as the weather sheet draws them. Today's card (task 081) has its date; the
+ * chance of rain is each hour's main number (no temperature: in the tropics it hardly changes).
+ */
+export function RainCard({
+    hours,
+    now,
+    summary,
+    recap,
+}: {
+    hours: Hour[];
+    /** The hour it was read at (task 085): the hours before it are dimmed. None: the first is now. */
+    now?: number;
+    summary?: string;
+    /** A day that is over: when it rained, under the title, with a Done badge; no hours. */
+    recap?: string;
+}) {
     const t = useT();
-    if (!hours.length) return null;
+    if (!hours.length && !recap) return null;
     return (
         <Frame
-            head={{ icon: CloudRain, title: t("chat.weather"), line: t("chat.nextHours") }}
+            head={{
+                icon: CloudRain,
+                title: t(summary && !recap ? "chat.weatherToday" : "chat.weather"),
+                // Today's card (task 082): its rain under the title; the date is in its message.
+                line: recap ?? summary ?? t("chat.nextHours"),
+                status: recap ? "over" : undefined,
+            }}
             open={null}
             openLabel="chat.openDay"
         >
-            <div className="space-y-1">
-                {hours.map((h, i) => {
-                    const w = weatherOf(h.code, isNight(h.hour));
-                    return (
-                        <div
-                            key={h.hour}
-                            className={`flex items-center justify-between rounded-xl py-2 pr-3 pl-2.5 ${i === 0 ? "bg-blue-50" : "bg-gray-50"}`}
-                        >
-                            <span
-                                className={`w-16 font-semibold ${i === 0 ? "text-blue-500" : "text-sm text-gray-800"}`}
+            {!recap && (
+                <div className="space-y-1">
+                    {hours.map((h, i) => {
+                        const w = weatherOf(h.code, isNight(h.hour));
+                        const isNow = now === undefined ? i === 0 : h.hour === now;
+                        const past = now !== undefined && h.hour < now;
+                        return (
+                            <div
+                                key={h.hour}
+                                className={`flex items-center justify-between rounded-xl py-2 pr-3 pl-2.5 text-[15px] ${isNow ? "bg-blue-50" : "bg-gray-50"} ${past ? "opacity-50" : ""}`}
                             >
-                                {i === 0 ? t("chat.now") : `${String(h.hour).padStart(2, "0")}:00`}
-                            </span>
-                            <span className="flex flex-1 items-center gap-1.5">
-                                <w.icon size={22} className="text-gray-900" />
-                                <span className="text-[14px] font-medium text-gray-600">
-                                    {t(`weather.${w.key}` as MessageKey)}
+                                {/* One size for the time, the weather and its chance (task 082). */}
+                                <span
+                                    className={`w-16 font-semibold ${isNow ? "text-blue-700" : "text-gray-900"}`}
+                                >
+                                    {isNow
+                                        ? t("chat.now")
+                                        : `${String(h.hour).padStart(2, "0")}:00`}
                                 </span>
-                            </span>
-                            {h.chance > 0 && (
-                                <span className="mr-2 rounded-sm bg-cyan-400 px-1 py-0.5 text-xs font-bold text-white">
-                                    {Math.round(h.chance)}%
+                                <span className="flex flex-1 items-center gap-2">
+                                    <w.icon size={26} className="text-gray-900" />
+                                    <span className="font-medium text-gray-700">
+                                        {t(`weather.${w.key}` as MessageKey)}
+                                    </span>
                                 </span>
-                            )}
-                            <span className="w-11 text-right text-sm font-semibold text-gray-900">
-                                {Math.round(h.temp)}°C
-                            </span>
-                        </div>
-                    );
-                })}
-            </div>
+                                {/* Dark blue, as older eyes read it (the cyan was under 2:1). */}
+                                {h.chance > 0 && (
+                                    <span className="font-bold tabular-nums text-blue-700">
+                                        {Math.round(h.chance)}%
+                                    </span>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
         </Frame>
     );
+}
+
+/** Whether a What's new card has asked for the served build yet (this page load). */
+let peeked = false;
+
+/**
+ * What's new's second button (task 084): loads the new build at once, as the header's update does.
+ * Only on the message of the release the server has now (version.json), and only while this
+ * phone is on an older one and has not downloaded it yet (owner, task 085).
+ */
+function UpdateButton({ version }: { version: string }) {
+    const t = useT();
+    const update = useAppUpdate();
+    const { served, peek } = update;
+    useEffect(() => {
+        // Once for every card on screen: several What's new cards ask a single time.
+        if (served === undefined && !peeked) {
+            peeked = true;
+            peek();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the card shows
+    }, []);
+    const servedRelease = served?.split("@")[1]?.split("+")[0];
+    if (
+        servedRelease !== version ||
+        !older(APP_TAG.split("@")[1]?.split("+")[0] ?? "", version) ||
+        update.phase === "ready"
+    )
+        return null;
+    return (
+        <button
+            type="button"
+            disabled={update.phase === "downloading"}
+            onClick={async (e) => {
+                e.stopPropagation();
+                const r = await update.checkNow();
+                if (r === "latest") toast(t("more.updateIsLatest"), { kind: "success" });
+                else if (r === "offline") toast(t("more.updateOffline"), { kind: "error" });
+            }}
+            // Red, as More's Update now (task 085).
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-500 py-2.5 text-[15px] font-semibold text-white active:opacity-80 disabled:opacity-60"
+        >
+            <Download size={18} strokeWidth={2.5} />
+            {update.phase === "downloading" ? t("shell.updateDownloading") : t("chat.updateApp")}
+        </button>
+    );
+}
+
+/** A release before `than` (2026.12.2 before 2026.12.10); a build that is no release (staging, dev) is. */
+function older(mine: string, than: string): boolean {
+    const a = mine.split(".").map(Number);
+    const b = than.split(".").map(Number);
+    if (a.length !== 3 || a.some(Number.isNaN)) return true;
+    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! < b[i]!;
+    return false;
 }

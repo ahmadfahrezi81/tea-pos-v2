@@ -113,6 +113,7 @@
         "helpFreshBody": "Angka di-refresh setiap menit, atau saat ditarik ke bawah.\nCup per hari berasal dari hari yang sudah ditutup, jadi hari yang masih buka bisa terbaca rendah."
     },
     "storeSettings": {
+        "search": "Cari toko...",
         "new": "Toko baru",
         "none": "Belum ada toko",
         "name": "Nama",
@@ -136,6 +137,10 @@
         "confirmCreate": "Tambah {name}?",
         "confirmCreateBody": "Siapa yang kerja di sana diatur di UAC, di toko milik orang itu.",
         "noteTitle": "Cuaca dan peta",
-        "noteBody": "Lokasi dipakai untuk cuaca toko; kosongkan kalau belum tahu."
+        "noteBody": "Lokasi dipakai untuk cuaca toko; kosongkan kalau belum tahu.",
+        "delete": "Hapus toko",
+        "deleting": "Menghapus…",
+        "deleteConfirm": "Hapus {name}?",
+        "deleteBody": "Toko ini hilang dari semua layar dan pilihan toko. Hari, pesanan, dan gajinya tetap ada di riwayat."
     }
 }

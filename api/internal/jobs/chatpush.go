@@ -149,9 +149,7 @@ func (w *ChatThreadPushWorker) Work(ctx context.Context, j *river.Job[ChatThread
 	if err != nil {
 		return err
 	}
-	targets, err := w.Queries.ChatThreadPushTargets(ctx, store.ChatThreadPushTargetsParams{
-		ChannelID: m.ChannelID, RootID: m.ThreadRootID, AuthorID: m.AuthorID,
-	})
+	targets, err := threadTargets(ctx, w.Queries, m)
 	if err != nil {
 		return err
 	}
@@ -235,6 +233,23 @@ func pushBody(m store.LatestChatMessageRow, lang string) string {
 			}
 		}
 	}
+	// A forward with no note of its own says what it forwards (task 089).
+	if text == "" {
+		var fw struct {
+			Forward *struct {
+				Event string         `json:"event"`
+				Data  map[string]any `json:"data"`
+				Body  string         `json:"body"`
+			} `json:"forward"`
+		}
+		if json.Unmarshal(m.Metadata, &fw) == nil && fw.Forward != nil {
+			text = fw.Forward.Body
+			if fw.Forward.Event != "" {
+				text = chatevent.Text(fw.Forward.Event, fw.Forward.Data, lang)
+			}
+			text = "↪ " + text
+		}
+	}
 	if text == "" && m.Photos > 0 {
 		text = "📷 Foto"
 		if lang == "en" {
@@ -248,4 +263,25 @@ func pushBody(m store.LatestChatMessageRow, lang string) string {
 		return text
 	}
 	return "#" + chatTitle(m.Kind, m.ChannelName, lang) + "\n" + text
+}
+
+// threadTargets is who a thread reply goes to: the thread's people, or for a thread of the
+// app's own message (the weather card, task 081) the chat's people, as its messages go.
+func threadTargets(ctx context.Context, q *store.Queries, m store.ChatThreadMessageRow) ([]store.ChatThreadPushTargetsRow, error) {
+	if !m.RootSystem {
+		return q.ChatThreadPushTargets(ctx, store.ChatThreadPushTargetsParams{
+			ChannelID: m.ChannelID, RootID: m.ThreadRootID, AuthorID: m.AuthorID,
+		})
+	}
+	rows, err := q.ChatPushTargets(ctx, store.ChatPushTargetsParams{
+		ChannelID: m.ChannelID, AuthorID: m.AuthorID, System: !m.AuthorID.Valid, At: m.CreatedAt,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]store.ChatThreadPushTargetsRow, len(rows))
+	for i, r := range rows {
+		out[i] = store.ChatThreadPushTargetsRow{UserID: r.UserID, PreferredLanguage: r.PreferredLanguage, Endpoint: r.Endpoint, P256dh: r.P256dh, Auth: r.Auth}
+	}
+	return out, nil
 }

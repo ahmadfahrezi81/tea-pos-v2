@@ -8,6 +8,6 @@ export const Route = createFileRoute("/_shell/$tenant/more")({
     loader: () => loadArea("more"),
     staticData: { shell: { titleKey: "nav.more", parent: null } },
     component: function More() {
-        return <MoreScreen rows={<MoreRows />} />;
+        return <MoreScreen help app={<MoreRows />} />;
     },
 });

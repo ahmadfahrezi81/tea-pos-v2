@@ -54,5 +54,9 @@ updates:
       groups:
           docker:
               patterns: ["*"]
+      # The backup's pg_dump stays on production's Postgres (17): a newer major writes dumps 17 cannot restore.
+      ignore:
+          - dependency-name: postgres
+            update-types: ["version-update:semver-major"]
       commit-message:
           prefix: chore(deps)

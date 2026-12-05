@@ -20,7 +20,6 @@
         "unknown": "Tidak diketahui"
     },
     "moreRows": {
-        "weather": "Cuaca",
-        "advanced": "Lanjutan"
+        "settings": "Pengaturan"
     }
 }

@@ -23,11 +23,28 @@ const (
 	RainStopped = "rain_stopped"
 	PayoutPaid  = "payout_paid"
 	PayTotal    = "pay_total"
-	Release     = "release"
+	// The last line of a pay period's thread: everyone it pays is paid (task 084).
+	PayAllPaid = "pay_all_paid"
+	Release    = "release"
+	// Today's weather card, one per store per day, changed in place (task 081).
+	WeatherDay = "weather_day"
+	// A line in the weather card's thread: rain coming, its end moving, stopping.
+	WeatherLine = "weather_line"
+)
+
+// What a weather line says (its data's "kind").
+const (
+	LineComing   = "coming"
+	LineUntil    = "until"
+	LineStopping = "stopping"
+	LineOff      = "off"
 )
 
 // Queue queues the channel's push inside tx (jobs.ChatPushQueue); nil sends none.
 type Queue func(ctx context.Context, tx pgx.Tx, channelID string) error
+
+// ThreadQueue queues a thread line's push inside tx (jobs.ChatThreadPushQueue); nil sends none.
+type ThreadQueue func(ctx context.Context, tx pgx.Tx, messageID string) error
 
 // Where is the channel an event goes to.
 type Where struct {
@@ -95,4 +112,55 @@ func Post(ctx context.Context, tx pgx.Tx, queue Queue, e Event) (bool, error) {
 		}
 	}
 	return true, nil
+}
+
+// announce tells a channel's people it changed.
+func announce(ctx context.Context, q *store.Queries, ch pgtype.UUID) error {
+	members, err := q.ListChatMembers(ctx, ch)
+	if err != nil {
+		return err
+	}
+	for _, m := range members {
+		if err := realtime.Announce(ctx, q, realtime.Event{Topic: realtime.UserTopic(m.ID.String()), Kind: changed, ID: ch.String()}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Update changes one of the app's messages in place (task 081): its numbers and English text.
+func Update(ctx context.Context, tx pgx.Tx, ch, id pgtype.UUID, event string, data map[string]any) error {
+	q := store.New(tx)
+	meta, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	if err := q.UpdateChatEvent(ctx, store.UpdateChatEventParams{ID: id, Metadata: meta, Body: Text(event, data, "en")}); err != nil {
+		return err
+	}
+	return announce(ctx, q, ch)
+}
+
+// Line posts one of the app's lines in the thread of its message root (task 081), and queues
+// its push to the chat's people.
+func Line(ctx context.Context, tx pgx.Tx, queue ThreadQueue, tenant, ch, root pgtype.UUID, event string, data map[string]any) error {
+	q := store.New(tx)
+	meta, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	id, err := q.InsertChatThreadEvent(ctx, store.InsertChatThreadEventParams{
+		TenantID: tenant, ChannelID: ch, EventType: pgtype.Text{String: event, Valid: true},
+		Body: Text(event, data, "en"), Metadata: meta, RootID: root,
+	})
+	if err != nil {
+		return err
+	}
+	if err := announce(ctx, q, ch); err != nil {
+		return err
+	}
+	if queue != nil {
+		return queue(ctx, tx, id.String())
+	}
+	return nil
 }

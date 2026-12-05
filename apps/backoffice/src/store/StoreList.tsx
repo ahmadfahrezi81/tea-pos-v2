@@ -73,7 +73,7 @@ export function StoreList() {
                     label={t("store.settingsTitle")}
                 />
                 <SettingsRow
-                    to={`/${slug}/store/help`}
+                    to={`/${slug}/help/store`}
                     icon={<CircleHelp {...rowIcon} />}
                     label={t("store.helpTitle")}
                 />

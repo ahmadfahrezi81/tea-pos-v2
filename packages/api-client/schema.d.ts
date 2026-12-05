@@ -1029,7 +1029,8 @@ export interface paths {
         /** Change a store's name, address, hours, status and location, at once */
         put: operations["updateStore"];
         post?: never;
-        delete?: never;
+        /** Delete a store: hidden everywhere, its history kept (soft, never hard) */
+        delete: operations["deleteStore"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1495,6 +1496,8 @@ export interface components {
             editedAt?: string;
             /** @description A system message's kind, written in the reader's language */
             event?: string;
+            /** @description A message forwarded here: a copy of it as it was (task 089) */
+            forward?: components["schemas"]["ChatForward"];
             /** Format: uuid */
             id: string;
             /** @description What it points at: a card that opens it, or a plain chip */
@@ -1596,6 +1599,41 @@ export interface components {
             avatar?: string;
             name: string;
         };
+        ChatForward: {
+            /** Format: date-time */
+            at: string;
+            /** @description Absent on a system message */
+            author?: string;
+            avatar?: string;
+            body: string;
+            /** Format: uuid */
+            channelId: string;
+            /** @enum {string} */
+            channelKind: "general" | "store" | "group" | "admin" | "personal";
+            channelName?: string;
+            data?: {
+                [key: string]: unknown;
+            };
+            event?: string;
+            link?: components["schemas"]["ChatLink"];
+            /** Format: uuid */
+            messageId: string;
+            /** @description The reader is in its chat and may open it there */
+            open?: boolean;
+            /** @description Its first photo */
+            photo?: components["schemas"]["ChatPhoto"];
+            /**
+             * Format: uuid
+             * @description Its thread's first message, when it was a reply in one
+             */
+            root?: string;
+        };
+        ChatForwardInput: {
+            /** Format: uuid */
+            channel: string;
+            /** Format: uuid */
+            message: string;
+        };
         ChatGroupBody: {
             /** @description Everyone in it; the tenant's active people only */
             members: string[] | null;
@@ -1681,6 +1719,8 @@ export interface components {
             editedAt?: string;
             /** @description A system message's kind, written in the reader's language */
             event?: string;
+            /** @description A message forwarded here: a copy of it as it was (task 089) */
+            forward?: components["schemas"]["ChatForward"];
             /** Format: uuid */
             id: string;
             /** @description What it points at: a card that opens it, or a plain chip */
@@ -1730,6 +1770,8 @@ export interface components {
             deleted?: boolean;
             /** @description A system message's kind, written in the reader's language */
             event?: string;
+            /** @description A forwarded message: the line says so when it has no text */
+            forward?: boolean;
             mine: boolean;
         };
         ChatQuote: {
@@ -2544,6 +2586,8 @@ export interface components {
         PostChatMessageInputBody: {
             /** @description May be empty with photos */
             body: string;
+            /** @description A message forwarded here, from a chat the sender reads; the text may then be empty (task 089) */
+            forward?: components["schemas"]["ChatForwardInput"];
             /** @description A backoffice screen shared here; the text may then be empty */
             link?: components["schemas"]["ChatLinkInput"];
             photos?: components["schemas"]["ChatPhotoInput"][] | null;
@@ -5397,6 +5441,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StoreSettings"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

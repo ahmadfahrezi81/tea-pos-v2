@@ -2,8 +2,9 @@ import { $api, api, type components } from "@tea-pos/api-client";
 import { STALE } from "@tea-pos/api-client/query";
 import type { MessageKey } from "@tea-pos/i18n";
 import { useT } from "@tea-pos/i18n/react";
-import { FormFooter } from "@tea-pos/shell/FormFooter";
-import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
+import { ConfirmSheet, FormFooter } from "@tea-pos/shell/FormFooter";
+import { HeaderActions, HeaderTitle } from "@tea-pos/shell/HeaderActions";
+import { useListFilter } from "@tea-pos/shell/ListFilter";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
 import { Badge } from "@tea-pos/ui/Badge";
@@ -13,9 +14,11 @@ import { Field } from "@tea-pos/ui/form/Field";
 import { TextInput } from "@tea-pos/ui/form/TextInput";
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
 import { Panel } from "@tea-pos/ui/Panel";
+import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
 type Store = components["schemas"]["StoreSettings"];
@@ -78,21 +81,52 @@ export function StoreSettingsList() {
     const slug = useSlug();
     const navigate = useNavigate();
     const { data } = useStores();
+    const { q, filter, bar } = useListFilter({
+        placeholder: t("storeSettings.search"),
+        title: t("storeSettings.status"),
+        choices: STATUSES.map((s) => ({ value: s.value, label: t(s.label) })),
+    });
     if (data?.stores.length === 0) return <EmptyState title={t("storeSettings.none")} />;
+    const stores = (data?.stores ?? []).filter(
+        (s) =>
+            (!filter || s.status === filter) &&
+            (!q || `${s.name} ${s.address}`.toLowerCase().includes(q)),
+    );
     return (
-        <ListCard>
-            {!data
-                ? [1, 2, 3].map((i) => <ListRowSkeleton key={i} />)
-                : data.stores.map((s) => (
-                      <ListRow
-                          key={s.id}
-                          title={s.name}
-                          subtitle={`${s.openTime} – ${s.closeTime}${s.address ? ` · ${s.address}` : ""}`}
-                          onClick={() => void navigate({ to: `/${slug}/store/settings/${s.id}` })}
-                          trailing={<Badge tone={TONE[s.status]}>{t(LABEL[s.status])}</Badge>}
-                      />
-                  ))}
-        </ListCard>
+        <div className="space-y-3">
+            {bar}
+            {data && stores.length === 0 ? (
+                <EmptyState title={t("common.noMatch")} body={t("common.noMatchBody")} />
+            ) : (
+                <ListCard>
+                    {!data
+                        ? [1, 2, 3].map((i) => <ListRowSkeleton key={i} />)
+                        : stores.map((s) => (
+                              <ListRow
+                                  key={s.id}
+                                  top
+                                  title={s.name}
+                                  subtitle={
+                                      <span className="block space-y-1 pt-1">
+                                          <Badge tone={TONE[s.status]}>{t(LABEL[s.status])}</Badge>
+                                          <span className="block text-gray-900">
+                                              {s.openTime} – {s.closeTime}
+                                          </span>
+                                          {s.address && (
+                                              <span className="block text-gray-900 truncate">
+                                                  {s.address}
+                                              </span>
+                                          )}
+                                      </span>
+                                  }
+                                  onClick={() =>
+                                      void navigate({ to: `/${slug}/store/settings/${s.id}` })
+                                  }
+                              />
+                          ))}
+                </ListCard>
+            )}
+        </div>
     );
 }
 
@@ -155,6 +189,24 @@ function Fields({
                 <TextInput value={form.address} onChange={field("address")} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
+                <Field label={t("storeSettings.latitude")}>
+                    <TextInput
+                        value={form.latitude}
+                        onChange={field("latitude")}
+                        inputMode="decimal"
+                        placeholder="-6.2088"
+                    />
+                </Field>
+                <Field label={t("storeSettings.longitude")}>
+                    <TextInput
+                        value={form.longitude}
+                        onChange={field("longitude")}
+                        inputMode="decimal"
+                        placeholder="106.8456"
+                    />
+                </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
                 <Field label={t("storeSettings.opens")} required>
                     <TextInput type="time" value={form.openTime} onChange={field("openTime")} />
                 </Field>
@@ -174,24 +226,6 @@ function Fields({
                     }))}
                 />
             </Field>
-            <div className="grid grid-cols-2 gap-3">
-                <Field label={t("storeSettings.latitude")}>
-                    <TextInput
-                        value={form.latitude}
-                        onChange={field("latitude")}
-                        inputMode="decimal"
-                        placeholder="-6.2088"
-                    />
-                </Field>
-                <Field label={t("storeSettings.longitude")}>
-                    <TextInput
-                        value={form.longitude}
-                        onChange={field("longitude")}
-                        inputMode="decimal"
-                        placeholder="106.8456"
-                    />
-                </Field>
-            </div>
         </Panel>
     );
 }
@@ -205,6 +239,13 @@ export function StoreSettingsEdit({ storeId }: { storeId: string }) {
     const { canWrite } = useAccess();
     const { data } = useStore(storeId);
     const [form, setForm] = useState<(Form & { id: string }) | null>(null);
+    const [deleting, setDeleting] = useState(false);
+    const [menu, setMenu] = useState(false);
+    // Soft (task 084): hidden everywhere, its history kept; inactive in v1.
+    const remove = useApiMutation<unknown, object>(async (_, headers) => {
+        const res = await api.DELETE(onePath, { params: { path: { tenant, storeId } }, headers });
+        if (res.error) throw res.error;
+    });
     // Seeded during render once the store arrives, so the form never paints empty first.
     if (data && form?.id !== data.id) setForm({ id: data.id, ...toForm(data) });
     const save = useApiMutation<unknown, Change>(
@@ -228,6 +269,42 @@ export function StoreSettingsEdit({ storeId }: { storeId: string }) {
         <div className="space-y-4">
             <HeaderTitle>{data.name}</HeaderTitle>
             <Fields form={form} set={(f) => setForm({ ...f, id: data.id })} disabled={!canWrite} />
+            {/* Delete in the header's ⋯, as chat's menu: the page keeps only the form and Save (task 085). */}
+            {canWrite && (
+                <HeaderActions actions={[{ kind: "more", onClick: () => setMenu(true) }]} />
+            )}
+            <Sheet open={menu} onClose={() => setMenu(false)} title={data.name}>
+                <div className="overflow-hidden rounded-2xl bg-slate-100 pb-0">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMenu(false);
+                            setDeleting(true);
+                        }}
+                        className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-[16px] font-medium text-red-600 active:bg-slate-200"
+                    >
+                        <Trash2 size={20} />
+                        {t("storeSettings.delete")}
+                    </button>
+                </div>
+                <div className="h-3" />
+            </Sheet>
+            {deleting && (
+                <ConfirmSheet
+                    title={t("storeSettings.deleteConfirm").replace("{name}", data.name)}
+                    message={t("storeSettings.deleteBody")}
+                    emoji="convenienceStore"
+                    tone="red"
+                    label={t("storeSettings.delete")}
+                    busyLabel={t("storeSettings.deleting")}
+                    onConfirm={async () => {
+                        await remove.mutateAsync({});
+                        refetch();
+                        router.history.back();
+                    }}
+                    onCancel={() => setDeleting(false)}
+                />
+            )}
             {canWrite && (
                 <FormFooter
                     label={t("storeSettings.save")}

@@ -234,6 +234,61 @@ func (q *Queries) EnsureChatChannels(ctx context.Context, arg EnsureChatChannels
 	return err
 }
 
+const forwardSource = `-- name: ForwardSource :one
+SELECT m.id, m.author_type, coalesce(m.event_type, '')::text AS event_type, m.body, m.metadata,
+    m.created_at, m.in_thread, m.thread_root_id,
+    coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
+    coalesce((SELECT p.preview_path FROM chat_message_photos p WHERE p.message_id = m.id ORDER BY p.position LIMIT 1), '')::text AS photo,
+    coalesce((SELECT p.width FROM chat_message_photos p WHERE p.message_id = m.id ORDER BY p.position LIMIT 1), 0)::int AS photo_width,
+    coalesce((SELECT p.height FROM chat_message_photos p WHERE p.message_id = m.id ORDER BY p.position LIMIT 1), 0)::int AS photo_height
+FROM chat_messages m
+LEFT JOIN users u ON u.id = m.author_id
+WHERE m.id = $1 AND m.channel_id = $2 AND m.deleted_at IS NULL
+`
+
+type ForwardSourceParams struct {
+	ID        pgtype.UUID
+	ChannelID pgtype.UUID
+}
+
+type ForwardSourceRow struct {
+	ID           pgtype.UUID
+	AuthorType   string
+	EventType    string
+	Body         string
+	Metadata     []byte
+	CreatedAt    pgtype.Timestamptz
+	InThread     bool
+	ThreadRootID pgtype.UUID
+	AuthorName   string
+	AuthorAvatar string
+	Photo        string
+	PhotoWidth   int32
+	PhotoHeight  int32
+}
+
+// The message being forwarded (task 089), with what its card copies: who wrote it, its first photo.
+func (q *Queries) ForwardSource(ctx context.Context, arg ForwardSourceParams) (ForwardSourceRow, error) {
+	row := q.db.QueryRow(ctx, forwardSource, arg.ID, arg.ChannelID)
+	var i ForwardSourceRow
+	err := row.Scan(
+		&i.ID,
+		&i.AuthorType,
+		&i.EventType,
+		&i.Body,
+		&i.Metadata,
+		&i.CreatedAt,
+		&i.InThread,
+		&i.ThreadRootID,
+		&i.AuthorName,
+		&i.AuthorAvatar,
+		&i.Photo,
+		&i.PhotoWidth,
+		&i.PhotoHeight,
+	)
+	return i, err
+}
+
 const getChatChannel = `-- name: GetChatChannel :one
 SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name, coalesce(s.status, 'active')::text AS store_status,
     (c.archived_at IS NOT NULL)::bool AS archived,
@@ -695,7 +750,7 @@ LEFT JOIN stores s ON s.id = c.store_id
 LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = $2
 LEFT JOIN chat_messages m ON m.id = c.last_message_id
 LEFT JOIN users au ON au.id = m.author_id
-WHERE c.tenant_id = $3 AND (CASE c.kind
+WHERE c.tenant_id = $3 AND s.deleted_at IS NULL AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN $1::bool
         WHEN 'personal' THEN c.user_id = $2

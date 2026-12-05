@@ -49,6 +49,42 @@ func Text(event string, d map[string]any, lang string) string {
 			return fmt.Sprintf(pick("No more rain expected for the next 3 hours (%s%%)", "Tidak ada hujan untuk 3 jam ke depan (%s%%)"), count(num(d["chance"])))
 		}
 		return pick("Rain chance down to ", "Peluang hujan turun ke ") + count(num(d["chance"])) + "%"
+	case WeatherDay:
+		// The day it is for, simply (task 082); its rain is on the card.
+		day, err := time.Parse(time.DateOnly, str(d["date"]))
+		if err != nil {
+			return pick("Today's weather", "Cuaca hari ini")
+		}
+		_, week := day.ISOWeek()
+		names := [...]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
+		if !en {
+			names = [...]string{"Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"}
+		}
+		month := day.Format("Jan")
+		if !en {
+			month = monthsID[day.Month()-1]
+		}
+		return fmt.Sprintf("%s %d %s · %s %d", names[day.Weekday()], day.Day(), month, "Week", week)
+	case WeatherLine:
+		switch str(d["kind"]) {
+		case LineComing:
+			n := int(num(d["to"]) - num(d["from"]))
+			long := pick(fmt.Sprintf("about %d hours", n), fmt.Sprintf("sekitar %d jam", n))
+			if n <= 1 {
+				long = pick("about an hour", "sekitar satu jam")
+			}
+			return fmt.Sprintf(pick("Rain from %s, %s (%s%%)", "Hujan mulai %s, %s (%s%%)"), clock(d["from"]), long, count(num(d["chance"])))
+		case LineUntil:
+			if d["raining"] == true {
+				return fmt.Sprintf(pick("Rain now until about %s", "Hujan sekarang sampai sekitar %s"), clock(d["to"]))
+			}
+			return fmt.Sprintf(pick("Rain from %s, now until about %s", "Hujan mulai %s, sekarang sampai sekitar %s"), clock(d["from"]), clock(d["to"]))
+		case LineStopping:
+			return fmt.Sprintf(pick("Rain stopping around %s", "Hujan berhenti sekitar %s"), clock(d["to"]))
+		case LineOff:
+			return pick("No rain expected after all", "Ternyata tidak jadi hujan")
+		}
+		return ""
 	case PayoutPaid:
 		period := Period(str(d["start"]), str(d["end"]), lang)
 		total := Money(num(d["total"]))
@@ -59,6 +95,9 @@ func Text(event string, d map[string]any, lang string) string {
 	case PayTotal:
 		period := Period(str(d["start"]), str(d["end"]), lang)
 		return fmt.Sprintf(pick("Pay for %s: %s for %s people", "Gaji %s: %s untuk %s orang"), period, Money(num(d["total"])), count(num(d["people"])))
+	case PayAllPaid:
+		period := Period(str(d["start"]), str(d["end"]), lang)
+		return fmt.Sprintf(pick("Everyone is paid for %s: %s", "Semua sudah dibayar untuk %s: %s"), period, Money(num(d["total"])))
 	case Release:
 		return pick("What's new in ", "Yang baru di ") + str(d["version"])
 	}

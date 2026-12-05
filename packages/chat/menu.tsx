@@ -6,6 +6,7 @@ import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
 import { toast } from "@tea-pos/ui/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+    Forward,
     CheckCheck,
     Copy,
     MessageSquareReply,
@@ -47,10 +48,16 @@ export function useHold(onHold: () => void) {
     };
     const handlers = {
         onPointerDown: (e: ReactPointerEvent) => {
-            if (e.button !== 0) return;
+            // React passes events up from portals (a photo's full preview, a sheet): a finger
+            // there, zooming a photo, never holds the message under it.
+            if (e.button !== 0 || !e.currentTarget.contains(e.target as Node)) return;
             fired.current = false;
             start.current = { x: e.clientX, y: e.clientY };
-            setPressing(true);
+            // A finger on a button in it (Reply, a reaction, a photo) lights that button only,
+            // not the whole message (task 080); holding it still opens the menu.
+            const control = (e.target as Element).closest("button, a, input, textarea");
+            if (!control || !e.currentTarget.contains(control) || control === e.currentTarget)
+                setPressing(true);
             timer.current = window.setTimeout(fire, HOLD_MS);
         },
         onPointerMove: (e: ReactPointerEvent) => {
@@ -60,6 +67,7 @@ export function useHold(onHold: () => void) {
         onPointerUp: cancel,
         onPointerCancel: cancel,
         onContextMenu: (e: React.MouseEvent) => {
+            if (!e.currentTarget.contains(e.target as Node)) return;
             e.preventDefault();
             if (!fired.current) {
                 cancel();
@@ -77,8 +85,8 @@ export function useHold(onHold: () => void) {
 }
 
 /**
- * What a held message offers, as Slack's (task 079): the reactions in a row, three tiles (Reply
- * opens its thread, Copy, Seen by), then Edit and Delete. System's get the same, less those two.
+ * What a held message offers, as Slack's (task 079): the reactions in a row, the tiles (Reply
+ * opens its thread, Copy, Forward, Seen by), then Edit and Delete. System's get the same, less those two.
  */
 export function MessageMenu({
     m,
@@ -91,6 +99,7 @@ export function MessageMenu({
     onEdit,
     onReact,
     onSeen,
+    onForward,
     onClose,
 }: {
     m: ChatMessage;
@@ -107,6 +116,8 @@ export function MessageMenu({
     onReact?: (emoji: string) => void;
     /** Absent on a thread's reply: the chat's read marks do not reach into its threads. */
     onSeen?: () => void;
+    /** Absent on a deleted message (task 089). */
+    onForward?: () => void;
     onClose: () => void;
 }) {
     const t = useT();
@@ -166,6 +177,7 @@ export function MessageMenu({
                             .catch(() => {}),
                 ),
         ]);
+    if (onForward) tiles.push([Forward, t("chat.forward"), () => close(onForward)]);
     if (onSeen) tiles.push([CheckCheck, t("chat.seenByTitle"), () => close(onSeen)]);
     const rows: [LucideIcon, string, () => void, boolean?][] = [];
     if (canEdit)

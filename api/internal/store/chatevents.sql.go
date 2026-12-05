@@ -11,6 +11,71 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const activeStoresForWeather = `-- name: ActiveStoresForWeather :many
+SELECT st.id, st.tenant_id, COALESCE(st.latitude, 0)::float8 AS lat, COALESCE(st.longitude, 0)::float8 AS lng,
+    (st.latitude IS NOT NULL AND st.longitude IS NOT NULL)::bool AS placed
+FROM stores st
+WHERE st.status = 'active'
+`
+
+type ActiveStoresForWeatherRow struct {
+	ID       pgtype.UUID
+	TenantID pgtype.UUID
+	Lat      float64
+	Lng      float64
+	Placed   bool
+}
+
+// Every active store, with its place, for today's weather card (task 081).
+func (q *Queries) ActiveStoresForWeather(ctx context.Context) ([]ActiveStoresForWeatherRow, error) {
+	rows, err := q.db.Query(ctx, activeStoresForWeather)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ActiveStoresForWeatherRow
+	for rows.Next() {
+		var i ActiveStoresForWeatherRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Lat,
+			&i.Lng,
+			&i.Placed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const chatEventByKey = `-- name: ChatEventByKey :one
+SELECT id, metadata FROM chat_messages
+WHERE channel_id = $1 AND event_key = $2 AND deleted_at IS NULL
+`
+
+type ChatEventByKeyParams struct {
+	ChannelID pgtype.UUID
+	EventKey  pgtype.Text
+}
+
+type ChatEventByKeyRow struct {
+	ID       pgtype.UUID
+	Metadata []byte
+}
+
+// The app's message posted once in a channel under this key (today's weather card).
+func (q *Queries) ChatEventByKey(ctx context.Context, arg ChatEventByKeyParams) (ChatEventByKeyRow, error) {
+	row := q.db.QueryRow(ctx, chatEventByKey, arg.ChannelID, arg.EventKey)
+	var i ChatEventByKeyRow
+	err := row.Scan(&i.ID, &i.Metadata)
+	return i, err
+}
+
 const ensureChatChannel = `-- name: EnsureChatChannel :one
 WITH made AS (
     INSERT INTO chat_channels (tenant_id, kind, store_id, user_id)
@@ -89,27 +154,40 @@ func (q *Queries) InsertChatEvent(ctx context.Context, arg InsertChatEventParams
 	return i, err
 }
 
-const lastRainEvent = `-- name: LastRainEvent :one
-SELECT COALESCE((
-    SELECT m.event_type FROM chat_messages m
-    JOIN chat_channels c ON c.id = m.channel_id
-    WHERE c.kind = 'store' AND c.store_id = $1
-        AND m.event_type IN ('rain_started', 'rain_stopped') AND m.created_at >= $2
-    ORDER BY m.created_at DESC LIMIT 1
-), '')::text
+const insertChatThreadEvent = `-- name: InsertChatThreadEvent :one
+WITH line AS (
+    INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, metadata, thread_root_id, in_thread, created_at)
+    VALUES ($1, $2, 'system', $3, $4, $5, $6, true, clock_timestamp())
+    RETURNING id
+), touched AS (
+    UPDATE chat_messages SET changed_at = now() WHERE id = $6
+)
+SELECT id FROM line
 `
 
-type LastRainEventParams struct {
-	StoreID pgtype.UUID
-	Since   pgtype.Timestamptz
+type InsertChatThreadEventParams struct {
+	TenantID  pgtype.UUID
+	ChannelID pgtype.UUID
+	EventType pgtype.Text
+	Body      string
+	Metadata  []byte
+	RootID    pgtype.UUID
 }
 
-// The store channel's last rain message today: whether rain was last said to be coming.
-func (q *Queries) LastRainEvent(ctx context.Context, arg LastRainEventParams) (string, error) {
-	row := q.db.QueryRow(ctx, lastRainEvent, arg.StoreID, arg.Since)
-	var column_1 string
-	err := row.Scan(&column_1)
-	return column_1, err
+// The app's line in one of its message's threads (task 081); its first message changes too.
+// Stamped by the clock, not the transaction: two lines of one change keep their order.
+func (q *Queries) InsertChatThreadEvent(ctx context.Context, arg InsertChatThreadEventParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, insertChatThreadEvent,
+		arg.TenantID,
+		arg.ChannelID,
+		arg.EventType,
+		arg.Body,
+		arg.Metadata,
+		arg.RootID,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const linkDays = `-- name: LinkDays :many
@@ -308,49 +386,6 @@ func (q *Queries) ListPayTenants(ctx context.Context) ([]ListPayTenantsRow, erro
 	return items, nil
 }
 
-const openStoresForRain = `-- name: OpenStoresForRain :many
-SELECT st.id, st.tenant_id, COALESCE(st.latitude, 0)::float8 AS lat, COALESCE(st.longitude, 0)::float8 AS lng,
-    (st.latitude IS NOT NULL AND st.longitude IS NOT NULL)::bool AS placed
-FROM stores st
-JOIN store_daily_summaries d ON d.store_id = st.id AND d.date = $1::date AND d.closed_at IS NULL
-WHERE st.status = 'active'
-`
-
-type OpenStoresForRainRow struct {
-	ID       pgtype.UUID
-	TenantID pgtype.UUID
-	Lat      float64
-	Lng      float64
-	Placed   bool
-}
-
-// Stores open now (today's day not closed), with their place, for the rain alerts.
-func (q *Queries) OpenStoresForRain(ctx context.Context, today pgtype.Date) ([]OpenStoresForRainRow, error) {
-	rows, err := q.db.Query(ctx, openStoresForRain, today)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []OpenStoresForRainRow
-	for rows.Next() {
-		var i OpenStoresForRainRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.TenantID,
-			&i.Lat,
-			&i.Lng,
-			&i.Placed,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const payoutTotal = `-- name: PayoutTotal :one
 SELECT (COALESCE((SELECT sum(pc.total_commission) FROM payroll_commissions pc WHERE pc.payout_id = $1::uuid AND pc.status = 'approved'), 0)
     + COALESCE((SELECT sum(cl.amount) FROM payroll_claims cl WHERE cl.payout_id = $1::uuid AND cl.status = 'approved'), 0))::bigint AS total
@@ -362,26 +397,6 @@ func (q *Queries) PayoutTotal(ctx context.Context, payoutID pgtype.UUID) (int64,
 	var total int64
 	err := row.Scan(&total)
 	return total, err
-}
-
-const rainChance = `-- name: RainChance :one
-SELECT COALESCE(max(precipitation_probability), -1)::float8
-FROM weather_hours
-WHERE cell = $1 AND date = $2::date AND hour = ANY($3::smallint[])
-`
-
-type RainChanceParams struct {
-	Cell  string
-	Date  pgtype.Date
-	Hours []int16
-}
-
-// A cell's highest chance of rain over these hours of a day; -1 when none is known.
-func (q *Queries) RainChance(ctx context.Context, arg RainChanceParams) (float64, error) {
-	row := q.db.QueryRow(ctx, rainChance, arg.Cell, arg.Date, arg.Hours)
-	var column_1 float64
-	err := row.Scan(&column_1)
-	return column_1, err
 }
 
 const rainHours = `-- name: RainHours :many
@@ -481,6 +496,22 @@ func (q *Queries) StoreDayTotals(ctx context.Context, arg StoreDayTotalsParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateChatEvent = `-- name: UpdateChatEvent :exec
+UPDATE chat_messages SET metadata = $1, body = $2, changed_at = now() WHERE id = $3
+`
+
+type UpdateChatEventParams struct {
+	Metadata []byte
+	Body     string
+	ID       pgtype.UUID
+}
+
+// The app's message changed in place (task 081): its numbers and English text; live updates bring it.
+func (q *Queries) UpdateChatEvent(ctx context.Context, arg UpdateChatEventParams) error {
+	_, err := q.db.Exec(ctx, updateChatEvent, arg.Metadata, arg.Body, arg.ID)
+	return err
 }
 
 const userName = `-- name: UserName :one

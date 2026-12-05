@@ -48,6 +48,16 @@ func ChatPushQueue(c *Client) chatevent.Queue {
 	}
 }
 
+// ChatThreadPushQueue queues a thread line's push with c, in the change's transaction (task 081).
+func ChatThreadPushQueue(c *Client) chatevent.ThreadQueue {
+	if c == nil {
+		return nil
+	}
+	return func(ctx context.Context, tx pgx.Tx, messageID string) error {
+		return Insert(ctx, c, tx, ChatThreadPushArgs{MessageID: messageID})
+	}
+}
+
 // Deps is what the jobs use.
 type Deps struct {
 	Weather *weather.Fetcher
@@ -89,11 +99,17 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 	workers := river.NewWorkers()
 	events := chatevent.Poster{Pool: pool, Queue: func(ctx context.Context) chatevent.Queue {
 		return ChatPushQueue(river.ClientFromContext[pgx.Tx](ctx))
+	}, ThreadQueue: func(ctx context.Context) chatevent.ThreadQueue {
+		return ChatThreadPushQueue(river.ClientFromContext[pgx.Tx](ctx))
 	}}
 	river.AddWorker(workers, &WeatherWorker{Fetcher: d.Weather, Events: events})
 	river.AddWorker(workers, &DaySummaryWorker{Events: events})
 	river.AddWorker(workers, &PayTotalWorker{Events: events})
-	river.AddWorker(workers, &ReleaseWorker{Events: events})
+	release := &ReleaseWorker{Events: events}
+	if env == "prod" {
+		release.Apps = prodApps
+	}
+	river.AddWorker(workers, release)
 	river.AddWorker(workers, &CleanupWorker{Queries: d.Queries})
 	river.AddWorker(workers, &ChatPushWorker{Queries: d.Queries, Push: d.Push})
 	river.AddWorker(workers, &ChatThreadPushWorker{Queries: d.Queries, Push: d.Push})
@@ -142,13 +158,13 @@ type WeatherWorker struct {
 	Events  chatevent.Poster
 }
 
-// Work fetches, then tells the open stores' chats of rain from what came back, even when a
-// cell failed (the others' forecasts are new).
+// Work fetches, then keeps each store's weather card for today from what came back, even when
+// a cell failed (the others' forecasts are new).
 func (w *WeatherWorker) Work(ctx context.Context, j *river.Job[WeatherArgs]) error {
 	now := time.Now()
 	err := w.Fetcher.Run(ctx, now, j.Args.All)
-	if rain := w.Events.Rain(ctx, now); rain != nil {
-		slog.ErrorContext(ctx, "rain alerts", "err", rain)
+	if card := w.Events.Weather(ctx, now); card != nil {
+		slog.ErrorContext(ctx, "weather card", "err", card)
 	}
 	return err
 }
@@ -179,20 +195,6 @@ type PayTotalWorker struct {
 
 func (w *PayTotalWorker) Work(ctx context.Context, _ *river.Job[PayTotalArgs]) error {
 	return w.Events.PayTotals(ctx, time.Now())
-}
-
-// ReleaseArgs links the newest What's new in General, once per version.
-type ReleaseArgs struct{}
-
-func (ReleaseArgs) Kind() string { return "release" }
-
-type ReleaseWorker struct {
-	river.WorkerDefaults[ReleaseArgs]
-	Events chatevent.Poster
-}
-
-func (w *ReleaseWorker) Work(ctx context.Context, _ *river.Job[ReleaseArgs]) error {
-	return w.Events.Releases(ctx)
 }
 
 // CleanupArgs drops what is only kept for a while: Idempotency-Keys after 24 hours (017e).
