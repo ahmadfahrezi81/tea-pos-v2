@@ -23,7 +23,9 @@ const (
 	RainStopped = "rain_stopped"
 	PayoutPaid  = "payout_paid"
 	PayTotal    = "pay_total"
-	Release     = "release"
+	// The last line of a pay period's thread: everyone it pays is paid (task 084).
+	PayAllPaid = "pay_all_paid"
+	Release    = "release"
 	// Today's weather card, one per store per day, changed in place (task 081).
 	WeatherDay = "weather_day"
 	// A line in the weather card's thread: rain coming, its end moving, stopping.

@@ -1,5 +1,5 @@
 import { useT } from "@tea-pos/i18n/react";
-import { Info, Ruler, ScrollText } from "lucide-react";
+import { CircleHelp, Info, Ruler, ScrollText } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
 import { currentVersion, useAppUpdate, useUpdateState } from "../frame/update/AppUpdate";
@@ -7,15 +7,26 @@ import { rowIcon, SettingsGroup, SettingsRow } from "../frame/Settings";
 import { UpdateNow } from "../frame/update/UpdateNow";
 import { useUpdateText } from "../frame/update/useUpdateText";
 import { useSlug } from "../session/tenant";
-import { LATEST, seen } from "../lib/whatsNew";
 import { APP_VERSION } from "../lib/version";
 
 /**
- * The More tab, as the old apps: what the app puts `before`, then General, the app's own rows
- * first, then Patch Notes (What's new).
- * Account is the avatar's, not a row here.
+ * The More tab in both apps: what the app puts `before`, then You (the person's own), App (the
+ * app's own rows first, then Patch Notes and App info), then Owner. Account is the avatar's.
  */
-export function MoreScreen({ rows, before }: { rows?: ReactNode; before?: ReactNode }) {
+export function MoreScreen({
+    before,
+    you,
+    app,
+    owner,
+    help = false,
+}: {
+    before?: ReactNode;
+    you?: ReactNode;
+    app?: ReactNode;
+    owner?: ReactNode;
+    /** The app has Help pages: a Help row first in App. */
+    help?: boolean;
+}) {
     const t = useT();
     const slug = useSlug();
     const { peek } = useAppUpdate();
@@ -24,20 +35,24 @@ export function MoreScreen({ rows, before }: { rows?: ReactNode; before?: ReactN
     // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(() => peek(), []);
     if (!slug) return null;
-    const unseen = LATEST !== "" && seen() !== LATEST;
     return (
         <div className="space-y-4">
             {before}
-            <SettingsGroup title={t("more.general")}>
-                {rows}
+            {you && <SettingsGroup title={t("more.you")}>{you}</SettingsGroup>}
+            <SettingsGroup title={t("more.app")}>
+                {help && (
+                    <SettingsRow
+                        to={`/${slug}/help`}
+                        icon={<CircleHelp {...rowIcon} />}
+                        label={t("help.title")}
+                    />
+                )}
+                {app}
                 <SettingsRow
                     to={`/${slug}/whats-new`}
                     icon={<ScrollText {...rowIcon} />}
                     label={t("more.patchNotes")}
-                    dot={unseen}
                 />
-            </SettingsGroup>
-            <SettingsGroup title={t("more.app")}>
                 <SettingsRow
                     to={`/${slug}/app-info`}
                     icon={<Info {...rowIcon} />}
@@ -54,6 +69,7 @@ export function MoreScreen({ rows, before }: { rows?: ReactNode; before?: ReactN
                     />
                 )}
             </SettingsGroup>
+            {owner && <SettingsGroup title={t("more.owner")}>{owner}</SettingsGroup>}
         </div>
     );
 }

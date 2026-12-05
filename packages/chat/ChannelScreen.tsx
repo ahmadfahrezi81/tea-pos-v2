@@ -51,6 +51,8 @@ import { LinkCard } from "./links";
 import { doneTyping, sayTyping, stoppedTyping, useTyping } from "./typing";
 import { forget, retry, send, snapshot, subscribe, type Pending } from "./outbox";
 import { FailedMenu, MessageMenu, useHold } from "./menu";
+import { ForwardCard } from "./forward";
+import ShareSheet from "./ShareSheet";
 import { withMentions } from "./mentions";
 import { Reactions, toggleReaction } from "./reactions";
 import { patchMessage, useChannel, useReplies, useThread, type ChatMessage } from "./queries";
@@ -142,6 +144,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     }, [channelId, newest?.id, newest?.authorId]);
     const queryClient = useQueryClient();
     const [seenOf, setSeenOf] = useState<ChatMessage | null>(null);
+    const [forwardOf, setForwardOf] = useState<ChatMessage | null>(null);
     const [person, setPerson] = useState<{
         name: string;
         avatar?: string;
@@ -392,6 +395,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     onSeen={
                         root && menuOf.id !== items[0]?.id ? undefined : () => setSeenOf(menuOf)
                     }
+                    onForward={menuOf.deleted ? undefined : () => setForwardOf(menuOf)}
                     onClose={() => {
                         setMenuOf(null);
                         setHeldId(null);
@@ -399,6 +403,13 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 />
             )}
             {person && <PersonSheet {...person} onClose={() => setPerson(null)} />}
+            {forwardOf && (
+                <ShareSheet
+                    forward={{ channel: channelId, message: forwardOf.id }}
+                    open
+                    onClose={() => setForwardOf(null)}
+                />
+            )}
             {seenOf && (
                 <SeenBy
                     message={seenOf}
@@ -968,6 +979,7 @@ function Message({
                 </div>
             )}
             {!m.deleted && m.link && !screen && <LinkCard link={m.link} />}
+            {!m.deleted && m.forward && <ForwardCard fw={m.forward} />}
             {!m.deleted && reactions}
             {!m.deleted && threadLine}
         </Row>

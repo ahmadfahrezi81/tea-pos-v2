@@ -69,9 +69,10 @@ UPDATE chat_messages SET metadata = @metadata, body = @body, changed_at = now() 
 
 -- name: InsertChatThreadEvent :one
 -- The app's line in one of its message's threads (task 081); its first message changes too.
+-- Stamped by the clock, not the transaction: two lines of one change keep their order.
 WITH line AS (
-    INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, metadata, thread_root_id, in_thread)
-    VALUES (@tenant_id, @channel_id, 'system', @event_type, @body, @metadata, @root_id, true)
+    INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, metadata, thread_root_id, in_thread, created_at)
+    VALUES (@tenant_id, @channel_id, 'system', @event_type, @body, @metadata, @root_id, true, clock_timestamp())
     RETURNING id
 ), touched AS (
     UPDATE chat_messages SET changed_at = now() WHERE id = @root_id

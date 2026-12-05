@@ -152,7 +152,7 @@ func resolveLinks(ctx context.Context, fs *files.Storage, q *store.Queries, call
 			}
 		}
 	}
-	return nil
+	return fillForwards(ctx, fs, q, caller, items)
 }
 
 // previewPeople: a screen in chat lists this many people at most, then "and N more".
@@ -303,12 +303,4 @@ func releaseNotes(version string) []contract.ReleaseNote {
 		}
 	}
 	return out
-}
-
-// linkMetadata is a user message's metadata: its link, or nothing.
-func linkMetadata(link *chatevent.Link) ([]byte, error) {
-	if link == nil {
-		return []byte("{}"), nil
-	}
-	return json.Marshal(map[string]any{"link": link})
 }

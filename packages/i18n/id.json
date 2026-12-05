@@ -1,5 +1,20 @@
 {
+    "help": {
+        "title": "Bantuan",
+        "search": "Cari bantuan...",
+        "notFound": "Halaman itu tidak ditemukan",
+        "groupStores": "Toko",
+        "groupPay": "Gaji",
+        "groupPeople": "Orang",
+        "groupChats": "Chat"
+    },
     "common": {
+        "filter": "Filter",
+        "all": "Semua",
+        "noMatch": "Tidak ada yang cocok",
+        "noMatchBody": "Coba kata lain atau hapus filter.",
+        "on": "Nyala",
+        "off": "Mati",
         "cancel": "Batal",
         "save": "Simpan",
         "back": "Kembali",
@@ -81,9 +96,12 @@
         }
     },
     "more": {
+        "you": "Kamu",
+        "owner": "Pemilik",
+        "flags": "Flags",
+        "flagsNote": "Switch untuk HP ini saja, untuk mencoba. Mati lagi saat aplikasi dimuat ulang.",
+        "flagsSub": "Switch untuk mencoba",
         "workDays": "Hari Kerja",
-        "personal": "Pribadi",
-        "general": "Umum",
         "myPay": "Gaji Saya",
         "myClaims": "Klaim Saya",
         "myStores": "Toko Saya",
@@ -111,7 +129,6 @@
         "monthlyChart": "Grafik Bulanan",
         "daySummaryDetails": "Detail Ringkasan Hari",
         "dayActivity": "Aktivitas Hari",
-        "moreNew": "Lainnya •",
         "pay": "Gaji",
         "uac": "Orang"
     },

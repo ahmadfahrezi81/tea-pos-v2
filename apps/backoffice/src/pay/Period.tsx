@@ -229,7 +229,7 @@ export function PeriodHome({ start }: { start: string }) {
                     label={t("pay.settingsTitle")}
                 />
                 <SettingsRow
-                    to={`/${slug}/pay/help`}
+                    to={`/${slug}/help/pay`}
                     icon={<CircleHelp {...rowIcon} />}
                     label={t("pay.helpTitle")}
                 />

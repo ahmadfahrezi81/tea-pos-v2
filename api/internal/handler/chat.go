@@ -96,6 +96,7 @@ func registerChat(api huma.API, d Deps) {
 					if r.LastAuthorType == "system" {
 						c.Last.Event, c.Last.Data = r.LastEventType, data(r.LastMetadata)
 					}
+					c.Last.Forward = forwardOf(r.LastMetadata) != nil
 					if r.LastDeleted {
 						c.Last.Body = ""
 					}
@@ -216,7 +217,7 @@ func registerChat(api huma.API, d Deps) {
 				return nil, errChatTooFast
 			}
 			body := strings.TrimSpace(in.Body.Body)
-			if body == "" && len(in.Body.Photos) == 0 && in.Body.Link == nil {
+			if body == "" && len(in.Body.Photos) == 0 && in.Body.Link == nil && in.Body.Forward == nil {
 				return nil, errBlankMessage
 			}
 			// Only photos uploaded into this tenant's own folder.
@@ -242,7 +243,13 @@ func registerChat(api huma.API, d Deps) {
 				}
 				link = &l
 			}
-			meta, err := linkMetadata(link)
+			var fw *forwardCopy
+			if in.Body.Forward != nil {
+				if fw, err = forwardFrom(ctx, q, caller, in.Body.Forward); err != nil {
+					return nil, err
+				}
+			}
+			meta, err := messageMetadata(link, fw)
 			if err != nil {
 				return nil, err
 			}
@@ -340,6 +347,9 @@ func registerChat(api huma.API, d Deps) {
 			}
 			if link != nil {
 				out.Body.Link = &contract.ChatLink{Kind: link.Kind, ID: link.ID}
+			}
+			if fw != nil {
+				out.Body.Forward = forwardOf(meta)
 			}
 			items := []contract.ChatMessage{out.Body}
 			if err := resolveLinks(ctx, d.Files, q, caller, items); err != nil {
@@ -707,6 +717,7 @@ func chatMessage(r store.ListChatMessagesRow) contract.ChatMessage {
 		m.Event, m.Data = r.EventType.String, data(r.Metadata)
 	}
 	m.Link = linkOf(r.Metadata)
+	m.Forward = forwardOf(r.Metadata)
 	if r.ThreadReplies > 0 {
 		m.Thread = &contract.ChatThreadSum{Replies: int(r.ThreadReplies), Last: nano(r.ThreadLast), Faces: []contract.ChatFace{}}
 		_ = json.Unmarshal(r.ThreadFaces, &m.Thread.Faces)
@@ -721,7 +732,7 @@ func chatMessage(r store.ListChatMessagesRow) contract.ChatMessage {
 		}
 	}
 	if r.DeletedAt.Valid {
-		m.Deleted, m.Body, m.ReplyTo, m.Link = true, "", nil, nil
+		m.Deleted, m.Body, m.ReplyTo, m.Link, m.Forward = true, "", nil, nil, nil
 	}
 	return m
 }

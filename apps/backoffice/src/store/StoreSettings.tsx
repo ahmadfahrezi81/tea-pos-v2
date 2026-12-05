@@ -4,6 +4,7 @@ import type { MessageKey } from "@tea-pos/i18n";
 import { useT } from "@tea-pos/i18n/react";
 import { ConfirmSheet, FormFooter } from "@tea-pos/shell/FormFooter";
 import { HeaderActions, HeaderTitle } from "@tea-pos/shell/HeaderActions";
+import { useListFilter } from "@tea-pos/shell/ListFilter";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
 import { Badge } from "@tea-pos/ui/Badge";
@@ -80,21 +81,52 @@ export function StoreSettingsList() {
     const slug = useSlug();
     const navigate = useNavigate();
     const { data } = useStores();
+    const { q, filter, bar } = useListFilter({
+        placeholder: t("storeSettings.search"),
+        title: t("storeSettings.status"),
+        choices: STATUSES.map((s) => ({ value: s.value, label: t(s.label) })),
+    });
     if (data?.stores.length === 0) return <EmptyState title={t("storeSettings.none")} />;
+    const stores = (data?.stores ?? []).filter(
+        (s) =>
+            (!filter || s.status === filter) &&
+            (!q || `${s.name} ${s.address}`.toLowerCase().includes(q)),
+    );
     return (
-        <ListCard>
-            {!data
-                ? [1, 2, 3].map((i) => <ListRowSkeleton key={i} />)
-                : data.stores.map((s) => (
-                      <ListRow
-                          key={s.id}
-                          title={s.name}
-                          subtitle={`${s.openTime} – ${s.closeTime}${s.address ? ` · ${s.address}` : ""}`}
-                          onClick={() => void navigate({ to: `/${slug}/store/settings/${s.id}` })}
-                          trailing={<Badge tone={TONE[s.status]}>{t(LABEL[s.status])}</Badge>}
-                      />
-                  ))}
-        </ListCard>
+        <div className="space-y-3">
+            {bar}
+            {data && stores.length === 0 ? (
+                <EmptyState title={t("common.noMatch")} body={t("common.noMatchBody")} />
+            ) : (
+                <ListCard>
+                    {!data
+                        ? [1, 2, 3].map((i) => <ListRowSkeleton key={i} />)
+                        : stores.map((s) => (
+                              <ListRow
+                                  key={s.id}
+                                  top
+                                  title={s.name}
+                                  subtitle={
+                                      <span className="block space-y-1 pt-1">
+                                          <Badge tone={TONE[s.status]}>{t(LABEL[s.status])}</Badge>
+                                          <span className="block text-gray-900">
+                                              {s.openTime} – {s.closeTime}
+                                          </span>
+                                          {s.address && (
+                                              <span className="block text-gray-900 truncate">
+                                                  {s.address}
+                                              </span>
+                                          )}
+                                      </span>
+                                  }
+                                  onClick={() =>
+                                      void navigate({ to: `/${slug}/store/settings/${s.id}` })
+                                  }
+                              />
+                          ))}
+                </ListCard>
+            )}
+        </div>
     );
 }
 

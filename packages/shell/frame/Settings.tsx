@@ -19,7 +19,6 @@ export function SettingsRow({
     search,
     onClick,
     right,
-    dot,
     danger,
     below,
 }: {
@@ -32,8 +31,6 @@ export function SettingsRow({
     onClick?: () => void;
     /** Replaces the chevron: a toggle, a badge, a value. */
     right?: ReactNode;
-    /** A brand dot before the chevron: something new inside. */
-    dot?: boolean;
     /** The label in red: an ending, as Close Day. */
     danger?: boolean;
     /** A second action inside the same row, under its label (App info's Update now). */
@@ -56,11 +53,6 @@ export function SettingsRow({
                     </p>
                     {sublabel && <p className="text-xs text-gray-700 truncate">{sublabel}</p>}
                 </div>
-                {dot && (
-                    <span className={LINE}>
-                        <span className="size-2 rounded-full bg-brand shrink-0" />
-                    </span>
-                )}
                 <span className={LINE}>
                     {right ?? (
                         <ChevronRight

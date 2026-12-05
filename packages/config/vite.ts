@@ -328,14 +328,6 @@ function realtimeProxy(app: AppConfig): Record<string, ProxyOptions> {
     };
 }
 
-// The newest What's new entry for the app, so the More tab's dot needs no download.
-function whatsNewLatest(app: AppConfig): string {
-    const all = JSON.parse(
-        readFileSync(new URL("../shell/whats-new.json", import.meta.url), "utf8"),
-    ) as { version: string; apps: string[] }[];
-    return all.find((e) => e.apps.includes(app.id))?.version ?? "";
-}
-
 // The one Vite setup every app shares; an app only passes its config.
 export function appConfig(config: AppConfig) {
     // Staging, previews and a laptop install as "<name> Dev", so they never pass for production on a phone.
@@ -348,7 +340,6 @@ export function appConfig(config: AppConfig) {
             __APP_COMMIT__: JSON.stringify(APP_COMMIT),
             __APP_VERSION__: JSON.stringify(APP_VERSION),
             __APP_TAG__: JSON.stringify(appTag(app)),
-            __WHATS_NEW_LATEST__: JSON.stringify(whatsNewLatest(app)),
             __API_CONTRACT__: JSON.stringify(contract),
         },
         plugins: [
