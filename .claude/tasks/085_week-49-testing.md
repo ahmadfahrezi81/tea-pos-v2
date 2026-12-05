@@ -56,7 +56,7 @@
 ### UI feedback (2026-12-04, to build tomorrow)
 
 12. **Settings lists like People** — Store settings first, then every settings list (pay settings, claim types, ...): a search box and a filter on top; each row taller, read top to bottom like People's (name, then its badges, then the details line), the chevron on the right at the top instead of the status badge there. Both apps.
-    - **Status: to build.**
+    - **Status: built** (2026-12-05): one search box and filter for settings lists (`@tea-pos/shell/ListFilter`, kept in the address as People's). Store settings: filter by status; rows read name, status badge, hours, address; the chevron top right. Commission and claim types: filter On / Off; rows read name, badges (On/Off, how often, Auto), then the rate or amount; the whole row opens Edit for admins (the TRUE/FALSE text and the pencil are gone). To see on staging.
 13. **No dot for Patch Notes** — drop the dot on More's Patch Notes row and on the More tab: it looks ugly and pushes the label off centre, and General already posts every release, so nothing needs marking as unread. Both apps.
     - **Status: built** (2026-12-05): the dot, the "More •" label and what remembered the last release seen are gone. To see on the PR preview.
 14. **The sales card's spacing and font** — the card with Orders, Cups, Total Sales and the hourly chart (both apps): the card's padding around the three tiles and the chart is bigger than the gap between the tiles; make it the same as that gap. The tiles' text (the labels Orders, Cups, Total Sales and their numbers) is too small next to the day summary card below it (Opening Balance, Total Sales, ...): make it bigger, at least that size, so it stands out (owner, 2026-12-04).
@@ -64,4 +64,4 @@
 15. **Seller's My Pay touched up** — with More's cleanup (item 9), one of the last this weekend: My Pay's week card (the tiles) and inside a week (the day picker, Daily Breakdown) made closer to the backoffice's pay screens. My Claims and My Stores are fine.
     - **Status: to build.**
 16. **A chat's details: Photos, Shared and Members as sub-pages** (WhatsApp style) — the details page shows each only as a short preview that takes little height (a row of a few photos, the first one or two shared, the first members), each with See all that opens its own sub-page with everything. Now the page lists them in full and runs long.
-    - **Status: to build.**
+    - **Status: built** (2026-12-05): the info page shows 4 photos, 2 shared and 3 members, each section with its count; See all opens its own page (`/chats/<id>/info/photos`, `shared`, `members`; Members with its search). To see on staging.
