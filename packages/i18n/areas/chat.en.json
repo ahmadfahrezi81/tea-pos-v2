@@ -91,6 +91,7 @@
         "evRainStopped": "Rain chance down to {n}%",
         "evPayoutMine": "Your pay for {period} was paid: {total}",
         "evPayoutVip": "{payer} paid {name} {total} for {period}",
+        "evPayAllPaid": "Everyone is paid for {period}: {total}",
         "evPayTotal": "Pay for {period}: {total} for {n} people",
         "evRelease": "What's new in {version}",
         "linkDay": "Store day",

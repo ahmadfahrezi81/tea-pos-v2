@@ -156,8 +156,8 @@ func (q *Queries) InsertChatEvent(ctx context.Context, arg InsertChatEventParams
 
 const insertChatThreadEvent = `-- name: InsertChatThreadEvent :one
 WITH line AS (
-    INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, metadata, thread_root_id, in_thread)
-    VALUES ($1, $2, 'system', $3, $4, $5, $6, true)
+    INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, metadata, thread_root_id, in_thread, created_at)
+    VALUES ($1, $2, 'system', $3, $4, $5, $6, true, clock_timestamp())
     RETURNING id
 ), touched AS (
     UPDATE chat_messages SET changed_at = now() WHERE id = $6
@@ -175,6 +175,7 @@ type InsertChatThreadEventParams struct {
 }
 
 // The app's line in one of its message's threads (task 081); its first message changes too.
+// Stamped by the clock, not the transaction: two lines of one change keep their order.
 func (q *Queries) InsertChatThreadEvent(ctx context.Context, arg InsertChatThreadEventParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, insertChatThreadEvent,
 		arg.TenantID,
