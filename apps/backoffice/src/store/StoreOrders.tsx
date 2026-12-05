@@ -1,4 +1,5 @@
-import { formatMoney, localDate } from "@tea-pos/format";
+import { SalesCard } from "@tea-pos/shell/SalesCard";
+import { localDate } from "@tea-pos/format";
 import { useT } from "@tea-pos/i18n/react";
 import { useFirstMonth, useSlug } from "@tea-pos/shell/tenant";
 import { AreaChart } from "@tea-pos/ui/AreaChart";
@@ -10,7 +11,6 @@ import { RangeBar, useRange } from "./range";
 import { useRangeOrders, useSalesHours, useScopeStores, useStoreId } from "./sales";
 import { Skeleton, SkeletonChart } from "@tea-pos/ui/Skeleton";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
-import { Tile } from "@tea-pos/ui/Tile";
 import { OrderCard } from "@tea-pos/shell/OrderCard";
 
 const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
@@ -55,33 +55,13 @@ export function StoreOrders() {
         <div className="flex flex-col gap-3">
             <RangeBar />
             {/* The totals and, on one day, the cups by hour: one card. */}
-            <div className="bg-white rounded-2xl">
-                <div className="grid grid-cols-4 gap-1.5 p-3">
-                    <Tile
-                        label={t("analytics.orders")}
-                        value={totals && String(totals.orders)}
-                        className="bg-blue-100"
-                        color="text-blue-900"
-                    />
-                    <Tile
-                        label={t("analytics.cups")}
-                        value={totals && String(totals.cups)}
-                        className="bg-orange-100"
-                        color="text-orange-900"
-                    />
-                    <Tile
-                        label={t("analytics.totalSales")}
-                        value={totals && formatMoney(totals.sales)}
-                        className="col-span-2 bg-green-100"
-                        color="text-green-900"
-                    />
-                </div>
+            <SalesCard totals={totals}>
                 {single && hours.data && hours.data.hours.length > 0 && (
                     <Link
                         to="/$tenant/store/$storeId/orders/chart"
                         params={{ tenant: slug, storeId }}
                         search={{ date: from }}
-                        className="block px-2 pb-1"
+                        className="block"
                     >
                         <AreaChart
                             points={hours.data.hours.map((h) => ({
@@ -94,7 +74,7 @@ export function StoreOrders() {
                         />
                     </Link>
                 )}
-            </div>
+            </SalesCard>
 
             {orders.isPending ? (
                 Array.from({ length: 3 }).map((_, i) => (

@@ -81,9 +81,12 @@
         }
     },
     "more": {
+        "you": "Kamu",
+        "owner": "Pemilik",
+        "flags": "Flags",
+        "flagsNote": "Switch untuk HP ini saja, untuk mencoba. Mati lagi saat aplikasi dimuat ulang.",
+        "flagsSub": "Switch untuk mencoba",
         "workDays": "Hari Kerja",
-        "personal": "Pribadi",
-        "general": "Umum",
         "myPay": "Gaji Saya",
         "myClaims": "Klaim Saya",
         "myStores": "Toko Saya",
@@ -111,7 +114,6 @@
         "monthlyChart": "Grafik Bulanan",
         "daySummaryDetails": "Detail Ringkasan Hari",
         "dayActivity": "Aktivitas Hari",
-        "moreNew": "Lainnya •",
         "pay": "Gaji",
         "uac": "Orang"
     },

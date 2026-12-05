@@ -81,9 +81,12 @@
         }
     },
     "more": {
+        "you": "You",
+        "owner": "Owner",
+        "flags": "Flags",
+        "flagsNote": "Switches for this phone only, for trying things out. They turn off again when the app reloads.",
+        "flagsSub": "Switches for trying things out",
         "workDays": "Work Days",
-        "personal": "Personal",
-        "general": "General",
         "myPay": "My Pay",
         "myClaims": "My Claims",
         "myStores": "My Stores",
@@ -111,7 +114,6 @@
         "monthlyChart": "Monthly Chart",
         "daySummaryDetails": "Day Summary Details",
         "dayActivity": "Day Activity",
-        "moreNew": "More •",
         "pay": "Pay",
         "uac": "People"
     },

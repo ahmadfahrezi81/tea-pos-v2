@@ -25,6 +25,7 @@
         "./push": "./session/push.tsx",
         "./ScreenLabScreen": "./screens/ScreenLabScreen.tsx",
         "./searchParam": "./session/searchParam.ts",
+        "./SalesCard": "./views/SalesCard.tsx",
         "./Sellers": "./views/Sellers.tsx",
         "./Settings": "./frame/Settings.tsx",
         "./ShellLayout": "./frame/ShellLayout.tsx",

@@ -1,32 +1,19 @@
 import { useT } from "@tea-pos/i18n/react";
 import { rowIcon, SettingsRow } from "@tea-pos/shell/Settings";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
-import { Cloud, SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
 
-import { WeatherSheet } from "./WeatherSheet";
-
-/** The backoffice's own More rows, as the old app: Weather (a sheet); then Advanced, for admins. */
+/** The backoffice's own App rows: Settings, for admins. Rain comes through chat. */
 export function MoreRows() {
     const t = useT();
     const slug = useSlug();
     const { canWrite } = useAccess();
-    const [weather, setWeather] = useState(false);
+    if (!canWrite) return null;
     return (
-        <>
-            <SettingsRow
-                icon={<Cloud {...rowIcon} />}
-                label={t("moreRows.weather")}
-                onClick={() => setWeather(true)}
-            />
-            {canWrite && (
-                <SettingsRow
-                    to={`/${slug}/advanced`}
-                    icon={<SlidersHorizontal {...rowIcon} />}
-                    label={t("moreRows.advanced")}
-                />
-            )}
-            <WeatherSheet open={weather} onClose={() => setWeather(false)} />
-        </>
+        <SettingsRow
+            to={`/${slug}/settings`}
+            icon={<SlidersHorizontal {...rowIcon} />}
+            label={t("moreRows.settings")}
+        />
     );
 }

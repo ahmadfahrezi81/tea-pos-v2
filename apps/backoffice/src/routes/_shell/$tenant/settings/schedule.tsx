@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { PaySchedule } from "../../../../pay/PaySchedule";
 
-export const Route = createFileRoute("/_shell/$tenant/advanced/schedule")({
+export const Route = createFileRoute("/_shell/$tenant/settings/schedule")({
     // The Pay screens' words come with them, not on the first open.
     loader: () => loadArea("pay"),
     staticData: { shell: { titleKey: "pay.schedule", parent: ".." } },

@@ -1,6 +1,6 @@
 # Task 085 — Week 49: testing with the owner
 
-**Status: tonight's items gone through 2026-12-04: 1, 3, 4, 6, 7, 8 OK; 2 and 5 to see on staging and the release. Items 9-11 come with tomorrow's build. Updated after every item.**
+**Status: tonight's items gone through 2026-12-04: 1, 3, 4, 6, 7, 8 OK; 2 and 5 to see on staging and the release. Items 9-11 come with tomorrow's build; 12-16 are UI feedback to build tomorrow. Updated after every item.**
 
 ## How
 
@@ -48,5 +48,19 @@
 ### Still to build (task 084)
 
 9. **More, cleaner, both apps, and Flags** (item 5).
+   - **Status: built** (2026-12-05), to see on the PR preview: one More in `packages/shell` with You, App, Owner. Seller: Work Days, You (My Pay, My Claims, My Stores), App, Owner → **Flags** (a page; "Look past the POS gate" is its first switch). Backoffice: App only: Settings (was Advanced, admins; now at `/settings`), Patch Notes, App info; the Weather row and its sheet are gone (rain comes through chat). The Help row comes with the Help centre (item 11).
 10. **Payouts as one message, a payslip card per line, the receipt as an attachment** (item 6).
 11. **Help centre** (item 7).
+
+### UI feedback (2026-12-04, to build tomorrow)
+
+12. **Settings lists like People** — Store settings first, then every settings list (pay settings, claim types, ...): a search box and a filter on top; each row taller, read top to bottom like People's (name, then its badges, then the details line), the chevron on the right at the top instead of the status badge there. Both apps.
+    - **Status: to build.**
+13. **No dot for Patch Notes** — drop the dot on More's Patch Notes row and on the More tab: it looks ugly and pushes the label off centre, and General already posts every release, so nothing needs marking as unread. Both apps.
+    - **Status: built** (2026-12-05): the dot, the "More •" label and what remembered the last release seen are gone. To see on the PR preview.
+14. **The sales card's spacing and font** — the card with Orders, Cups, Total Sales and the hourly chart (both apps): the card's padding around the three tiles and the chart is bigger than the gap between the tiles; make it the same as that gap. The tiles' text (the labels Orders, Cups, Total Sales and their numbers) is too small next to the day summary card below it (Opening Balance, Total Sales, ...): make it bigger, at least that size, so it stands out (owner, 2026-12-04).
+    - **Status: built** (2026-12-05): one shared card (`@tea-pos/shell/SalesCard`) for the four that were copies (seller Orders and Analytics, backoffice Orders and Analytics); its padding is the tiles' gap (6 px); labels 14 px, numbers 20 px extra bold (the day summary's are 12 and 18). To see on the PR preview.
+15. **Seller's My Pay touched up** — with More's cleanup (item 9), one of the last this weekend: My Pay's week card (the tiles) and inside a week (the day picker, Daily Breakdown) made closer to the backoffice's pay screens. My Claims and My Stores are fine.
+    - **Status: to build.**
+16. **A chat's details: Photos, Shared and Members as sub-pages** (WhatsApp style) — the details page shows each only as a short preview that takes little height (a row of a few photos, the first one or two shared, the first members), each with See all that opens its own sub-page with everything. Now the page lists them in full and runs long.
+    - **Status: to build.**

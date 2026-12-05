@@ -23,7 +23,6 @@ import {
     useAppBadge,
     useChatChannels,
 } from "@tea-pos/api-client/chat";
-import { LATEST, seen } from "../lib/whatsNew";
 import { hideSplash } from "../lib/splash";
 import { useErrorToasts } from "./useErrorToasts";
 import { useHasPainted } from "./useHasPainted";
@@ -109,7 +108,6 @@ function Frame({
 }) {
     const slug = useSlug();
     const navigate = useNavigate();
-    const unseen = LATEST !== "" && seen() !== LATEST;
     const hasChat = !!useTenant()?.tenant.access.chat;
     const channels = useChatChannels(slug, hasChat && own.some((t) => t.chat));
     const unread = hasChat ? unreadTotal(channels.data?.channels) : 0;
@@ -137,7 +135,7 @@ function Frame({
               })),
               {
                   path: `${root}/more`,
-                  labelKey: unseen ? "nav.moreNew" : "nav.more",
+                  labelKey: "nav.more",
                   icon: MoreHorizontal,
                   matchPaths: [`${root}/more`],
               },
