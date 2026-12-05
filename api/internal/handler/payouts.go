@@ -283,7 +283,8 @@ func registerSettle(api huma.API, d Deps) {
 	})
 }
 
-// postPayoutPaid tells the person in their Notifications, and VIP, in the payout's transaction.
+// postPayoutPaid tells the person in their Notifications, and VIP in its pay period's thread, in the
+// payout's transaction.
 func postPayoutPaid(ctx context.Context, d Deps, q *store.Queries, caller auth.Caller, p store.GetPayoutRow) error {
 	tx, ok := idem.Tx(ctx)
 	if !ok {
@@ -313,10 +314,7 @@ func postPayoutPaid(ctx context.Context, d Deps, q *store.Queries, caller auth.C
 	for k, v := range data {
 		vip[k] = v
 	}
-	_, err = chatevent.Post(ctx, tx, queue, chatevent.Event{
-		Tenant: caller.TenantID, Where: chatevent.VIP(), Type: chatevent.PayoutPaid, Data: vip, Key: key,
-	})
-	return err
+	return chatevent.PaidInVIP(ctx, tx, jobs.ChatThreadPushQueue(d.Jobs), caller.TenantID, p.StartDate.Time, p.EndDate.Time, vip)
 }
 
 // openForDecisions refuses a decision on a day whose payout is settled (paid or skipped): its

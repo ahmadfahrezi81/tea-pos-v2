@@ -73,7 +73,8 @@ func TestChatDaySummary(t *testing.T) {
 	}
 }
 
-// TestChatPayoutPaid: paying someone tells them in their Notifications and VIP, nobody else.
+// TestChatPayoutPaid: paying someone tells them in their Notifications and VIP (in the pay
+// period's thread), nobody else.
 func TestChatPayoutPaid(t *testing.T) {
 	pool := testkit.DB(t)
 	execT(t, pool, `INSERT INTO payroll_payouts (id, tenant_id, user_id, start_date, end_date) VALUES
@@ -94,9 +95,27 @@ func TestChatPayoutPaid(t *testing.T) {
 	if len(mine) != 1 || mine[0].Body != "Your pay for 28 Sep–11 Oct was paid: Rp 15.000" {
 		t.Fatalf("Seller A's Notifications: %+v", mine)
 	}
-	vip := events(messages(t, a, testkit.AdminA, "backoffice", channelOf(t, a, testkit.AdminA, "backoffice", "admin", ""), ""), chatevent.PayoutPaid)
-	if len(vip) != 1 || vip[0].Body != "Admin A paid Seller A Rp 15.000 for 28 Sep–11 Oct" || vip[0].Link == nil || vip[0].Link.Kind != chatevent.LinkPayout {
-		t.Fatalf("VIP: %+v", vip)
+	// VIP: the period's message once (posted now, the morning's had not come), the payout and
+	// "Everyone is paid" in its thread, not in the chat (task 084).
+	admin := channelOf(t, a, testkit.AdminA, "backoffice", "admin", "")
+	all := messages(t, a, testkit.AdminA, "backoffice", admin, "")
+	if n := len(events(all, chatevent.PayoutPaid)); n != 0 {
+		t.Errorf("payouts in VIP's chat: %d, want 0 (in the thread)", n)
+	}
+	period := events(all, chatevent.PayTotal)
+	if len(period) != 1 || period[0].Body != "Pay for 28 Sep–11 Oct: Rp 15.000 for 1 people" {
+		t.Fatalf("VIP's period: %+v", period)
+	}
+	resp = a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+admin+"/threads/"+period[0].ID, "backoffice", testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice")))
+	var th contract.ChatThreadOutput
+	if err := json.NewDecoder(resp.Body).Decode(&th.Body); err != nil || len(th.Body.Items) != 3 {
+		t.Fatalf("the period's thread: %v %+v", err, th.Body.Items)
+	}
+	if l := th.Body.Items[1]; l.Event != chatevent.PayoutPaid || l.Body != "Admin A paid Seller A Rp 15.000 for 28 Sep–11 Oct" || l.Link == nil || l.Link.Kind != chatevent.LinkPayout {
+		t.Errorf("the payout's line: %+v", l)
+	}
+	if l := th.Body.Items[2]; l.Event != chatevent.PayAllPaid || l.Body != "Everyone is paid for 28 Sep–11 Oct: Rp 15.000" {
+		t.Errorf("the last line: %+v", l)
 	}
 	for _, c := range chatChannels(t, a, testkit.GuestA, "backoffice") {
 		if c.Last != nil && c.Last.Event == chatevent.PayoutPaid {

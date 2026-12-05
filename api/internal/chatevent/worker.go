@@ -133,26 +133,14 @@ func (p Poster) PayTotals(ctx context.Context, now time.Time) error {
 		if end.Format(time.DateOnly) != yesterday.Format(time.DateOnly) {
 			continue
 		}
-		// As the period's Pay page adds it up: everyone it pays, paid yet or not.
-		rows, err := q.ListPayouts(ctx, store.ListPayoutsParams{TenantID: t.ID, FromDate: date(start), ToDate: date(end)})
+		data, _, err := periodData(ctx, q, t.ID, start, end)
 		if err != nil {
 			return err
 		}
-		var total, people int64
-		for _, r := range rows {
-			if r.Commissions+r.Claims > 0 {
-				total += r.Commissions + r.Claims
-				people++
-			}
-		}
-		if people == 0 {
+		if data == nil {
 			continue
 		}
-		s := start.Format(time.DateOnly)
-		if _, err := p.post(ctx, Event{Tenant: t.ID, Where: VIP(), Type: PayTotal, Key: "pay:" + s, Data: map[string]any{
-			"start": s, "end": end.Format(time.DateOnly), "total": total, "people": people,
-			"link": Link{Kind: LinkPayPeriod, ID: s},
-		}}); err != nil {
+		if _, err := p.post(ctx, Event{Tenant: t.ID, Where: VIP(), Type: PayTotal, Key: payKey(start), Data: data}); err != nil {
 			return fmt.Errorf("pay total %s: %w", t.ID, err)
 		}
 	}

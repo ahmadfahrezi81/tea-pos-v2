@@ -95,6 +95,9 @@ func Text(event string, d map[string]any, lang string) string {
 	case PayTotal:
 		period := Period(str(d["start"]), str(d["end"]), lang)
 		return fmt.Sprintf(pick("Pay for %s: %s for %s people", "Gaji %s: %s untuk %s orang"), period, Money(num(d["total"])), count(num(d["people"])))
+	case PayAllPaid:
+		period := Period(str(d["start"]), str(d["end"]), lang)
+		return fmt.Sprintf(pick("Everyone is paid for %s: %s", "Semua sudah dibayar untuk %s: %s"), period, Money(num(d["total"])))
 	case Release:
 		return pick("What's new in ", "Yang baru di ") + str(d["version"])
 	}

@@ -47,6 +47,7 @@ function Frame({
     open,
     openLabel,
     extra,
+    attachment,
 }: {
     head: Head;
     children: ReactNode;
@@ -54,6 +55,8 @@ function Frame({
     openLabel: MessageKey;
     /** Under the Open button: What's new's Update the app (task 084). */
     extra?: ReactNode;
+    /** Under the card, as a photo under a message: a payslip's receipt (task 084). */
+    attachment?: ReactNode;
 }) {
     const t = useT();
     const queryClient = useQueryClient();
@@ -89,6 +92,7 @@ function Frame({
                 </div>
                 {children && <div className="space-y-3 p-3">{children}</div>}
             </div>
+            {attachment}
             {open && (
                 <button
                     type="button"
@@ -300,15 +304,13 @@ function PeriodScreen({ p }: { p: NonNullable<ChatLink["period"]> }) {
     );
 }
 
-/** A payslip, as its top. */
+/** A payslip, as its top, in one row; who paid and when under it. */
 function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
     const t = useT();
-    const [receipt, setReceipt] = useState(false);
     const locale = useLocale();
     return (
         <>
-            {/* Total pay on its own row: "Rp 1.240.000" does not fit a third of a phone. */}
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-4 gap-1.5">
                 <Tile
                     label={t("chat.orders")}
                     value={formatCount(s.orders)}
@@ -319,14 +321,16 @@ function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
                     value={formatCount(s.cups)}
                     tone="bg-orange-50 text-orange-900"
                 />
+                <div className="col-span-2">
+                    <Tile
+                        label={t("chat.totalPay")}
+                        value={formatMoney(s.total)}
+                        tone="bg-green-50 text-green-900"
+                    />
+                </div>
             </div>
-            <Tile
-                label={t("chat.totalPay")}
-                value={formatMoney(s.total)}
-                tone="bg-green-50 text-green-900"
-            />
             {s.paidAt && (
-                <p className="text-[13px] text-gray-600">
+                <p className="text-[13px] text-gray-900">
                     {t("chat.paidOn")
                         .replace(
                             "{date}",
@@ -335,31 +339,37 @@ function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
                         .replace("{name}", s.paidBy || "—")}
                 </p>
             )}
-            {s.receipt && (
-                <>
-                    {/* Tap for the whole receipt, as a photo in chat (task 079). */}
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            setReceipt(true);
-                        }}
-                        className="block"
-                    >
-                        <img
-                            src={s.receipt}
-                            alt={t("chat.receipt")}
-                            className="max-h-48 rounded-xl object-cover"
-                        />
-                    </button>
-                    <ImagePreview
-                        open={receipt}
-                        onClose={() => setReceipt(false)}
-                        src={s.receipt}
-                        title={`${t("chat.receipt")} · ${s.person}`}
-                    />
-                </>
-            )}
+        </>
+    );
+}
+
+/** A payslip's transfer receipt under its card, as a photo in chat: tap for the whole of it. */
+function Receipt({ src, person }: { src: string; person: string }) {
+    const t = useT();
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <button
+                type="button"
+                onClick={(e) => {
+                    e.stopPropagation();
+                    setOpen(true);
+                }}
+                className="block overflow-hidden rounded-xl border border-slate-200 active:opacity-80"
+            >
+                <img
+                    src={src}
+                    alt={t("chat.receipt")}
+                    loading="lazy"
+                    className="max-h-40 object-cover"
+                />
+            </button>
+            <ImagePreview
+                open={open}
+                onClose={() => setOpen(false)}
+                src={src}
+                title={`${t("chat.receipt")} · ${person}`}
+            />
         </>
     );
 }
@@ -459,6 +469,11 @@ export function ScreenCard({ link }: { link: ChatLink }) {
             open={open}
             openLabel={OPEN[link.kind] ?? "chat.openDay"}
             extra={link.kind === "whats_new" ? <UpdateButton version={link.id} /> : undefined}
+            attachment={
+                link.payslip?.receipt ? (
+                    <Receipt src={link.payslip.receipt} person={link.payslip.person} />
+                ) : undefined
+            }
         >
             {body}
         </Frame>
