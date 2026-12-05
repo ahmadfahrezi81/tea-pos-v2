@@ -29,6 +29,7 @@ import { Route as ShellTenantManageIndexRouteImport } from './routes/_shell/$ten
 import { Route as ShellTenantManageCloseRouteImport } from './routes/_shell/$tenant/manage/close'
 import { Route as ShellTenantManageOpenRouteImport } from './routes/_shell/$tenant/manage/open'
 import { Route as ShellTenantMoreIndexRouteImport } from './routes/_shell/$tenant/more/index'
+import { Route as ShellTenantMoreFlagsRouteImport } from './routes/_shell/$tenant/more/flags'
 import { Route as ShellTenantMoreStoresRouteImport } from './routes/_shell/$tenant/more/stores'
 import { Route as ShellTenantScreenLabIndexRouteImport } from './routes/_shell/$tenant/screen-lab/index'
 import { Route as ShellTenantScreenLabCaseRouteImport } from './routes/_shell/$tenant/screen-lab/$case'
@@ -147,6 +148,11 @@ const ShellTenantMoreIndexRoute = ShellTenantMoreIndexRouteImport.update({
   path: '/more/',
   getParentRoute: () => ShellTenantRoute,
 } as any)
+const ShellTenantMoreFlagsRoute = ShellTenantMoreFlagsRouteImport.update({
+  id: '/more/flags',
+  path: '/more/flags',
+  getParentRoute: () => ShellTenantRoute,
+} as any)
 const ShellTenantMoreStoresRoute = ShellTenantMoreStoresRouteImport.update({
   id: '/more/stores',
   path: '/more/stores',
@@ -240,6 +246,7 @@ export interface FileRoutesByFullPath {
   '/$tenant/chats/$channelId': typeof ShellTenantChatsChannelIdRoute
   '/$tenant/manage/close': typeof ShellTenantManageCloseRoute
   '/$tenant/manage/open': typeof ShellTenantManageOpenRoute
+  '/$tenant/more/flags': typeof ShellTenantMoreFlagsRoute
   '/$tenant/more/stores': typeof ShellTenantMoreStoresRoute
   '/$tenant/screen-lab/$case': typeof ShellTenantScreenLabCaseRoute
   '/$tenant/account/': typeof ShellTenantAccountIndexRoute
@@ -273,6 +280,7 @@ export interface FileRoutesByTo {
   '/$tenant/chats/$channelId': typeof ShellTenantChatsChannelIdRoute
   '/$tenant/manage/close': typeof ShellTenantManageCloseRoute
   '/$tenant/manage/open': typeof ShellTenantManageOpenRoute
+  '/$tenant/more/flags': typeof ShellTenantMoreFlagsRoute
   '/$tenant/more/stores': typeof ShellTenantMoreStoresRoute
   '/$tenant/screen-lab/$case': typeof ShellTenantScreenLabCaseRoute
   '/$tenant/account': typeof ShellTenantAccountIndexRoute
@@ -309,6 +317,7 @@ export interface FileRoutesById {
   '/_shell/$tenant/chats/$channelId': typeof ShellTenantChatsChannelIdRoute
   '/_shell/$tenant/manage/close': typeof ShellTenantManageCloseRoute
   '/_shell/$tenant/manage/open': typeof ShellTenantManageOpenRoute
+  '/_shell/$tenant/more/flags': typeof ShellTenantMoreFlagsRoute
   '/_shell/$tenant/more/stores': typeof ShellTenantMoreStoresRoute
   '/_shell/$tenant/screen-lab/$case': typeof ShellTenantScreenLabCaseRoute
   '/_shell/$tenant/account/': typeof ShellTenantAccountIndexRoute
@@ -345,6 +354,7 @@ export interface FileRouteTypes {
     | '/$tenant/chats/$channelId'
     | '/$tenant/manage/close'
     | '/$tenant/manage/open'
+    | '/$tenant/more/flags'
     | '/$tenant/more/stores'
     | '/$tenant/screen-lab/$case'
     | '/$tenant/account/'
@@ -378,6 +388,7 @@ export interface FileRouteTypes {
     | '/$tenant/chats/$channelId'
     | '/$tenant/manage/close'
     | '/$tenant/manage/open'
+    | '/$tenant/more/flags'
     | '/$tenant/more/stores'
     | '/$tenant/screen-lab/$case'
     | '/$tenant/account'
@@ -413,6 +424,7 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/chats/$channelId'
     | '/_shell/$tenant/manage/close'
     | '/_shell/$tenant/manage/open'
+    | '/_shell/$tenant/more/flags'
     | '/_shell/$tenant/more/stores'
     | '/_shell/$tenant/screen-lab/$case'
     | '/_shell/$tenant/account/'
@@ -580,6 +592,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellTenantMoreIndexRouteImport
       parentRoute: typeof ShellTenantRoute
     }
+    '/_shell/$tenant/more/flags': {
+      id: '/_shell/$tenant/more/flags'
+      path: '/more/flags'
+      fullPath: '/$tenant/more/flags'
+      preLoaderRoute: typeof ShellTenantMoreFlagsRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
     '/_shell/$tenant/more/stores': {
       id: '/_shell/$tenant/more/stores'
       path: '/more/stores'
@@ -686,6 +705,7 @@ interface ShellTenantRouteChildren {
   ShellTenantChatsChannelIdRoute: typeof ShellTenantChatsChannelIdRoute
   ShellTenantManageCloseRoute: typeof ShellTenantManageCloseRoute
   ShellTenantManageOpenRoute: typeof ShellTenantManageOpenRoute
+  ShellTenantMoreFlagsRoute: typeof ShellTenantMoreFlagsRoute
   ShellTenantMoreStoresRoute: typeof ShellTenantMoreStoresRoute
   ShellTenantScreenLabCaseRoute: typeof ShellTenantScreenLabCaseRoute
   ShellTenantAccountIndexRoute: typeof ShellTenantAccountIndexRoute
@@ -718,6 +738,7 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantChatsChannelIdRoute: ShellTenantChatsChannelIdRoute,
   ShellTenantManageCloseRoute: ShellTenantManageCloseRoute,
   ShellTenantManageOpenRoute: ShellTenantManageOpenRoute,
+  ShellTenantMoreFlagsRoute: ShellTenantMoreFlagsRoute,
   ShellTenantMoreStoresRoute: ShellTenantMoreStoresRoute,
   ShellTenantScreenLabCaseRoute: ShellTenantScreenLabCaseRoute,
   ShellTenantAccountIndexRoute: ShellTenantAccountIndexRoute,

@@ -1,66 +1,58 @@
 import { addDays, isoWeek, localDate } from "@tea-pos/format";
 import { useT } from "@tea-pos/i18n/react";
 import { MoreScreen } from "@tea-pos/shell/MoreScreen";
-import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
-import { useSlug } from "@tea-pos/shell/tenant";
+import { rowIcon, SettingsRow } from "@tea-pos/shell/Settings";
+import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
-import { Switch } from "@tea-pos/ui/form/Switch";
-import { Banknote, Eye, ReceiptText, Store } from "lucide-react";
+import { Banknote, Flag, ReceiptText, Store } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { useLookSwitch } from "../home/lookOnly";
 import { useMyWorkDays } from "./mine";
 
 const PAST_WEEKS = 3;
 
-/** The More tab, as v1: Work Days and Personal above the shared rows. */
+/** The More tab: Work Days, then You; Owner (owner only) holds Flags. */
 export function More() {
     const t = useT();
     const slug = useSlug();
-    const look = useLookSwitch();
+    const { owner } = useAccess();
     return (
         <MoreScreen
             before={
+                <section className="space-y-2">
+                    <SectionLabel>{t("more.workDays")}</SectionLabel>
+                    <WorkDays />
+                </section>
+            }
+            you={
                 <>
-                    <section className="space-y-2">
-                        <SectionLabel>{t("more.workDays")}</SectionLabel>
-                        <WorkDays />
-                    </section>
-                    <SettingsGroup title={t("more.personal")}>
-                        <SettingsRow
-                            to={`/${slug}/more/earnings`}
-                            icon={<Banknote {...rowIcon} />}
-                            label={t("more.myPay")}
-                        />
-                        <SettingsRow
-                            to={`/${slug}/more/claims`}
-                            icon={<ReceiptText {...rowIcon} />}
-                            label={t("more.myClaims")}
-                        />
-                        <SettingsRow
-                            to={`/${slug}/more/stores`}
-                            icon={<Store {...rowIcon} />}
-                            label={t("more.myStores")}
-                        />
-                    </SettingsGroup>
-                    {look.owner && (
-                        <SettingsGroup title={t("gate.ownerGroup")}>
-                            <SettingsRow
-                                icon={<Eye {...rowIcon} />}
-                                label={t("gate.lookSwitch")}
-                                sublabel={t("gate.lookSwitchSub")}
-                                right={
-                                    <Switch
-                                        on={look.on}
-                                        onChange={look.set}
-                                        label={t("gate.lookSwitch")}
-                                    />
-                                }
-                            />
-                        </SettingsGroup>
-                    )}
+                    <SettingsRow
+                        to={`/${slug}/more/earnings`}
+                        icon={<Banknote {...rowIcon} />}
+                        label={t("more.myPay")}
+                    />
+                    <SettingsRow
+                        to={`/${slug}/more/claims`}
+                        icon={<ReceiptText {...rowIcon} />}
+                        label={t("more.myClaims")}
+                    />
+                    <SettingsRow
+                        to={`/${slug}/more/stores`}
+                        icon={<Store {...rowIcon} />}
+                        label={t("more.myStores")}
+                    />
                 </>
+            }
+            owner={
+                owner && (
+                    <SettingsRow
+                        to={`/${slug}/more/flags`}
+                        icon={<Flag {...rowIcon} />}
+                        label={t("more.flags")}
+                        sublabel={t("more.flagsSub")}
+                    />
+                )
             }
         />
     );

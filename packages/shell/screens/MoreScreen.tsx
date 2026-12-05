@@ -10,11 +10,20 @@ import { useSlug } from "../session/tenant";
 import { APP_VERSION } from "../lib/version";
 
 /**
- * The More tab, as the old apps: what the app puts `before`, then General, the app's own rows
- * first, then Patch Notes (What's new).
- * Account is the avatar's, not a row here.
+ * The More tab in both apps: what the app puts `before`, then You (the person's own), App (the
+ * app's own rows first, then Patch Notes and App info), then Owner. Account is the avatar's.
  */
-export function MoreScreen({ rows, before }: { rows?: ReactNode; before?: ReactNode }) {
+export function MoreScreen({
+    before,
+    you,
+    app,
+    owner,
+}: {
+    before?: ReactNode;
+    you?: ReactNode;
+    app?: ReactNode;
+    owner?: ReactNode;
+}) {
     const t = useT();
     const slug = useSlug();
     const { peek } = useAppUpdate();
@@ -26,15 +35,14 @@ export function MoreScreen({ rows, before }: { rows?: ReactNode; before?: ReactN
     return (
         <div className="space-y-4">
             {before}
-            <SettingsGroup title={t("more.general")}>
-                {rows}
+            {you && <SettingsGroup title={t("more.you")}>{you}</SettingsGroup>}
+            <SettingsGroup title={t("more.app")}>
+                {app}
                 <SettingsRow
                     to={`/${slug}/whats-new`}
                     icon={<ScrollText {...rowIcon} />}
                     label={t("more.patchNotes")}
                 />
-            </SettingsGroup>
-            <SettingsGroup title={t("more.app")}>
                 <SettingsRow
                     to={`/${slug}/app-info`}
                     icon={<Info {...rowIcon} />}
@@ -51,6 +59,7 @@ export function MoreScreen({ rows, before }: { rows?: ReactNode; before?: ReactN
                     />
                 )}
             </SettingsGroup>
+            {owner && <SettingsGroup title={t("more.owner")}>{owner}</SettingsGroup>}
         </div>
     );
 }

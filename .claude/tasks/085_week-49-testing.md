@@ -48,6 +48,7 @@
 ### Still to build (task 084)
 
 9. **More, cleaner, both apps, and Flags** (item 5).
+   - **Status: built** (2026-12-05), to see on the PR preview: one More in `packages/shell` with You, App, Owner. Seller: Work Days, You (My Pay, My Claims, My Stores), App, Owner → **Flags** (a page; "Look past the POS gate" is its first switch). Backoffice: App only: Settings (was Advanced, admins; now at `/settings`), Patch Notes, App info; the Weather row and its sheet are gone (rain comes through chat). The Help row comes with the Help centre (item 11).
 10. **Payouts as one message, a payslip card per line, the receipt as an attachment** (item 6).
 11. **Help centre** (item 7).
 

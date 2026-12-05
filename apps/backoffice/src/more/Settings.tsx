@@ -5,15 +5,15 @@ import { Callout } from "@tea-pos/ui/Callout";
 import { CalendarClock } from "lucide-react";
 
 /** Rare settings with wide effects, out of everyday screens' way. */
-export function Advanced() {
+export function Settings() {
     const t = useT();
     const slug = useSlug();
     return (
         <div className="space-y-4">
-            <Callout>{t("pay.advancedNote")}</Callout>
+            <Callout>{t("pay.settingsNote")}</Callout>
             <SettingsGroup>
                 <SettingsRow
-                    to={`/${slug}/advanced/schedule`}
+                    to={`/${slug}/settings/schedule`}
                     icon={<CalendarClock {...rowIcon} />}
                     label={t("pay.schedule")}
                 />
