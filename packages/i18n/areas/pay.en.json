@@ -115,6 +115,7 @@
         "payslip": "Payslip Details",
         "dailyBreakdown": "Daily Breakdown",
         "dayDone": "Done",
+        "rejected": "Rejected",
         "dayPending": "Pending",
         "daysLeftLong": "{n} days left",
         "daysPending": "{n} day(s) pending review",
