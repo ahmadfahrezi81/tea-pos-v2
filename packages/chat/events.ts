@@ -111,6 +111,11 @@ export function eventText(
                 total: formatMoney(num(d?.total)),
                 n: formatCount(num(d?.people)),
             });
+        case "pay_all_paid":
+            return fill("chat.evPayAllPaid", {
+                period: period(str(d?.start), str(d?.end), locale),
+                total: formatMoney(num(d?.total)),
+            });
         case "release":
             return fill("chat.evRelease", { version: str(d?.version) });
     }

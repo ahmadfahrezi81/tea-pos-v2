@@ -96,6 +96,7 @@
         "evRainStopped": "Peluang hujan turun ke {n}%",
         "evPayoutMine": "Gaji kamu untuk {period} sudah dibayar: {total}",
         "evPayoutVip": "{payer} membayar {name} {total} untuk {period}",
+        "evPayAllPaid": "Semua sudah dibayar untuk {period}: {total}",
         "evPayTotal": "Gaji {period}: {total} untuk {n} orang",
         "evRelease": "Yang baru di {version}",
         "linkDay": "Hari toko",
