@@ -30,6 +30,7 @@ What the owner moved to In progress for the weekend, in the order it is built. E
 
 7. **Help centre** (card of the same name): the Help screen grouped by area, the Store, Pay and UAC help pages moved in, search, each screen's ⓘ opens its page.
 8. **Dependabot** (its card): #181 and #191 merged when green; Postgres pinned to 17 for the backup image (#182).
+   - 2026-12-05: River 0.49 → 0.51.2 (in #181) checked: its SQL is the same (only comments differ), so no migration. #200 (terser, a security update) opened against `main`; moved to `staging`. Dependabot no longer offers a new Postgres major for images (the backup's `pg_dump` must match production's 17); #182 closed.
 
 ## Not this weekend
 
