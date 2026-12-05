@@ -1,5 +1,10 @@
 {
     "chat": {
+        "forward": "Forward",
+        "forwardTo": "Forward to",
+        "forwardedTo": "Forwarded to {name}",
+        "forwardedIn": "in {name}",
+        "forwardedFrom": "Forwarded",
         "general": "General",
         "admin": "VIP",
         "personal": "Notifications",

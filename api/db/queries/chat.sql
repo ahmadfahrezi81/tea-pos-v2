@@ -496,3 +496,15 @@ WHERE m.channel_id = @channel_id AND m.deleted_at IS NULL AND m.metadata ? 'link
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = @channel_id), '-infinity')
 ORDER BY m.created_at DESC
 LIMIT @lim;
+
+-- name: ForwardSource :one
+-- The message being forwarded (task 089), with what its card copies: who wrote it, its first photo.
+SELECT m.id, m.author_type, coalesce(m.event_type, '')::text AS event_type, m.body, m.metadata,
+    m.created_at, m.in_thread, m.thread_root_id,
+    coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
+    coalesce((SELECT p.preview_path FROM chat_message_photos p WHERE p.message_id = m.id ORDER BY p.position LIMIT 1), '')::text AS photo,
+    coalesce((SELECT p.width FROM chat_message_photos p WHERE p.message_id = m.id ORDER BY p.position LIMIT 1), 0)::int AS photo_width,
+    coalesce((SELECT p.height FROM chat_message_photos p WHERE p.message_id = m.id ORDER BY p.position LIMIT 1), 0)::int AS photo_height
+FROM chat_messages m
+LEFT JOIN users u ON u.id = m.author_id
+WHERE m.id = @id AND m.channel_id = @channel_id AND m.deleted_at IS NULL;

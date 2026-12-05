@@ -325,7 +325,7 @@ function lastLine(c: ChatChannel, t: ReturnType<typeof useT>, locale: Locale): s
     if (!m) return t("chat.noMessages");
     if (m.deleted) return t("chat.deleted");
     if (m.event) return eventText({ event: m.event, data: m.data, body: m.body ?? "" }, t, locale);
-    const text = m.body || `📷 ${t("chat.photo")}`;
+    const text = m.body || (m.forward ? t("chat.forwardedFrom") : `📷 ${t("chat.photo")}`);
     return `${m.mine ? t("chat.you") : m.author}: ${text}`;
 }
 

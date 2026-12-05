@@ -100,7 +100,12 @@ function ActivityRow({ a }: { a: Activity }) {
         ? t("chat.deleted")
         : a.event
           ? eventText(a, t, locale)
-          : a.body || (a.link ? t(linkLabel(a.link.kind)) : t("chat.photo"));
+          : a.body ||
+            (a.forward
+                ? t("chat.forwardedFrom")
+                : a.link
+                  ? t(linkLabel(a.link.kind))
+                  : t("chat.photo"));
     return (
         // As Slack's: the person with where it came from in the photo's corner; where it was
         // posted; the message at the size it has in its chat.
