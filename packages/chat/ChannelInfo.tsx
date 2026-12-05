@@ -109,24 +109,22 @@ function useMedia(id: string) {
     );
 }
 
-const FEW_MEMBERS = 5;
-const FEW_PHOTOS = 8;
-const FEW_SHARED = 3;
+const FEW_MEMBERS = 3;
+const FEW_PHOTOS = 4;
+const FEW_SHARED = 2;
 
 /**
- * A chat's info, a page of its own (task 078): who it is for and how much was said, its photos,
- * what was shared, its people; the ⋯ menu changes it, each action only for who may.
+ * A chat's info, a page of its own (task 078): who it is for and how much was said, then a short
+ * look at its photos, what was shared and its people, each with See all opening its own page
+ * (as WhatsApp); the actions at the bottom, each only for who may.
  */
 export default function ChannelInfoScreen({ channelId }: { channelId: string }) {
     const t = useT();
     const locale = useLocale();
     const slug = useSlug();
+    const navigate = useNavigate();
     const { data: channel } = useChannel(slug, channelId);
     const { data: media } = useMedia(channelId);
-    const [allMembers, setAllMembers] = useState(false);
-    const [allPhotos, setAllPhotos] = useState(false);
-    const [allShared, setAllShared] = useState(false);
-    const [q, setQ] = useState("");
     const [photo, setPhoto] = useState<string | null>(null);
     if (!channel)
         return (
@@ -137,12 +135,10 @@ export default function ChannelInfoScreen({ channelId }: { channelId: string }) 
         );
     const Icon = KIND_ICON[channel.kind];
     const members = sorted(channel.members, "", locale);
-    const needle = q.trim().toLocaleLowerCase(locale);
-    const shownMembers = allMembers
-        ? members.filter((m) => !needle || m.name.toLocaleLowerCase(locale).includes(needle))
-        : members.slice(0, FEW_MEMBERS);
     const photos = media?.photos ?? [];
     const shared = media?.shared ?? [];
+    const open = (part: string) => () =>
+        void navigate({ to: `/${slug}/chats/${channelId}/info/${part}` });
     return (
         <div className="chat space-y-5 pb-6">
             <div className="flex items-center gap-3 rounded-2xl bg-white p-4">
@@ -166,85 +162,144 @@ export default function ChannelInfoScreen({ channelId }: { channelId: string }) 
 
             {photos.length > 0 && (
                 <Section
-                    title={t("chat.photos")}
-                    more={photos.length > FEW_PHOTOS && !allPhotos}
-                    onMore={() => setAllPhotos(true)}
+                    title={`${t("chat.photos")} · ${formatCount(photos.length)}`}
+                    more={photos.length > FEW_PHOTOS}
+                    onMore={open("photos")}
                 >
-                    <div className="grid grid-cols-4 gap-1.5">
-                        {(allPhotos ? photos : photos.slice(0, FEW_PHOTOS)).map((p, i) => (
-                            <button
-                                key={i}
-                                type="button"
-                                onClick={() => setPhoto(p.url)}
-                                className="aspect-square overflow-hidden rounded-lg bg-slate-200"
-                            >
-                                {p.previewUrl && (
-                                    <img
-                                        src={p.previewUrl}
-                                        alt=""
-                                        className="size-full object-cover"
-                                    />
-                                )}
-                            </button>
-                        ))}
-                    </div>
+                    <PhotoGrid photos={photos.slice(0, FEW_PHOTOS)} onOpen={setPhoto} />
                 </Section>
             )}
 
             {shared.length > 0 && (
                 <Section
-                    title={t("chat.shared")}
-                    more={shared.length > FEW_SHARED && !allShared}
-                    onMore={() => setAllShared(true)}
+                    title={`${t("chat.shared")} · ${formatCount(shared.length)}`}
+                    more={shared.length > FEW_SHARED}
+                    onMore={open("shared")}
                 >
-                    <div className="space-y-1">
-                        {(allShared ? shared : shared.slice(0, FEW_SHARED)).map(
-                            (m) => m.link && <LinkCard key={m.id} link={m.link} />,
-                        )}
-                    </div>
+                    <SharedList shared={shared.slice(0, FEW_SHARED)} />
                 </Section>
             )}
 
             {channel.kind !== "personal" && (
                 <Section
                     title={`${t("chat.members")} · ${members.length}`}
-                    more={members.length > FEW_MEMBERS && !allMembers}
-                    onMore={() => setAllMembers(true)}
+                    more={members.length > FEW_MEMBERS}
+                    onMore={open("members")}
                 >
-                    {allMembers && (
-                        <div className="mb-2">
-                            <SearchBox
-                                value={q}
-                                onChange={setQ}
-                                placeholder={t("chat.searchPeople")}
-                                clearLabel={t("common.close")}
-                            />
-                        </div>
-                    )}
-                    <div className="rounded-2xl bg-white px-4">
-                        {shownMembers.map((m) => (
-                            <div
-                                key={m.id}
-                                className="flex items-center gap-3 border-b border-slate-100 py-2.5 last:border-b-0"
-                            >
-                                <Avatar url={m.avatar} size={32} />
-                                <span className="min-w-0 flex-1 truncate text-[16px] text-gray-900">
-                                    {m.name}
-                                </span>
-                                {m.vip && (
-                                    <Badge tone="brand" size="sm">
-                                        {t("chat.vip")}
-                                    </Badge>
-                                )}
-                            </div>
-                        ))}
-                    </div>
+                    <MemberList members={members.slice(0, FEW_MEMBERS)} />
                 </Section>
             )}
 
             {photo && <ImagePreview open onClose={() => setPhoto(null)} src={photo} title="" />}
             {/* What changes the chat, at the bottom, each only for who may (owner: no ⋯ here). */}
             <InfoActions channel={channel} />
+        </div>
+    );
+}
+
+type Media = components["schemas"]["ChatMediaOutputBody"];
+
+function PhotoGrid({ photos, onOpen }: { photos: Media["photos"]; onOpen: (url: string) => void }) {
+    return (
+        <div className="grid grid-cols-4 gap-1.5">
+            {photos.map((p, i) => (
+                <button
+                    key={i}
+                    type="button"
+                    onClick={() => onOpen(p.url)}
+                    className="aspect-square overflow-hidden rounded-lg bg-slate-200"
+                >
+                    {p.previewUrl && (
+                        <img
+                            src={p.previewUrl}
+                            alt=""
+                            loading="lazy"
+                            className="size-full object-cover"
+                        />
+                    )}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+function SharedList({ shared }: { shared: Media["shared"] }) {
+    return (
+        <div className="space-y-1">
+            {shared.map((m) => m.link && <LinkCard key={m.id} link={m.link} />)}
+        </div>
+    );
+}
+
+function MemberList({ members }: { members: Member[] }) {
+    const t = useT();
+    return (
+        <div className="rounded-2xl bg-white px-4">
+            {members.map((m) => (
+                <div
+                    key={m.id}
+                    className="flex items-center gap-3 border-b border-slate-100 py-2.5 last:border-b-0"
+                >
+                    <Avatar url={m.avatar} size={32} />
+                    <span className="min-w-0 flex-1 truncate text-[16px] text-gray-900">
+                        {m.name}
+                    </span>
+                    {m.vip && (
+                        <Badge tone="brand" size="sm">
+                            {t("chat.vip")}
+                        </Badge>
+                    )}
+                </div>
+            ))}
+        </div>
+    );
+}
+
+/** See all of a chat's photos: their own page. */
+export function ChannelPhotos({ channelId }: { channelId: string }) {
+    const { data: media } = useMedia(channelId);
+    const [photo, setPhoto] = useState<string | null>(null);
+    if (!media) return <Skeleton className="h-48 rounded-2xl" />;
+    return (
+        <div className="chat pb-6">
+            <PhotoGrid photos={media.photos} onOpen={setPhoto} />
+            {photo && <ImagePreview open onClose={() => setPhoto(null)} src={photo} title="" />}
+        </div>
+    );
+}
+
+/** See all of what a chat shared: its own page. */
+export function ChannelShared({ channelId }: { channelId: string }) {
+    const { data: media } = useMedia(channelId);
+    if (!media) return <Skeleton className="h-48 rounded-2xl" />;
+    return (
+        <div className="chat pb-6">
+            <SharedList shared={media.shared} />
+        </div>
+    );
+}
+
+/** See all of a chat's people, with a search: its own page. */
+export function ChannelMembers({ channelId }: { channelId: string }) {
+    const t = useT();
+    const locale = useLocale();
+    const slug = useSlug();
+    const { data: channel } = useChannel(slug, channelId);
+    const [q, setQ] = useState("");
+    if (!channel) return <Skeleton className="h-48 rounded-2xl" />;
+    const needle = q.trim().toLocaleLowerCase(locale);
+    const members = sorted(channel.members, "", locale).filter(
+        (m) => !needle || m.name.toLocaleLowerCase(locale).includes(needle),
+    );
+    return (
+        <div className="chat space-y-3 pb-6">
+            <SearchBox
+                value={q}
+                onChange={setQ}
+                placeholder={t("chat.searchPeople")}
+                clearLabel={t("common.close")}
+            />
+            <MemberList members={members} />
         </div>
     );
 }
