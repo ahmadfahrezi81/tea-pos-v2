@@ -50,6 +50,7 @@
 9. **More, cleaner, both apps, and Flags** (item 5).
    - **Status: built** (2026-12-05), to see on the PR preview: one More in `packages/shell` with You, App, Owner. Seller: Work Days, You (My Pay, My Claims, My Stores), App, Owner → **Flags** (a page; "Look past the POS gate" is its first switch). Backoffice: App only: Settings (was Advanced, admins; now at `/settings`), Patch Notes, App info; the Weather row and its sheet are gone (rain comes through chat). The Help row comes with the Help centre (item 11).
 10. **Payouts as one message, a payslip card per line, the receipt as an attachment** (item 6).
+   - **Status: built** (2026-12-05), to see on staging: in VIP, paying someone is a line in the pay period's thread (with their payslip card), not a new message; the period's message is posted then if the morning's has not come yet; "Everyone is paid" ends the thread once nobody is left. The payslip card is one row (Orders, Cups, Total pay), its receipt under the card as a photo. The person's own Notifications message is unchanged. Thread lines of one change keep their order (stamped by the clock).
 11. **Help centre** (item 7).
 
 ### UI feedback (2026-12-04, to build tomorrow)
