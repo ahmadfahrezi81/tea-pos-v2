@@ -233,6 +233,23 @@ func pushBody(m store.LatestChatMessageRow, lang string) string {
 			}
 		}
 	}
+	// A forward with no note of its own says what it forwards (task 089).
+	if text == "" {
+		var fw struct {
+			Forward *struct {
+				Event string         `json:"event"`
+				Data  map[string]any `json:"data"`
+				Body  string         `json:"body"`
+			} `json:"forward"`
+		}
+		if json.Unmarshal(m.Metadata, &fw) == nil && fw.Forward != nil {
+			text = fw.Forward.Body
+			if fw.Forward.Event != "" {
+				text = chatevent.Text(fw.Forward.Event, fw.Forward.Data, lang)
+			}
+			text = "↪ " + text
+		}
+	}
 	if text == "" && m.Photos > 0 {
 		text = "📷 Foto"
 		if lang == "en" {
