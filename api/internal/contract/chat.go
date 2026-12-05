@@ -41,6 +41,7 @@ type ChatPreview struct {
 	Event   string         `json:"event,omitempty" doc:"A system message's kind, written in the reader's language"`
 	Data    map[string]any `json:"data,omitempty" doc:"A system message's numbers"`
 	Deleted bool           `json:"deleted,omitempty"`
+	Forward bool           `json:"forward,omitempty" doc:"A forwarded message: the line says so when it has no text"`
 }
 
 type ChatChannelInput struct {
@@ -106,6 +107,25 @@ type ChatMessage struct {
 	Reactions []ChatReaction `json:"reactions,omitempty" doc:"Each emoji used, in the order first used"`
 	Link      *ChatLink      `json:"link,omitempty" doc:"What it points at: a card that opens it, or a plain chip"`
 	Thread    *ChatThreadSum `json:"thread,omitempty" doc:"Its thread, when it has replies"`
+	Forward   *ChatForward   `json:"forward,omitempty" doc:"A message forwarded here: a copy of it as it was (task 089)"`
+}
+
+// ChatForward is the card of a forwarded message: what it said when forwarded, and where it is.
+type ChatForward struct {
+	ChannelID   string         `json:"channelId" format:"uuid"`
+	ChannelKind string         `json:"channelKind" enum:"general,store,group,admin,personal"`
+	ChannelName string         `json:"channelName,omitempty"`
+	MessageID   string         `json:"messageId" format:"uuid"`
+	Root        string         `json:"root,omitempty" format:"uuid" doc:"Its thread's first message, when it was a reply in one"`
+	Author      string         `json:"author,omitempty" doc:"Absent on a system message"`
+	Avatar      string         `json:"avatar,omitempty"`
+	Event       string         `json:"event,omitempty"`
+	Data        map[string]any `json:"data,omitempty"`
+	Body        string         `json:"body"`
+	At          string         `json:"at" format:"date-time"`
+	Photo       *ChatPhoto     `json:"photo,omitempty" doc:"Its first photo"`
+	Link        *ChatLink      `json:"link,omitempty"`
+	Open        bool           `json:"open,omitempty" doc:"The reader is in its chat and may open it there"`
 }
 
 // ChatThreadSum is what a message shows of its thread (task 079): the repliers, how many, when.
@@ -238,12 +258,19 @@ type PostChatMessageInput struct {
 	ID     string `path:"id" format:"uuid"`
 	Key    string `header:"Idempotency-Key"`
 	Body   struct {
-		Body    string           `json:"body" maxLength:"4000" doc:"May be empty with photos"`
-		Photos  []ChatPhotoInput `json:"photos,omitempty" maxItems:"4"`
-		ReplyTo string           `json:"replyTo,omitempty" format:"uuid" doc:"Old phones' quoted reply in the chat; new ones reply in a thread"`
-		Thread  string           `json:"thread,omitempty" format:"uuid" doc:"A reply in this message's thread: it stays there, not in the chat (task 079)"`
-		Link    *ChatLinkInput   `json:"link,omitempty" doc:"A backoffice screen shared here; the text may then be empty"`
+		Body    string            `json:"body" maxLength:"4000" doc:"May be empty with photos"`
+		Photos  []ChatPhotoInput  `json:"photos,omitempty" maxItems:"4"`
+		ReplyTo string            `json:"replyTo,omitempty" format:"uuid" doc:"Old phones' quoted reply in the chat; new ones reply in a thread"`
+		Thread  string            `json:"thread,omitempty" format:"uuid" doc:"A reply in this message's thread: it stays there, not in the chat (task 079)"`
+		Link    *ChatLinkInput    `json:"link,omitempty" doc:"A backoffice screen shared here; the text may then be empty"`
+		Forward *ChatForwardInput `json:"forward,omitempty" doc:"A message forwarded here, from a chat the sender reads; the text may then be empty (task 089)"`
 	}
+}
+
+// ChatForwardInput is the message to forward and its chat.
+type ChatForwardInput struct {
+	Channel string `json:"channel" format:"uuid"`
+	Message string `json:"message" format:"uuid"`
 }
 
 type ChatMessageInput struct {
