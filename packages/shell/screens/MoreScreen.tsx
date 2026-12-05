@@ -1,5 +1,5 @@
 import { useT } from "@tea-pos/i18n/react";
-import { Info, Ruler, ScrollText } from "lucide-react";
+import { CircleHelp, Info, Ruler, ScrollText } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
 import { currentVersion, useAppUpdate, useUpdateState } from "../frame/update/AppUpdate";
@@ -18,11 +18,14 @@ export function MoreScreen({
     you,
     app,
     owner,
+    help = false,
 }: {
     before?: ReactNode;
     you?: ReactNode;
     app?: ReactNode;
     owner?: ReactNode;
+    /** The app has Help pages: a Help row first in App. */
+    help?: boolean;
 }) {
     const t = useT();
     const slug = useSlug();
@@ -37,6 +40,13 @@ export function MoreScreen({
             {before}
             {you && <SettingsGroup title={t("more.you")}>{you}</SettingsGroup>}
             <SettingsGroup title={t("more.app")}>
+                {help && (
+                    <SettingsRow
+                        to={`/${slug}/help`}
+                        icon={<CircleHelp {...rowIcon} />}
+                        label={t("help.title")}
+                    />
+                )}
                 {app}
                 <SettingsRow
                     to={`/${slug}/whats-new`}

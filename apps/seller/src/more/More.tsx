@@ -19,6 +19,7 @@ export function More() {
     const { owner } = useAccess();
     return (
         <MoreScreen
+            help
             before={
                 <section className="space-y-2">
                     <SectionLabel>{t("more.workDays")}</SectionLabel>

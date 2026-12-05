@@ -52,6 +52,7 @@
 10. **Payouts as one message, a payslip card per line, the receipt as an attachment** (item 6).
    - **Status: built** (2026-12-05), to see on staging: in VIP, paying someone is a line in the pay period's thread (with their payslip card), not a new message; the period's message is posted then if the morning's has not come yet; "Everyone is paid" ends the thread once nobody is left. The payslip card is one row (Orders, Cups, Total pay), its receipt under the card as a photo. The person's own Notifications message is unchanged. Thread lines of one change keep their order (stamped by the clock).
 11. **Help centre** (item 7).
+   - **Status: built** (2026-12-05), to see on staging: More → App → **Help** in both apps: a search (titles and every point), the pages under their area. Backoffice: How stores work, How pay works, How access works (moved in; their ⓘ rows open them at `/help/store`, `/help/pay`, `/help/access`) and a new How chat works; the seller app: How chat works, in English and Indonesian. One shared Help (`@tea-pos/shell/Help`); a page is a line in each app's `src/help.ts`.
 
 ### UI feedback (2026-12-04, to build tomorrow)
 

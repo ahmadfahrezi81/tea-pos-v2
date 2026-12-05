@@ -130,7 +130,7 @@ export function UacHome() {
             )}
             <SettingsGroup>
                 <SettingsRow
-                    to={`/${slug}/uac/help`}
+                    to={`/${slug}/help/access`}
                     icon={<CircleHelp {...rowIcon} />}
                     label={t("uac.helpTitle")}
                 />
