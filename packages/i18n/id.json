@@ -1,5 +1,11 @@
 {
     "common": {
+        "filter": "Filter",
+        "all": "Semua",
+        "noMatch": "Tidak ada yang cocok",
+        "noMatchBody": "Coba kata lain atau hapus filter.",
+        "on": "Nyala",
+        "off": "Mati",
         "cancel": "Batal",
         "save": "Simpan",
         "back": "Kembali",

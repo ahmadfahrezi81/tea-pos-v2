@@ -9,6 +9,7 @@
         "editClaimType": "Edit Claim Type",
         "lastDay": "last day",
         "daysLeft": "{n}d left",
+        "searchTypes": "Search types...",
         "searchStaff": "Search staff...",
         "noStaff": "No staff found.",
         "commissionType": "Commission Type",
