@@ -1,5 +1,11 @@
 {
     "common": {
+        "filter": "Filter",
+        "all": "All",
+        "noMatch": "Nothing matches",
+        "noMatchBody": "Try another word or clear the filter.",
+        "on": "On",
+        "off": "Off",
         "cancel": "Cancel",
         "save": "Save",
         "back": "Back",
