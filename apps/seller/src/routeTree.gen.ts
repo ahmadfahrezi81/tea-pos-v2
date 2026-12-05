@@ -42,6 +42,9 @@ import { Route as ShellTenantMoreEarningsIndexRouteImport } from './routes/_shel
 import { Route as ShellTenantMoreEarningsPayoutIdRouteImport } from './routes/_shell/$tenant/more/earnings/$payoutId'
 import { Route as ShellTenantAnalyticsDaysDayIdIndexRouteImport } from './routes/_shell/$tenant/analytics/days/$dayId/index'
 import { Route as ShellTenantAnalyticsDaysDayIdActivityRouteImport } from './routes/_shell/$tenant/analytics/days/$dayId/activity'
+import { Route as ShellTenantChatsChannelIdInfoMembersRouteImport } from './routes/_shell/$tenant/chats/$channelId_.info_.members'
+import { Route as ShellTenantChatsChannelIdInfoPhotosRouteImport } from './routes/_shell/$tenant/chats/$channelId_.info_.photos'
+import { Route as ShellTenantChatsChannelIdInfoSharedRouteImport } from './routes/_shell/$tenant/chats/$channelId_.info_.shared'
 import { Route as ShellTenantChatsChannelIdThreadMessageIdRouteImport } from './routes/_shell/$tenant/chats/$channelId_.thread.$messageId'
 
 const ShellRoute = ShellRouteImport.update({
@@ -224,6 +227,24 @@ const ShellTenantAnalyticsDaysDayIdActivityRoute =
     path: '/analytics/days/$dayId/activity',
     getParentRoute: () => ShellTenantRoute,
   } as any)
+const ShellTenantChatsChannelIdInfoMembersRoute =
+  ShellTenantChatsChannelIdInfoMembersRouteImport.update({
+    id: '/chats/$channelId_/info_/members',
+    path: '/chats/$channelId/info/members',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
+const ShellTenantChatsChannelIdInfoPhotosRoute =
+  ShellTenantChatsChannelIdInfoPhotosRouteImport.update({
+    id: '/chats/$channelId_/info_/photos',
+    path: '/chats/$channelId/info/photos',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
+const ShellTenantChatsChannelIdInfoSharedRoute =
+  ShellTenantChatsChannelIdInfoSharedRouteImport.update({
+    id: '/chats/$channelId_/info_/shared',
+    path: '/chats/$channelId/info/shared',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
 const ShellTenantChatsChannelIdThreadMessageIdRoute =
   ShellTenantChatsChannelIdThreadMessageIdRouteImport.update({
     id: '/chats/$channelId_/thread/$messageId',
@@ -263,6 +284,9 @@ export interface FileRoutesByFullPath {
   '/$tenant/more/claims/': typeof ShellTenantMoreClaimsIndexRoute
   '/$tenant/more/earnings/': typeof ShellTenantMoreEarningsIndexRoute
   '/$tenant/analytics/days/$dayId/activity': typeof ShellTenantAnalyticsDaysDayIdActivityRoute
+  '/$tenant/chats/$channelId/info/members': typeof ShellTenantChatsChannelIdInfoMembersRoute
+  '/$tenant/chats/$channelId/info/photos': typeof ShellTenantChatsChannelIdInfoPhotosRoute
+  '/$tenant/chats/$channelId/info/shared': typeof ShellTenantChatsChannelIdInfoSharedRoute
   '/$tenant/chats/$channelId/thread/$messageId': typeof ShellTenantChatsChannelIdThreadMessageIdRoute
   '/$tenant/analytics/days/$dayId/': typeof ShellTenantAnalyticsDaysDayIdIndexRoute
 }
@@ -297,6 +321,9 @@ export interface FileRoutesByTo {
   '/$tenant/more/claims': typeof ShellTenantMoreClaimsIndexRoute
   '/$tenant/more/earnings': typeof ShellTenantMoreEarningsIndexRoute
   '/$tenant/analytics/days/$dayId/activity': typeof ShellTenantAnalyticsDaysDayIdActivityRoute
+  '/$tenant/chats/$channelId/info/members': typeof ShellTenantChatsChannelIdInfoMembersRoute
+  '/$tenant/chats/$channelId/info/photos': typeof ShellTenantChatsChannelIdInfoPhotosRoute
+  '/$tenant/chats/$channelId/info/shared': typeof ShellTenantChatsChannelIdInfoSharedRoute
   '/$tenant/chats/$channelId/thread/$messageId': typeof ShellTenantChatsChannelIdThreadMessageIdRoute
   '/$tenant/analytics/days/$dayId': typeof ShellTenantAnalyticsDaysDayIdIndexRoute
 }
@@ -334,6 +361,9 @@ export interface FileRoutesById {
   '/_shell/$tenant/more/claims/': typeof ShellTenantMoreClaimsIndexRoute
   '/_shell/$tenant/more/earnings/': typeof ShellTenantMoreEarningsIndexRoute
   '/_shell/$tenant/analytics/days/$dayId/activity': typeof ShellTenantAnalyticsDaysDayIdActivityRoute
+  '/_shell/$tenant/chats/$channelId_/info_/members': typeof ShellTenantChatsChannelIdInfoMembersRoute
+  '/_shell/$tenant/chats/$channelId_/info_/photos': typeof ShellTenantChatsChannelIdInfoPhotosRoute
+  '/_shell/$tenant/chats/$channelId_/info_/shared': typeof ShellTenantChatsChannelIdInfoSharedRoute
   '/_shell/$tenant/chats/$channelId_/thread/$messageId': typeof ShellTenantChatsChannelIdThreadMessageIdRoute
   '/_shell/$tenant/analytics/days/$dayId/': typeof ShellTenantAnalyticsDaysDayIdIndexRoute
 }
@@ -371,6 +401,9 @@ export interface FileRouteTypes {
     | '/$tenant/more/claims/'
     | '/$tenant/more/earnings/'
     | '/$tenant/analytics/days/$dayId/activity'
+    | '/$tenant/chats/$channelId/info/members'
+    | '/$tenant/chats/$channelId/info/photos'
+    | '/$tenant/chats/$channelId/info/shared'
     | '/$tenant/chats/$channelId/thread/$messageId'
     | '/$tenant/analytics/days/$dayId/'
   fileRoutesByTo: FileRoutesByTo
@@ -405,6 +438,9 @@ export interface FileRouteTypes {
     | '/$tenant/more/claims'
     | '/$tenant/more/earnings'
     | '/$tenant/analytics/days/$dayId/activity'
+    | '/$tenant/chats/$channelId/info/members'
+    | '/$tenant/chats/$channelId/info/photos'
+    | '/$tenant/chats/$channelId/info/shared'
     | '/$tenant/chats/$channelId/thread/$messageId'
     | '/$tenant/analytics/days/$dayId'
   id:
@@ -441,6 +477,9 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/more/claims/'
     | '/_shell/$tenant/more/earnings/'
     | '/_shell/$tenant/analytics/days/$dayId/activity'
+    | '/_shell/$tenant/chats/$channelId_/info_/members'
+    | '/_shell/$tenant/chats/$channelId_/info_/photos'
+    | '/_shell/$tenant/chats/$channelId_/info_/shared'
     | '/_shell/$tenant/chats/$channelId_/thread/$messageId'
     | '/_shell/$tenant/analytics/days/$dayId/'
   fileRoutesById: FileRoutesById
@@ -683,6 +722,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellTenantAnalyticsDaysDayIdActivityRouteImport
       parentRoute: typeof ShellTenantRoute
     }
+    '/_shell/$tenant/chats/$channelId_/info_/members': {
+      id: '/_shell/$tenant/chats/$channelId_/info_/members'
+      path: '/chats/$channelId/info/members'
+      fullPath: '/$tenant/chats/$channelId/info/members'
+      preLoaderRoute: typeof ShellTenantChatsChannelIdInfoMembersRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
+    '/_shell/$tenant/chats/$channelId_/info_/photos': {
+      id: '/_shell/$tenant/chats/$channelId_/info_/photos'
+      path: '/chats/$channelId/info/photos'
+      fullPath: '/$tenant/chats/$channelId/info/photos'
+      preLoaderRoute: typeof ShellTenantChatsChannelIdInfoPhotosRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
+    '/_shell/$tenant/chats/$channelId_/info_/shared': {
+      id: '/_shell/$tenant/chats/$channelId_/info_/shared'
+      path: '/chats/$channelId/info/shared'
+      fullPath: '/$tenant/chats/$channelId/info/shared'
+      preLoaderRoute: typeof ShellTenantChatsChannelIdInfoSharedRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
     '/_shell/$tenant/chats/$channelId_/thread/$messageId': {
       id: '/_shell/$tenant/chats/$channelId_/thread/$messageId'
       path: '/chats/$channelId/thread/$messageId'
@@ -722,6 +782,9 @@ interface ShellTenantRouteChildren {
   ShellTenantMoreClaimsIndexRoute: typeof ShellTenantMoreClaimsIndexRoute
   ShellTenantMoreEarningsIndexRoute: typeof ShellTenantMoreEarningsIndexRoute
   ShellTenantAnalyticsDaysDayIdActivityRoute: typeof ShellTenantAnalyticsDaysDayIdActivityRoute
+  ShellTenantChatsChannelIdInfoMembersRoute: typeof ShellTenantChatsChannelIdInfoMembersRoute
+  ShellTenantChatsChannelIdInfoPhotosRoute: typeof ShellTenantChatsChannelIdInfoPhotosRoute
+  ShellTenantChatsChannelIdInfoSharedRoute: typeof ShellTenantChatsChannelIdInfoSharedRoute
   ShellTenantChatsChannelIdThreadMessageIdRoute: typeof ShellTenantChatsChannelIdThreadMessageIdRoute
   ShellTenantAnalyticsDaysDayIdIndexRoute: typeof ShellTenantAnalyticsDaysDayIdIndexRoute
 }
@@ -756,6 +819,12 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantMoreEarningsIndexRoute: ShellTenantMoreEarningsIndexRoute,
   ShellTenantAnalyticsDaysDayIdActivityRoute:
     ShellTenantAnalyticsDaysDayIdActivityRoute,
+  ShellTenantChatsChannelIdInfoMembersRoute:
+    ShellTenantChatsChannelIdInfoMembersRoute,
+  ShellTenantChatsChannelIdInfoPhotosRoute:
+    ShellTenantChatsChannelIdInfoPhotosRoute,
+  ShellTenantChatsChannelIdInfoSharedRoute:
+    ShellTenantChatsChannelIdInfoSharedRoute,
   ShellTenantChatsChannelIdThreadMessageIdRoute:
     ShellTenantChatsChannelIdThreadMessageIdRoute,
   ShellTenantAnalyticsDaysDayIdIndexRoute:
