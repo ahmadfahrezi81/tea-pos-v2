@@ -1,4 +1,13 @@
 {
+    "help": {
+        "title": "Help",
+        "search": "Search help...",
+        "notFound": "That page was not found",
+        "groupStores": "Stores",
+        "groupPay": "Pay",
+        "groupPeople": "People",
+        "groupChats": "Chats"
+    },
     "common": {
         "filter": "Filter",
         "all": "All",
