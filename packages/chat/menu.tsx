@@ -6,6 +6,7 @@ import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
 import { toast } from "@tea-pos/ui/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+    Forward,
     CheckCheck,
     Copy,
     MessageSquareReply,
@@ -84,8 +85,8 @@ export function useHold(onHold: () => void) {
 }
 
 /**
- * What a held message offers, as Slack's (task 079): the reactions in a row, three tiles (Reply
- * opens its thread, Copy, Seen by), then Edit and Delete. System's get the same, less those two.
+ * What a held message offers, as Slack's (task 079): the reactions in a row, the tiles (Reply
+ * opens its thread, Copy, Forward, Seen by), then Edit and Delete. System's get the same, less those two.
  */
 export function MessageMenu({
     m,
@@ -98,6 +99,7 @@ export function MessageMenu({
     onEdit,
     onReact,
     onSeen,
+    onForward,
     onClose,
 }: {
     m: ChatMessage;
@@ -114,6 +116,8 @@ export function MessageMenu({
     onReact?: (emoji: string) => void;
     /** Absent on a thread's reply: the chat's read marks do not reach into its threads. */
     onSeen?: () => void;
+    /** Absent on a deleted message (task 089). */
+    onForward?: () => void;
     onClose: () => void;
 }) {
     const t = useT();
@@ -173,6 +177,7 @@ export function MessageMenu({
                             .catch(() => {}),
                 ),
         ]);
+    if (onForward) tiles.push([Forward, t("chat.forward"), () => close(onForward)]);
     if (onSeen) tiles.push([CheckCheck, t("chat.seenByTitle"), () => close(onSeen)]);
     const rows: [LucideIcon, string, () => void, boolean?][] = [];
     if (canEdit)
