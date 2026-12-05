@@ -1,4 +1,13 @@
 {
+    "help": {
+        "title": "Bantuan",
+        "search": "Cari bantuan...",
+        "notFound": "Halaman itu tidak ditemukan",
+        "groupStores": "Toko",
+        "groupPay": "Gaji",
+        "groupPeople": "Orang",
+        "groupChats": "Chat"
+    },
     "common": {
         "filter": "Filter",
         "all": "Semua",
