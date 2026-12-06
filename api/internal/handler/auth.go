@@ -118,9 +118,9 @@ func registerAuth(api huma.API, d Deps) {
 		}
 		if !auth.Allowed(app, row.Role, row.Status, row.Apps) {
 			if row.Status != "active" {
-				return fail("account_inactive", "status "+row.Status)
+				return fail(errAccountOff.Code, "status "+row.Status)
 			}
-			return fail("not_allowed", "role "+row.Role)
+			return fail(errNotAllowed.Code, "role "+row.Role)
 		}
 		if avatar := user.Metadata.AvatarURL; avatar != "" {
 			if err := d.Queries.SetUserAvatar(ctx, store.SetUserAvatarParams{ID: id, AvatarUrl: pgtype.Text{String: avatar, Valid: true}}); err != nil {

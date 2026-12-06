@@ -1,4 +1,3 @@
-import type { components } from "@tea-pos/api-client";
 import { formatCalendarDay, formatMoney, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { ActionButton } from "@tea-pos/ui/ActionButton";
@@ -14,8 +13,6 @@ import { Drawer } from "@tea-pos/ui/Drawer";
 import { ICON } from "@tea-pos/ui/icon";
 import { FooterSlot } from "@tea-pos/shell/FooterSlotContext";
 import { PayslipView, type PayslipRow } from "@tea-pos/shell/PayslipView";
-
-type Slip = components["schemas"]["Payslip"];
 
 type Confirm = {
     kind: "commission" | "claim" | "day";
@@ -243,5 +240,3 @@ function confirmTitle(t: ReturnType<typeof useT>, c: Confirm): string {
     const kind = t(c.kind === "commission" ? "pay.commissionWord" : "pay.claimWord");
     return t(c.status === "approved" ? "pay.approveX" : "pay.rejectX").replace("{x}", kind);
 }
-
-export type { Slip };

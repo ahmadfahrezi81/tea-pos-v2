@@ -48,7 +48,7 @@ export function Gated({
 }
 
 /** What stands in front of the POS: nobody can sell until the store is theirs. */
-export function StoreGate({ gate }: { gate: Gate }) {
+function StoreGate({ gate }: { gate: Gate }) {
     const t = useT();
     const slug = useSlug();
     const resume = useResumeStore();

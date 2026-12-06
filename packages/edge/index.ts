@@ -42,5 +42,6 @@ export async function forward(request: Request, env: Env): Promise<Response> {
     });
 }
 
+/** @public Cloudflare Pages calls it, through each app's functions/api. */
 export const onRequest = ({ request, env }: { request: Request; env: Env }) =>
     forward(request, env);

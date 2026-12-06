@@ -19,7 +19,6 @@
         "@tea-pos/i18n": "workspace:*",
         "@vitejs/plugin-react": "6.3.1",
         "babel-plugin-react-compiler": "1.0.0",
-        "tailwindcss": "4.3.5",
         "vite-plugin-pwa": "2.0.0",
         "workbox-precaching": "7.4.1",
         "workbox-routing": "7.4.1"

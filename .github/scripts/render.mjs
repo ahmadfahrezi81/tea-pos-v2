@@ -2,7 +2,7 @@
 // what broke, what next. Passing is short and failing is long.
 const ICON = { success: "✅", failure: "❌", running: "⏳", waiting: "⏸", skipped: "➖" };
 
-export function overall(s) {
+function overall(s) {
     const states = s.steps.map((x) => x.state);
     if (s.state) return s.state;
     if (states.includes("failure")) return "failure";

@@ -13,7 +13,7 @@ declare global {
 export const ME_KEY = ["me"] as const;
 
 /** A /me that has not answered by now is stuck (a phone waking on a dead connection), not slow. */
-export const ME_TIMEOUT_MS = 15_000;
+const ME_TIMEOUT_MS = 15_000;
 
 /** The first load takes the request index.html already started; later ones ask again. */
 async function fetchMe(): Promise<Me> {

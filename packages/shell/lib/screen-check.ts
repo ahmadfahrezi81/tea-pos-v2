@@ -5,7 +5,7 @@
  * it works on sign-in too; kept on for the visit.
  */
 
-export const SCREEN_CHECK_KEY = "tea-pos:screen-check";
+const SCREEN_CHECK_KEY = "tea-pos:screen-check";
 const KEEP = 12;
 
 function numbers(): Record<string, string | number> {

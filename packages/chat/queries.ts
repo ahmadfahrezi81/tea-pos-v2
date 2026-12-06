@@ -29,7 +29,7 @@ const FRESH_MS = 60 * 60 * 1000;
 export const threadKey = (tenant: string, id: string) => ["chat-messages", tenant, id] as const;
 
 /** Adds messages to what is held, each once (a later copy replaces an earlier), in time order. */
-export function merge(items: readonly ChatMessage[], more: readonly ChatMessage[]): ChatMessage[] {
+function merge(items: readonly ChatMessage[], more: readonly ChatMessage[]): ChatMessage[] {
     const byId = new Map(items.map((m) => [m.id, m]));
     for (const m of more) byId.set(m.id, m);
     return [...byId.values()].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
@@ -111,7 +111,7 @@ export function hold(queryClient: QueryClient, tenant: string, id: string, m: Ch
 }
 
 /** A thread's messages, under its chat's key: what refreshes the chat refreshes it too. */
-export const repliesKey = (tenant: string, channel: string, root: string) =>
+const repliesKey = (tenant: string, channel: string, root: string) =>
     ["chat-messages", tenant, channel, "thread", root] as const;
 
 /** A thread (task 079): its first message, then every reply, oldest first. */

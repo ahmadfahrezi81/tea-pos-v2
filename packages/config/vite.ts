@@ -337,7 +337,6 @@ export function appConfig(config: AppConfig) {
         : config;
     return defineConfig({
         define: {
-            __APP_COMMIT__: JSON.stringify(APP_COMMIT),
             __APP_VERSION__: JSON.stringify(APP_VERSION),
             __APP_TAG__: JSON.stringify(appTag(app)),
             __API_CONTRACT__: JSON.stringify(contract),

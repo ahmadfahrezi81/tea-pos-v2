@@ -1,0 +1,21 @@
+{
+    "$schema": "https://unpkg.com/knip@6/schema.json",
+    "workspaces": {
+        ".": {
+            "entry": ["docs/benchmark.js"]
+        },
+        "apps/*": {
+            "entry": ["functions/**/*.ts"],
+            "ignoreDependencies": ["workbox-window"]
+        },
+        "packages/config": {
+            "entry": ["sw.ts"]
+        }
+    },
+    "ignoreBinaries": ["go", "gofmt", "diff", "infisical"],
+    "includeEntryExports": true,
+    "ignore": ["packages/api-client/schema.d.ts"],
+    "ignoreIssues": {
+        "apps/*/functions/**": ["exports"]
+    }
+}

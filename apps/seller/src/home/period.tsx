@@ -17,7 +17,7 @@ const monthBack = (today: string, back: number) =>
 const sellerMonths = (today: string) => [0, 1, 2].map((i) => monthBack(today, i));
 
 /** How far back a seller reads: the 1st of the month two months ago (Go refuses earlier, too_far_back). */
-export const earliestDay = (today: string) => `${monthBack(today, 2)}-01`;
+const earliestDay = (today: string) => `${monthBack(today, 2)}-01`;
 
 /** Orders' day, from `?date=`: absent, wrong or out of reach is today. */
 export function useSellerDay(): [string, (date: string) => void] {
