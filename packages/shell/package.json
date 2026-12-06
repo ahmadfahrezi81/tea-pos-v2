@@ -67,6 +67,6 @@
         "@tea-pos/format": "workspace:*",
         "@tea-pos/i18n": "workspace:*",
         "@tea-pos/ui": "workspace:*",
-        "lucide-react": "1.86.0"
+        "lucide-react": "1.87.0"
     }
 }

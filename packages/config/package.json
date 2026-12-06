@@ -12,7 +12,7 @@
         "typecheck": "tsc -p ."
     },
     "dependencies": {
-        "@babel/core": "8.1.4",
+        "@babel/core": "8.1.5",
         "@rolldown/plugin-babel": "0.3.2",
         "@tailwindcss/vite": "4.3.5",
         "@tanstack/router-plugin": "1.170.0",
