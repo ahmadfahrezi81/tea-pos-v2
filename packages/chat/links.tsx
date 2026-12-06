@@ -46,7 +46,16 @@ export function linkTo(l: ChatLink, slug: string): string | null {
 }
 
 /** A shared screen in a bubble: a card that opens it, or a plain chip when the reader can't. */
-export function LinkCard({ link, onDark }: { link: ChatLink; onDark?: boolean }) {
+export function LinkCard({
+    link,
+    onDark,
+    flat,
+}: {
+    link: ChatLink;
+    onDark?: boolean;
+    /** A row in a list card (a chat's info): no box of its own. */
+    flat?: boolean;
+}) {
     const t = useT();
     const locale = useLocale();
     const slug = useSlug();
@@ -114,7 +123,9 @@ export function LinkCard({ link, onDark }: { link: ChatLink; onDark?: boolean })
             {where && <ChevronRight size={18} className="shrink-0 opacity-60" />}
         </>
     );
-    const box = `my-1 flex w-full min-w-52 items-center gap-2.5 rounded-xl p-2 text-left ${onDark ? "bg-black/10" : "bg-white ring-1 ring-black/5"}`;
+    const box = flat
+        ? "flex w-full items-center gap-2.5 py-2.5 text-left"
+        : `my-1 flex w-full min-w-52 items-center gap-2.5 rounded-xl p-2 text-left ${onDark ? "bg-black/10" : "bg-white ring-1 ring-black/5"}`;
     const content = body;
     if (!where) return <div className={box}>{content}</div>;
     return (

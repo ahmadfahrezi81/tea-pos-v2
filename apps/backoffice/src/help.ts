@@ -1,6 +1,6 @@
 import type { HelpPage } from "@tea-pos/shell/Help";
 
-/** The backoffice's Help pages, in More → Help; each screen's ⓘ opens its own. */
+/** The backoffice's Help pages, in More → Help. */
 export const HELP: HelpPage[] = [
     {
         id: "store",

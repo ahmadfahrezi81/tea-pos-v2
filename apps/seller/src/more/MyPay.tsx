@@ -127,31 +127,34 @@ function PayoutRow({ payout: p }: { payout: components["schemas"]["Payout"] }) {
             params={{ tenant: slug, payoutId: p.id }}
             className="block bg-white rounded-2xl p-3 space-y-2.5 active:scale-[0.99]"
         >
-            <div className="grid grid-cols-[1fr_auto] items-end gap-x-3 gap-y-1">
+            <div className="space-y-1">
                 <p className="text-lg font-bold text-gray-900 truncate">
                     {weeks(p.start, p.end, t("earnings.week"))}
                 </p>
-                <p className="text-xs font-semibold text-gray-900 text-right">
-                    {t("earnings.totalRow")}
-                </p>
-                <div className="flex flex-wrap items-center gap-1">
-                    <Badge tone={STATUS[p.status]}>{t(STATUS_WORD[p.status])}</Badge>
-                    {reviewed > 0 && (
-                        <Badge>
-                            <span className="inline-flex items-center gap-1">
-                                {p.approved}/{reviewed}
-                                <BadgeCheck size={13} strokeWidth={2.5} />
-                            </span>
-                        </Badge>
-                    )}
-                    <span className="text-sm text-gray-900">
+                {/* Under the week, a grid: each row on one baseline (Total with the badges, its amount with the dates). */}
+                <div className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1">
+                        <Badge tone={STATUS[p.status]}>{t(STATUS_WORD[p.status])}</Badge>
+                        {reviewed > 0 && (
+                            <Badge>
+                                <span className="inline-flex items-center gap-1">
+                                    {p.approved}/{reviewed}
+                                    <BadgeCheck size={13} strokeWidth={2.5} />
+                                </span>
+                            </Badge>
+                        )}
+                    </div>
+                    <p className="text-xs font-semibold text-gray-900 text-right">
+                        {t("earnings.totalRow")}
+                    </p>
+                    <p className="text-sm text-gray-900">
                         {formatCalendarDay(p.start, locale, "short")} –{" "}
                         {formatCalendarDay(p.end, locale, "short")}
-                    </span>
+                    </p>
+                    <p className="text-lg font-bold leading-6 text-green-700 text-right whitespace-nowrap">
+                        {formatMoney(p.total)}
+                    </p>
                 </div>
-                <p className="text-lg font-bold leading-6 text-green-700 text-right whitespace-nowrap">
-                    {formatMoney(p.total)}
-                </p>
             </div>
             <div className="grid grid-cols-3 gap-1.5">
                 <Tile label={t("analytics.cups")} value={String(p.cups)} className="bg-blue-100" />

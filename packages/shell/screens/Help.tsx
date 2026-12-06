@@ -1,13 +1,13 @@
 import { loadArea, type Area, type MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
-import { DetailList } from "@tea-pos/ui/DetailList";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { SearchBox } from "@tea-pos/ui/SearchBox";
-import { BookOpen } from "lucide-react";
+import { SectionLabel } from "@tea-pos/ui/SectionLabel";
+import { Link } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
 import { HeaderTitle } from "../frame/HeaderActions";
-import { rowIcon, SettingsGroup, SettingsRow } from "../frame/Settings";
 import { useSlug } from "../session/tenant";
 
 /**
@@ -30,21 +30,25 @@ export const loadHelp = (pages: HelpPage[]) =>
 const topicKey = (p: HelpPage, topic: string) => `${p.prefix}.help${topic}` as MessageKey;
 const bodyKey = (p: HelpPage, topic: string) => `${p.prefix}.help${topic}Body` as MessageKey;
 
-/** The Help centre (More → Help): a search, then each page under its area. */
+const topicPath = (slug: string, p: HelpPage, topic: string) =>
+    `/${slug}/help/${p.id}/${topic.toLowerCase()}`;
+
+/**
+ * The Help centre (More → Help): a search, then every topic under its area; while searching,
+ * the topics whose heading or points match.
+ */
 export function HelpCentre({ pages }: { pages: HelpPage[] }) {
     const t = useT();
     const locale = useLocale();
-    const slug = useSlug();
     const [q, setQ] = useState("");
     const needle = q.trim().toLocaleLowerCase(locale);
-    const words = (p: HelpPage) =>
-        [t(p.title), ...p.topics.flatMap((x) => [t(topicKey(p, x)), t(bodyKey(p, x))])]
-            .join(" ")
-            .toLocaleLowerCase(locale);
-    const shown = needle ? pages.filter((p) => words(p).includes(needle)) : pages;
-    const groups = [...new Set(shown.map((p) => p.group))];
+    const matches = (p: HelpPage, x: string) =>
+        `${t(topicKey(p, x))} ${t(bodyKey(p, x))}`.toLocaleLowerCase(locale).includes(needle);
+    const shown = pages
+        .map((p) => ({ p, topics: needle ? p.topics.filter((x) => matches(p, x)) : p.topics }))
+        .filter((g) => g.topics.length > 0);
     return (
-        <div className="space-y-4">
+        <div className="space-y-5">
             <SearchBox
                 value={q}
                 onChange={setQ}
@@ -54,59 +58,56 @@ export function HelpCentre({ pages }: { pages: HelpPage[] }) {
             {shown.length === 0 && (
                 <EmptyState title={t("common.noMatch")} body={t("common.noMatchBody")} />
             )}
-            {groups.map((g) => (
-                <SettingsGroup key={g} title={t(g)}>
-                    {shown
-                        .filter((p) => p.group === g)
-                        .map((p) => (
-                            <SettingsRow
-                                key={p.id}
-                                to={`/${slug}/help/${p.id}`}
-                                icon={<BookOpen {...rowIcon} />}
-                                label={t(p.title)}
-                            />
-                        ))}
-                </SettingsGroup>
+            {shown.map(({ p, topics }) => (
+                <section key={p.id} className="space-y-1.5">
+                    <SectionLabel>{`${t(p.group)} · ${topics.length}`}</SectionLabel>
+                    <TopicList page={p} topics={topics} />
+                </section>
             ))}
         </div>
     );
 }
 
-/** One Help page: its topics, each a heading and its points. */
-export function HelpPageScreen({ page }: { page: HelpPage | undefined }) {
+/** One area's topics as rows, each opening its own page. */
+function TopicList({ page, topics }: { page: HelpPage; topics: string[] }) {
     const t = useT();
-    if (!page) return <EmptyState title={t("help.notFound")} />;
+    const slug = useSlug();
     return (
-        <>
-            <HeaderTitle>{t(page.title)}</HeaderTitle>
-            <HelpTopics area={page.prefix} topics={page.topics} />
-        </>
+        <div className="divide-y divide-slate-100 rounded-2xl bg-white px-4">
+            {topics.map((x) => (
+                <Link
+                    key={x}
+                    to={topicPath(slug, page, x)}
+                    className="flex items-center gap-3 py-3.5 active:opacity-70"
+                >
+                    <span className="min-w-0 flex-1 text-[16px] text-gray-900">
+                        {t(topicKey(page, x))}
+                    </span>
+                    <ChevronRight size={18} className="shrink-0 text-gray-600" />
+                </Link>
+            ))}
+        </div>
     );
 }
 
-/** A page's topics, each a heading (`<area>.help<Topic>`) and points (`…Body`, one a line). */
-export function HelpTopics({ area, topics }: { area: string; topics: string[] }) {
+/** One topic: its heading as the title, its points. */
+export function HelpTopicScreen({ page, topic }: { page: HelpPage | undefined; topic: string }) {
     const t = useT();
+    const x = page?.topics.find((y) => y.toLowerCase() === topic);
+    if (!page || !x) return <EmptyState title={t("help.notFound")} />;
     return (
-        <DetailList>
-            {topics.map((topic) => (
-                <div
-                    key={topic}
-                    className="py-4 border-b border-gray-100 last:border-none space-y-2"
-                >
-                    <p className="text-base font-semibold text-gray-900">
-                        {t(`${area}.help${topic}` as MessageKey)}
-                    </p>
-                    <ul className="space-y-1">
-                        {t(`${area}.help${topic}Body` as MessageKey)
-                            .split("\n")
-                            .map((line) => (
-                                <Line key={line} text={line} />
-                            ))}
-                    </ul>
-                </div>
-            ))}
-        </DetailList>
+        <>
+            <HeaderTitle>{t(topicKey(page, x))}</HeaderTitle>
+            <div className="rounded-2xl bg-white px-4 py-4">
+                <ul className="space-y-2">
+                    {t(bodyKey(page, x))
+                        .split("\n")
+                        .map((line) => (
+                            <Line key={line} text={line} />
+                        ))}
+                </ul>
+            </div>
+        </>
     );
 }
 

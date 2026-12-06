@@ -6,11 +6,9 @@ import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
 import { FilterButton } from "@tea-pos/ui/FilterButton";
 import { Badge } from "@tea-pos/ui/Badge";
 import { SearchBox } from "@tea-pos/ui/SearchBox";
-import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
 import { useSearchParam, useSearchText, useSetSearch } from "@tea-pos/shell/searchParam";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { useNavigate } from "@tanstack/react-router";
-import { CircleHelp } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -128,13 +126,6 @@ export function UacHome() {
                           ))}
                 </ListCard>
             )}
-            <SettingsGroup>
-                <SettingsRow
-                    to={`/${slug}/help/access`}
-                    icon={<CircleHelp {...rowIcon} />}
-                    label={t("uac.helpTitle")}
-                />
-            </SettingsGroup>
             <PeopleFilterSheet
                 open={filtering}
                 value={filter}

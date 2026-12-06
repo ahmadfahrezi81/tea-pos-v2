@@ -26,7 +26,6 @@ import { Route as ShellTenantAnalyticsIndexRouteImport } from './routes/_shell/$
 import { Route as ShellTenantChatsIndexRouteImport } from './routes/_shell/$tenant/chats/index'
 import { Route as ShellTenantChatsChannelIdRouteImport } from './routes/_shell/$tenant/chats/$channelId'
 import { Route as ShellTenantHelpIndexRouteImport } from './routes/_shell/$tenant/help/index'
-import { Route as ShellTenantHelpPageRouteImport } from './routes/_shell/$tenant/help/$page'
 import { Route as ShellTenantManageIndexRouteImport } from './routes/_shell/$tenant/manage/index'
 import { Route as ShellTenantManageCloseRouteImport } from './routes/_shell/$tenant/manage/close'
 import { Route as ShellTenantManageOpenRouteImport } from './routes/_shell/$tenant/manage/open'
@@ -36,6 +35,7 @@ import { Route as ShellTenantMoreStoresRouteImport } from './routes/_shell/$tena
 import { Route as ShellTenantScreenLabIndexRouteImport } from './routes/_shell/$tenant/screen-lab/index'
 import { Route as ShellTenantScreenLabCaseRouteImport } from './routes/_shell/$tenant/screen-lab/$case'
 import { Route as ShellTenantChatsChannelIdInfoRouteImport } from './routes/_shell/$tenant/chats/$channelId_.info'
+import { Route as ShellTenantHelpPageTopicRouteImport } from './routes/_shell/$tenant/help/$page/$topic'
 import { Route as ShellTenantManageExpenseIndexRouteImport } from './routes/_shell/$tenant/manage/expense/index'
 import { Route as ShellTenantManageExpenseAddRouteImport } from './routes/_shell/$tenant/manage/expense/add'
 import { Route as ShellTenantMoreClaimsIndexRouteImport } from './routes/_shell/$tenant/more/claims/index'
@@ -138,11 +138,6 @@ const ShellTenantHelpIndexRoute = ShellTenantHelpIndexRouteImport.update({
   path: '/help/',
   getParentRoute: () => ShellTenantRoute,
 } as any)
-const ShellTenantHelpPageRoute = ShellTenantHelpPageRouteImport.update({
-  id: '/help/$page',
-  path: '/help/$page',
-  getParentRoute: () => ShellTenantRoute,
-} as any)
 const ShellTenantManageIndexRoute = ShellTenantManageIndexRouteImport.update({
   id: '/manage/',
   path: '/manage/',
@@ -189,6 +184,12 @@ const ShellTenantChatsChannelIdInfoRoute =
   ShellTenantChatsChannelIdInfoRouteImport.update({
     id: '/chats/$channelId_/info',
     path: '/chats/$channelId/info',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
+const ShellTenantHelpPageTopicRoute =
+  ShellTenantHelpPageTopicRouteImport.update({
+    id: '/help/$page/$topic',
+    path: '/help/$page/$topic',
     getParentRoute: () => ShellTenantRoute,
   } as any)
 const ShellTenantManageExpenseIndexRoute =
@@ -277,7 +278,6 @@ export interface FileRoutesByFullPath {
   '/$tenant/account/language': typeof ShellTenantAccountLanguageRoute
   '/$tenant/account/permissions': typeof ShellTenantAccountPermissionsRoute
   '/$tenant/chats/$channelId': typeof ShellTenantChatsChannelIdRoute
-  '/$tenant/help/$page': typeof ShellTenantHelpPageRoute
   '/$tenant/manage/close': typeof ShellTenantManageCloseRoute
   '/$tenant/manage/open': typeof ShellTenantManageOpenRoute
   '/$tenant/more/flags': typeof ShellTenantMoreFlagsRoute
@@ -291,6 +291,7 @@ export interface FileRoutesByFullPath {
   '/$tenant/more/': typeof ShellTenantMoreIndexRoute
   '/$tenant/screen-lab/': typeof ShellTenantScreenLabIndexRoute
   '/$tenant/chats/$channelId/info': typeof ShellTenantChatsChannelIdInfoRoute
+  '/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/$tenant/manage/expense/add': typeof ShellTenantManageExpenseAddRoute
   '/$tenant/more/claims/add': typeof ShellTenantMoreClaimsAddRoute
   '/$tenant/more/earnings/$payoutId': typeof ShellTenantMoreEarningsPayoutIdRoute
@@ -316,7 +317,6 @@ export interface FileRoutesByTo {
   '/$tenant/account/language': typeof ShellTenantAccountLanguageRoute
   '/$tenant/account/permissions': typeof ShellTenantAccountPermissionsRoute
   '/$tenant/chats/$channelId': typeof ShellTenantChatsChannelIdRoute
-  '/$tenant/help/$page': typeof ShellTenantHelpPageRoute
   '/$tenant/manage/close': typeof ShellTenantManageCloseRoute
   '/$tenant/manage/open': typeof ShellTenantManageOpenRoute
   '/$tenant/more/flags': typeof ShellTenantMoreFlagsRoute
@@ -330,6 +330,7 @@ export interface FileRoutesByTo {
   '/$tenant/more': typeof ShellTenantMoreIndexRoute
   '/$tenant/screen-lab': typeof ShellTenantScreenLabIndexRoute
   '/$tenant/chats/$channelId/info': typeof ShellTenantChatsChannelIdInfoRoute
+  '/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/$tenant/manage/expense/add': typeof ShellTenantManageExpenseAddRoute
   '/$tenant/more/claims/add': typeof ShellTenantMoreClaimsAddRoute
   '/$tenant/more/earnings/$payoutId': typeof ShellTenantMoreEarningsPayoutIdRoute
@@ -358,7 +359,6 @@ export interface FileRoutesById {
   '/_shell/$tenant/account/language': typeof ShellTenantAccountLanguageRoute
   '/_shell/$tenant/account/permissions': typeof ShellTenantAccountPermissionsRoute
   '/_shell/$tenant/chats/$channelId': typeof ShellTenantChatsChannelIdRoute
-  '/_shell/$tenant/help/$page': typeof ShellTenantHelpPageRoute
   '/_shell/$tenant/manage/close': typeof ShellTenantManageCloseRoute
   '/_shell/$tenant/manage/open': typeof ShellTenantManageOpenRoute
   '/_shell/$tenant/more/flags': typeof ShellTenantMoreFlagsRoute
@@ -372,6 +372,7 @@ export interface FileRoutesById {
   '/_shell/$tenant/more/': typeof ShellTenantMoreIndexRoute
   '/_shell/$tenant/screen-lab/': typeof ShellTenantScreenLabIndexRoute
   '/_shell/$tenant/chats/$channelId_/info': typeof ShellTenantChatsChannelIdInfoRoute
+  '/_shell/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/_shell/$tenant/manage/expense/add': typeof ShellTenantManageExpenseAddRoute
   '/_shell/$tenant/more/claims/add': typeof ShellTenantMoreClaimsAddRoute
   '/_shell/$tenant/more/earnings/$payoutId': typeof ShellTenantMoreEarningsPayoutIdRoute
@@ -400,7 +401,6 @@ export interface FileRouteTypes {
     | '/$tenant/account/language'
     | '/$tenant/account/permissions'
     | '/$tenant/chats/$channelId'
-    | '/$tenant/help/$page'
     | '/$tenant/manage/close'
     | '/$tenant/manage/open'
     | '/$tenant/more/flags'
@@ -414,6 +414,7 @@ export interface FileRouteTypes {
     | '/$tenant/more/'
     | '/$tenant/screen-lab/'
     | '/$tenant/chats/$channelId/info'
+    | '/$tenant/help/$page/$topic'
     | '/$tenant/manage/expense/add'
     | '/$tenant/more/claims/add'
     | '/$tenant/more/earnings/$payoutId'
@@ -439,7 +440,6 @@ export interface FileRouteTypes {
     | '/$tenant/account/language'
     | '/$tenant/account/permissions'
     | '/$tenant/chats/$channelId'
-    | '/$tenant/help/$page'
     | '/$tenant/manage/close'
     | '/$tenant/manage/open'
     | '/$tenant/more/flags'
@@ -453,6 +453,7 @@ export interface FileRouteTypes {
     | '/$tenant/more'
     | '/$tenant/screen-lab'
     | '/$tenant/chats/$channelId/info'
+    | '/$tenant/help/$page/$topic'
     | '/$tenant/manage/expense/add'
     | '/$tenant/more/claims/add'
     | '/$tenant/more/earnings/$payoutId'
@@ -480,7 +481,6 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/account/language'
     | '/_shell/$tenant/account/permissions'
     | '/_shell/$tenant/chats/$channelId'
-    | '/_shell/$tenant/help/$page'
     | '/_shell/$tenant/manage/close'
     | '/_shell/$tenant/manage/open'
     | '/_shell/$tenant/more/flags'
@@ -494,6 +494,7 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/more/'
     | '/_shell/$tenant/screen-lab/'
     | '/_shell/$tenant/chats/$channelId_/info'
+    | '/_shell/$tenant/help/$page/$topic'
     | '/_shell/$tenant/manage/expense/add'
     | '/_shell/$tenant/more/claims/add'
     | '/_shell/$tenant/more/earnings/$payoutId'
@@ -634,13 +635,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellTenantHelpIndexRouteImport
       parentRoute: typeof ShellTenantRoute
     }
-    '/_shell/$tenant/help/$page': {
-      id: '/_shell/$tenant/help/$page'
-      path: '/help/$page'
-      fullPath: '/$tenant/help/$page'
-      preLoaderRoute: typeof ShellTenantHelpPageRouteImport
-      parentRoute: typeof ShellTenantRoute
-    }
     '/_shell/$tenant/manage/': {
       id: '/_shell/$tenant/manage/'
       path: '/manage'
@@ -702,6 +696,13 @@ declare module '@tanstack/react-router' {
       path: '/chats/$channelId/info'
       fullPath: '/$tenant/chats/$channelId/info'
       preLoaderRoute: typeof ShellTenantChatsChannelIdInfoRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
+    '/_shell/$tenant/help/$page/$topic': {
+      id: '/_shell/$tenant/help/$page/$topic'
+      path: '/help/$page/$topic'
+      fullPath: '/$tenant/help/$page/$topic'
+      preLoaderRoute: typeof ShellTenantHelpPageTopicRouteImport
       parentRoute: typeof ShellTenantRoute
     }
     '/_shell/$tenant/manage/expense/': {
@@ -801,7 +802,6 @@ interface ShellTenantRouteChildren {
   ShellTenantAccountLanguageRoute: typeof ShellTenantAccountLanguageRoute
   ShellTenantAccountPermissionsRoute: typeof ShellTenantAccountPermissionsRoute
   ShellTenantChatsChannelIdRoute: typeof ShellTenantChatsChannelIdRoute
-  ShellTenantHelpPageRoute: typeof ShellTenantHelpPageRoute
   ShellTenantManageCloseRoute: typeof ShellTenantManageCloseRoute
   ShellTenantManageOpenRoute: typeof ShellTenantManageOpenRoute
   ShellTenantMoreFlagsRoute: typeof ShellTenantMoreFlagsRoute
@@ -815,6 +815,7 @@ interface ShellTenantRouteChildren {
   ShellTenantMoreIndexRoute: typeof ShellTenantMoreIndexRoute
   ShellTenantScreenLabIndexRoute: typeof ShellTenantScreenLabIndexRoute
   ShellTenantChatsChannelIdInfoRoute: typeof ShellTenantChatsChannelIdInfoRoute
+  ShellTenantHelpPageTopicRoute: typeof ShellTenantHelpPageTopicRoute
   ShellTenantManageExpenseAddRoute: typeof ShellTenantManageExpenseAddRoute
   ShellTenantMoreClaimsAddRoute: typeof ShellTenantMoreClaimsAddRoute
   ShellTenantMoreEarningsPayoutIdRoute: typeof ShellTenantMoreEarningsPayoutIdRoute
@@ -839,7 +840,6 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantAccountLanguageRoute: ShellTenantAccountLanguageRoute,
   ShellTenantAccountPermissionsRoute: ShellTenantAccountPermissionsRoute,
   ShellTenantChatsChannelIdRoute: ShellTenantChatsChannelIdRoute,
-  ShellTenantHelpPageRoute: ShellTenantHelpPageRoute,
   ShellTenantManageCloseRoute: ShellTenantManageCloseRoute,
   ShellTenantManageOpenRoute: ShellTenantManageOpenRoute,
   ShellTenantMoreFlagsRoute: ShellTenantMoreFlagsRoute,
@@ -853,6 +853,7 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantMoreIndexRoute: ShellTenantMoreIndexRoute,
   ShellTenantScreenLabIndexRoute: ShellTenantScreenLabIndexRoute,
   ShellTenantChatsChannelIdInfoRoute: ShellTenantChatsChannelIdInfoRoute,
+  ShellTenantHelpPageTopicRoute: ShellTenantHelpPageTopicRoute,
   ShellTenantManageExpenseAddRoute: ShellTenantManageExpenseAddRoute,
   ShellTenantMoreClaimsAddRoute: ShellTenantMoreClaimsAddRoute,
   ShellTenantMoreEarningsPayoutIdRoute: ShellTenantMoreEarningsPayoutIdRoute,

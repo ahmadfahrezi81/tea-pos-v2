@@ -103,13 +103,13 @@
         "orderNumber": "Pesanan #{n}"
     },
     "storeHelp": {
-        "helpRange": "Rentang tanggal",
+        "helpRange": "Memilih tanggal",
         "helpRangeBody": "Satu rentang untuk semua layar Toko.\nPilih preset atau hari sendiri; bawaannya hari ini.\nHari selalu mengikuti zona waktu toko.",
-        "helpHome": "Home",
+        "helpHome": "Total di tab Toko",
         "helpHomeBody": "Total hanya menghitung toko asli: toko demo dan tutup permanen tidak dihitung.\nSatu hari: saldo awal + penjualan − pengeluaran menjadi total di kanan atas; saat masih buka itu perkiraannya.\nBeberapa hari: penjualan di kanan atas, dengan cup, pengeluaran, dan selisih kas.\nLabel di bawah nama menunjukkan bagaimana hari itu berjalan; merah perlu dilihat.",
-        "helpStore": "Satu toko",
+        "helpStore": "Angka satu toko",
         "helpStoreBody": "Angka yang sama untuk toko itu, dengan pesanan terbarunya.\nLihat semua membuka setiap pesanan di rentang itu.\nPer hari membuka kas dan pengeluaran tiap hari.",
-        "helpFresh": "Seberapa baru",
+        "helpFresh": "Seberapa baru angkanya",
         "helpFreshBody": "Angka di-refresh setiap menit, atau saat ditarik ke bawah.\nCup per hari berasal dari hari yang sudah ditutup, jadi hari yang masih buka bisa terbaca rendah."
     },
     "storeSettings": {

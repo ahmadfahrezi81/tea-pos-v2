@@ -24,6 +24,7 @@ import { EMOJI } from "./labels";
 const HOLD_MS = 450;
 /** A finger that moves this far is scrolling, not holding. */
 const SLOP = 10;
+const MAX_TILES = 3;
 
 /**
  * A long press (or a right click) opens a message's menu; the tap that ends a hold does nothing
@@ -85,8 +86,8 @@ export function useHold(onHold: () => void) {
 }
 
 /**
- * What a held message offers, as Slack's (task 079): the reactions in a row, the tiles (Reply
- * opens its thread, Copy, Forward, Seen by), then Edit and Delete. System's get the same, less those two.
+ * What a held message offers, as Slack's (task 079): the reactions in a row, three tiles (Reply
+ * opens its thread, Forward, Copy), then Seen by, Edit and Delete. System's get the same, less those two.
  */
 export function MessageMenu({
     m,
@@ -164,6 +165,7 @@ export function MessageMenu({
                 close();
             },
         ]);
+    if (onForward) tiles.push([Forward, t("chat.forward"), () => close(onForward)]);
     if (text)
         tiles.push([
             Copy,
@@ -177,9 +179,9 @@ export function MessageMenu({
                             .catch(() => {}),
                 ),
         ]);
-    if (onForward) tiles.push([Forward, t("chat.forward"), () => close(onForward)]);
     if (onSeen) tiles.push([CheckCheck, t("chat.seenByTitle"), () => close(onSeen)]);
-    const rows: [LucideIcon, string, () => void, boolean?][] = [];
+    // Three tiles at most, as Slack's; the rest become rows.
+    const rows: [LucideIcon, string, () => void, boolean?][] = tiles.splice(MAX_TILES);
     if (canEdit)
         rows.push([
             Pencil,
