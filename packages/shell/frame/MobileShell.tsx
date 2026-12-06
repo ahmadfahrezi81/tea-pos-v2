@@ -449,9 +449,10 @@ export function MobileShell({
                                 </div>
                             </main>
 
-                            {/* Page slot, route CTA, then tabs; white only when something is in it. */}
+                            {/* Page slot, route CTA, then tabs; white only when something is in it. The connection
+                                banner, last, takes the safe area below it, so its colour runs to the screen's edge. */}
                             <footer
-                                className={`shrink-0 ${currentIsSubPage ? "pb-[calc(env(safe-area-inset-bottom)*0.75)]" : "pb-[env(safe-area-inset-bottom)]"} [&:has(>:not(:empty))]:bg-white [&:has(>.is-occupied)]:bg-white [&:has(>[role=status])]:bg-white`}
+                                className={`shrink-0 ${currentIsSubPage ? "pb-[calc(env(safe-area-inset-bottom)*0.75)]" : "pb-[env(safe-area-inset-bottom)]"} [&:has(>:not(:empty))]:bg-white [&:has(>.is-occupied)]:bg-white [&:has(>[role=status])]:pb-0`}
                             >
                                 <div ref={setFooterSlotEl} />
                                 {footerCtaLabel && (

@@ -1,6 +1,7 @@
+import { SalesCard } from "@tea-pos/shell/SalesCard";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
 import type { components } from "@tea-pos/api-client";
-import { formatDate, formatDay, formatMoney, localDate } from "@tea-pos/format";
+import { formatDate, formatDay, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { DayCard, DayMenu } from "@tea-pos/shell/DayCard";
 import { useSlug } from "@tea-pos/shell/tenant";
@@ -8,7 +9,6 @@ import { AreaChart } from "@tea-pos/ui/AreaChart";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { ICON } from "@tea-pos/ui/icon";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
-import { Tile } from "@tea-pos/ui/Tile";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, X } from "lucide-react";
 import { useState } from "react";
@@ -63,29 +63,17 @@ export function Analytics() {
             )}
 
             {/* The totals and the cups by day: one card. */}
-            <div className="bg-white rounded-2xl">
-                <div className="grid grid-cols-4 gap-1.5 p-3">
-                    <Tile
-                        label={t("analytics.orders")}
-                        value={list && String(total((d) => d.orders))}
-                        className="bg-blue-100"
-                        color="text-blue-900"
-                    />
-                    <Tile
-                        label={t("analytics.cups")}
-                        value={list && String(total((d) => d.cups))}
-                        className="bg-orange-100"
-                        color="text-orange-900"
-                    />
-                    <Tile
-                        label={t("analytics.totalSales")}
-                        value={list && formatMoney(total((d) => d.sales))}
-                        className="col-span-2 bg-green-100"
-                        color="text-green-900"
-                    />
-                </div>
+            <SalesCard
+                totals={
+                    list && {
+                        orders: total((d) => d.orders),
+                        cups: total((d) => d.cups),
+                        sales: total((d) => d.sales),
+                    }
+                }
+            >
                 {sales && sales.days.length > 0 && (
-                    <div className="block px-2 pb-1">
+                    <div className="block">
                         <AreaChart
                             points={sales.days.map((d) => ({
                                 key: d.date,
@@ -97,7 +85,7 @@ export function Analytics() {
                         />
                     </div>
                 )}
-            </div>
+            </SalesCard>
 
             <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold text-gray-800">

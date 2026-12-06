@@ -11,7 +11,7 @@ import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { Tile } from "@tea-pos/ui/Tile";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChartNoAxesCombined, CircleHelp, ReceiptText, Settings } from "lucide-react";
+import { ChartNoAxesCombined, ReceiptText, Settings } from "lucide-react";
 
 import { RangeBar, useRange } from "./range";
 import { RangePanel } from "./RangePanel";
@@ -71,11 +71,6 @@ export function StoreList() {
                     to={`/${slug}/store/settings`}
                     icon={<Settings {...rowIcon} />}
                     label={t("store.settingsTitle")}
-                />
-                <SettingsRow
-                    to={`/${slug}/store/help`}
-                    icon={<CircleHelp {...rowIcon} />}
-                    label={t("store.helpTitle")}
                 />
             </SettingsGroup>
         </div>

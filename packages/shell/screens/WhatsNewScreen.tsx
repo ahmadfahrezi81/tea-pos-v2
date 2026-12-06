@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import { useApp } from "../session/AppContext";
 import { useSearchParam } from "../session/searchParam";
-import { loadWhatsNew, markSeen, type WhatsNewEntry } from "../lib/whatsNew";
+import { loadWhatsNew, type WhatsNewEntry } from "../lib/whatsNew";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 
 /** Each release's changes a user can notice, in their language, newest first. */
@@ -16,7 +16,6 @@ export function WhatsNewScreen() {
     const [version] = useSearchParam("v");
 
     useEffect(() => {
-        markSeen();
         void loadWhatsNew(id).then(setEntries);
     }, [id]);
 

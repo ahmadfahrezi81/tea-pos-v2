@@ -1,5 +1,6 @@
+import { SalesCard } from "@tea-pos/shell/SalesCard";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
-import { formatCalendarDay, formatMoney, localDate } from "@tea-pos/format";
+import { formatCalendarDay, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { OrderCard } from "@tea-pos/shell/OrderCard";
 import { useTenant } from "@tea-pos/shell/tenant";
@@ -7,7 +8,6 @@ import { AreaChart } from "@tea-pos/ui/AreaChart";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { LoadMore } from "@tea-pos/ui/LoadMore";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
-import { Tile } from "@tea-pos/ui/Tile";
 import { ReceiptText } from "lucide-react";
 
 import { useDayOrders, useHours } from "./home";
@@ -40,44 +40,22 @@ export function Orders() {
         <div className="flex flex-col gap-3">
             <DayBar />
             {/* The totals and the cups by hour: one card. */}
-            <div className="bg-white rounded-2xl">
-                <div className="grid grid-cols-4 gap-1.5 p-3">
-                    <Tile
-                        label={t("analytics.orders")}
-                        value={day && String(day.orders)}
-                        className="bg-blue-100"
-                        color="text-blue-900"
-                    />
-                    <Tile
-                        label={t("analytics.cups")}
-                        value={day && String(day.cups)}
-                        className="bg-orange-100"
-                        color="text-orange-900"
-                    />
-                    <Tile
-                        label={t("analytics.totalSales")}
-                        value={day && formatMoney(day.sales)}
-                        className="col-span-2 bg-green-100"
-                        color="text-green-900"
-                    />
-                </div>
+            <SalesCard totals={day}>
                 {day && (
-                    <div className="px-2 pb-1">
-                        <AreaChart
-                            points={(day.hours.length > 0
-                                ? day.hours
-                                : emptyHours(store?.openTime, store?.closeTime)
-                            ).map((h) => ({
-                                key: String(h.hour),
-                                label: hourLabel(h.hour),
-                                value: h.cups,
-                            }))}
-                            unit={t("orders.cups")}
-                            height={130}
-                        />
-                    </div>
+                    <AreaChart
+                        points={(day.hours.length > 0
+                            ? day.hours
+                            : emptyHours(store?.openTime, store?.closeTime)
+                        ).map((h) => ({
+                            key: String(h.hour),
+                            label: hourLabel(h.hour),
+                            value: h.cups,
+                        }))}
+                        unit={t("orders.cups")}
+                        height={130}
+                    />
                 )}
-            </div>
+            </SalesCard>
 
             {orders.error && list.length === 0 ? (
                 <LoadFailed error={orders.error} />

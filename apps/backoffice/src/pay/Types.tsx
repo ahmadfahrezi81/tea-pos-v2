@@ -3,7 +3,9 @@ import { formatMoney } from "@tea-pos/format";
 import type { MessageKey } from "@tea-pos/i18n";
 import { useT } from "@tea-pos/i18n/react";
 import { FormFooter } from "@tea-pos/shell/FormFooter";
+import { useListFilter } from "@tea-pos/shell/ListFilter";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
+import { Badge } from "@tea-pos/ui/Badge";
 import { CopyButton } from "@tea-pos/ui/CopyButton";
 import { Field } from "@tea-pos/ui/form/Field";
 import { NumberInput } from "@tea-pos/ui/form/NumberInput";
@@ -11,8 +13,7 @@ import { Switch } from "@tea-pos/ui/form/Switch";
 import { TextInput } from "@tea-pos/ui/form/TextInput";
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
 import { toast } from "@tea-pos/ui/toast";
-import { Link, useRouter } from "@tanstack/react-router";
-import { Pencil } from "lucide-react";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 
 import { SearchBox } from "./Staff";
@@ -25,7 +26,6 @@ import {
     writes,
 } from "./pay";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
-import { ICON } from "@tea-pos/ui/icon";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 
@@ -38,42 +38,48 @@ const SOURCES: Source[] = ["manual", "auto_submit", "auto"];
 /** A slug as the old app makes it: upper case, spaces as underscores. */
 const slugify = (v: string) => v.toUpperCase().replace(/\s+/g, "_");
 
-function Enabled({ on }: { on: boolean }) {
-    return (
-        <span
-            className={`font-mono font-bold text-base uppercase ${on ? "text-green-500" : "text-gray-400"}`}
-        >
-            {on ? "TRUE" : "FALSE"}
-        </span>
-    );
-}
-
-function EditLink({ to }: { to: string }) {
+function EnabledBadge({ on }: { on: boolean }) {
     const t = useT();
-    if (!useAccess().canWrite) return null;
     return (
-        <Link to={to} className="p-2 -mr-2 text-brand active:opacity-70" aria-label={t("pay.edit")}>
-            <Pencil size={ICON} strokeWidth={2} />
-        </Link>
+        <Badge tone={on ? "green" : "slate"}>{t(on ? "common.enabled" : "common.disabled")}</Badge>
     );
 }
 
-function TypeList<T extends { id: string }>({
+/** A type's list, as People's: search and an On / Off filter on top, each row read top to bottom. */
+function TypeList<T extends { id: string; name: string; slug: string; enabled: boolean }>({
     items,
     empty,
+    search,
     row,
 }: {
     items: T[] | undefined;
     empty: string;
+    search: string;
     row: (t: T) => ReactNode;
 }) {
+    const t = useT();
+    const { q, filter, bar } = useListFilter({
+        placeholder: search,
+        title: t("pay.enabled"),
+        choices: [
+            { value: "on", label: t("common.enabled") },
+            { value: "off", label: t("common.disabled") },
+        ],
+    });
+    if (items?.length === 0) return <EmptyState title={empty} />;
+    const shown = (items ?? []).filter(
+        (ty) =>
+            (!filter || ty.enabled === (filter === "on")) &&
+            (!q || `${ty.name} ${ty.slug}`.toLowerCase().includes(q)),
+    );
     return (
         <div className="space-y-3">
-            {items?.length === 0 ? (
-                <EmptyState title={empty} />
+            {bar}
+            {items && shown.length === 0 ? (
+                <EmptyState title={t("common.noMatch")} body={t("common.noMatchBody")} />
             ) : (
                 <ListCard>
-                    {!items ? [1, 2].map((i) => <ListRowSkeleton key={i} />) : items.map(row)}
+                    {!items ? [1, 2].map((i) => <ListRowSkeleton key={i} />) : shown.map(row)}
                 </ListCard>
             )}
         </div>
@@ -83,21 +89,35 @@ function TypeList<T extends { id: string }>({
 export function CommissionTypeList() {
     const t = useT();
     const slug = useSlug();
+    const navigate = useNavigate();
+    const { canWrite } = useAccess();
     const { data } = useCommissionTypes();
     return (
         <TypeList
             items={data?.types}
             empty={t("pay.noCommissionTypesYet")}
+            search={t("pay.searchTypes")}
             row={(ty) => (
                 <ListRow
                     key={ty.id}
+                    top
                     title={ty.name}
-                    subtitle={<span className="font-mono">{ty.slug}</span>}
-                    trailing={
-                        <div className="flex items-center gap-3 shrink-0">
-                            <Enabled on={ty.enabled} />
-                            <EditLink to={`/${slug}/pay/settings/commission-types/${ty.id}/edit`} />
-                        </div>
+                    subtitle={
+                        <span className="block space-y-1 pt-1">
+                            <EnabledBadge on={ty.enabled} />
+                            <span className="block text-gray-900 truncate">
+                                {t("pay.perCup").replace("{rate}", formatMoney(ty.ratePerCup))} ·{" "}
+                                <span className="font-mono">{ty.slug}</span>
+                            </span>
+                        </span>
+                    }
+                    onClick={
+                        canWrite
+                            ? () =>
+                                  void navigate({
+                                      to: `/${slug}/pay/settings/commission-types/${ty.id}/edit`,
+                                  })
+                            : undefined
                     }
                 />
             )}
@@ -256,27 +276,39 @@ export function CommissionTypeEdit({ id }: { id: string }) {
 export function ClaimTypeList() {
     const t = useT();
     const slug = useSlug();
+    const navigate = useNavigate();
+    const { canWrite } = useAccess();
     const { data } = useClaimTypes();
     return (
         <TypeList
             items={data?.types}
             empty={t("pay.noClaimTypesYet")}
+            search={t("pay.searchTypes")}
             row={(ty) => (
                 <ListRow
                     key={ty.id}
+                    top
                     title={ty.name}
                     subtitle={
-                        <>
-                            {t(`pay.frequency.${ty.frequency}` as MessageKey)}
-                            {ty.source === "auto" && ` · ${t("pay.auto")}`}
-                            {ty.source === "auto_submit" && ` · ${t("pay.autoSubmit")}`}
-                        </>
+                        <span className="block space-y-1 pt-1">
+                            <span className="flex flex-wrap gap-1.5">
+                                <EnabledBadge on={ty.enabled} />
+                                <Badge>{t(`pay.frequency.${ty.frequency}` as MessageKey)}</Badge>
+                                {ty.source === "auto" && <Badge>{t("pay.auto")}</Badge>}
+                                {ty.source === "auto_submit" && (
+                                    <Badge>{t("pay.autoSubmit")}</Badge>
+                                )}
+                            </span>
+                            <span className="block text-gray-900">{formatMoney(ty.amount)}</span>
+                        </span>
                     }
-                    trailing={
-                        <div className="flex items-center gap-3 shrink-0">
-                            <Enabled on={ty.enabled} />
-                            <EditLink to={`/${slug}/pay/settings/claim-types/${ty.id}/edit`} />
-                        </div>
+                    onClick={
+                        canWrite
+                            ? () =>
+                                  void navigate({
+                                      to: `/${slug}/pay/settings/claim-types/${ty.id}/edit`,
+                                  })
+                            : undefined
                     }
                 />
             )}
