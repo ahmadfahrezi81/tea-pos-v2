@@ -1,6 +1,6 @@
 # Task 086 — Unused code checks, and a review in every PR
 
-**Status: built 2026-12-06 on `chore/unused-code-checks`, local checks pass; PR not opened yet.**
+**Status: done 2026-12-06, #213 (merged into staging). Verified: lint fails on a throwaway unused export and Go function; lint, typecheck, test, build, bundle-size pass.**
 
 ## The goal
 
