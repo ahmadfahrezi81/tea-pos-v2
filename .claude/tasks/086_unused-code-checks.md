@@ -14,6 +14,7 @@ Unused code never lands, and every PR is reviewed for anything lighter or simple
 4. **Speed:** `pnpm lint` stays under a minute more than today on CI. Note the before and after here.
 5. **The `pr` skill** (item 5): in `.claude/skills/pr/SKILL.md`, under **Before**, a step: run `/simplify` on the change, then `/code-review medium`; fix what holds up, then the local checks. Reply to the owner with one line per fix.
 6. **CLAUDE.md:** one line under Quick start that `pnpm lint` includes knip and staticcheck.
+7. **`/cleanup`** (item 6, added 2026-12-06 at the owner's ask): `.claude/skills/cleanup/SKILL.md` reviews one folder per run from a fixed rotation, shows at most 10 findings, fixes only what the owner picks as one PR. `.claude/tasks/cleanup-log.md` records each run. The `release` skill's new **After** section offers it when the last run is 7 or more days old.
 
 ## What the first run found (2026-12-06)
 
@@ -32,5 +33,4 @@ Unused code never lands, and every PR is reviewed for anything lighter or simple
 
 ## Not in this task
 
-- The whole-folder `/cleanup` command (item 6, later)
 - `jscpd`, folder recaps, tracking (dropped, item 7)
