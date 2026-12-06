@@ -39,7 +39,7 @@ function cancelWaits() {
 }
 
 /** Runs `fn` once a frame has painted (two nested frames prove it), or after a cap in a hidden tab. */
-export function whenPainted(fn: () => void): () => void {
+function whenPainted(fn: () => void): () => void {
     let frame = requestAnimationFrame(() => {
         frame = requestAnimationFrame(done);
     });

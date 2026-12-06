@@ -7,7 +7,6 @@
         "./app": "./session/app.tsx",
         "./AppContext": "./session/AppContext.tsx",
         "./AppUpdate": "./frame/update/AppUpdate.tsx",
-        "./ComingSoonScreen": "./screens/ComingSoonScreen.tsx",
         "./DayActivity": "./views/DayActivity.tsx",
         "./DayCard": "./views/DayCard.tsx",
         "./dayEvents": "./views/dayEvents.ts",

@@ -39,7 +39,7 @@ type Person = NonNullable<ChatLink["day"]>["sellers"][number];
 
 /** The full-width frame every screen in chat sits in, with its Open button. */
 /** What every card says at its top (task 079, as Jira's card): the kind's icon, a title, a line. */
-export type Head = { icon: LucideIcon; title: string; line: string; status?: string };
+type Head = { icon: LucideIcon; title: string; line: string; status?: string };
 
 function Frame({
     head,

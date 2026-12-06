@@ -36,3 +36,7 @@ gh pr create --base main --head staging --title "release: YYYY.MM.N" --body "...
 - Done when that comment is ✅ (production runs the merge commit; both apps and a signed-out `/me` answer)
 - `release.yml` then tags the merge commit `YYYY.MM.N` and creates the GitHub Release with this PR's body as notes; check it exists (`gh release view`)
 - The notes are written for three readers: this PR (you, before merging), the GitHub Release (history), and later the in-app What's new, which shows only the **For users** lines in English and Indonesian (Step 16)
+
+## After
+
+- **Cleanup due?** If the last line of `.claude/tasks/cleanup-log.md` is 7 or more days old (or there is none), ask the owner once: "Run /cleanup on <next folder>?" (the `cleanup` skill's rotation). No answer or no: leave it until the next release

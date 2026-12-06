@@ -40,7 +40,7 @@ export function slidBeyondScroll(offsetTop: number, scrollY: number): number {
     return Math.max(0, offsetTop - scrollY);
 }
 
-export function readSample(t: number): Sample {
+function readSample(t: number): Sample {
     const root = document.documentElement;
     const vv = window.visualViewport;
     const frame = document.getElementById("shell-scroll")?.closest("main")?.parentElement;

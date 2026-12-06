@@ -281,7 +281,7 @@ func threadTargets(ctx context.Context, q *store.Queries, m store.ChatThreadMess
 	}
 	out := make([]store.ChatThreadPushTargetsRow, len(rows))
 	for i, r := range rows {
-		out[i] = store.ChatThreadPushTargetsRow{UserID: r.UserID, PreferredLanguage: r.PreferredLanguage, Endpoint: r.Endpoint, P256dh: r.P256dh, Auth: r.Auth}
+		out[i] = store.ChatThreadPushTargetsRow(r)
 	}
 	return out, nil
 }

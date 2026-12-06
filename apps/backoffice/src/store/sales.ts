@@ -13,7 +13,7 @@ export function useStoreId(): string {
 export const ALL = "all";
 
 /** The stores a Store screen adds up: the one in the address, or every real store of the tenant. */
-export function useStoreScope(): { tenant: string; storeId?: string[] } | null {
+function useStoreScope(): { tenant: string; storeId?: string[] } | null {
     const tenant = useTenant()?.tenant;
     const storeId = useStoreId();
     if (!tenant) return null;
@@ -173,7 +173,7 @@ export function useRangeOrders(from: string, to: string) {
 }
 
 /** Every store, with a range's sales. v1 writes without telling the hub, so it refetches every minute while on screen. */
-export function useStoresLive(from: string, to: string) {
+function useStoresLive(from: string, to: string) {
     const tenant = useSlug();
     return $api.useQuery(
         "get",

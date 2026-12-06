@@ -126,7 +126,7 @@ async function forceUpdate(): Promise<boolean> {
 }
 
 /** A build for showing: its release, or its commit where the version is a word (staging, preview). */
-export const buildLabel = (build: string) => {
+const buildLabel = (build: string) => {
     const version = versionOf(build);
     const commit = build.split("+")[1]?.slice(0, 7) ?? "";
     return /^\d/.test(version) || !commit ? version : commit;

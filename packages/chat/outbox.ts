@@ -18,7 +18,7 @@ export interface Pending {
 }
 
 /** A photo on its way: the phone's own copy shows at once; uploaded once, kept across retries. */
-export interface OutPhoto {
+interface OutPhoto {
     file: Blob;
     local: string;
     uploaded?: components["schemas"]["ChatPhotoInput"];
