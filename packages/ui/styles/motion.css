@@ -11,9 +11,8 @@
     /* A bottom sheet: up from below, as v1's vaul drawers. */
     --animate-sheet-in: sheet-in 320ms var(--ease-drawer) both;
     --animate-sheet-out: sheet-out 200ms ease-in both;
-    /* A dialog in the middle of the screen. */
+    /* A card popping into place. */
     --animate-pop-in: pop-in 200ms var(--ease-drawer) both;
-    --animate-pop-out: pop-out 120ms ease-in both;
     /* A toast: rises into place. */
     --animate-rise-in: rise-in 220ms var(--ease-drawer) both;
     --animate-rise-out: rise-out 150ms ease-in both;
@@ -49,12 +48,6 @@
     }
     @keyframes pop-in {
         from {
-            opacity: 0;
-            transform: scale(0.95);
-        }
-    }
-    @keyframes pop-out {
-        to {
             opacity: 0;
             transform: scale(0.95);
         }

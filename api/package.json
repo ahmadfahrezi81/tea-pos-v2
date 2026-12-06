@@ -3,7 +3,7 @@
     "private": true,
     "scripts": {
         "build": "go build ./...",
-        "lint": "test -z \"$(gofmt -l .)\" || (gofmt -l . && exit 1) && go vet ./... && go vet -tags integration ./tests/... && go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./... && go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -tags integration ./tests/...",
+        "lint": "test -z \"$(gofmt -l .)\" || (gofmt -l . && exit 1) && go vet ./... && go vet -tags integration ./tests/... && go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -tags integration,testlogin,e2e ./...",
         "typecheck": "go build ./...",
         "test": "go test ./...",
         "test:integration": "go test -tags integration -count=1 ./tests/...",

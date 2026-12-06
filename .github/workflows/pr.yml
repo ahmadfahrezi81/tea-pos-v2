@@ -71,10 +71,7 @@ jobs:
             - uses: actions/setup-go@v7
               with:
                   go-version-file: api/go.mod
-                  # api/package.json pins staticcheck: a new pin saves it in the cache.
-                  cache-dependency-path: |
-                      api/go.sum
-                      api/package.json
+                  cache-dependency-path: api/go.sum
             - run: pnpm install --frozen-lockfile
             - run: pnpm format:check
             - run: pnpm lint

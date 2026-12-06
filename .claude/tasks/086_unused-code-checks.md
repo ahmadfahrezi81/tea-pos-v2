@@ -8,8 +8,8 @@ Unused code never lands, and every PR is reviewed for anything lighter or simple
 
 ## The plan
 
-1. **knip** (item 2): add `knip` as a root dev dependency and `knip.json` at the root, one entry per workspace (apps' `src/main.tsx` and `functions/`, each package's `exports`, `scripts/*.mjs`, `.github/scripts/*.mjs`). Ignore generated files (`routeTree.gen.ts`, `schema.d.ts`). Root `package.json`: `"lint": "turbo run lint && knip"`.
-2. **staticcheck** (item 3): `api/package.json`'s `lint` adds `go run honnef.co/go/tools/cmd/staticcheck@<pinned> ./...` and the same with `-tags integration` over `./tests/...`, after `go vet`. Pinned to the release that supports Go 1.27, not added to `go.mod`.
+1. **knip** (item 2): add `knip` as a root dev dependency. It finds most entries itself (Vite, package `exports`, scripts); `knip.json` lists only what it misses and what is kept on purpose. Root `package.json`: `"lint": "turbo run lint && knip"`.
+2. **staticcheck** (item 3): `api/package.json`'s `lint` adds one `go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -tags integration,testlogin ./...` after `go vet`: the tests and staging's test sign-in included. Pinned, not added to `go.mod`.
 3. **The first run** (item 4): run both read-only, list what they find in this file, fix it all here: delete unused files, exports and dependencies; fix staticcheck's findings. A finding that is right to keep (used only by tests, by a tool, by v1) gets an ignore with one line why.
 4. **Speed:** `pnpm lint` stays under a minute more than today on CI. Note the before and after here.
 5. **The `pr` skill** (item 5): in `.claude/skills/pr/SKILL.md`, under **Before**, a step: run `/simplify` on the change, then `/code-review medium`; fix what holds up, then the local checks. Reply to the owner with one line per fix.
@@ -20,9 +20,9 @@ Unused code never lands, and every PR is reviewed for anything lighter or simple
 
 - **knip, default mode:** 4 files it could not see used (the Pages Functions, `sw.ts`, `docs/benchmark.js`: entries, now in `knip.json`), 21 exports used only in their own file (`export` dropped), `@tea-pos/config` in chat (removed).
 - **knip misses a package's own exports by default**, and most of our code is packages. `includeEntryExports` is on; it found `Dialog`, `SkeletonText`, `SkeletonValue`, `FIRST_DAY`, `FIRST_PAY_DAY`, `ComingSoonScreen` and `ComingSoon` (with its two translations) unused: deleted. Also `ScrollContext` (provided, never read) and the `__APP_COMMIT__` define (never read).
-- **Kept on purpose (`knip.json`):** `workbox-window` (`virtual:pwa-register` needs it), `tailwindcss` (loaded by `@tailwindcss/vite` from CSS), `schema.d.ts` (generated), `onRequest` in the Pages Functions and `packages/edge` (Cloudflare calls it), the Go and Infisical binaries.
-- **staticcheck:** `errNotInApp` unused (deleted; `not_allowed` is still declared), `errAccountOff` unused (the sign-in redirect now uses its code, so the contract keeps it), one struct copy now a conversion. `openapi.yaml` unchanged.
-- **Speed:** knip about 3 s; staticcheck under 1 s once cached, about 2 min the first time it downloads. CI caches it with `api/package.json` in the Go cache key.
+- **Kept on purpose (`knip.json`):** `workbox-window` in the apps (`virtual:pwa-register` needs it while each app builds), `schema.d.ts` (generated), the Pages Functions' exports (Cloudflare calls them; `onRequest` in `packages/edge` is tagged `@public`), the Go and Infisical binaries. `tailwindcss` moved from `packages/config` to `packages/ui`, whose CSS imports it.
+- **staticcheck:** runs with `-tags testlogin`, as staging builds: without it `errNotInApp` looks unused (only the test sign-in uses it). `errAccountOff` unused (the sign-in redirect now uses its code, so the contract keeps it), one struct copy now a conversion. `openapi.yaml` unchanged.
+- **Speed:** knip about 3 s; staticcheck under 1 s once cached. On CI it downloads staticcheck each run (seconds); the Go cache key stays `api/go.sum`, shared with the deploys.
 - **Bundle:** seller 150.3 KB, backoffice 157.2 KB (budget 500 KB).
 
 ## Done when
