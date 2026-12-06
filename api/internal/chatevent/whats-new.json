@@ -1,5 +1,26 @@
 [
     {
+        "version": "2026.12.4",
+        "date": "2026-12-06",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "You can now forward a message to another chat.",
+                "Help is in More: every topic in one list, with a search.",
+                "Paying someone shows in VIP, in the pay period's thread, with the receipt.",
+                "Store settings, commission and claim types have a search and a filter.",
+                "A chat's info page is shorter, with See all for photos, links and members."
+            ],
+            "id": [
+                "Kamu sekarang bisa meneruskan pesan ke chat lain.",
+                "Bantuan ada di Lainnya: semua topik dalam satu daftar, dengan pencarian.",
+                "Pembayaran gaji muncul di VIP, di thread periode gajinya, dengan bukti transfer.",
+                "Settings toko, jenis komisi dan klaim punya pencarian dan filter.",
+                "Halaman info chat lebih pendek, dengan Lihat semua untuk foto, link, dan anggota."
+            ]
+        }
+    },
+    {
         "version": "2026.12.3",
         "date": "2026-12-05",
         "apps": ["backoffice"],

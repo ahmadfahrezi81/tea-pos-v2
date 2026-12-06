@@ -34,7 +34,7 @@ export function OfflineBanner() {
     return (
         <div
             role="status"
-            className={`px-4 py-1.5 text-center text-sm font-semibold text-white ${color}`}
+            className={`px-4 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] text-center text-sm font-semibold text-white ${color}`}
         >
             {t(key)}
         </div>

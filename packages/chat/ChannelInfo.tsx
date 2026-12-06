@@ -201,7 +201,7 @@ type Media = components["schemas"]["ChatMediaOutputBody"];
 
 function PhotoGrid({ photos, onOpen }: { photos: Media["photos"]; onOpen: (url: string) => void }) {
     return (
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-4 gap-1.5 rounded-2xl bg-white p-1.5">
             {photos.map((p, i) => (
                 <button
                     key={i}
@@ -225,8 +225,8 @@ function PhotoGrid({ photos, onOpen }: { photos: Media["photos"]; onOpen: (url: 
 
 function SharedList({ shared }: { shared: Media["shared"] }) {
     return (
-        <div className="space-y-1">
-            {shared.map((m) => m.link && <LinkCard key={m.id} link={m.link} />)}
+        <div className="divide-y divide-slate-100 rounded-2xl bg-white px-4">
+            {shared.map((m) => m.link && <LinkCard key={m.id} link={m.link} flat />)}
         </div>
     );
 }

@@ -71,7 +71,7 @@ export function PayslipView({
 
     return (
         <div className="space-y-3">
-            <div className="bg-white p-4 rounded-2xl space-y-3">
+            <div className="bg-white p-3 rounded-2xl space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                     <h3 className="text-lg font-bold text-gray-900">
                         {weeks(slip.start, slip.end, t("pay.week"))}

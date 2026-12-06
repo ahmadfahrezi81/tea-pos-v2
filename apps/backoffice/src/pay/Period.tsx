@@ -4,7 +4,7 @@ import { formatCalendarDay, formatMoney, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BadgeCheck, ChevronLeft, ChevronRight, CircleHelp, Settings } from "lucide-react";
+import { BadgeCheck, ChevronLeft, ChevronRight, Settings } from "lucide-react";
 
 import { daysLeft, daysLeftText, weeks } from "./dates";
 import { payDate, usePayPeriodAt } from "./pay";
@@ -227,11 +227,6 @@ export function PeriodHome({ start }: { start: string }) {
                     to={`/${slug}/pay/settings`}
                     icon={<Settings {...rowIcon} />}
                     label={t("pay.settingsTitle")}
-                />
-                <SettingsRow
-                    to={`/${slug}/help/pay`}
-                    icon={<CircleHelp {...rowIcon} />}
-                    label={t("pay.helpTitle")}
                 />
             </SettingsGroup>
         </div>

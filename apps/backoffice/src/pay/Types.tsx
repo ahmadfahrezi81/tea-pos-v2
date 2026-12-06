@@ -40,7 +40,9 @@ const slugify = (v: string) => v.toUpperCase().replace(/\s+/g, "_");
 
 function EnabledBadge({ on }: { on: boolean }) {
     const t = useT();
-    return <Badge tone={on ? "green" : "slate"}>{t(on ? "common.on" : "common.off")}</Badge>;
+    return (
+        <Badge tone={on ? "green" : "slate"}>{t(on ? "common.enabled" : "common.disabled")}</Badge>
+    );
 }
 
 /** A type's list, as People's: search and an On / Off filter on top, each row read top to bottom. */
@@ -60,8 +62,8 @@ function TypeList<T extends { id: string; name: string; slug: string; enabled: b
         placeholder: search,
         title: t("pay.enabled"),
         choices: [
-            { value: "on", label: t("common.on") },
-            { value: "off", label: t("common.off") },
+            { value: "on", label: t("common.enabled") },
+            { value: "off", label: t("common.disabled") },
         ],
     });
     if (items?.length === 0) return <EmptyState title={empty} />;
@@ -103,10 +105,10 @@ export function CommissionTypeList() {
                     subtitle={
                         <span className="block space-y-1 pt-1">
                             <EnabledBadge on={ty.enabled} />
-                            <span className="block text-gray-900">
-                                {t("pay.perCup").replace("{rate}", formatMoney(ty.ratePerCup))}
+                            <span className="block text-gray-900 truncate">
+                                {t("pay.perCup").replace("{rate}", formatMoney(ty.ratePerCup))} ·{" "}
+                                <span className="font-mono">{ty.slug}</span>
                             </span>
-                            <span className="block font-mono text-gray-900">{ty.slug}</span>
                         </span>
                     }
                     onClick={

@@ -109,14 +109,11 @@ export function StoreSettingsList() {
                                   subtitle={
                                       <span className="block space-y-1 pt-1">
                                           <Badge tone={TONE[s.status]}>{t(LABEL[s.status])}</Badge>
-                                          <span className="block text-gray-900">
-                                              {s.openTime} – {s.closeTime}
+                                          <span className="block text-gray-900 truncate">
+                                              {[`${s.openTime} – ${s.closeTime}`, s.address]
+                                                  .filter(Boolean)
+                                                  .join(" · ")}
                                           </span>
-                                          {s.address && (
-                                              <span className="block text-gray-900 truncate">
-                                                  {s.address}
-                                              </span>
-                                          )}
                                       </span>
                                   }
                                   onClick={() =>
