@@ -51,7 +51,7 @@ export function useAppBadge(count: number) {
 // Push for chat (RFC: Chat (v2), Push notifications).
 
 /** Push needs a service worker, the Push API and notifications (an iPhone: only once installed). */
-export const pushSupported = () =>
+const pushSupported = () =>
     "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
 /** The app's service worker, or none (the dev server has none): never waits for one. */
@@ -89,7 +89,7 @@ async function save(sub: PushSubscription) {
 }
 
 /** Whether this phone gets pushes now. */
-export async function pushOn(): Promise<boolean> {
+async function pushOn(): Promise<boolean> {
     if (!pushSupported() || Notification.permission !== "granted") return false;
     return !!(await subscription());
 }

@@ -1,6 +1,6 @@
 // The old app's settings (apps/*/lib/compressPhoto.ts): small enough for slow 4G and the bucket.
-export const MAX_SIDE = 1080;
-export const MAX_BYTES = 400_000;
+const MAX_SIDE = 1080;
+const MAX_BYTES = 400_000;
 const WEBP_QUALITY = 0.6;
 const JPEG_QUALITY = 0.7;
 const LOWEST_QUALITY = 0.3;

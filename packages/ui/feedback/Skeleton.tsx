@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 
 /**
  * A placeholder for content that has not arrived. The sweep lives in globals.css (`.skeleton`);
@@ -20,48 +20,6 @@ export function Skeleton({
             style={
                 delay ? ({ ...style, "--skeleton-delay": `${delay}ms` } as CSSProperties) : style
             }
-        />
-    );
-}
-
-/** Lines of text; the last one short, as real paragraphs end mid-line. */
-export function SkeletonText({
-    lines = 3,
-    className = "h-3.5",
-    delay = 0,
-}: {
-    lines?: number;
-    className?: string;
-    delay?: number;
-}) {
-    return (
-        <div className="space-y-2">
-            {Array.from({ length: lines }).map((_, i) => (
-                <Skeleton
-                    key={i}
-                    delay={delay + i * 80}
-                    className={`${className} ${i === lines - 1 ? "w-2/3" : "w-full"}`}
-                />
-            ))}
-        </div>
-    );
-}
-
-/** One figure in place, inline so it sits in a line of real text. */
-export function SkeletonValue({
-    loading,
-    children,
-    className = "h-6 w-12",
-}: {
-    loading: boolean;
-    children: ReactNode;
-    className?: string;
-}) {
-    if (!loading) return <>{children}</>;
-    return (
-        <span
-            aria-hidden
-            className={`skeleton inline-block rounded-md align-middle ${className}`}
         />
     );
 }

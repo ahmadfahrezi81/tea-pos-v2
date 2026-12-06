@@ -11,10 +11,8 @@ export const stepIcon = { size: 26, strokeWidth: 2.75 } as const;
 
 /** The first month with any data (the business began then): no picker goes before it. */
 export const FIRST_MONTH = "2025-08";
-export const FIRST_DAY = `${FIRST_MONTH}-01`;
 /** Pay (payouts, claims) began later. */
 export const FIRST_PAY_MONTH = "2026-06";
-export const FIRST_PAY_DAY = `${FIRST_PAY_MONTH}-01`;
 
 /**
  * The old backoffice's month bar: ‹ the month ›. Months are "YYYY-MM"; the label is the caller's.

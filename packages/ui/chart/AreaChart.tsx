@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-export interface ChartPoint {
+interface ChartPoint {
     /** Stable id (a date). */
     key: string;
     /** Under the point: `22 Oct`. */

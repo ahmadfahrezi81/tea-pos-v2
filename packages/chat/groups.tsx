@@ -24,7 +24,7 @@ export function useChatAdmin() {
 }
 
 /** Everyone with a chat level, and (with a group) who is in it. */
-export function useChatPeople(group?: string) {
+function useChatPeople(group?: string) {
     const tenant = useSlug();
     return $api.useQuery(
         "get",
@@ -44,7 +44,7 @@ function useRefetchChat() {
         });
 }
 
-export function useCreateGroup() {
+function useCreateGroup() {
     const tenant = useSlug();
     const refetch = useRefetchChat();
     return useApiMutation(

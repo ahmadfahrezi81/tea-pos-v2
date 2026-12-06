@@ -10,7 +10,8 @@ Every change reaches `staging` by PR. Releases to `main` use the `release` skill
 ## Before
 
 - The owner said OK to push (always ask first)
-- `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` pass locally
+- **Review the change:** run `/simplify` on it (lighter, simpler, reuse what exists; it fixes), then `/code-review medium` and fix what holds up. Tell the owner one line per fix
+- `pnpm format:check`, `pnpm lint` (includes knip and staticcheck: unused code fails), `pnpm typecheck`, `pnpm test` pass locally
 - The task file's status line is current
 
 ## A PR that changes CI

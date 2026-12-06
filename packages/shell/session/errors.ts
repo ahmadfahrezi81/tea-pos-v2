@@ -2,7 +2,7 @@ import type { components } from "@tea-pos/api-client";
 import type { MessageKey, Messages } from "@tea-pos/i18n";
 
 /** Every code Go can send (the contract lists them: httpx.Codes), plus the phone's own. */
-export type ErrorCode = components["schemas"]["Error"]["code"] | "offline";
+type ErrorCode = components["schemas"]["Error"]["code"] | "offline";
 
 // Fails the typecheck, naming the code, when Go has one without a translation.
 type Missing = Exclude<ErrorCode, keyof Messages["errors"]>;

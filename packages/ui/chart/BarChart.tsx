@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-export interface BarPoint {
+interface BarPoint {
     key: string;
     label: string;
     value: number;

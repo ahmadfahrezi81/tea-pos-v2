@@ -6,7 +6,7 @@ import type { Locale } from "@tea-pos/i18n";
 export type DateInput = Date | string | number;
 
 // Every store is in WIB; times show the store's clock, not the phone's.
-export const TIME_ZONE = "Asia/Jakarta";
+const TIME_ZONE = "Asia/Jakarta";
 
 const tags: Record<Locale, string> = { en: "en-GB", id: "id-ID" };
 

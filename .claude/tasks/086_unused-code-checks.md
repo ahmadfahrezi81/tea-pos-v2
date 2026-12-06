@@ -1,6 +1,6 @@
 # Task 086 — Unused code checks, and a review in every PR
 
-**Status: planned 2026-12-06, waiting on the owner's review.**
+**Status: built 2026-12-06 on `chore/unused-code-checks`, local checks pass; PR not opened yet.**
 
 ## The goal
 
@@ -14,6 +14,15 @@ Unused code never lands, and every PR is reviewed for anything lighter or simple
 4. **Speed:** `pnpm lint` stays under a minute more than today on CI. Note the before and after here.
 5. **The `pr` skill** (item 5): in `.claude/skills/pr/SKILL.md`, under **Before**, a step: run `/simplify` on the change, then `/code-review medium`; fix what holds up, then the local checks. Reply to the owner with one line per fix.
 6. **CLAUDE.md:** one line under Quick start that `pnpm lint` includes knip and staticcheck.
+
+## What the first run found (2026-12-06)
+
+- **knip, default mode:** 4 files it could not see used (the Pages Functions, `sw.ts`, `docs/benchmark.js`: entries, now in `knip.json`), 21 exports used only in their own file (`export` dropped), `@tea-pos/config` in chat (removed).
+- **knip misses a package's own exports by default**, and most of our code is packages. `includeEntryExports` is on; it found `Dialog`, `SkeletonText`, `SkeletonValue`, `FIRST_DAY`, `FIRST_PAY_DAY`, `ComingSoonScreen` and `ComingSoon` (with its two translations) unused: deleted. Also `ScrollContext` (provided, never read) and the `__APP_COMMIT__` define (never read).
+- **Kept on purpose (`knip.json`):** `workbox-window` (`virtual:pwa-register` needs it), `tailwindcss` (loaded by `@tailwindcss/vite` from CSS), `schema.d.ts` (generated), `onRequest` in the Pages Functions and `packages/edge` (Cloudflare calls it), the Go and Infisical binaries.
+- **staticcheck:** `errNotInApp` unused (deleted; `not_allowed` is still declared), `errAccountOff` unused (the sign-in redirect now uses its code, so the contract keeps it), one struct copy now a conversion. `openapi.yaml` unchanged.
+- **Speed:** knip about 3 s; staticcheck under 1 s once cached, about 2 min the first time it downloads. CI caches it with `api/package.json` in the Go cache key.
+- **Bundle:** seller 150.3 KB, backoffice 157.2 KB (budget 500 KB).
 
 ## Done when
 

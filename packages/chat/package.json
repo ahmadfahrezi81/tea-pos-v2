@@ -21,7 +21,6 @@
     "devDependencies": {
         "@tanstack/react-query": "5.108.4",
         "@tanstack/react-router": "1.170.46",
-        "@tea-pos/config": "workspace:*",
         "@types/react": "19.3.3",
         "@types/react-dom": "19.3.0",
         "react": "19.3.1",

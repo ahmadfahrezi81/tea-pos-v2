@@ -12,7 +12,6 @@
         "./BarChart": "./chart/BarChart.tsx",
         "./Callout": "./feedback/Callout.tsx",
         "./ChoiceList": "./controls/ChoiceList.tsx",
-        "./ComingSoon": "./feedback/ComingSoon.tsx",
         "./CopyButton": "./controls/CopyButton.tsx",
         "./DateRangeSheet": "./controls/DateRangeSheet.tsx",
         "./DetailList": "./layout/DetailList.tsx",
