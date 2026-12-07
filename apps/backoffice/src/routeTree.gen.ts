@@ -19,6 +19,7 @@ import { Route as ShellTenantFinanceRouteImport } from './routes/_shell/$tenant/
 import { Route as ShellTenantHomeRouteImport } from './routes/_shell/$tenant/home'
 import { Route as ShellTenantMoreRouteImport } from './routes/_shell/$tenant/more'
 import { Route as ShellTenantSupplyRouteImport } from './routes/_shell/$tenant/supply'
+import { Route as ShellTenantTasksRouteImport } from './routes/_shell/$tenant/tasks'
 import { Route as ShellTenantWhatsNewRouteImport } from './routes/_shell/$tenant/whats-new'
 import { Route as ShellTenantAccountIndexRouteImport } from './routes/_shell/$tenant/account/index'
 import { Route as ShellTenantAccountDetailsRouteImport } from './routes/_shell/$tenant/account/details'
@@ -117,6 +118,11 @@ const ShellTenantMoreRoute = ShellTenantMoreRouteImport.update({
 const ShellTenantSupplyRoute = ShellTenantSupplyRouteImport.update({
   id: '/supply',
   path: '/supply',
+  getParentRoute: () => ShellTenantRoute,
+} as any)
+const ShellTenantTasksRoute = ShellTenantTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
   getParentRoute: () => ShellTenantRoute,
 } as any)
 const ShellTenantWhatsNewRoute = ShellTenantWhatsNewRouteImport.update({
@@ -422,6 +428,7 @@ export interface FileRoutesByFullPath {
   '/$tenant/home': typeof ShellTenantHomeRoute
   '/$tenant/more': typeof ShellTenantMoreRoute
   '/$tenant/supply': typeof ShellTenantSupplyRoute
+  '/$tenant/tasks': typeof ShellTenantTasksRoute
   '/$tenant/whats-new': typeof ShellTenantWhatsNewRoute
   '/$tenant/': typeof ShellTenantIndexRoute
   '/$tenant/account/details': typeof ShellTenantAccountDetailsRoute
@@ -482,6 +489,7 @@ export interface FileRoutesByTo {
   '/$tenant/home': typeof ShellTenantHomeRoute
   '/$tenant/more': typeof ShellTenantMoreRoute
   '/$tenant/supply': typeof ShellTenantSupplyRoute
+  '/$tenant/tasks': typeof ShellTenantTasksRoute
   '/$tenant/whats-new': typeof ShellTenantWhatsNewRoute
   '/$tenant': typeof ShellTenantIndexRoute
   '/$tenant/account/details': typeof ShellTenantAccountDetailsRoute
@@ -545,6 +553,7 @@ export interface FileRoutesById {
   '/_shell/$tenant/home': typeof ShellTenantHomeRoute
   '/_shell/$tenant/more': typeof ShellTenantMoreRoute
   '/_shell/$tenant/supply': typeof ShellTenantSupplyRoute
+  '/_shell/$tenant/tasks': typeof ShellTenantTasksRoute
   '/_shell/$tenant/whats-new': typeof ShellTenantWhatsNewRoute
   '/_shell/$tenant/': typeof ShellTenantIndexRoute
   '/_shell/$tenant/account/details': typeof ShellTenantAccountDetailsRoute
@@ -608,6 +617,7 @@ export interface FileRouteTypes {
     | '/$tenant/home'
     | '/$tenant/more'
     | '/$tenant/supply'
+    | '/$tenant/tasks'
     | '/$tenant/whats-new'
     | '/$tenant/'
     | '/$tenant/account/details'
@@ -668,6 +678,7 @@ export interface FileRouteTypes {
     | '/$tenant/home'
     | '/$tenant/more'
     | '/$tenant/supply'
+    | '/$tenant/tasks'
     | '/$tenant/whats-new'
     | '/$tenant'
     | '/$tenant/account/details'
@@ -730,6 +741,7 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/home'
     | '/_shell/$tenant/more'
     | '/_shell/$tenant/supply'
+    | '/_shell/$tenant/tasks'
     | '/_shell/$tenant/whats-new'
     | '/_shell/$tenant/'
     | '/_shell/$tenant/account/details'
@@ -858,6 +870,13 @@ declare module '@tanstack/react-router' {
       path: '/supply'
       fullPath: '/$tenant/supply'
       preLoaderRoute: typeof ShellTenantSupplyRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
+    '/_shell/$tenant/tasks': {
+      id: '/_shell/$tenant/tasks'
+      path: '/tasks'
+      fullPath: '/$tenant/tasks'
+      preLoaderRoute: typeof ShellTenantTasksRouteImport
       parentRoute: typeof ShellTenantRoute
     }
     '/_shell/$tenant/whats-new': {
@@ -1219,6 +1238,7 @@ interface ShellTenantRouteChildren {
   ShellTenantHomeRoute: typeof ShellTenantHomeRoute
   ShellTenantMoreRoute: typeof ShellTenantMoreRoute
   ShellTenantSupplyRoute: typeof ShellTenantSupplyRoute
+  ShellTenantTasksRoute: typeof ShellTenantTasksRoute
   ShellTenantWhatsNewRoute: typeof ShellTenantWhatsNewRoute
   ShellTenantIndexRoute: typeof ShellTenantIndexRoute
   ShellTenantAccountDetailsRoute: typeof ShellTenantAccountDetailsRoute
@@ -1278,6 +1298,7 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantHomeRoute: ShellTenantHomeRoute,
   ShellTenantMoreRoute: ShellTenantMoreRoute,
   ShellTenantSupplyRoute: ShellTenantSupplyRoute,
+  ShellTenantTasksRoute: ShellTenantTasksRoute,
   ShellTenantWhatsNewRoute: ShellTenantWhatsNewRoute,
   ShellTenantIndexRoute: ShellTenantIndexRoute,
   ShellTenantAccountDetailsRoute: ShellTenantAccountDetailsRoute,

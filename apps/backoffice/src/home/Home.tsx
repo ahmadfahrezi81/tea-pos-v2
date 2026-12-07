@@ -5,13 +5,13 @@ import { Link } from "@tanstack/react-router";
 
 import { AREAS } from "../areas";
 
-/** Home: the areas outside the footer as tiles, three a row; the dashboard comes later. */
+/** Home: the areas outside the footer as tiles, two a row; the dashboard comes later. */
 export function Home() {
     const t = useT();
     const slug = useSlug();
     return (
         <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-3">
                 {AREAS.map(({ path, labelKey, icon: Icon }) => (
                     <Link
                         key={path}

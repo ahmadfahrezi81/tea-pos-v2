@@ -8,11 +8,11 @@ The footer from task 093, reshaped after the owner tried it ([RFC: One backoffic
 
 ## The plan
 
-1. **Footer:** Home (layout-dashboard icon), Stores, Finance, Chats, More. Supply leaves the footer
-2. **Areas** (`apps/backoffice/src/areas.ts`): Pay, People, Supply, one list for both places:
-   - **Home:** three tiles in a row, then "Under development" until the dashboard is built
+1. **Footer:** Home (layout-dashboard icon), Tasks (calendar-check icon, "Under development"), Finance, Chats, More. Stores and Supply leave the footer
+2. **Areas** (`apps/backoffice/src/areas.ts`): Stores, Pay, People, Supply, one list for both places:
+   - **Home:** 2 × 2 tiles, then "Under development" until the dashboard is built
    - **More:** the original page, the areas as its first rows
-3. **Full screen:** Pay, People and Supply are no longer roots (`parent: "lastRootTab"`): back arrow, no footer; back returns where you came from
+3. **Full screen:** Stores, Pay, People and Supply are no longer roots (`parent: "lastRootTab"`): back arrow, no footer; back returns where you came from
 4. **Gone:** More's sheet, the `sheet` tab option, the footer's `onPress`; the Settings row is called Settings again
 
 ## Done when

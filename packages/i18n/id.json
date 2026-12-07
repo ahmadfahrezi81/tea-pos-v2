@@ -129,7 +129,8 @@
         "uac": "Orang",
         "home": "Home",
         "finance": "Finance",
-        "supply": "Supply"
+        "supply": "Supply",
+        "tasks": "Tugas"
     },
     "shell": {
         "account": "Akun",
