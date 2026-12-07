@@ -129,8 +129,7 @@
         "uac": "People",
         "home": "Home",
         "finance": "Finance",
-        "supply": "Supply",
-        "settings": "Settings"
+        "supply": "Supply"
     },
     "shell": {
         "account": "Account",

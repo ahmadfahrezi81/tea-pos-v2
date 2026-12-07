@@ -19,7 +19,7 @@ export function MobileFooterNav({ tabs, currentPath, onTabClick }: MobileFooterN
                     return (
                         <button
                             key={tab.path}
-                            onClick={() => (tab.onPress ? tab.onPress() : onTabClick(tab.path))}
+                            onClick={() => onTabClick(tab.path)}
                             className={`flex-1 min-w-0 py-3 px-1 pb-2 flex flex-col items-center space-y-1 relative active:scale-[0.98] ${
                                 isActive
                                     ? "text-brand bg-brand/5 rounded-2xl"

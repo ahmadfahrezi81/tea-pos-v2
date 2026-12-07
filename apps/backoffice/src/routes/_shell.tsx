@@ -1,24 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { shellRoute } from "@tea-pos/shell/ShellLayout";
-import {
-    DollarSign,
-    House,
-    Landmark,
-    MessagesSquare,
-    Package,
-    Store,
-    UsersRound,
-} from "lucide-react";
+import { LayoutDashboard, Landmark, MessagesSquare, Store } from "lucide-react";
 
-// Home, Stores, Finance, Chats in the footer; Pay, People and Supply in More's sheet.
+// Home, Stores, Finance, Chats; Pay, People and Supply open from Home's tiles and More's rows.
 export const Route = createFileRoute("/_shell")(
     shellRoute([
-        { path: "home", labelKey: "nav.home", icon: House },
+        { path: "home", labelKey: "nav.home", icon: LayoutDashboard },
         { path: "store", labelKey: "store.title", icon: Store },
         { path: "finance", labelKey: "nav.finance", icon: Landmark },
-        { path: "supply", labelKey: "nav.supply", icon: Package },
         { path: "chats", labelKey: "nav.chats", icon: MessagesSquare, chat: true },
-        { path: "pay", labelKey: "nav.pay", icon: DollarSign, sheet: true },
-        { path: "uac", labelKey: "nav.uac", icon: UsersRound, sheet: true },
     ]),
 );
