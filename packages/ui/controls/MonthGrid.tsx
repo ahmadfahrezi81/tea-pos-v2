@@ -1,7 +1,8 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 
-import { FIRST_MONTH, STEP_ARROW, stepIcon } from "./MonthStepper";
+import { FIRST_MONTH } from "./months";
+import { STEP_ARROW, stepIcon } from "./MonthStepper";
 
 /** A year's months in a grid, ‹ › for other years; none after `today`'s month or before `first`. */
 export function MonthGrid({

@@ -2,7 +2,7 @@ import type { Me } from "@tea-pos/api-client/me";
 import { useParams } from "@tanstack/react-router";
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 
-import { FIRST_MONTH, FIRST_PAY_MONTH } from "@tea-pos/ui/MonthStepper";
+import { FIRST_MONTH, FIRST_PAY_MONTH } from "@tea-pos/ui/months";
 
 import { useApp } from "./AppContext";
 

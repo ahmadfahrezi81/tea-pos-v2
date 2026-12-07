@@ -27,6 +27,7 @@
         "./LoadMore": "./feedback/LoadMore.tsx",
         "./ImagePreview": "./feedback/ImagePreview.tsx",
         "./ListSection": "./layout/ListSection.tsx",
+        "./months": "./controls/months.ts",
         "./MonthStepper": "./controls/MonthStepper.tsx",
         "./Panel": "./layout/Panel.tsx",
         "./Picture": "./feedback/Picture.tsx",

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Badge } from "./Badge";
 import { RadioMark } from "./ChoiceList";
 import { MonthGrid } from "./MonthGrid";
-import { FIRST_MONTH, STEP_ARROW, stepIcon } from "./MonthStepper";
+import { FIRST_MONTH } from "./months";
+import { STEP_ARROW, stepIcon } from "./MonthStepper";
 import { ICON } from "../lib/icon";
 import { Sheet } from "../layout/Sheet";
 
