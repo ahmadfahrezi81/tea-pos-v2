@@ -1,4 +1,4 @@
-import { loadArea, type Area, type MessageKey } from "@tea-pos/i18n";
+import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { SearchBox } from "@tea-pos/ui/SearchBox";
@@ -9,23 +9,7 @@ import { useState } from "react";
 
 import { HeaderTitle } from "../frame/HeaderActions";
 import { useSlug } from "../session/tenant";
-
-/**
- * One Help page: its title, the area its words live in, and its topics, each a heading
- * (`<prefix>.help<Topic>`) and points (`…Body`, one a line).
- */
-export type HelpPage = {
-    id: string;
-    group: MessageKey;
-    title: MessageKey;
-    area: Area;
-    prefix: string;
-    topics: string[];
-};
-
-/** The words of every page, for the Help centre's search. */
-export const loadHelp = (pages: HelpPage[]) =>
-    Promise.all([...new Set(pages.map((p) => p.area))].map(loadArea));
+import type { HelpPage } from "./loadHelp";
 
 const topicKey = (p: HelpPage, topic: string) => `${p.prefix}.help${topic}` as MessageKey;
 const bodyKey = (p: HelpPage, topic: string) => `${p.prefix}.help${topic}Body` as MessageKey;

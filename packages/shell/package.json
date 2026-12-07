@@ -19,6 +19,7 @@
         "./LoadFailed": "./screens/LoadFailed.tsx",
         "./ListFilter": "./frame/ListFilter.tsx",
         "./Help": "./screens/Help.tsx",
+        "./loadHelp": "./screens/loadHelp.ts",
         "./MoreScreen": "./screens/MoreScreen.tsx",
         "./PermissionsScreen": "./screens/PermissionsScreen.tsx",
         "./OrderCard": "./views/OrderCard.tsx",

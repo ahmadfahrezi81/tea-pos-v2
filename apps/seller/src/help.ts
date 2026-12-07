@@ -1,4 +1,4 @@
-import type { HelpPage } from "@tea-pos/shell/Help";
+import type { HelpPage } from "@tea-pos/shell/loadHelp";
 
 /** The seller app's Help pages, in More → Help. */
 export const HELP: HelpPage[] = [
