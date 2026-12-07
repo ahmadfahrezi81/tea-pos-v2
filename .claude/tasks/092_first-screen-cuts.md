@@ -1,6 +1,6 @@
 # Task 092 — First screen cuts
 
-**Status: approved 2026-12-07, in progress.**
+**Status: built 2026-12-07 on `perf/first-screen-cuts`, not pushed. First screen seller 150.3 → 144.2 KB, backoffice 157.2 → 149.4 KB. Verified locally (production database, read-only): the error sheet (`?preview=sheet`) opens, closes; Help and a topic; the camera's permission help; Permissions reads the notifications state; Analytics' date sheet opens, closes, opens again, its months view. Format, lint, typecheck, unit tests, build pass.**
 
 ## The goal
 
@@ -24,6 +24,20 @@ One commit per item; `pnpm build && pnpm bundle-size` after each, the numbers in
 | After | seller | backoffice |
 | --- | --- | --- |
 | staging, 2026-12-07 | 150.3 KB | 157.2 KB |
+| 1 Help's loader | 148.7 | 155.8 |
+| 2 The first months | 148.0 | 155.7 |
+| 3 Fake keyboard | dropped: the build already left it out (unused code is shaken off); the split saved nothing |  |
+| 4 Error sheet, permission help | 145.2 | 154.0 |
+| 5 Push | 144.2 | 153.0 |
+| 6 Date range sheet | 144.2 | 149.4 |
+| 7 The PR's change | 144.2 | 149.4 |
+
+**Changed on the way:**
+- **Item 2:** the dates went to `packages/ui/controls/months.ts` (`@tea-pos/ui/months`), not `packages/format`: `ui` does not depend on `format`, and two dates do not earn it
+- **Item 3:** dropped, as the table says. The first estimates (from the source maps' original files) counted code the build already removes; the sizes above are measured
+- **Item 4:** the update screen stays at start. It shows only to a build too old to use (after a 426), and must never depend on loading one more file; it is about 0.4 KB
+- **Item 6:** the sheet is lazy inside `@tea-pos/ui/DateRangeSheet` itself (the sheet moved to `DateRangeSheetView.tsx`), so both apps keep their imports
+- **Item 7:** `pages.yml` runs `bundle-size` for each app right after its build (before the source maps step, whose chunk ids add a little), so staging serves `first-screen.json`; staging answers its fallback page until then, which reads as no change
 
 ## Done when
 
