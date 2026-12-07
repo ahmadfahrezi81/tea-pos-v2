@@ -39,7 +39,7 @@ Seller Help explains every screen a seller uses, not only Chats, and every app's
 - **Personal details:** a seller can edit their name and phone there (the RFC said read only); the topic says so
 - **Analytics:** a seller picks a month (this one or the two before), not a date range; the topic is "Picking a month"
 - **The "If…" line** shows last, in a pale amber box
-- **My pay** shows the commission type's name (`commission` in `GET /me/pay`, was `slug`), labelled Commission Type; no copy button
+- **My pay** shows the commission type's name (`commission` in `GET /tenants/{tenant}/my/pay`, was `slug`), labelled Commission Type; no copy button
 - **1 cup:** the day's products and its activity say 1 Cup / 1 cup
 
 ## Owner's part
