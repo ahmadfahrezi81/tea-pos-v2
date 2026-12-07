@@ -290,7 +290,8 @@ function Products({ from, to }: { from: string; to: string }) {
                             <div className="flex items-center justify-between text-sm">
                                 <span className="font-medium text-gray-800">{p.name}</span>
                                 <span className="text-gray-500">
-                                    {p.quantity} {t("orders.cups")} ({share}%)
+                                    {p.quantity}{" "}
+                                    {t(p.quantity === 1 ? "orders.cup" : "orders.cups")} ({share}%)
                                 </span>
                             </div>
                             <div className="w-full bg-gray-200 rounded h-4">
@@ -312,7 +313,7 @@ function Products({ from, to }: { from: string; to: string }) {
                     {t("store.productsSold").replace("{n}", String(products.length))}
                 </div>
                 <div className="text-gray-500 leading-none">
-                    {t("analytics.total")}: {total} {t("orders.cups")}
+                    {t("analytics.total")}: {total} {t(total === 1 ? "orders.cup" : "orders.cups")}
                 </div>
             </div>
         </Card>

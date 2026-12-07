@@ -58,6 +58,11 @@ jobs:
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
             - run: pnpm --filter @tea-pos/${{ matrix.app }} build
+            # dist/first-screen.json: a PR's size comment compares with what staging serves. Before the
+            # source maps step, whose chunk ids would make it larger than a PR measures. Never fails a
+            # deploy: the budget is the PR's check.
+            - run: node scripts/bundle-size.mjs ${{ matrix.app }} || echo "::warning::bundle-size failed, so staging may serve no first-screen.json"
+              working-directory: .
             # App errors read with our files and lines in PostHog: each file gets its chunk id, the maps go
             # to PostHog, and are deleted before deploying (a phone never downloads one). Task 016c.
             - name: Source maps

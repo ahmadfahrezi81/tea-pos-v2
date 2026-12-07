@@ -6,7 +6,7 @@ type MyPayOutput struct {
 		PayFrequency string   `json:"payFrequency" example:"bi_weekly"`
 		NextPayout   string   `json:"nextPayout" format:"date"`
 		RatePerCup   *int64   `json:"ratePerCup" doc:"Null without a commission type"`
-		Slug         string   `json:"slug,omitempty" doc:"The commission type"`
+		Commission   string   `json:"commission,omitempty" doc:"The commission type's name"`
 		Payouts      []Payout `json:"payouts" nullable:"false" doc:"Newest first"`
 	}
 }

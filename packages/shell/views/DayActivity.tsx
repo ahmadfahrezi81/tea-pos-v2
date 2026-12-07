@@ -110,7 +110,7 @@ function OrderRow({ event, last }: { event: Event; last: boolean }) {
                     )}
                     {cups !== null && (
                         <span className="text-xs text-gray-400">
-                            {cups} {t("orders.cups")}
+                            {cups} {t(cups === 1 ? "orders.cup" : "orders.cups")}
                         </span>
                     )}
                     {method && <Badge>{method}</Badge>}

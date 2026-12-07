@@ -190,20 +190,5 @@
         "rainedAt": "Hujan {hours}",
         "updateApp": "Perbarui aplikasi",
         "weatherDone": "Selesai"
-    },
-    "chatHelp": {
-        "helpTitle": "Cara kerja chat",
-        "helpThreads": "Thread",
-        "helpThreadsBody": "Balas: ketuk pesan, atau tahan lalu pilih Balas; jawabannya masuk ke thread pesan itu, bukan ke chat.\nBaris di bawah pesan menunjukkan berapa balasan dan dari siapa; ketuk untuk membuka thread.\nKamu diberi tahu tentang thread yang kamu tulisi, atau yang menyebut namamu.",
-        "helpReactions": "Reaksi",
-        "helpReactionsBody": "Tahan pesan lalu ketuk emoji; ketuk lagi untuk membatalkan.\nKetuk reaksi di bawah pesan untuk melihat siapa yang bereaksi.\nTombol + di samping reaksi menambah reaksi lain.",
-        "helpMentions": "Sebut nama",
-        "helpMentionsBody": "Ketik @ lalu pilih nama: orang itu dapat notifikasi, dan pesannya ditandai untuknya.\n@everyone memberi tahu semua orang di chat.",
-        "helpForward": "Teruskan",
-        "helpForwardBody": "Tahan pesan lalu pilih Teruskan, pilih chat, dan tambahkan catatan kalau mau.\nPesan sampai sebagai kartu, seperti saat diteruskan; mengubah atau menghapus aslinya tidak mengubahnya.\nKartu itu membuka pesan aslinya hanya untuk orang yang ada di chat tersebut.",
-        "helpPhotos": "Foto",
-        "helpPhotosBody": "Sampai 4 foto per pesan, diperkecil di HP sebelum dikirim.\nKetuk foto untuk melihatnya utuh.",
-        "helpSystem": "Sistem",
-        "helpSystemBody": "Sistem mengirim hal yang dilihat aplikasi sendiri: cuaca tiap toko hari itu, gaji, dan yang baru.\nKartunya selalu diperbarui sendiri; perubahannya masuk ke thread-nya, dan itu memberi tahu chat."
     }
 }

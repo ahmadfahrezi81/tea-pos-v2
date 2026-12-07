@@ -1,9 +1,5 @@
-import {
-    pushState,
-    type PushState,
-    useChatChannels,
-    type ChatChannel,
-} from "@tea-pos/api-client/chat";
+import { useChatChannels, type ChatChannel } from "@tea-pos/api-client/chat";
+import { pushState, type PushState } from "@tea-pos/api-client/push";
 import type { Locale } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useTurnPushOn } from "@tea-pos/shell/push";

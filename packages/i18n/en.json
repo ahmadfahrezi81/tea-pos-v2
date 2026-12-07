@@ -2,11 +2,7 @@
     "help": {
         "title": "Help",
         "search": "Search help...",
-        "notFound": "That page was not found",
-        "groupStores": "Stores",
-        "groupPay": "Pay",
-        "groupPeople": "People",
-        "groupChats": "Chats"
+        "notFound": "That page was not found"
     },
     "common": {
         "filter": "Filter",
@@ -294,7 +290,6 @@
         "daysCount": "{n} days",
         "dayOf": "Day {n} of {m}",
         "dayByDay": "Analytics",
-        "helpTitle": "How stores work",
         "noSales": "No sales in this range",
         "totalCups": "Cups by day",
         "oneDay": "1 day",

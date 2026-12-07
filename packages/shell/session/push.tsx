@@ -1,4 +1,4 @@
-import { PushNotOn, pushState, turnPushOn, type PushState } from "@tea-pos/api-client/chat";
+import { PushNotOn, pushState, turnPushOn, type PushState } from "@tea-pos/api-client/push";
 import { showPermissionHelp } from "@tea-pos/ui/permissions";
 import { useState } from "react";
 
