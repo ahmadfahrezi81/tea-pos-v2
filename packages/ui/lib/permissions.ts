@@ -72,8 +72,8 @@ export function cameraCameBackEmpty() {
 }
 
 // The help sheet's state, shown from anywhere.
-type Help = { kind: PermissionKind; problem: PermissionProblem };
-let current: Help | null = null;
+export type PermissionHelp = { kind: PermissionKind; problem: PermissionProblem };
+let current: PermissionHelp | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((fn) => fn());
 
@@ -87,7 +87,7 @@ export function closePermissionHelp() {
     emit();
 }
 
-export function usePermissionHelp(): Help | null {
+export function usePermissionHelp(): PermissionHelp | null {
     return useSyncExternalStore(
         (fn) => {
             listeners.add(fn);
