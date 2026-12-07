@@ -8,13 +8,17 @@
                 "Guests no longer see the Store settings and Pay settings buttons.",
                 "A pay period's Settings is now called Pay settings.",
                 "A chat's info no longer shows photos and shares from deleted messages.",
-                "Picking a month now marks the month you are on."
+                "Picking a month now marks the month you are on.",
+                "You can now make tasks for people and see them on a calendar in the Tasks tab.",
+                "Each store now has a routine, in Store settings."
             ],
             "id": [
                 "Tamu tidak lagi melihat tombol Settings toko dan Settings gaji.",
                 "Settings di periode gaji sekarang bernama Settings gaji.",
                 "Info chat tidak lagi menampilkan foto dan kiriman dari pesan yang dihapus.",
-                "Saat memilih bulan, bulan yang sedang dipilih sekarang ditandai."
+                "Saat memilih bulan, bulan yang sedang dipilih sekarang ditandai.",
+                "Kamu sekarang bisa membuat tugas untuk orang dan melihatnya di kalender di tab Tugas.",
+                "Setiap toko sekarang punya rutinitas, di Settings toko."
             ]
         }
     },

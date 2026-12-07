@@ -447,6 +447,34 @@ type StoreSession struct {
 	CreatedAt         pgtype.Timestamptz
 }
 
+type Task struct {
+	ID         pgtype.UUID
+	TenantID   pgtype.UUID
+	Title      string
+	Details    string
+	AssigneeID pgtype.UUID
+	StoreID    pgtype.UUID
+	EveryStore bool
+	StartsOn   pgtype.Date
+	At         pgtype.Time
+	Repeat     string
+	Weekdays   int16
+	CreatedBy  pgtype.UUID
+	CreatedAt  pgtype.Timestamptz
+	UpdatedAt  pgtype.Timestamptz
+	DeletedAt  pgtype.Timestamptz
+}
+
+type TaskTick struct {
+	ID       pgtype.UUID
+	TenantID pgtype.UUID
+	TaskID   pgtype.UUID
+	StoreID  pgtype.UUID
+	OnDate   pgtype.Date
+	DoneBy   pgtype.UUID
+	DoneAt   pgtype.Timestamptz
+}
+
 type Tenant struct {
 	ID           pgtype.UUID
 	Name         string
