@@ -1,6 +1,6 @@
 # Task 092 — First screen cuts
 
-**Status: built 2026-12-07 on `perf/first-screen-cuts`, not pushed. First screen seller 150.3 → 144.2 KB, backoffice 157.2 → 149.4 KB. Verified locally (production database, read-only): the error sheet (`?preview=sheet`) opens, closes; Help and a topic; the camera's permission help; Permissions reads the notifications state; Analytics' date sheet opens, closes, opens again, its months view. Format, lint, typecheck, unit tests, build pass.**
+**Status: done 2026-12-07, #216 (merged into staging). First screen seller 150.3 → 144.3 KB, backoffice 157.2 → 149.4 KB. Verified locally (production database, read-only): the error sheet, Help and a topic, the camera's permission help, Permissions, Analytics' date sheet. Format, lint, typecheck, unit tests, build pass.**
 
 ## The goal
 
