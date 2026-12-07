@@ -42,7 +42,7 @@ const STEPS: Record<"android" | "iphone" | "samsung", Record<PermissionKind, Mes
 };
 
 /** What happened, the steps for this phone, and the backup: loaded the first time it opens (task 092). */
-export function PermissionHelpView({ help }: { open: boolean; help: PermissionHelp }) {
+export function PermissionHelpView({ open, help }: { open: boolean; help: PermissionHelp }) {
     const t = useT();
     const phone = isSamsungInternet() ? "samsung" : isIPhone() ? "iphone" : "android";
     const site = (key: MessageKey) => t(key).replace("{site}", location.host);
@@ -54,7 +54,7 @@ export function PermissionHelpView({ help }: { open: boolean; help: PermissionHe
     };
     return (
         <Sheet
-            open
+            open={open}
             onClose={closePermissionHelp}
             title={t(
                 help.kind === "camera" ? "permission.titleCamera" : "permission.titleNotifications",

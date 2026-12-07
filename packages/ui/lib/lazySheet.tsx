@@ -22,8 +22,8 @@ export function lazySheet<P extends { open: boolean }>(load: () => Promise<Compo
         const [View, setView] = useState(() => view);
         if (props.open && !opened) setOpened(true);
         useEffect(() => {
-            if (opened && !View) void preload().then((v) => v && setView(() => v));
-        }, [opened, View]);
+            if (props.open && !View) void preload().then((v) => v && setView(() => v));
+        }, [props.open, View]);
         return opened && View ? <View {...props} /> : null;
     };
 }
