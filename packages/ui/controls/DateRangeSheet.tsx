@@ -2,7 +2,7 @@ import { lazy, Suspense, useState, type ComponentProps } from "react";
 
 import type { DateRangeSheet as View } from "./DateRangeSheetView";
 
-export { monthRange, type DateRange, type RangePreset, type StoreChoice } from "./dateRange";
+export { monthRange, type DateRange, type StoreChoice } from "./dateRange";
 
 const Sheet = lazy(() =>
     import("./DateRangeSheetView").then((m) => ({ default: m.DateRangeSheet })),

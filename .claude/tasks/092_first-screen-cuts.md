@@ -1,6 +1,6 @@
 # Task 092 — First screen cuts
 
-**Status: planned 2026-12-07, waiting on the owner's review.**
+**Status: approved 2026-12-07, in progress.**
 
 ## The goal
 
