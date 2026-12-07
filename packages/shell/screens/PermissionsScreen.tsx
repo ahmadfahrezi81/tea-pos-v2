@@ -1,4 +1,4 @@
-import { pushState, turnPushOff, type PushState } from "@tea-pos/api-client/chat";
+import { pushState, turnPushOff, type PushState } from "@tea-pos/api-client/push";
 import { useT } from "@tea-pos/i18n/react";
 import { Switch } from "@tea-pos/ui/form/Switch";
 import {
