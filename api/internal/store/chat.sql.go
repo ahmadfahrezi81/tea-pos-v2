@@ -469,6 +469,8 @@ FROM chat_message_photos p
 JOIN chat_messages m ON m.id = p.message_id
 WHERE m.channel_id = $1 AND m.deleted_at IS NULL
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = $1), '-infinity')
+  -- A reply in a thread whose first message was deleted is out of sight too.
+  AND NOT (m.in_thread AND EXISTS (SELECT 1 FROM chat_messages r WHERE r.id = m.thread_root_id AND r.deleted_at IS NOT NULL))
 ORDER BY m.created_at DESC, p.position
 LIMIT $2
 `
@@ -513,6 +515,8 @@ LEFT JOIN users u ON u.id = m.author_id
 WHERE m.channel_id = $1 AND m.deleted_at IS NULL AND m.metadata ? 'link'
   AND m.metadata->'link'->>'kind' <> 'whats_new'
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = $1), '-infinity')
+  -- A reply in a thread whose first message was deleted is out of sight too.
+  AND NOT (m.in_thread AND EXISTS (SELECT 1 FROM chat_messages r WHERE r.id = m.thread_root_id AND r.deleted_at IS NOT NULL))
 ORDER BY m.created_at DESC
 LIMIT $2
 `

@@ -17,7 +17,7 @@ import { STEP_ARROW, stepIcon } from "@tea-pos/ui/MonthStepper";
 import { ListSection } from "@tea-pos/ui/ListSection";
 import { Tile } from "@tea-pos/ui/Tile";
 import { useRef, type PointerEvent as ReactPointerEvent } from "react";
-import { useFirstMonth, useSlug } from "@tea-pos/shell/tenant";
+import { useAccess, useFirstMonth, useSlug } from "@tea-pos/shell/tenant";
 
 type Person = components["schemas"]["Payout"];
 
@@ -32,6 +32,7 @@ export function PeriodHome({ start }: { start: string }) {
     const t = useT();
     const locale = useLocale();
     const slug = useSlug();
+    const { canWrite } = useAccess();
     const firstPay = `${useFirstMonth(true)}-01`;
     const navigate = useNavigate();
     const card = useRef<HTMLDivElement>(null);
@@ -222,13 +223,15 @@ export function PeriodHome({ start }: { start: string }) {
                 </ListSection>
             )}
 
-            <SettingsGroup>
-                <SettingsRow
-                    to={`/${slug}/pay/settings`}
-                    icon={<Settings {...rowIcon} />}
-                    label={t("pay.settingsTitle")}
-                />
-            </SettingsGroup>
+            {canWrite && (
+                <SettingsGroup>
+                    <SettingsRow
+                        to={`/${slug}/pay/settings`}
+                        icon={<Settings {...rowIcon} />}
+                        label={t("pay.paySettings")}
+                    />
+                </SettingsGroup>
+            )}
         </div>
     );
 }

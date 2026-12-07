@@ -117,3 +117,43 @@ func TestChatThreads(t *testing.T) {
 		t.Errorf("after the delete: changed %v, %+v", after.After(before), got)
 	}
 }
+
+// TestChatInfoDeletedThread: once a thread's first message is deleted, its thread cannot be opened,
+// so the chat's info no longer shows its replies' photos or shares (2026-12-07).
+func TestChatInfoDeletedThread(t *testing.T) {
+	pool := testkit.DB(t)
+	giveChat(t, pool, testkit.SellerA, "member")
+	giveChat(t, pool, testkit.AdminA, "admin")
+	a := testkit.NewAPI(t, pool, "")
+	general := channelOf(t, a, testkit.SellerA, "seller", "general", "")
+	_, root := post(t, a, testkit.SellerA, "seller", general, "Jeruk", "info-thread-root-0")
+	reply := threadReply(t, a, testkit.AdminA, "backoffice", general, root.ID, "Foto", "info-thread-reply-1")
+	execT(t, pool, `INSERT INTO chat_message_photos (message_id, position, path, preview_path, width, height)
+		VALUES ($1, 0, 'p.webp', 'p-s.webp', 10, 10)`, reply.ID)
+	execT(t, pool, `UPDATE chat_messages SET metadata = '{"link":{"kind":"day"}}' WHERE id = $1`, reply.ID)
+
+	q := store.New(pool)
+	var ch pgtype.UUID
+	_ = ch.Scan(general)
+	shown := func() (int, int) {
+		photos, err := q.ListChannelPhotos(context.Background(), store.ListChannelPhotosParams{ChannelID: ch, Lim: 60})
+		if err != nil {
+			t.Fatal(err)
+		}
+		shared, err := q.ListChannelShared(context.Background(), store.ListChannelSharedParams{ChannelID: ch, Lim: 50})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(photos), len(shared)
+	}
+	if p, sh := shown(); p != 1 || sh != 1 {
+		t.Fatalf("before the delete: %d photos, %d shared, want 1 and 1", p, sh)
+	}
+	resp := a.Request(t, http.MethodDelete, "/tenants/tenant-a/chat/channels/"+general+"/messages/"+root.ID, "seller", testkit.Session(a.SignIn(t, testkit.SellerA, "seller")))
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete the first message: %d", resp.StatusCode)
+	}
+	if p, sh := shown(); p != 0 || sh != 0 {
+		t.Errorf("after the delete: %d photos, %d shared, want none", p, sh)
+	}
+}

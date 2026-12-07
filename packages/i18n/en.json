@@ -126,7 +126,11 @@
         "daySummaryDetails": "Day Summary Details",
         "dayActivity": "Day Activity",
         "pay": "Pay",
-        "uac": "People"
+        "uac": "People",
+        "home": "Home",
+        "finance": "Finance",
+        "supply": "Supply",
+        "settings": "Settings"
     },
     "shell": {
         "account": "Account",
@@ -157,7 +161,9 @@
         "store": "Store",
         "storeAndDate": "Store and date",
         "date": "Date",
-        "month": "Month"
+        "month": "Month",
+        "underDev": "Under development",
+        "underDevBody": "This part is being built. It shows here once it is ready."
     },
     "signIn": {
         "google": "Continue with Google",

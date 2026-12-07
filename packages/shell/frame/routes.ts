@@ -48,4 +48,6 @@ export type Tab = {
     };
     /** A count on the tab (Chats' unread); none or 0 shows nothing. */
     badge?: number;
+    /** Tapped: this instead of going to `path` (More opening its sheet). */
+    onPress?: () => void;
 };

@@ -74,11 +74,10 @@ export function DateRangeSheetView({
     };
     const picked = presets.find((p) => p.from === value.from && p.to === value.to)?.key;
     const month = value.from.slice(0, 7);
-    const isMonth =
-        !picked &&
-        value.to.slice(0, 7) === month &&
-        monthRange(month, today).from === value.from &&
-        monthRange(month, today).to === value.to;
+    const whole = monthRange(month, today);
+    const wholeMonth = whole.from === value.from && whole.to === value.to;
+    // A preset that is a whole month (This month, a seller's months) still marks it in the months.
+    const isMonth = !picked && wholeMonth;
     const withStore = !!store && store.options.length > 1;
     const dateView = only ?? (picked ? "list" : isMonth ? "month" : "custom");
     const view = chosen ?? (withStore ? "menu" : dateView);
@@ -154,7 +153,7 @@ export function DateRangeSheetView({
                 </div>
             ) : view === "month" ? (
                 <MonthGrid
-                    value={isMonth ? month : null}
+                    value={wholeMonth ? month : null}
                     first={firstMonth}
                     today={today}
                     locale={locale}
