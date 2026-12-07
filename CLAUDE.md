@@ -84,6 +84,8 @@ packages/api-client/ generated types, the fetch client, React Query hooks, the q
 packages/i18n/       translations, t() and useT(); only the active language loads, and of it only the core (en.json,
                      id.json: the shell and each app's first screen) at start; a screen's own words live in an area
                      (areas/<area>.<lang>.json) its route loads (`loader: () => loadArea("store")`); a wrong key fails the typecheck
+                     Help: one file per app and language (help/<app>.<lang>.json: groups, topics, points, an "If…" line),
+                     loaded when Help opens (`loadSellerHelp`); a test keeps both languages' topics in step
 supabase/            migrations (owned here, copied from the old repo) and config.toml
 .railway/railway.ts  Railway services for production (main) and staging (staging branch)
 .github/             CI, deploy.yml and deploy-run.yml (every deploy, in order), Railway plan, migrations dry run, releases, rulesets, the report action
