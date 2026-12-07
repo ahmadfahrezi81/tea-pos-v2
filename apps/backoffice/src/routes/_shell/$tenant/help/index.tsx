@@ -1,4 +1,5 @@
-import { HelpCentre, loadHelp } from "@tea-pos/shell/Help";
+import { HelpCentre } from "@tea-pos/shell/Help";
+import { loadHelp } from "@tea-pos/shell/loadHelp";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { HELP } from "../../../../help";
