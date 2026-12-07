@@ -1,6 +1,6 @@
 # Task 091 — Seller Help covers every tab
 
-**Status: planned 2026-12-07, waiting on the owner's review.**
+**Status: built 2026-12-07 on `docs/seller-help`, not pushed. Seller Help: 7 groups, 30 topics, about 3.2 KB gzip per language; the first screen unchanged (seller 144.3 KB, backoffice 149.3 KB). Format, lint, typecheck, tests (incl. the new Help test), build pass. Not looked at in a browser: the owner checks it on staging.**
 
 ## The goal
 
@@ -32,6 +32,15 @@ Seller Help explains every screen a seller uses, not only Chats, and every app's
 7. **Seen on the way** (row 14): My pay's "Commission Config SELLER_0" shows a name for people (find where the code comes from: the screen or the data); the day's details say "1 cup", not "1 Cups" (plural by count). The broken product pictures (imgbb) get a Fix card instead.
 8. **What's new:** one seller line in `packages/shell/whats-new.json` in this PR ("Help now explains every screen"), then `pnpm --filter @tea-pos/api generate`.
 9. **Check:** locally on the staging database, both apps: Help lists every group, search finds a word in a point and in an "If…" line, a topic opens, Indonesian shows Indonesian; the first screen does not grow (`pnpm bundle-size`).
+
+## Changed on the way
+
+- **Loading:** `@tea-pos/i18n/help` exports `loadSellerHelp` and `loadBackofficeHelp`, not `loadHelp(app)`: one loader per app, so neither build carries the other's files
+- **Personal details:** a seller can edit their name and phone there (the RFC said read only); the topic says so
+- **Analytics:** a seller picks a month (this one or the two before), not a date range; the topic is "Picking a month"
+- **The "If…" line** shows last, in a pale amber box
+- **My pay** shows the commission type's name (`commission` in `GET /me/pay`, was `slug`), labelled Commission Type; no copy button
+- **1 cup:** the day's products and its activity say 1 Cup / 1 cup
 
 ## Owner's part
 

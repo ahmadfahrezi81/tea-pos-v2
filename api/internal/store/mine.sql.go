@@ -225,7 +225,7 @@ func (q *Queries) MyClaimTypes(ctx context.Context, arg MyClaimTypesParams) ([]M
 }
 
 const myPayInfo = `-- name: MyPayInfo :one
-SELECT t.pay_frequency, COALESCE(cc.slug, '')::text AS slug, cc.rate_per_cup
+SELECT t.pay_frequency, COALESCE(cc.name, '')::text AS commission_name, cc.rate_per_cup
 FROM tenants t
 LEFT JOIN payroll_user_info i ON i.tenant_id = t.id AND i.user_id = $1
 LEFT JOIN payroll_commission_configs cc ON cc.id = i.commission_config_id
@@ -238,15 +238,15 @@ type MyPayInfoParams struct {
 }
 
 type MyPayInfoRow struct {
-	PayFrequency string
-	Slug         string
-	RatePerCup   pgtype.Int4
+	PayFrequency   string
+	CommissionName string
+	RatePerCup     pgtype.Int4
 }
 
 func (q *Queries) MyPayInfo(ctx context.Context, arg MyPayInfoParams) (MyPayInfoRow, error) {
 	row := q.db.QueryRow(ctx, myPayInfo, arg.UserID, arg.TenantID)
 	var i MyPayInfoRow
-	err := row.Scan(&i.PayFrequency, &i.Slug, &i.RatePerCup)
+	err := row.Scan(&i.PayFrequency, &i.CommissionName, &i.RatePerCup)
 	return i, err
 }
 

@@ -4,7 +4,6 @@ import { formatCalendarDay, formatMoney, formatMonth, localDate, weeks } from "@
 import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useFirstMonth, useSlug } from "@tea-pos/shell/tenant";
-import { CopyButton } from "@tea-pos/ui/CopyButton";
 import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { Tile } from "@tea-pos/ui/Tile";
@@ -83,15 +82,7 @@ export function MyPay() {
                     t("earnings.perCupLabel"),
                     data.ratePerCup === null ? "—" : formatMoney(data.ratePerCup),
                 )}
-                <div className="flex justify-between items-center">
-                    <span className="text-gray-900">{t("earnings.commissionConfig")}</span>
-                    <div className="flex items-center gap-1">
-                        <span className="font-medium text-gray-800">{data.slug || "—"}</span>
-                        {data.slug && (
-                            <CopyButton value={data.slug} label={t("earnings.commissionConfig")} />
-                        )}
-                    </div>
-                </div>
+                {row(t("earnings.commissionConfig"), data.commission || "—")}
             </div>
             <MonthStepper
                 month={month}

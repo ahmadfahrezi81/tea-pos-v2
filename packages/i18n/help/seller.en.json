@@ -1,0 +1,310 @@
+{
+    "groups": [
+        {
+            "id": "selling",
+            "title": "Selling",
+            "topics": [
+                {
+                    "id": "order",
+                    "title": "Taking an order",
+                    "points": [
+                        "Tap an item to add it; the red number on it is how many are in the cart.",
+                        "View Cart: shows the order; + and − change a count, the bin removes an item.",
+                        "Clear All: empties the cart.",
+                        "Confirm Order: saves the order and starts a new one."
+                    ],
+                    "if": "If an item will not add: the store is not open yet, or the session is someone else's (see the topics below)."
+                },
+                {
+                    "id": "gate",
+                    "title": "Store not open or closed",
+                    "points": [
+                        "Store not open yet: POS stays locked until the store opens today.",
+                        "Open Store: takes you to opening (see Store day).",
+                        "Store is closed: today's session has ended; selling starts again tomorrow."
+                    ],
+                    "if": "If the store should be open: ask the seller who opened it, or your manager."
+                },
+                {
+                    "id": "takeover",
+                    "title": "Taking over a store",
+                    "points": [
+                        "Another seller holds today's session: POS shows their name.",
+                        "Ask them for their 2-digit code (in their Manage) and type it.",
+                        "Take Over: the session is yours; they can no longer sell there."
+                    ],
+                    "if": "If the code is refused: ask for it again, it may have changed."
+                },
+                {
+                    "id": "stores",
+                    "title": "Switching store",
+                    "points": [
+                        "The store's name at the top of POS, Orders and Analytics: tap it to pick another of your stores.",
+                        "My Stores (in More): your stores, their hours, and your default, the one the app opens with."
+                    ],
+                    "if": "If a store is missing: your manager picks which stores you see."
+                }
+            ]
+        },
+        {
+            "id": "day",
+            "title": "Store day",
+            "topics": [
+                {
+                    "id": "manage",
+                    "title": "Finding Manage",
+                    "points": [
+                        "Manage is the switch at the top of POS, once the session is yours.",
+                        "The bar at the top shows the store's hours, with a mark for each event of the day.",
+                        "Tap a mark to see what happened and when, e.g. Store opened · 10:36."
+                    ]
+                },
+                {
+                    "id": "opening",
+                    "title": "Opening the store",
+                    "points": [
+                        "Opening Balance: the cash in the box before the first sale.",
+                        "Opening Photo: a photo of the store ready to sell.",
+                        "Open Store: starts today's session; POS unlocks."
+                    ],
+                    "if": "If the photo will not take or upload: check Account → Permissions → Camera."
+                },
+                {
+                    "id": "expenses",
+                    "title": "Expenses",
+                    "points": [
+                        "Store Expenses in Manage: what you paid from the cash box today.",
+                        "Type: Ice, Electricity, or Custom with its name.",
+                        "Amount, then Submit Store Expense; no photo needed.",
+                        "Expenses lower the cash expected at closing."
+                    ]
+                },
+                {
+                    "id": "closing",
+                    "title": "Closing the day",
+                    "points": [
+                        "Close Day: a photo each for Ice, Syrup, Bags and Cups (with the count of cups left), and Waste (in L).",
+                        "Review: Actual Cash is what is in the box; Expected is what it should be; Variance is the difference.",
+                        "Tick that everything is right, then close.",
+                        "A step is kept if the app restarts: you carry on where you were."
+                    ],
+                    "if": "If you forgot to close: the day shows in Analytics as overdue; Close Day is there."
+                },
+                {
+                    "id": "handover",
+                    "title": "Handing over",
+                    "points": [
+                        "Your Session Code is in Manage, hidden until you tap the eye.",
+                        "Give it to the seller taking over; they type it on their POS.",
+                        "Once they take over, the store's session is theirs."
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "orders",
+            "title": "Orders",
+            "topics": [
+                {
+                    "id": "orders",
+                    "title": "Reading orders",
+                    "points": [
+                        "A day's totals, cups by hour, and each order with its items.",
+                        "The calendar button picks another day, up to two months back.",
+                        "An order's ⋮ shows its ID: copy it and send it to your manager."
+                    ],
+                    "if": "If an order is wrong: orders cannot be changed or refunded in the app; ask your manager."
+                }
+            ]
+        },
+        {
+            "id": "analytics",
+            "title": "Analytics",
+            "topics": [
+                {
+                    "id": "month",
+                    "title": "Picking a month",
+                    "points": [
+                        "Analytics shows one month: this one or the two before.",
+                        "Tap the month to pick another."
+                    ]
+                },
+                {
+                    "id": "totals",
+                    "title": "The totals",
+                    "points": [
+                        "The month's sales, orders and cups at the top, with cups by day, for the store you picked.",
+                        "Below, one card per day."
+                    ]
+                },
+                {
+                    "id": "daycard",
+                    "title": "A day's card",
+                    "points": [
+                        "That day's Opening Balance, Total Sales, orders and cups, Net Expected Cash and Actual Cash (Counted).",
+                        "A day still open shows Close Day.",
+                        "Overdue days are listed in red at the top: close them so the numbers stay right."
+                    ]
+                },
+                {
+                    "id": "daymenu",
+                    "title": "A day's ⋮",
+                    "points": [
+                        "Details: the day's numbers, photos and products.",
+                        "Activity: everything that happened that day, in order."
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "pay",
+            "title": "Pay",
+            "topics": [
+                {
+                    "id": "counted",
+                    "title": "How pay is counted",
+                    "points": [
+                        "Commission: your cups times the rate per cup, from each day you closed.",
+                        "Claims: what your manager approved.",
+                        "Total: commission plus claims.",
+                        "My Pay shows your rate, how often you are paid and the next expected payout."
+                    ],
+                    "if": "If a day's commission is missing: the day may not be closed yet."
+                },
+                {
+                    "id": "periods",
+                    "title": "Pay periods",
+                    "points": [
+                        "Each period shows as Ongoing, Paid or Skipped.",
+                        "Open a period to see its days, cups and claims.",
+                        "Paid or Skipped periods no longer change."
+                    ]
+                },
+                {
+                    "id": "entitlements",
+                    "title": "Your entitlements",
+                    "points": [
+                        "What you can claim, set by your manager: daily, weekly, monthly or one-time.",
+                        "None yet: ask your manager to assign claim types to you.",
+                        "Some are sent by themselves (Auto submit)."
+                    ]
+                },
+                {
+                    "id": "claim",
+                    "title": "Making a claim",
+                    "points": [
+                        "My Claims → New Claim: the type, the amount and the day.",
+                        "Add a receipt photo and notes if you have them.",
+                        "Submit Claim: it waits for your manager."
+                    ],
+                    "if": "If the receipt photo will not upload: check Account → Permissions → Camera."
+                },
+                {
+                    "id": "status",
+                    "title": "Claim status",
+                    "points": [
+                        "Pending: waiting for your manager.",
+                        "Approved: counts towards your pay.",
+                        "Rejected: does not count; ask your manager why."
+                    ]
+                },
+                {
+                    "id": "workdays",
+                    "title": "Work days",
+                    "points": [
+                        "The week strip at the top of More: the days you held a store, with this week marked."
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "chat",
+            "title": "Chats",
+            "topics": [
+                {
+                    "id": "threads",
+                    "title": "Threads",
+                    "points": [
+                        "Reply: tap a message, or hold it and pick Reply; the answer goes in its thread, not the chat.",
+                        "The line under a message says how many replied and who; tap it to open the thread.",
+                        "You hear of a thread you wrote in, or were mentioned in."
+                    ]
+                },
+                {
+                    "id": "reactions",
+                    "title": "Reactions",
+                    "points": [
+                        "Hold a message and tap an emoji; tap it again to take it back.",
+                        "Tap a reaction under a message to see who reacted.",
+                        "The + beside the reactions adds another."
+                    ]
+                },
+                {
+                    "id": "mentions",
+                    "title": "Mentions",
+                    "points": [
+                        "Type @ and pick a name: they get a push, and the message is marked for them.",
+                        "@everyone tells everyone in the chat."
+                    ]
+                },
+                {
+                    "id": "forward",
+                    "title": "Forward",
+                    "points": [
+                        "Hold a message and pick Forward, choose a chat and add a note if you like.",
+                        "It arrives as a card of the message as it was then; changing or deleting the original does not change it.",
+                        "The card opens the original only for someone in its chat."
+                    ]
+                },
+                {
+                    "id": "photos",
+                    "title": "Photos",
+                    "points": [
+                        "Up to 4 photos a message, made smaller on the phone before they are sent.",
+                        "Tap a photo to see it whole."
+                    ]
+                },
+                {
+                    "id": "system",
+                    "title": "System",
+                    "points": [
+                        "System posts what the app sees by itself: each store's weather for the day, pay, and what's new.",
+                        "Its cards keep themselves up to date; what changes goes in their thread, and that notifies the chat."
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "account",
+            "title": "Account",
+            "topics": [
+                {
+                    "id": "details",
+                    "title": "Personal details",
+                    "points": [
+                        "Tap your picture at the top right, then Personal Details.",
+                        "Edit: your name and phone; they change in every app."
+                    ]
+                },
+                {
+                    "id": "language",
+                    "title": "Language",
+                    "points": [
+                        "Account → Language: English or Bahasa Indonesia.",
+                        "The whole app changes at once."
+                    ]
+                },
+                {
+                    "id": "permissions",
+                    "title": "Permissions",
+                    "points": [
+                        "Account → Permissions shows what this phone allows.",
+                        "Chat notifications: turn them on here; on an iPhone, install the app first.",
+                        "Camera: needed for opening, closing and receipt photos; when blocked, tap it to see how to allow it."
+                    ],
+                    "if": "If something stays blocked: allow it in the phone's settings for this site, then come back."
+                }
+            ]
+        }
+    ]
+}

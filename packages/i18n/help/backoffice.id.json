@@ -1,0 +1,213 @@
+{
+    "groups": [
+        {
+            "id": "store",
+            "title": "Toko",
+            "topics": [
+                {
+                    "id": "range",
+                    "title": "Memilih tanggal",
+                    "points": [
+                        "Satu rentang untuk semua layar Toko.",
+                        "Pilih preset atau hari sendiri; bawaannya hari ini.",
+                        "Hari selalu mengikuti zona waktu toko."
+                    ]
+                },
+                {
+                    "id": "home",
+                    "title": "Total di tab Toko",
+                    "points": [
+                        "Total hanya menghitung toko asli: toko demo dan tutup permanen tidak dihitung.",
+                        "Satu hari: saldo awal + penjualan − pengeluaran menjadi total di kanan atas; saat masih buka itu perkiraannya.",
+                        "Beberapa hari: penjualan di kanan atas, dengan cup, pengeluaran, dan selisih kas.",
+                        "Label di bawah nama menunjukkan bagaimana hari itu berjalan; merah perlu dilihat."
+                    ]
+                },
+                {
+                    "id": "store",
+                    "title": "Angka satu toko",
+                    "points": [
+                        "Angka yang sama untuk toko itu, dengan pesanan terbarunya.",
+                        "Lihat semua membuka setiap pesanan di rentang itu.",
+                        "Per hari membuka kas dan pengeluaran tiap hari."
+                    ]
+                },
+                {
+                    "id": "fresh",
+                    "title": "Seberapa baru angkanya",
+                    "points": [
+                        "Angka di-refresh setiap menit, atau saat ditarik ke bawah.",
+                        "Cup per hari berasal dari hari yang sudah ditutup, jadi hari yang masih buka bisa terbaca rendah."
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "pay",
+            "title": "Gaji",
+            "topics": [
+                {
+                    "id": "period",
+                    "title": "Periode gaji",
+                    "points": [
+                        "Semua orang dibayar dengan jadwal yang sama.",
+                        "Panah untuk berpindah periode.",
+                        "Tanggal gajian adalah sehari setelah periode berakhir."
+                    ]
+                },
+                {
+                    "id": "review",
+                    "title": "Meninjau komisi dan klaim",
+                    "points": [
+                        "Setiap hari yang ditutup menghasilkan komisi; staf mengirim klaim.",
+                        "Setiap orang menampilkan apa yang masih menunggu.",
+                        "Hanya jumlah yang disetujui yang masuk total."
+                    ]
+                },
+                {
+                    "id": "paying",
+                    "title": "Membayar seseorang",
+                    "points": [
+                        "Buka seseorang untuk melihat rinciannya, lalu bayar atau lewati.",
+                        "Bayar: menyimpan bukti transfer dan menutup periodenya.",
+                        "Lewati: menutupnya tanpa transfer.",
+                        "Periode yang sudah dibayar atau dilewati tidak bisa diubah lagi."
+                    ]
+                },
+                {
+                    "id": "setup",
+                    "title": "Mengatur gaji",
+                    "points": [
+                        "Jenis komisi dan klaim: di Settings Gaji.",
+                        "Komisi dan bank seseorang: di halamannya di Orang.",
+                        "Jadwal gaji: di Lainnya, Lanjutan."
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "access",
+            "title": "Orang",
+            "topics": [
+                {
+                    "id": "oneaccount",
+                    "title": "Satu akun, satu level per aplikasi",
+                    "points": [
+                        "Setiap orang masuk dengan akun Google sendiri.",
+                        "Tiap aplikasi memberi level sendiri.",
+                        "Ada di aplikasi penjual tidak berarti ada di office."
+                    ]
+                },
+                {
+                    "id": "seller",
+                    "title": "Level aplikasi penjual",
+                    "points": [
+                        "Member: memakai aplikasi penjual (POS, pesanan) di tokonya.",
+                        "Tidak ada: tidak bisa membukanya."
+                    ]
+                },
+                {
+                    "id": "office",
+                    "title": "Level backoffice",
+                    "points": [
+                        "Admin: melihat dan mengubah semuanya, dan memberi akses ke orang lain.",
+                        "Tamu: melihat semuanya, tidak mengubah apa pun.",
+                        "Tidak ada: tidak bisa membukanya."
+                    ]
+                },
+                {
+                    "id": "owner",
+                    "title": "Pemilik",
+                    "points": [
+                        "Selalu admin di setiap aplikasi.",
+                        "Tidak ada yang bisa menonaktifkan pemilik atau menurunkan levelnya."
+                    ]
+                },
+                {
+                    "id": "stores",
+                    "title": "Toko yang dilihat seseorang",
+                    "points": [
+                        "Toko mana yang dilihat seseorang di aplikasi penjual.",
+                        "Diatur per orang, terpisah dari levelnya."
+                    ]
+                },
+                {
+                    "id": "inactive",
+                    "title": "Menonaktifkan seseorang",
+                    "points": [
+                        "Logout dari semua aplikasi di bisnis ini sejak ketukan berikutnya.",
+                        "Aplikasi dan tokonya dicabut; penjualan dan gajinya tetap ada.",
+                        "Disembunyikan dari daftar kecuali orang nonaktif ditampilkan.",
+                        "Saat diaktifkan lagi, aplikasi dan tokonya perlu dipilih lagi."
+                    ]
+                },
+                {
+                    "id": "requests",
+                    "title": "Permintaan bergabung",
+                    "points": [
+                        "Orang yang membuka aplikasi di sini tanpa akses bisa minta bergabung.",
+                        "Permintaannya menunggu di atas UAC.",
+                        "Admin menerima (dengan level dan toko) atau menolaknya."
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "chat",
+            "title": "Chat",
+            "topics": [
+                {
+                    "id": "threads",
+                    "title": "Thread",
+                    "points": [
+                        "Balas: ketuk pesan, atau tahan lalu pilih Balas; jawabannya masuk ke thread pesan itu, bukan ke chat.",
+                        "Baris di bawah pesan menunjukkan berapa balasan dan dari siapa; ketuk untuk membuka thread.",
+                        "Kamu diberi tahu tentang thread yang kamu tulisi, atau yang menyebut namamu."
+                    ]
+                },
+                {
+                    "id": "reactions",
+                    "title": "Reaksi",
+                    "points": [
+                        "Tahan pesan lalu ketuk emoji; ketuk lagi untuk membatalkan.",
+                        "Ketuk reaksi di bawah pesan untuk melihat siapa yang bereaksi.",
+                        "Tombol + di samping reaksi menambah reaksi lain."
+                    ]
+                },
+                {
+                    "id": "mentions",
+                    "title": "Sebut nama",
+                    "points": [
+                        "Ketik @ lalu pilih nama: orang itu dapat notifikasi, dan pesannya ditandai untuknya.",
+                        "@everyone memberi tahu semua orang di chat."
+                    ]
+                },
+                {
+                    "id": "forward",
+                    "title": "Teruskan",
+                    "points": [
+                        "Tahan pesan lalu pilih Teruskan, pilih chat, dan tambahkan catatan kalau mau.",
+                        "Pesan sampai sebagai kartu, seperti saat diteruskan; mengubah atau menghapus aslinya tidak mengubahnya.",
+                        "Kartu itu membuka pesan aslinya hanya untuk orang yang ada di chat tersebut."
+                    ]
+                },
+                {
+                    "id": "photos",
+                    "title": "Foto",
+                    "points": [
+                        "Sampai 4 foto per pesan, diperkecil di HP sebelum dikirim.",
+                        "Ketuk foto untuk melihatnya utuh."
+                    ]
+                },
+                {
+                    "id": "system",
+                    "title": "Sistem",
+                    "points": [
+                        "Sistem mengirim hal yang dilihat aplikasi sendiri: cuaca tiap toko hari itu, gaji, dan yang baru.",
+                        "Kartunya selalu diperbarui sendiri; perubahannya masuk ke thread-nya, dan itu memberi tahu chat."
+                    ]
+                }
+            ]
+        }
+    ]
+}

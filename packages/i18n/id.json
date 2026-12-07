@@ -2,11 +2,7 @@
     "help": {
         "title": "Bantuan",
         "search": "Cari bantuan...",
-        "notFound": "Halaman itu tidak ditemukan",
-        "groupStores": "Toko",
-        "groupPay": "Gaji",
-        "groupPeople": "Orang",
-        "groupChats": "Chat"
+        "notFound": "Halaman itu tidak ditemukan"
     },
     "common": {
         "filter": "Filter",
@@ -294,7 +290,6 @@
         "daysCount": "{n} hari",
         "dayOf": "Hari ke-{n} dari {m}",
         "dayByDay": "Analitik",
-        "helpTitle": "Cara kerja toko",
         "noSales": "Tidak ada penjualan di rentang ini",
         "totalCups": "Cup per hari",
         "oneDay": "1 hari",

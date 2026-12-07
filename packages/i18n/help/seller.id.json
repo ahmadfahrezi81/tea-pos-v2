@@ -1,0 +1,310 @@
+{
+    "groups": [
+        {
+            "id": "selling",
+            "title": "Jualan",
+            "topics": [
+                {
+                    "id": "order",
+                    "title": "Menerima pesanan",
+                    "points": [
+                        "Ketuk item untuk menambahkannya; angka merah di item itu jumlahnya di keranjang.",
+                        "Keranjang: menampilkan pesanan; + dan − mengubah jumlah, ikon tempat sampah menghapus item.",
+                        "Hapus Semua: mengosongkan keranjang.",
+                        "Konfirmasi Pesanan: menyimpan pesanan dan memulai pesanan baru."
+                    ],
+                    "if": "Kalau item tidak bisa ditambah: toko belum dibuka, atau session milik orang lain (lihat topik di bawah)."
+                },
+                {
+                    "id": "gate",
+                    "title": "Toko belum buka atau sudah tutup",
+                    "points": [
+                        "Toko belum dibuka: POS terkunci sampai toko dibuka hari ini.",
+                        "Buka Toko: membawa kamu ke opening (lihat Hari toko).",
+                        "Toko sudah tutup: session hari ini sudah berakhir; jualan mulai lagi besok."
+                    ],
+                    "if": "Kalau toko seharusnya buka: tanya penjual yang membukanya, atau manajer."
+                },
+                {
+                    "id": "takeover",
+                    "title": "Mengambil alih toko",
+                    "points": [
+                        "Penjual lain memegang session hari ini: POS menampilkan namanya.",
+                        "Minta kode 2 digit miliknya (di Kelola miliknya) lalu ketik.",
+                        "Ambil Alih: session jadi milikmu; dia tidak bisa jualan di sana lagi."
+                    ],
+                    "if": "Kalau kodenya ditolak: minta lagi, mungkin sudah berubah."
+                },
+                {
+                    "id": "stores",
+                    "title": "Ganti toko",
+                    "points": [
+                        "Nama toko di atas POS, Pesanan dan Analitik: ketuk untuk memilih toko kamu yang lain.",
+                        "Toko Saya (di Lainnya): toko kamu, jam bukanya, dan toko bawaan, yang dibuka aplikasi pertama kali."
+                    ],
+                    "if": "Kalau ada toko yang tidak muncul: manajer yang memilih toko yang kamu lihat."
+                }
+            ]
+        },
+        {
+            "id": "day",
+            "title": "Hari toko",
+            "topics": [
+                {
+                    "id": "manage",
+                    "title": "Mencari Kelola",
+                    "points": [
+                        "Kelola ada di tombol di atas POS, setelah session jadi milikmu.",
+                        "Bar di atas menampilkan jam toko, dengan tanda untuk setiap kejadian hari itu.",
+                        "Ketuk tanda untuk melihat apa yang terjadi dan kapan, misalnya Toko dibuka · 10:36."
+                    ]
+                },
+                {
+                    "id": "opening",
+                    "title": "Membuka toko",
+                    "points": [
+                        "Saldo Awal: uang tunai di kotak sebelum penjualan pertama.",
+                        "Foto Opening: foto toko yang siap jualan.",
+                        "Buka Toko: memulai session hari ini; POS terbuka."
+                    ],
+                    "if": "Kalau foto tidak bisa diambil atau diunggah: cek Akun → Izin → Kamera."
+                },
+                {
+                    "id": "expenses",
+                    "title": "Pengeluaran",
+                    "points": [
+                        "Pengeluaran Toko di Kelola: yang kamu bayar dari kotak uang hari ini.",
+                        "Jenis: Es, Listrik, atau Lainnya dengan namanya.",
+                        "Jumlah, lalu Kirim Pengeluaran Toko; tidak perlu foto.",
+                        "Pengeluaran mengurangi uang yang diharapkan saat closing."
+                    ]
+                },
+                {
+                    "id": "closing",
+                    "title": "Closing hari",
+                    "points": [
+                        "Tutup Hari: satu foto untuk Es, Sirup, Kantong dan Cups (dengan jumlah cups tersisa), dan Sisa (dalam L).",
+                        "Tinjau: Uang Tunai Aktual adalah isi kotak; Diharapkan adalah yang seharusnya; Selisih adalah bedanya.",
+                        "Centang bahwa semuanya benar, lalu tutup.",
+                        "Langkah tetap tersimpan kalau aplikasi restart: kamu lanjut dari yang terakhir."
+                    ],
+                    "if": "Kalau lupa closing: hari itu muncul di Analitik sebagai terlambat; Tutup Hari ada di sana."
+                },
+                {
+                    "id": "handover",
+                    "title": "Serah terima",
+                    "points": [
+                        "Kode Session kamu ada di Kelola, tersembunyi sampai kamu ketuk ikon mata.",
+                        "Berikan ke penjual yang mengambil alih; dia mengetiknya di POS miliknya.",
+                        "Setelah dia mengambil alih, session toko jadi miliknya."
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "orders",
+            "title": "Pesanan",
+            "topics": [
+                {
+                    "id": "orders",
+                    "title": "Melihat pesanan",
+                    "points": [
+                        "Total hari itu, cups per jam, dan setiap pesanan dengan itemnya.",
+                        "Tombol kalender memilih hari lain, sampai dua bulan ke belakang.",
+                        "⋮ di pesanan menampilkan ID-nya: salin dan kirim ke manajer."
+                    ],
+                    "if": "Kalau pesanan salah: pesanan tidak bisa diubah atau di-refund di aplikasi; tanya manajer."
+                }
+            ]
+        },
+        {
+            "id": "analytics",
+            "title": "Analitik",
+            "topics": [
+                {
+                    "id": "month",
+                    "title": "Memilih bulan",
+                    "points": [
+                        "Analitik menampilkan satu bulan: bulan ini atau dua bulan sebelumnya.",
+                        "Ketuk bulan untuk memilih yang lain."
+                    ]
+                },
+                {
+                    "id": "totals",
+                    "title": "Total",
+                    "points": [
+                        "Penjualan, pesanan dan cups bulan itu di atas, dengan cups per hari, untuk toko yang kamu pilih.",
+                        "Di bawahnya, satu kartu per hari."
+                    ]
+                },
+                {
+                    "id": "daycard",
+                    "title": "Kartu hari",
+                    "points": [
+                        "Saldo Awal, Total Penjualan, pesanan dan cups, Kas Seharusnya dan Kas Aktual (Dihitung) hari itu.",
+                        "Hari yang masih buka menampilkan Tutup Hari.",
+                        "Hari yang terlambat tampil merah di atas: tutup supaya angkanya tetap benar."
+                    ]
+                },
+                {
+                    "id": "daymenu",
+                    "title": "⋮ di kartu hari",
+                    "points": [
+                        "Detail: angka, foto dan produk hari itu.",
+                        "Aktivitas: semua yang terjadi hari itu, berurutan."
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "pay",
+            "title": "Gaji",
+            "topics": [
+                {
+                    "id": "counted",
+                    "title": "Cara gaji dihitung",
+                    "points": [
+                        "Komisi: cups kamu dikali tarif per cup, dari setiap hari yang kamu tutup.",
+                        "Klaim: yang disetujui manajer.",
+                        "Total: komisi ditambah klaim.",
+                        "Gaji Saya menampilkan tarif, seberapa sering kamu dibayar dan perkiraan pembayaran berikutnya."
+                    ],
+                    "if": "Kalau komisi satu hari tidak ada: mungkin hari itu belum ditutup."
+                },
+                {
+                    "id": "periods",
+                    "title": "Periode gaji",
+                    "points": [
+                        "Setiap periode tampil sebagai Berjalan, Dibayar atau Dilewati.",
+                        "Buka periode untuk melihat hari, cups dan klaimnya.",
+                        "Periode yang Dibayar atau Dilewati tidak berubah lagi."
+                    ]
+                },
+                {
+                    "id": "entitlements",
+                    "title": "Hak klaim kamu",
+                    "points": [
+                        "Yang bisa kamu klaim, diatur manajer: harian, mingguan, bulanan atau sekali.",
+                        "Belum ada: minta manajer menetapkan tipe klaim untuk kamu.",
+                        "Sebagian terkirim sendiri (Kirim otomatis)."
+                    ]
+                },
+                {
+                    "id": "claim",
+                    "title": "Membuat klaim",
+                    "points": [
+                        "Klaim Saya → Klaim Baru: jenis, jumlah dan harinya.",
+                        "Tambahkan foto struk dan catatan kalau ada.",
+                        "Kirim Klaim: menunggu manajer."
+                    ],
+                    "if": "Kalau foto struk tidak bisa diunggah: cek Akun → Izin → Kamera."
+                },
+                {
+                    "id": "status",
+                    "title": "Status klaim",
+                    "points": [
+                        "Menunggu: menunggu manajer.",
+                        "Disetujui: masuk ke gaji kamu.",
+                        "Ditolak: tidak dihitung; tanya manajer alasannya."
+                    ]
+                },
+                {
+                    "id": "workdays",
+                    "title": "Hari kerja",
+                    "points": [
+                        "Strip minggu di atas Lainnya: hari-hari kamu memegang toko, dengan minggu ini ditandai."
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "chat",
+            "title": "Chat",
+            "topics": [
+                {
+                    "id": "threads",
+                    "title": "Thread",
+                    "points": [
+                        "Balas: ketuk pesan, atau tahan lalu pilih Balas; jawabannya masuk ke thread pesan itu, bukan ke chat.",
+                        "Baris di bawah pesan menunjukkan berapa balasan dan dari siapa; ketuk untuk membuka thread.",
+                        "Kamu diberi tahu tentang thread yang kamu tulisi, atau yang menyebut namamu."
+                    ]
+                },
+                {
+                    "id": "reactions",
+                    "title": "Reaksi",
+                    "points": [
+                        "Tahan pesan lalu ketuk emoji; ketuk lagi untuk membatalkan.",
+                        "Ketuk reaksi di bawah pesan untuk melihat siapa yang bereaksi.",
+                        "Tombol + di samping reaksi menambah reaksi lain."
+                    ]
+                },
+                {
+                    "id": "mentions",
+                    "title": "Sebut nama",
+                    "points": [
+                        "Ketik @ lalu pilih nama: orang itu dapat notifikasi, dan pesannya ditandai untuknya.",
+                        "@everyone memberi tahu semua orang di chat."
+                    ]
+                },
+                {
+                    "id": "forward",
+                    "title": "Teruskan",
+                    "points": [
+                        "Tahan pesan lalu pilih Teruskan, pilih chat, dan tambahkan catatan kalau mau.",
+                        "Pesan sampai sebagai kartu, seperti saat diteruskan; mengubah atau menghapus aslinya tidak mengubahnya.",
+                        "Kartu itu membuka pesan aslinya hanya untuk orang yang ada di chat tersebut."
+                    ]
+                },
+                {
+                    "id": "photos",
+                    "title": "Foto",
+                    "points": [
+                        "Sampai 4 foto per pesan, diperkecil di HP sebelum dikirim.",
+                        "Ketuk foto untuk melihatnya utuh."
+                    ]
+                },
+                {
+                    "id": "system",
+                    "title": "Sistem",
+                    "points": [
+                        "Sistem mengirim hal yang dilihat aplikasi sendiri: cuaca tiap toko hari itu, gaji, dan yang baru.",
+                        "Kartunya selalu diperbarui sendiri; perubahannya masuk ke thread-nya, dan itu memberi tahu chat."
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "account",
+            "title": "Akun",
+            "topics": [
+                {
+                    "id": "details",
+                    "title": "Data pribadi",
+                    "points": [
+                        "Ketuk foto kamu di kanan atas, lalu Data Pribadi.",
+                        "Edit: nama dan nomor telepon; berubah di setiap aplikasi."
+                    ]
+                },
+                {
+                    "id": "language",
+                    "title": "Bahasa",
+                    "points": [
+                        "Akun → Bahasa: English atau Bahasa Indonesia.",
+                        "Seluruh aplikasi langsung berganti."
+                    ]
+                },
+                {
+                    "id": "permissions",
+                    "title": "Izin",
+                    "points": [
+                        "Akun → Izin menampilkan apa yang diizinkan HP ini.",
+                        "Notifikasi chat: nyalakan di sini; di iPhone, pasang aplikasinya dulu.",
+                        "Kamera: dipakai untuk foto opening, closing dan struk; kalau diblokir, ketuk untuk lihat cara mengizinkannya."
+                    ],
+                    "if": "Kalau tetap diblokir: izinkan di pengaturan HP untuk situs ini, lalu kembali."
+                }
+            ]
+        }
+    ]
+}

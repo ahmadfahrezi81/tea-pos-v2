@@ -57,6 +57,9 @@ const areas: Record<Area, Record<Locale, () => Promise<{ default: object }>>> = 
 };
 
 let active: { locale: Locale; messages: Messages } | null = null;
+
+/** The language loaded now. */
+export const activeLocale = (): Locale => active?.locale ?? "en";
 const loaded = new Map<Area, Promise<void>>();
 
 // Only the active language is downloaded.

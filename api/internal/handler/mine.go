@@ -58,7 +58,7 @@ func registerMine(api huma.API, d Deps) {
 			}
 			out := &contract.MyPayOutput{}
 			b := &out.Body
-			b.PayFrequency, b.NextPayout, b.Slug = info.PayFrequency, domain.PayoutDate(end).Format(time.DateOnly), info.Slug
+			b.PayFrequency, b.NextPayout, b.Commission = info.PayFrequency, domain.PayoutDate(end).Format(time.DateOnly), info.CommissionName
 			if info.RatePerCup.Valid {
 				rate := int64(info.RatePerCup.Int32)
 				b.RatePerCup = &rate

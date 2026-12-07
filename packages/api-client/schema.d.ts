@@ -2273,6 +2273,8 @@ export interface components {
             claims: components["schemas"]["MyClaim"][];
         };
         MyPayOutputBody: {
+            /** @description The commission type's name */
+            commission?: string;
             /** Format: date */
             nextPayout: string;
             /** @example bi_weekly */
@@ -2284,8 +2286,6 @@ export interface components {
              * @description Null without a commission type
              */
             ratePerCup: number | null;
-            /** @description The commission type */
-            slug?: string;
         };
         MyWorkDaysOutputBody: {
             /** @description The days the caller held a store */

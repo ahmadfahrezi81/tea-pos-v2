@@ -190,20 +190,5 @@
         "rainedAt": "Rained {hours}",
         "updateApp": "Update the app",
         "weatherDone": "Done"
-    },
-    "chatHelp": {
-        "helpTitle": "How chat works",
-        "helpThreads": "Threads",
-        "helpThreadsBody": "Reply: tap a message, or hold it and pick Reply; the answer goes in its thread, not the chat.\nThe line under a message says how many replied and who; tap it to open the thread.\nYou hear of a thread you wrote in, or were mentioned in.",
-        "helpReactions": "Reactions",
-        "helpReactionsBody": "Hold a message and tap an emoji; tap it again to take it back.\nTap a reaction under a message to see who reacted.\nThe + beside the reactions adds another.",
-        "helpMentions": "Mentions",
-        "helpMentionsBody": "Type @ and pick a name: they get a push, and the message is marked for them.\n@everyone tells everyone in the chat.",
-        "helpForward": "Forward",
-        "helpForwardBody": "Hold a message and pick Forward, choose a chat and add a note if you like.\nIt arrives as a card of the message as it was then; changing or deleting the original does not change it.\nThe card opens the original only for someone in its chat.",
-        "helpPhotos": "Photos",
-        "helpPhotosBody": "Up to 4 photos a message, made smaller on the phone before they are sent.\nTap a photo to see it whole.",
-        "helpSystem": "System",
-        "helpSystemBody": "System posts what the app sees by itself: each store's weather for the day, pay, and what's new.\nIts cards keep themselves up to date; what changes goes in their thread, and that notifies the chat."
     }
 }

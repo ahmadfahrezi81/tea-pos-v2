@@ -1,5 +1,22 @@
 [
     {
+        "version": "2026.12.6",
+        "date": "2026-12-07",
+        "apps": ["seller"],
+        "lines": {
+            "en": [
+                "Help in More now explains every screen: selling, the store day, orders, analytics, pay and your account.",
+                "My Pay shows your commission type by its name.",
+                "A day with one cup of a drink now says 1 cup, not 1 Cups."
+            ],
+            "id": [
+                "Bantuan di Lainnya sekarang menjelaskan setiap layar: jualan, hari toko, pesanan, analitik, gaji dan akun kamu.",
+                "Gaji Saya menampilkan jenis komisi dengan namanya.",
+                "Hari dengan satu cup minuman sekarang tertulis 1 Cup, bukan 1 Cups."
+            ]
+        }
+    },
+    {
         "version": "2026.12.4",
         "date": "2026-12-06",
         "apps": ["backoffice"],
