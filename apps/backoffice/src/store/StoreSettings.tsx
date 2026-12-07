@@ -5,6 +5,7 @@ import { useT } from "@tea-pos/i18n/react";
 import { ConfirmSheet, FormFooter } from "@tea-pos/shell/FormFooter";
 import { HeaderActions, HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { useListFilter } from "@tea-pos/shell/ListFilter";
+import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
 import { Badge } from "@tea-pos/ui/Badge";
@@ -18,7 +19,7 @@ import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
+import { ListChecks, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 type Store = components["schemas"]["StoreSettings"];
@@ -94,6 +95,14 @@ export function StoreSettingsList() {
     );
     return (
         <div className="space-y-3">
+            <SettingsGroup>
+                <SettingsRow
+                    to={`/${slug}/store/settings/routine/every`}
+                    icon={<ListChecks {...rowIcon} />}
+                    label={t("storeSettings.everyRoutine")}
+                    sublabel={t("storeSettings.everyRoutineHint")}
+                />
+            </SettingsGroup>
             {bar}
             {data && stores.length === 0 ? (
                 <EmptyState title={t("common.noMatch")} body={t("common.noMatchBody")} />
@@ -266,6 +275,14 @@ export function StoreSettingsEdit({ storeId }: { storeId: string }) {
         <div className="space-y-4">
             <HeaderTitle>{data.name}</HeaderTitle>
             <Fields form={form} set={(f) => setForm({ ...f, id: data.id })} disabled={!canWrite} />
+            <SettingsGroup>
+                <SettingsRow
+                    to={`/${tenant}/store/settings/routine/${storeId}`}
+                    icon={<ListChecks {...rowIcon} />}
+                    label={t("storeSettings.routine")}
+                    sublabel={t("storeSettings.routineHint")}
+                />
+            </SettingsGroup>
             {/* Delete in the header's ⋯, as chat's menu: the page keeps only the form and Save (task 085). */}
             {canWrite && (
                 <HeaderActions actions={[{ kind: "more", onClick: () => setMenu(true) }]} />

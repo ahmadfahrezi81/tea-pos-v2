@@ -14,7 +14,7 @@ export function SearchBox({
     clearLabel: string;
 }) {
     return (
-        <div className="flex items-center gap-2.5 bg-white rounded-xl px-3.5 py-3.5">
+        <div className="flex items-center gap-2.5 bg-white in-[.sheet]:bg-slate-100 rounded-xl px-3.5 py-3.5">
             <Search size={ICON} className="text-gray-900 shrink-0" />
             <input
                 type="text"

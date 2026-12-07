@@ -41,7 +41,8 @@
         "./Tile": "./controls/Tile.tsx",
         "./permissions": "./lib/permissions.ts",
         "./toast": "./toast/Toast.tsx",
-        "./weather": "./lib/weather.ts"
+        "./weather": "./lib/weather.ts",
+        "./WeekCalendar": "./controls/WeekCalendar.tsx"
     },
     "scripts": {
         "lint": "eslint .",

@@ -9,7 +9,7 @@ import {
 import { useT } from "@tea-pos/i18n/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { FooterSlotContext } from "./FooterSlotContext";
+import { FooterSlotContext, MainSlotContext } from "./FooterSlotContext";
 import { HeaderSlotContext, HeaderTitleSlotContext } from "./HeaderActions";
 import { MobileFooterNav } from "./MobileFooterNav";
 import { MobileHeader } from "./MobileHeader";
@@ -87,6 +87,7 @@ export function MobileShell({
 
     // A DOM node pages portal into, so a page's footer never re-renders the shell.
     const [footerSlotEl, setFooterSlotEl] = useState<HTMLDivElement | null>(null);
+    const [mainEl, setMainEl] = useState<HTMLElement | null>(null);
     const [headerSlotEl, setHeaderSlotEl] = useState<HTMLDivElement | null>(null);
     const [titleSlotEl, setTitleSlotEl] = useState<HTMLSpanElement | null>(null);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -401,7 +402,7 @@ export function MobileShell({
                         </div>
 
                         {/* min-h-0 lets it shrink and scroll; overflow-hidden clips content pushed down by a pull. */}
-                        <main className="flex-1 min-h-0 relative overflow-hidden">
+                        <main ref={setMainEl} className="flex-1 min-h-0 relative overflow-hidden">
                             {/* Behind the scroll container: sliding the content down uncovers it. */}
                             <div
                                 ref={pullSpinnerRef}
@@ -437,7 +438,11 @@ export function MobileShell({
                                 // No native bounce where a pull moves the content (iOS would move it twice).
                                 className={`absolute inset-0 overflow-y-auto p-4 pt-1.5 ${scrollPaddingBottom} ${refreshable ? "overscroll-y-none" : ""}`}
                             >
-                                {ready && <Outlet />}
+                                {ready && (
+                                    <MainSlotContext value={mainEl}>
+                                        <Outlet />
+                                    </MainSlotContext>
+                                )}
                             </div>
                         </main>
 

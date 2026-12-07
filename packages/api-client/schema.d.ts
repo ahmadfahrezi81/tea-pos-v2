@@ -1189,6 +1189,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The tasks due on a day, with that day's ticks */
+        get: operations["listDueTasks"];
+        put?: never;
+        /** Make a task */
+        post: operations["createTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/tasks/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every task, to change them */
+        get: operations["listTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/tasks/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Per day, people's tasks due and done: the calendar */
+        get: operations["listTaskDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a task's fields, at once */
+        put: operations["updateTask"];
+        post?: never;
+        /** Delete a task: off every list, its ticks kept (soft) */
+        delete: operations["deleteTask"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/tasks/{id}/ticks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tick a task done today; again keeps the first tick */
+        post: operations["tickTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/tasks/{id}/ticks/{tick}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Undo today's tick */
+        delete: operations["untickTask"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/tea-waste": {
         parameters: {
             query?: never;
@@ -2114,6 +2218,52 @@ export interface components {
             /** Format: int64 */
             screenWidth?: number;
         };
+        DueTask: {
+            assigneeAvatar?: string;
+            /**
+             * Format: uuid
+             * @description Set: a person's task
+             */
+            assigneeId?: string;
+            assigneeName?: string;
+            /** @example 07:00 */
+            at?: string;
+            details?: string;
+            /** @description On every open store's list, not demo or closed ones */
+            everyStore: boolean;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description none: once
+             * @enum {string}
+             */
+            repeat: "none" | "daily" | "weekly";
+            /**
+             * Format: date
+             * @description A one-off's day, or the first day a repeat is due
+             */
+            startsOn: string;
+            /**
+             * Format: uuid
+             * @description A store's task: anyone on shift there
+             */
+            storeId?: string;
+            storeName?: string;
+            /** @description Ticked that day */
+            tick?: components["schemas"]["TaskTick"];
+            title: string;
+            /**
+             * Format: int64
+             * @description Weekly: a bit per day, Monday 1 to Sunday 64
+             */
+            weekdays: number;
+        };
+        DueTasksOutputBody: {
+            /** Format: date */
+            date: string;
+            /** @description By time, then title, then store */
+            tasks: components["schemas"]["DueTask"][];
+        };
         EditChatMessageInputBody: {
             body: string;
         };
@@ -2122,7 +2272,7 @@ export interface components {
              * @example day_already_closed
              * @enum {string}
              */
-            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_hours" | "bad_level" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_found" | "day_not_in_payout" | "edit_closed" | "error" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "old_day_open" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "product_changed" | "proof_required" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "too_far_back" | "too_large" | "too_many_requests" | "unauthorized" | "unknown_app";
+            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_hours" | "bad_level" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_found" | "day_not_in_payout" | "edit_closed" | "error" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "old_day_open" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "product_changed" | "proof_required" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "unauthorized" | "unknown_app";
             details?: string[] | null;
             /** @example The day is already closed */
             message: string;
@@ -2934,6 +3084,93 @@ export interface components {
             /** @description Open stores first, then by name */
             stores: components["schemas"]["StoreLive"][];
         };
+        Task: {
+            assigneeAvatar?: string;
+            /**
+             * Format: uuid
+             * @description Set: a person's task
+             */
+            assigneeId?: string;
+            assigneeName?: string;
+            /** @example 07:00 */
+            at?: string;
+            details?: string;
+            /** @description On every open store's list, not demo or closed ones */
+            everyStore: boolean;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description none: once
+             * @enum {string}
+             */
+            repeat: "none" | "daily" | "weekly";
+            /**
+             * Format: date
+             * @description A one-off's day, or the first day a repeat is due
+             */
+            startsOn: string;
+            /**
+             * Format: uuid
+             * @description A store's task: anyone on shift there
+             */
+            storeId?: string;
+            storeName?: string;
+            title: string;
+            /**
+             * Format: int64
+             * @description Weekly: a bit per day, Monday 1 to Sunday 64
+             */
+            weekdays: number;
+        };
+        TaskChange: {
+            /**
+             * Format: uuid
+             * @description A person; leave out for a store's task
+             */
+            assigneeId?: string;
+            /** @example 07:00 */
+            at?: string;
+            details?: string;
+            /** @description No person, no store: on every open store's list, not demo or closed ones */
+            everyStore?: boolean;
+            /** @enum {string} */
+            repeat: "none" | "daily" | "weekly";
+            /** Format: date */
+            startsOn: string;
+            /**
+             * Format: uuid
+             * @description A store; leave out for a person's task
+             */
+            storeId?: string;
+            title: string;
+            /**
+             * Format: int64
+             * @description Weekly only, at least one day
+             */
+            weekdays?: number;
+        };
+        TaskDay: {
+            /** Format: date */
+            date: string;
+            /** Format: int64 */
+            done: number;
+            /** Format: int64 */
+            due: number;
+        };
+        TaskDaysOutputBody: {
+            days: components["schemas"]["TaskDay"][] | null;
+        };
+        TaskTick: {
+            /** Format: date-time */
+            doneAt: string;
+            doneBy: string;
+            /** Format: uuid */
+            id: string;
+        };
+        TasksOutputBody: {
+            /** @description By title */
+            tasks: components["schemas"]["Task"][];
+        };
         TeaWasteDay: {
             /** Format: date */
             date: string;
@@ -2943,6 +3180,17 @@ export interface components {
         TeaWasteOutputBody: {
             /** @description Only days whose tea was measured at closing */
             days: components["schemas"]["TeaWasteDay"][];
+        };
+        TickTaskInputBody: {
+            /**
+             * Format: uuid
+             * @description A store's task: which store's list
+             */
+            storeId?: string;
+        };
+        TickTaskOutputBody: {
+            /** Format: uuid */
+            id: string;
         };
         TransferSessionInputBody: {
             claimCode: string;
@@ -5789,6 +6037,276 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StoreGate"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listDueTasks: {
+        parameters: {
+            query?: {
+                /** @description mine: mine and my stores'; everyone: the backoffice only */
+                view?: "mine" | "everyone";
+                /** @description Today (WIB) when left out */
+                date?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueTasksOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TasksOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTaskDays: {
+        parameters: {
+            query: {
+                from: string;
+                /** @description At most 62 days after from */
+                to: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDaysOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    tickTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TickTaskInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TickTaskOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    untickTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+                tick: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
