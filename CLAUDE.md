@@ -103,7 +103,7 @@ supabase/            migrations (owned here, copied from the old repo) and confi
 - **Features are vertical slices:** the Go endpoint and its screen together, one PR.
 - **No Next.js.** Code copied from the old repo drops its Next.js imports on the way in.
 - **One component library for every app** (`packages/ui`, `packages/shell`). Copy a component from the old repo when a screen first needs it, not before. Where the old apps do the same job two ways, keep one and tell the owner. Every dependency earns its place; heavy ones load lazily.
-- **Route data for the shell lives on the route:** `staticData: { shell: { titleKey, parent, ... } }` (`packages/shell/frame/routes.ts`).
+- **Route data for the shell lives on the route:** `staticData: { shell: { titleKey, parent, ... } }` (`packages/shell/frame/routes.ts`). **A route's `loader` and `staticData` load with the first screen** (only its component is split off): they import nothing from a screen's file. A sheet that opens only sometimes is a `lazySheet` (`@tea-pos/ui/lazySheet`): fetched when idle, mounted on first open. Task 092.
 - **Task file first.** Write it, the owner reviews it, then code. Every change, not only big ones.
 - **Every change is a PR into `staging`** (not the default: `main` is, so set the base; a PR into `main` from anywhere but `staging` fails `release-source`), squash merged; use the `pr` skill. `staging` deploys to Railway's `staging` environment on the staging database.
 - **A release is a PR `staging` → `main`,** merged with a **merge commit**, never squash; use the `release` skill. It tags a GitHub Release `YYYY.MM.N`. Neither branch takes a direct push (rulesets in `.github/rulesets/`, applied with `gh api`).

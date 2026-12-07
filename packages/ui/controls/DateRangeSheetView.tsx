@@ -5,7 +5,7 @@ import { Badge } from "./Badge";
 import { RadioMark } from "./ChoiceList";
 import { MonthGrid } from "./MonthGrid";
 import { FIRST_MONTH } from "./months";
-import { STEP_ARROW, stepIcon } from "./MonthStepper";
+import { STEP_ARROW, stepIcon } from "./MonthGrid";
 import {
     iso,
     monthRange,
@@ -28,7 +28,7 @@ const span = (from: string, to: string) =>
  * Store and Date instead; each opens its own view, and back returns to the menu.
  * Days are `2026-10-22`; none after `today`.
  */
-export function DateRangeSheet({
+export function DateRangeSheetView({
     open,
     onClose,
     value,

@@ -2,7 +2,11 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 
 import { FIRST_MONTH } from "./months";
-import { STEP_ARROW, stepIcon } from "./MonthStepper";
+
+/** A ‹ › button for stepping through periods: a grey square with a bold chevron. */
+export const STEP_ARROW =
+    "size-11 shrink-0 flex items-center justify-center rounded-xl bg-slate-100 text-gray-900 active:scale-95 active:bg-slate-200 disabled:opacity-30";
+export const stepIcon = { size: 26, strokeWidth: 2.75 } as const;
 
 /** A year's months in a grid, ‹ › for other years; none after `today`'s month or before `first`. */
 export function MonthGrid({

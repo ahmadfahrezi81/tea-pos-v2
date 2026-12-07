@@ -2,13 +2,10 @@ import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 
 import { Sheet } from "../layout/Sheet";
-import { MonthGrid } from "./MonthGrid";
-import { FIRST_MONTH } from "./months";
+import { MonthGrid, STEP_ARROW, stepIcon } from "./MonthGrid";
 
-/** A ‹ › button for stepping through periods: a grey square with a bold chevron. */
-export const STEP_ARROW =
-    "size-11 shrink-0 flex items-center justify-center rounded-xl bg-slate-100 text-gray-900 active:scale-95 active:bg-slate-200 disabled:opacity-30";
-export const stepIcon = { size: 26, strokeWidth: 2.75 } as const;
+export { STEP_ARROW, stepIcon };
+import { FIRST_MONTH } from "./months";
 
 /**
  * The old backoffice's month bar: ‹ the month ›. Months are "YYYY-MM"; the label is the caller's.

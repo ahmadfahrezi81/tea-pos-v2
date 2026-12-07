@@ -6,7 +6,15 @@ import { Sheet } from "@tea-pos/ui/Sheet";
 import type { Problem } from "./ErrorSheet";
 
 /** The error sheet itself: loaded the first time something opens it (task 092). */
-export function ErrorSheetView({ p, onClose }: { p: Problem | null; onClose: () => void }) {
+export function ErrorSheetView({
+    open,
+    p,
+    onClose,
+}: {
+    open: boolean;
+    p: Problem | null;
+    onClose: () => void;
+}) {
     const t = useT();
     const f = p?.failure;
     const at = f ? new Date(f.at) : new Date();
@@ -31,7 +39,7 @@ export function ErrorSheetView({ p, onClose }: { p: Problem | null; onClose: () 
         .filter(Boolean)
         .join("\n");
     return (
-        <Sheet open={!!p} onClose={onClose} title={p?.title ?? ""}>
+        <Sheet open={open} onClose={onClose} title={p?.title ?? ""}>
             <div className="space-y-3 pb-2">
                 {f?.status && (
                     <span className="inline-block rounded-md bg-red-100 px-2 py-0.5 font-mono text-xs font-semibold text-red-700">

@@ -42,7 +42,7 @@ const STEPS: Record<"android" | "iphone" | "samsung", Record<PermissionKind, Mes
 };
 
 /** What happened, the steps for this phone, and the backup: loaded the first time it opens (task 092). */
-export function PermissionHelpView({ help }: { help: PermissionHelp }) {
+export function PermissionHelpView({ help }: { open: boolean; help: PermissionHelp }) {
     const t = useT();
     const phone = isSamsungInternet() ? "samsung" : isIPhone() ? "iphone" : "android";
     const site = (key: MessageKey) => t(key).replace("{site}", location.host);

@@ -1,5 +1,6 @@
 import type { Failure } from "@tea-pos/api-client/failures";
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { lazySheet } from "@tea-pos/ui/lazySheet";
+import { useSyncExternalStore } from "react";
 
 export interface Problem {
     title: string;
@@ -10,11 +11,8 @@ export interface Problem {
 
 let open: Problem | null = null;
 const listeners = new Set<() => void>();
-// Once opened, the sheet stays mounted, so it can slide away.
-let opened = false;
 const set = (p: Problem | null) => {
     open = p;
-    opened ||= !!p;
     listeners.forEach((fn) => fn());
 };
 
@@ -23,9 +21,7 @@ export function openErrorSheet(problem: Problem) {
     set(problem);
 }
 
-const ErrorSheetView = lazy(() =>
-    import("./ErrorSheetView").then((m) => ({ default: m.ErrorSheetView })),
-);
+const ErrorSheetView = lazySheet(() => import("./ErrorSheetView").then((m) => m.ErrorSheetView));
 
 /** Mounted once, by the shell. */
 export function ErrorSheetHost() {
@@ -36,10 +32,5 @@ export function ErrorSheetHost() {
         },
         () => open,
     );
-    if (!opened) return null;
-    return (
-        <Suspense fallback={null}>
-            <ErrorSheetView p={p} onClose={() => set(null)} />
-        </Suspense>
-    );
+    return <ErrorSheetView open={!!p} p={p} onClose={() => set(null)} />;
 }

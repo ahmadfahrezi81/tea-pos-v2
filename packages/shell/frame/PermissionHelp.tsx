@@ -1,17 +1,13 @@
+import { lazySheet } from "@tea-pos/ui/lazySheet";
 import { usePermissionHelp } from "@tea-pos/ui/permissions";
-import { lazy, Suspense } from "react";
 
-const PermissionHelpView = lazy(() =>
-    import("./PermissionHelpView").then((m) => ({ default: m.PermissionHelpView })),
+const PermissionHelpView = lazySheet(() =>
+    import("./PermissionHelpView").then((m) => m.PermissionHelpView),
 );
 
-/** Mounted once by the shell; the sheet loads the first time it opens. */
+/** Mounted once by the shell. */
 export function PermissionHelpHost() {
     const help = usePermissionHelp();
     if (!help) return null;
-    return (
-        <Suspense fallback={null}>
-            <PermissionHelpView help={help} />
-        </Suspense>
-    );
+    return <PermissionHelpView open help={help} />;
 }

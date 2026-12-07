@@ -23,6 +23,7 @@
         "./form/*": "./form/*.tsx",
         "./globals.css": "./styles/globals.css",
         "./icon": "./lib/icon.ts",
+        "./lazySheet": "./lib/lazySheet.tsx",
         "./ListRow": "./layout/ListRow.tsx",
         "./LoadMore": "./feedback/LoadMore.tsx",
         "./ImagePreview": "./feedback/ImagePreview.tsx",

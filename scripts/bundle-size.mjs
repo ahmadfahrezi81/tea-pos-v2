@@ -32,6 +32,11 @@ async function stagingKb(app) {
 const rows = [];
 let failed = false;
 
+// Started together, read per app below.
+const bases = Object.fromEntries(
+    APPS.map((app) => [app, process.env.BUNDLE_COMPARE ? stagingKb(app) : null]),
+);
+
 for (const app of APPS) {
     const dist = `apps/${app}/dist`;
     const html = readFileSync(`${dist}/index.html`, "utf8");
@@ -55,8 +60,9 @@ for (const app of APPS) {
     writeFileSync(`${dist}/first-screen.json`, JSON.stringify({ kb }));
     const over = kb > BUDGET_KB[app];
     failed ||= over;
-    const base = process.env.BUNDLE_COMPARE ? await stagingKb(app) : null;
-    const change = base === null ? "" : ` (${kb - base >= 0 ? "+" : ""}${(kb - base).toFixed(1)})`;
+    const base = await bases[app];
+    const diff = base === null ? null : kb - base;
+    const change = diff === null ? "" : ` (${diff >= 0 ? "+" : ""}${diff.toFixed(1)})`;
     rows.push(
         `| ${app} | ${kb.toFixed(1)} KB${change} | ${BUDGET_KB[app]} KB | ${over ? "❌ over" : "✅"} |`,
     );

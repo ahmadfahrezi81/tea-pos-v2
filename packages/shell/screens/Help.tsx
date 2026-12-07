@@ -9,7 +9,7 @@ import { useState } from "react";
 
 import { HeaderTitle } from "../frame/HeaderActions";
 import { useSlug } from "../session/tenant";
-import type { HelpPage } from "./helpLoad";
+import type { HelpPage } from "./loadHelp";
 
 const topicKey = (p: HelpPage, topic: string) => `${p.prefix}.help${topic}` as MessageKey;
 const bodyKey = (p: HelpPage, topic: string) => `${p.prefix}.help${topic}Body` as MessageKey;
