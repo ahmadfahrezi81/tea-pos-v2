@@ -54,7 +54,7 @@
         "noActivity": "Tidak ada aktivitas tercatat hari ini.",
         "noSessions": "Tidak ada session tercatat hari ini.",
         "sessionActive": "Aktif",
-        "sessionNow": "sekarang"
+        "sessionNow": "now"
     },
     "orders": {
         "noOrders": "Tidak ada pesanan",

@@ -1,5 +1,39 @@
 [
     {
+        "version": "2026.12.7",
+        "date": "2026-12-07",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "Guests no longer see the Store settings and Pay settings buttons.",
+                "A pay period's Settings is now called Pay settings.",
+                "A chat's info no longer shows photos and shares from deleted messages.",
+                "Picking a month now marks the month you are on."
+            ],
+            "id": [
+                "Tamu tidak lagi melihat tombol Settings toko dan Settings gaji.",
+                "Settings di periode gaji sekarang bernama Settings gaji.",
+                "Info chat tidak lagi menampilkan foto dan kiriman dari pesan yang dihapus.",
+                "Saat memilih bulan, bulan yang sedang dipilih sekarang ditandai."
+            ]
+        }
+    },
+    {
+        "version": "2026.12.7",
+        "date": "2026-12-07",
+        "apps": ["seller"],
+        "lines": {
+            "en": [
+                "Analytics' month picker shows the month's short name, like Dec.",
+                "Picking a month now marks the month you are on."
+            ],
+            "id": [
+                "Pilihan bulan di Analitik menampilkan nama bulan yang singkat, seperti Des.",
+                "Saat memilih bulan, bulan yang sedang dipilih sekarang ditandai."
+            ]
+        }
+    },
+    {
         "version": "2026.12.6",
         "date": "2026-12-07",
         "apps": ["seller"],

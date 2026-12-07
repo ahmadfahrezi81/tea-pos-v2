@@ -102,14 +102,17 @@ export function MonthBar() {
     const today = localDate();
     const [range, setMonth] = useSellerMonth();
     const [open, setOpen] = useState(false);
+    // "Dec", with the year only when it is not this year ("Dec 2025"): fits the picker's button.
     const name = (m: string) =>
-        new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(
-            new Date(`${m}-01T00:00:00Z`),
-        );
-    const presets = sellerMonths(today).map((m, i) => ({
+        new Intl.DateTimeFormat(locale, {
+            month: "short",
+            year: m.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
+            timeZone: "UTC",
+        }).format(new Date(`${m}-01T00:00:00Z`));
+    const presets = sellerMonths(today).map((m) => ({
         key: m,
         ...monthRange(m, today),
-        label: i === 0 ? t("store.thisMonth") : name(m),
+        label: name(m),
     }));
     // How far into the month: this one still running ("Day 15 of 30"), a past one whole ("31 days").
     const days = (r: DateRange) => {

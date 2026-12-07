@@ -2,7 +2,7 @@ import type { components } from "@tea-pos/api-client";
 import { formatDateTime, formatMoney, formatTime, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
-import { useSlug } from "@tea-pos/shell/tenant";
+import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { ListSection } from "@tea-pos/ui/ListSection";
@@ -27,6 +27,7 @@ type Store = components["schemas"]["StoreLive"];
 export function StoreList() {
     const t = useT();
     const slug = useSlug();
+    const { canWrite } = useAccess();
     const { from, to, isToday } = useRange();
     const { stores } = useScopeStores(from, to);
     // Today shows who is open first (the API's order); a past range, who sold most.
@@ -67,11 +68,13 @@ export function StoreList() {
                     icon={<ChartNoAxesCombined {...rowIcon} />}
                     label={t("store.dayByDay")}
                 />
-                <SettingsRow
-                    to={`/${slug}/store/settings`}
-                    icon={<Settings {...rowIcon} />}
-                    label={t("store.settingsTitle")}
-                />
+                {canWrite && (
+                    <SettingsRow
+                        to={`/${slug}/store/settings`}
+                        icon={<Settings {...rowIcon} />}
+                        label={t("store.settingsTitle")}
+                    />
+                )}
             </SettingsGroup>
         </div>
     );

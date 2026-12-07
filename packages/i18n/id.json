@@ -107,7 +107,7 @@
         "app": "Aplikasi",
         "updateOffline": "Tidak ada koneksi. Coba lagi saat online.",
         "updateIsLatest": "Latest",
-        "updateNow": "Update sekarang",
+        "updateNow": "Update now",
         "screenLab": "Screen lab"
     },
     "whatsNew": {
@@ -126,7 +126,11 @@
         "daySummaryDetails": "Detail Ringkasan Hari",
         "dayActivity": "Aktivitas Hari",
         "pay": "Gaji",
-        "uac": "Orang"
+        "uac": "Orang",
+        "home": "Home",
+        "finance": "Finance",
+        "supply": "Supply",
+        "settings": "Settings"
     },
     "shell": {
         "account": "Akun",
@@ -157,7 +161,9 @@
         "store": "Toko",
         "storeAndDate": "Toko dan tanggal",
         "date": "Tanggal",
-        "month": "Bulan"
+        "month": "Bulan",
+        "underDev": "Sedang dibuat",
+        "underDevBody": "Bagian ini sedang dibuat. Muncul di sini begitu siap."
     },
     "signIn": {
         "google": "Lanjutkan dengan Google",

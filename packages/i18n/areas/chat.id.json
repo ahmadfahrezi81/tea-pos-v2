@@ -127,7 +127,7 @@
         "bot": "BOT",
         "evRainFrom": "Kemungkinan hujan dari {from} sampai {to}, paling deras {peak} ({n}%)",
         "evRainNone": "Tidak ada hujan untuk 3 jam ke depan ({n}%)",
-        "now": "Sekarang",
+        "now": "Now",
         "openDay": "Buka hari",
         "openPeriod": "Buka periode gaji",
         "openPayslip": "Buka slip gaji",

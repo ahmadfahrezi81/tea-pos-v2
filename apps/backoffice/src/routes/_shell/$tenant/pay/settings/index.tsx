@@ -5,6 +5,6 @@ import { PaySettings } from "../../../../../pay/PaySettings";
 
 export const Route = createFileRoute("/_shell/$tenant/pay/settings/")({
     loader: () => loadArea("pay"),
-    staticData: { shell: { titleKey: "pay.settingsTitle", parent: ".." } },
+    staticData: { shell: { titleKey: "pay.paySettings", parent: ".." } },
     component: PaySettings,
 });
