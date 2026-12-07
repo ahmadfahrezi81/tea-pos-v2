@@ -1,5 +1,6 @@
 import type { HelpGroup, HelpTopic } from "@tea-pos/i18n/help";
 import { useLocale, useT } from "@tea-pos/i18n/react";
+import { Callout } from "@tea-pos/ui/Callout";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { SearchBox } from "@tea-pos/ui/SearchBox";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
@@ -19,8 +20,16 @@ export function HelpCentre({ groups }: { groups: HelpGroup[] }) {
     const locale = useLocale();
     const [q, setQ] = useState("");
     const needle = q.trim().toLocaleLowerCase(locale);
-    const matches = (x: HelpTopic) =>
-        [x.title, ...x.points, x.if ?? ""].join(" ").toLocaleLowerCase(locale).includes(needle);
+    // Built once per file, not per key typed.
+    const text = new Map(
+        groups
+            .flatMap((g) => g.topics)
+            .map((x) => [
+                x,
+                [x.title, ...x.points, x.if ?? ""].join(" ").toLocaleLowerCase(locale),
+            ]),
+    );
+    const matches = (x: HelpTopic) => !!text.get(x)?.includes(needle);
     const shown = groups
         .map((g) => ({ g, topics: needle ? g.topics.filter(matches) : g.topics }))
         .filter((s) => s.topics.length > 0);
@@ -78,11 +87,7 @@ export function HelpTopicScreen({ topic }: { topic: HelpTopic | undefined }) {
                         <Line key={line} text={line} />
                     ))}
                 </ul>
-                {topic.if && (
-                    <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-gray-900">
-                        {topic.if}
-                    </p>
-                )}
+                {topic.if && <Callout>{topic.if}</Callout>}
             </div>
         </>
     );

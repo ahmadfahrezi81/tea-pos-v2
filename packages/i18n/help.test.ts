@@ -9,8 +9,8 @@ import type { HelpGroup } from "./help";
 const ids = (groups: HelpGroup[]) => groups.map((g) => [g.id, g.topics.map((x) => x.id)]);
 
 describe.each([
-    ["seller", sellerEn.groups, sellerId.groups],
-    ["backoffice", backofficeEn.groups, backofficeId.groups],
+    ["seller", sellerEn, sellerId],
+    ["backoffice", backofficeEn, backofficeId],
 ])("%s help", (_, en: HelpGroup[], id: HelpGroup[]) => {
     it("has the same groups and topics in both languages", () => {
         expect(ids(id)).toEqual(ids(en));

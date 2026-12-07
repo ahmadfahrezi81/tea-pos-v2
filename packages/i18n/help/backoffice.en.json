@@ -1,213 +1,211 @@
-{
-    "groups": [
-        {
-            "id": "store",
-            "title": "Stores",
-            "topics": [
-                {
-                    "id": "range",
-                    "title": "Picking dates",
-                    "points": [
-                        "One range for every Store screen.",
-                        "Pick a preset or your own days; today by default.",
-                        "Days are always in the store's time zone."
-                    ]
-                },
-                {
-                    "id": "home",
-                    "title": "The Store tab's totals",
-                    "points": [
-                        "Totals add up real stores only: demo and shut-down stores never count.",
-                        "One day: opening + sales − expenses gives the total at the top right; while open it is what is expected.",
-                        "Several days: sales at the top right, with cups, expenses and how far the cash was off.",
-                        "The pill under the name says how the day or days went; red needs a look."
-                    ]
-                },
-                {
-                    "id": "store",
-                    "title": "One store's numbers",
-                    "points": [
-                        "The same numbers for that store, with its latest orders.",
-                        "See all opens every order in the range.",
-                        "Day by day opens each day's cash and expenses."
-                    ]
-                },
-                {
-                    "id": "fresh",
-                    "title": "How fresh the numbers are",
-                    "points": [
-                        "The numbers refresh every minute, or when you pull down.",
-                        "Cups by day come from closed days, so a day still open can read low there."
-                    ]
-                }
-            ]
-        },
-        {
-            "id": "pay",
-            "title": "Pay",
-            "topics": [
-                {
-                    "id": "period",
-                    "title": "The pay period",
-                    "points": [
-                        "Everyone is paid on the same schedule.",
-                        "The arrows flip between periods.",
-                        "The pay date is the day after a period ends."
-                    ]
-                },
-                {
-                    "id": "review",
-                    "title": "Reviewing commissions and claims",
-                    "points": [
-                        "Each closed day makes commissions; staff send claims.",
-                        "A person shows what is still waiting.",
-                        "Only approved amounts count towards their total."
-                    ]
-                },
-                {
-                    "id": "paying",
-                    "title": "Paying someone",
-                    "points": [
-                        "Open a person to see the breakdown, then pay or skip.",
-                        "Pay: saves the transfer screenshot and closes the period for them.",
-                        "Skip: closes it with no transfer.",
-                        "A paid or skipped period can no longer change."
-                    ]
-                },
-                {
-                    "id": "setup",
-                    "title": "Setting up pay",
-                    "points": [
-                        "Commission and claim types: in Pay Settings.",
-                        "A person's commission and bank: on their page in People.",
-                        "Pay schedule: in More, Advanced."
-                    ]
-                }
-            ]
-        },
-        {
-            "id": "access",
-            "title": "People",
-            "topics": [
-                {
-                    "id": "oneaccount",
-                    "title": "One account, a level per app",
-                    "points": [
-                        "Everyone signs in with their own Google account.",
-                        "Each app gives them its own level.",
-                        "Being in the seller app says nothing about the office."
-                    ]
-                },
-                {
-                    "id": "seller",
-                    "title": "Seller app levels",
-                    "points": [
-                        "Member: uses the seller app (POS, orders) in their stores.",
-                        "None: cannot open it."
-                    ]
-                },
-                {
-                    "id": "office",
-                    "title": "Backoffice levels",
-                    "points": [
-                        "Admin: sees and changes everything, and gives others access.",
-                        "Guest: sees everything, changes nothing.",
-                        "None: cannot open it."
-                    ]
-                },
-                {
-                    "id": "owner",
-                    "title": "The owner",
-                    "points": [
-                        "Always an admin in every app.",
-                        "Nobody can turn the owner off or lower their levels."
-                    ]
-                },
-                {
-                    "id": "stores",
-                    "title": "Which stores someone sees",
-                    "points": [
-                        "Which stores someone sees in the seller app.",
-                        "Set per person, apart from their levels."
-                    ]
-                },
-                {
-                    "id": "inactive",
-                    "title": "Turning someone off",
-                    "points": [
-                        "Out of every app in this business from their next tap.",
-                        "Their apps and stores are cleared; their sales and pay stay.",
-                        "Hidden from People unless you show inactive people.",
-                        "Turning them back on means picking their apps and stores again."
-                    ]
-                },
-                {
-                    "id": "requests",
-                    "title": "Requests to join",
-                    "points": [
-                        "Someone who opens an app here without access can ask to join.",
-                        "Their request waits at the top of UAC.",
-                        "An admin lets them in (with levels and stores) or rejects it."
-                    ]
-                }
-            ]
-        },
-        {
-            "id": "chat",
-            "title": "Chats",
-            "topics": [
-                {
-                    "id": "threads",
-                    "title": "Threads",
-                    "points": [
-                        "Reply: tap a message, or hold it and pick Reply; the answer goes in its thread, not the chat.",
-                        "The line under a message says how many replied and who; tap it to open the thread.",
-                        "You hear of a thread you wrote in, or were mentioned in."
-                    ]
-                },
-                {
-                    "id": "reactions",
-                    "title": "Reactions",
-                    "points": [
-                        "Hold a message and tap an emoji; tap it again to take it back.",
-                        "Tap a reaction under a message to see who reacted.",
-                        "The + beside the reactions adds another."
-                    ]
-                },
-                {
-                    "id": "mentions",
-                    "title": "Mentions",
-                    "points": [
-                        "Type @ and pick a name: they get a push, and the message is marked for them.",
-                        "@everyone tells everyone in the chat."
-                    ]
-                },
-                {
-                    "id": "forward",
-                    "title": "Forward",
-                    "points": [
-                        "Hold a message and pick Forward, choose a chat and add a note if you like.",
-                        "It arrives as a card of the message as it was then; changing or deleting the original does not change it.",
-                        "The card opens the original only for someone in its chat."
-                    ]
-                },
-                {
-                    "id": "photos",
-                    "title": "Photos",
-                    "points": [
-                        "Up to 4 photos a message, made smaller on the phone before they are sent.",
-                        "Tap a photo to see it whole."
-                    ]
-                },
-                {
-                    "id": "system",
-                    "title": "System",
-                    "points": [
-                        "System posts what the app sees by itself: each store's weather for the day, pay, and what's new.",
-                        "Its cards keep themselves up to date; what changes goes in their thread, and that notifies the chat."
-                    ]
-                }
-            ]
-        }
-    ]
-}
+[
+    {
+        "id": "store",
+        "title": "Stores",
+        "topics": [
+            {
+                "id": "range",
+                "title": "Picking dates",
+                "points": [
+                    "One range for every Store screen.",
+                    "Pick a preset or your own days; today by default.",
+                    "Days are always in the store's time zone."
+                ]
+            },
+            {
+                "id": "home",
+                "title": "The Store tab's totals",
+                "points": [
+                    "Totals add up real stores only: demo and shut-down stores never count.",
+                    "One day: opening + sales − expenses gives the total at the top right; while open it is what is expected.",
+                    "Several days: sales at the top right, with cups, expenses and how far the cash was off.",
+                    "The pill under the name says how the day or days went; red needs a look."
+                ]
+            },
+            {
+                "id": "store",
+                "title": "One store's numbers",
+                "points": [
+                    "The same numbers for that store, with its latest orders.",
+                    "See all opens every order in the range.",
+                    "Day by day opens each day's cash and expenses."
+                ]
+            },
+            {
+                "id": "fresh",
+                "title": "How fresh the numbers are",
+                "points": [
+                    "The numbers refresh every minute, or when you pull down.",
+                    "Cups by day come from closed days, so a day still open can read low there."
+                ]
+            }
+        ]
+    },
+    {
+        "id": "pay",
+        "title": "Pay",
+        "topics": [
+            {
+                "id": "period",
+                "title": "The pay period",
+                "points": [
+                    "Everyone is paid on the same schedule.",
+                    "The arrows flip between periods.",
+                    "The pay date is the day after a period ends."
+                ]
+            },
+            {
+                "id": "review",
+                "title": "Reviewing commissions and claims",
+                "points": [
+                    "Each closed day makes commissions; staff send claims.",
+                    "A person shows what is still waiting.",
+                    "Only approved amounts count towards their total."
+                ]
+            },
+            {
+                "id": "paying",
+                "title": "Paying someone",
+                "points": [
+                    "Open a person to see the breakdown, then pay or skip.",
+                    "Pay: saves the transfer screenshot and closes the period for them.",
+                    "Skip: closes it with no transfer.",
+                    "A paid or skipped period can no longer change."
+                ]
+            },
+            {
+                "id": "setup",
+                "title": "Setting up pay",
+                "points": [
+                    "Commission and claim types: in Pay Settings.",
+                    "A person's commission and bank: on their page in People.",
+                    "Pay schedule: in More, Advanced."
+                ]
+            }
+        ]
+    },
+    {
+        "id": "access",
+        "title": "People",
+        "topics": [
+            {
+                "id": "oneaccount",
+                "title": "One account, a level per app",
+                "points": [
+                    "Everyone signs in with their own Google account.",
+                    "Each app gives them its own level.",
+                    "Being in the seller app says nothing about the office."
+                ]
+            },
+            {
+                "id": "seller",
+                "title": "Seller app levels",
+                "points": [
+                    "Member: uses the seller app (POS, orders) in their stores.",
+                    "None: cannot open it."
+                ]
+            },
+            {
+                "id": "office",
+                "title": "Backoffice levels",
+                "points": [
+                    "Admin: sees and changes everything, and gives others access.",
+                    "Guest: sees everything, changes nothing.",
+                    "None: cannot open it."
+                ]
+            },
+            {
+                "id": "owner",
+                "title": "The owner",
+                "points": [
+                    "Always an admin in every app.",
+                    "Nobody can turn the owner off or lower their levels."
+                ]
+            },
+            {
+                "id": "stores",
+                "title": "Which stores someone sees",
+                "points": [
+                    "Which stores someone sees in the seller app.",
+                    "Set per person, apart from their levels."
+                ]
+            },
+            {
+                "id": "inactive",
+                "title": "Turning someone off",
+                "points": [
+                    "Out of every app in this business from their next tap.",
+                    "Their apps and stores are cleared; their sales and pay stay.",
+                    "Hidden from People unless you show inactive people.",
+                    "Turning them back on means picking their apps and stores again."
+                ]
+            },
+            {
+                "id": "requests",
+                "title": "Requests to join",
+                "points": [
+                    "Someone who opens an app here without access can ask to join.",
+                    "Their request waits at the top of UAC.",
+                    "An admin lets them in (with levels and stores) or rejects it."
+                ]
+            }
+        ]
+    },
+    {
+        "id": "chat",
+        "title": "Chats",
+        "topics": [
+            {
+                "id": "threads",
+                "title": "Threads",
+                "points": [
+                    "Reply: tap a message, or hold it and pick Reply; the answer goes in its thread, not the chat.",
+                    "The line under a message says how many replied and who; tap it to open the thread.",
+                    "You hear of a thread you wrote in, or were mentioned in."
+                ]
+            },
+            {
+                "id": "reactions",
+                "title": "Reactions",
+                "points": [
+                    "Hold a message and tap an emoji; tap it again to take it back.",
+                    "Tap a reaction under a message to see who reacted.",
+                    "The + beside the reactions adds another."
+                ]
+            },
+            {
+                "id": "mentions",
+                "title": "Mentions",
+                "points": [
+                    "Type @ and pick a name: they get a push, and the message is marked for them.",
+                    "@everyone tells everyone in the chat."
+                ]
+            },
+            {
+                "id": "forward",
+                "title": "Forward",
+                "points": [
+                    "Hold a message and pick Forward, choose a chat and add a note if you like.",
+                    "It arrives as a card of the message as it was then; changing or deleting the original does not change it.",
+                    "The card opens the original only for someone in its chat."
+                ]
+            },
+            {
+                "id": "photos",
+                "title": "Photos",
+                "points": [
+                    "Up to 4 photos a message, made smaller on the phone before they are sent.",
+                    "Tap a photo to see it whole."
+                ]
+            },
+            {
+                "id": "system",
+                "title": "System",
+                "points": [
+                    "System posts what the app sees by itself: each store's weather for the day, pay, and what's new.",
+                    "Its cards keep themselves up to date; what changes goes in their thread, and that notifies the chat."
+                ]
+            }
+        ]
+    }
+]
