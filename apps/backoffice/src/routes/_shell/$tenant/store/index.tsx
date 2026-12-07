@@ -5,6 +5,6 @@ import { StoreList } from "../../../../store/StoreList";
 
 export const Route = createFileRoute("/_shell/$tenant/store/")({
     validateSearch: rangeSearch,
-    staticData: { shell: { titleKey: "store.title", parent: null, refreshable: true } },
+    staticData: { shell: { titleKey: "store.title", parent: "lastRootTab", refreshable: true } },
     component: StoreList,
 });
