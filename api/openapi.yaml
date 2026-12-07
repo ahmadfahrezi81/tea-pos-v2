@@ -1919,6 +1919,9 @@ components:
     MyPayOutputBody:
       additionalProperties: false
       properties:
+        commission:
+          description: The commission type's name
+          type: string
         nextPayout:
           format: date
           type: string
@@ -1937,9 +1940,6 @@ components:
           type:
             - integer
             - "null"
-        slug:
-          description: The commission type
-          type: string
       required:
         - payFrequency
         - nextPayout

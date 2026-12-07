@@ -221,7 +221,8 @@ export function DayView({
                                     {p.name || t("common.unknown")}
                                 </p>
                                 <p className="font-bold text-gray-800 text-sm">
-                                    {p.quantity} {t("analytics.cups")}
+                                    {p.quantity}{" "}
+                                    {t(p.quantity === 1 ? "analytics.cup" : "analytics.cups")}
                                 </p>
                                 <p className="text-xs text-gray-500 truncate">
                                     {formatMoney(p.revenue)}

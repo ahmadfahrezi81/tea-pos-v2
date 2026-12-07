@@ -129,7 +129,7 @@
         "perCupLabel": "Per Cup",
         "nextExpectedPayout": "Next Expected Payout",
         "payFrequency": "Pay Frequency",
-        "commissionConfig": "Commission Config",
+        "commissionConfig": "Commission Type",
         "freqWeekly": "Weekly",
         "freqBiWeekly": "Bi-Weekly",
         "freqFourWeekly": "Every 4 Weeks"

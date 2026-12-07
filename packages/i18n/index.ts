@@ -57,6 +57,9 @@ const areas: Record<Area, Record<Locale, () => Promise<{ default: object }>>> = 
 };
 
 let active: { locale: Locale; messages: Messages } | null = null;
+
+/** The language loaded now. */
+export const activeLocale = (): Locale => active?.locale ?? "en";
 const loaded = new Map<Area, Promise<void>>();
 
 // Only the active language is downloaded.
@@ -81,16 +84,20 @@ function merge(messages: Messages, part: object) {
  * so its screen never draws a key before its words.
  */
 export function loadArea(area: Area): Promise<void> {
-    let done = loaded.get(area);
+    return once(loaded, area, async () => {
+        if (!active) throw new Error("loadMessages first");
+        const { messages, locale } = active;
+        merge(messages, (await areas[area][locale]()).default);
+    });
+}
+
+/** `load()` once per key; a failed download (no signal) is tried again next time. */
+export function once<K, T>(cache: Map<K, Promise<T>>, key: K, load: () => Promise<T>): Promise<T> {
+    let done = cache.get(key);
     if (!done) {
-        done = (async () => {
-            if (!active) throw new Error("loadMessages first");
-            const { messages, locale } = active;
-            merge(messages, (await areas[area][locale]()).default);
-        })();
-        loaded.set(area, done);
-        // A failed download (no signal) is tried again next time.
-        done.catch(() => loaded.delete(area));
+        done = load();
+        cache.set(key, done);
+        done.catch(() => cache.delete(key));
     }
     return done;
 }

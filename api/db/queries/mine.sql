@@ -1,5 +1,5 @@
 -- name: MyPayInfo :one
-SELECT t.pay_frequency, COALESCE(cc.slug, '')::text AS slug, cc.rate_per_cup
+SELECT t.pay_frequency, COALESCE(cc.name, '')::text AS commission_name, cc.rate_per_cup
 FROM tenants t
 LEFT JOIN payroll_user_info i ON i.tenant_id = t.id AND i.user_id = @user_id
 LEFT JOIN payroll_commission_configs cc ON cc.id = i.commission_config_id
