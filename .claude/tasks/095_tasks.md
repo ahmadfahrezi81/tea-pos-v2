@@ -1,6 +1,6 @@
 # Task 095 — Tasks
 
-**Status: part 1 in review 2026-12-07 on `feat/tasks` (the owner asked for the PR to try it on staging); store routines and the calendar added the same day.**
+**Status: part 1 done 2026-12-07, #221 (merged into staging), with store routines and the calendar. Parts 2 and 3 on hold: the backoffice first (the owner, 2026-12-08).**
 
 ## The goal
 

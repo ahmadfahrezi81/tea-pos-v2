@@ -1,6 +1,6 @@
 # Task 096 — Home shows the business, Store shows the stores
 
-**Status: in review 2026-12-08 on `feat/home-store` (the owner tried it on local prod and asked for the PR); Home got the slim sales panel with a ticker change line on the way.**
+**Status: done 2026-12-08, #222 (merged into staging). Home got the slim sales panel with a ticker change line on the way.**
 
 ## The goal
 

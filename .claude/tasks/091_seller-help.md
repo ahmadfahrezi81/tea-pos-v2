@@ -1,6 +1,6 @@
 # Task 091 — Seller Help covers every tab
 
-**Status: built 2026-12-07 on `docs/seller-help`, not pushed. Seller Help: 7 groups, 30 topics, about 3.2 KB gzip per language; the first screen unchanged (seller 144.3 KB, backoffice 149.3 KB). Format, lint, typecheck, tests (incl. the new Help test), build pass. Not looked at in a browser: the owner checks it on staging.**
+**Status: done 2026-12-07, #217 (merged into staging). Seller Help: 7 groups, 30 topics.**
 
 ## The goal
 

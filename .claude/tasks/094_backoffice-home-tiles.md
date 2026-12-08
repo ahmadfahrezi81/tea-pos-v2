@@ -1,6 +1,6 @@
 # Task 094 — Backoffice: five tabs, areas from Home and More
 
-**Status: built 2026-12-07 on `feat/backoffice-home-tiles`; the owner tried it locally.**
+**Status: done 2026-12-07, #220 (merged into staging).**
 
 ## The goal
 

@@ -1,6 +1,6 @@
 # Task 093 — Small fixes, and the backoffice's new footer to try
 
-**Status: built 2026-12-07 on `fix/small-fixes-1207`, not pushed. Thread replies' Seen by (item 6) waits for its own task.**
+**Status: done 2026-12-07, #219 (merged into staging). Thread replies' Seen by (item 6) waits for its own task.**
 
 ## The goal
 
