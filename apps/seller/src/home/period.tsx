@@ -71,7 +71,6 @@ export function DayBar() {
         <>
             <PickerButton
                 heading={store}
-                withStore={(choice?.options.length ?? 0) > 1}
                 label={preset ? preset.label : short}
                 detail={preset ? `${short} · ${week}` : week}
                 onClick={() => setOpen(true)}
@@ -134,7 +133,6 @@ export function MonthBar() {
             <PickerButton
                 label={presets.find((p) => p.key === range.month)?.label ?? name(range.month)}
                 heading={store}
-                withStore={(choice?.options.length ?? 0) > 1}
                 detail={days(range)}
                 onClick={() => setOpen(true)}
             />

@@ -79,7 +79,7 @@ export function ActionTiles({ pocket }: { pocket?: FinancePlace["kind"] }) {
                     to={to}
                     params={{ tenant: slug }}
                     search={pocket ? { pocket } : undefined}
-                    className="flex min-w-0 flex-col items-center gap-1 rounded-2xl bg-white px-1 py-3 text-center text-[14px] leading-tight font-semibold text-gray-900 active:bg-slate-100"
+                    className="flex min-w-0 flex-col items-center gap-1 rounded-2xl bg-white px-1 py-2 text-center text-[14px] leading-tight font-semibold text-gray-900 active:bg-slate-100"
                 >
                     <Icon size={22} strokeWidth={2} className="text-brand" />
                     {label}

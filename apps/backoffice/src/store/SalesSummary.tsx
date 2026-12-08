@@ -1,8 +1,7 @@
 import type { components } from "@tea-pos/api-client";
 import { formatDateTime, formatMoney, formatTime, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
-import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
-import { useSlug } from "@tea-pos/shell/tenant";
+import { useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { ListSection } from "@tea-pos/ui/ListSection";
@@ -11,7 +10,7 @@ import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { Tile } from "@tea-pos/ui/Tile";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChartNoAxesCombined, ReceiptText } from "lucide-react";
+import { Clock } from "lucide-react";
 
 import { RangeBar, useRange } from "./range";
 import { RangePanel } from "./RangePanel";
@@ -31,12 +30,10 @@ export function SalesSummary() {
     const { stores } = useScopeStores(from, to);
     // Today shows who is open first (the API's order); a past range, who sold most.
     const shown = isToday ? stores : stores && [...stores].sort((a, b) => b.sales - a.sales);
-    const search = { from, to };
 
     return (
-        <div className="flex flex-col gap-3">
-            <RangeBar />
-            <RangePanel stores={stores} />
+        <div className="flex flex-col gap-2">
+            <RangePanel bar={<RangeBar bare />} stores={stores} />
 
             {!shown ? (
                 Array.from({ length: 3 }).map((_, i) => (
@@ -53,21 +50,6 @@ export function SalesSummary() {
             )}
 
             <LatestOrders />
-
-            <SettingsGroup>
-                <SettingsRow
-                    to={`/${slug}/store/${ALL}/orders`}
-                    search={search}
-                    icon={<ReceiptText {...rowIcon} />}
-                    label={t("nav.orders")}
-                />
-                <SettingsRow
-                    to={`/${slug}/store/${ALL}/analytics`}
-                    search={search}
-                    icon={<ChartNoAxesCombined {...rowIcon} />}
-                    label={t("store.dayByDay")}
-                />
-            </SettingsGroup>
         </div>
     );
 }
@@ -113,6 +95,24 @@ function StoreCard({ store: s, slug }: { store: Store; slug: string }) {
     const { from, to, single, isToday } = useRange();
     const open = isToday && s.open;
     const pill = useStatus()(s, { single, isToday, open, today: to === localDate() });
+    // Not opened in the range: one line, nothing to count.
+    if (s.days === 0)
+        return (
+            <Link
+                to="/$tenant/store/$storeId"
+                params={{ tenant: slug, storeId: s.id }}
+                search={{ from, to }}
+                className="block rounded-xl bg-white p-3 space-y-2.5 active:scale-[0.99]"
+            >
+                <div className="flex items-center justify-between gap-2">
+                    <p className="min-w-0 text-lg font-bold text-gray-900 truncate">{s.name}</p>
+                    <span className="shrink-0">
+                        <StatusPill {...pill} />
+                    </span>
+                </div>
+                <OpeningHours storeId={s.id} />
+            </Link>
+        );
     return (
         <Link
             to="/$tenant/store/$storeId"
@@ -224,6 +224,25 @@ function StoreCard({ store: s, slug }: { store: Store; slug: string }) {
                 </div>
             )}
         </Link>
+    );
+}
+
+/** A store that has not opened: its hours. */
+function OpeningHours({ storeId }: { storeId: string }) {
+    const t = useT();
+    const hours = useTenant()?.tenant.stores.find((x) => x.id === storeId);
+    if (!hours) return null;
+    return (
+        <div className="flex items-center gap-2 rounded-xl bg-slate-100 p-1.5">
+            <span className="flex size-7 shrink-0 items-center justify-center">
+                <Clock size={20} className="text-gray-900" />
+            </span>
+            <p className="min-w-0 truncate text-[15px] font-semibold text-gray-900">
+                {t("store.hours")
+                    .replace("{open}", hours.openTime)
+                    .replace("{close}", hours.closeTime)}
+            </p>
+        </div>
     );
 }
 

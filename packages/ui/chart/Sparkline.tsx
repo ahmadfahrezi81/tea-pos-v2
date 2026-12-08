@@ -6,9 +6,12 @@
 export function Sparkline({
     points,
     height = 64,
+    bare = false,
 }: {
     points: { label: string; value: number }[];
     height?: number;
+    /** The shape only: no peak, no average. */
+    bare?: boolean;
 }) {
     if (points.length === 0) return null;
     const max = Math.max(1, ...points.map((p) => p.value));
@@ -23,18 +26,22 @@ export function Sparkline({
     return (
         <div className="text-brand">
             <div className="relative pt-4" style={{ height: height + 16 }}>
-                <span
-                    className="absolute top-0 -translate-x-1/2 text-xs font-bold text-gray-900"
-                    style={{ left: `${Math.min(92, Math.max(8, (peak + 0.5) * step))}%` }}
-                >
-                    {points[peak]!.value}
-                </span>
-                <span
-                    className="absolute right-0 -translate-y-full rounded bg-white/80 px-0.5 text-xs font-semibold text-gray-600"
-                    style={{ top: 16 + (y(average) / 100) * height }}
-                >
-                    {Math.round(average)}
-                </span>
+                {!bare && (
+                    <>
+                        <span
+                            className="absolute top-0 -translate-x-1/2 text-xs font-bold text-gray-900"
+                            style={{ left: `${Math.min(92, Math.max(8, (peak + 0.5) * step))}%` }}
+                        >
+                            {points[peak]!.value}
+                        </span>
+                        <span
+                            className="absolute right-0 -translate-y-full rounded bg-white/80 px-0.5 text-xs font-semibold text-gray-600"
+                            style={{ top: 16 + (y(average) / 100) * height }}
+                        >
+                            {Math.round(average)}
+                        </span>
+                    </>
+                )}
                 <svg
                     viewBox="0 0 100 100"
                     preserveAspectRatio="none"
@@ -42,17 +49,19 @@ export function Sparkline({
                     aria-hidden="true"
                 >
                     <path d={`${line} L100,100 L0,100 Z`} fill="currentColor" fillOpacity={0.14} />
-                    <line
-                        x1={0}
-                        x2={100}
-                        y1={y(average)}
-                        y2={y(average)}
-                        className="text-gray-400"
-                        stroke="currentColor"
-                        strokeWidth={2}
-                        strokeDasharray="6 4"
-                        vectorEffect="non-scaling-stroke"
-                    />
+                    {!bare && (
+                        <line
+                            x1={0}
+                            x2={100}
+                            y1={y(average)}
+                            y2={y(average)}
+                            className="text-gray-400"
+                            stroke="currentColor"
+                            strokeWidth={2}
+                            strokeDasharray="6 4"
+                            vectorEffect="non-scaling-stroke"
+                        />
+                    )}
                     <path
                         d={line}
                         fill="none"

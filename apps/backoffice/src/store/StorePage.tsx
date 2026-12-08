@@ -27,6 +27,8 @@ export function StorePage() {
     const search = { from, to };
     // One day of one store: straight to its detail, there is no list to scroll.
     const onlyDay = single && days.data?.days.length === 1 ? days.data.days[0] : undefined;
+    // A day the store never opened has no orders or detail to open.
+    const notOpened = single && days.data?.days.length === 0;
 
     // One day: how it went (Open · 10:02, Closed · 19:06), and who sells while open.
     const status = useStatus();
@@ -46,43 +48,44 @@ export function StorePage() {
             : [];
 
     return (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2">
             <HeaderTitle>{store?.name ?? ""}</HeaderTitle>
-            <RangeBar />
 
             {/* A range's sellers sit in the same card, under the chart. */}
-            <RangePanel stores={stores} facts={facts}>
+            <RangePanel bar={<RangeBar bare />} stores={stores} facts={facts}>
                 {store && !isToday && store.sellers.length > 0 && (
                     <Sellers sellers={store.sellers} />
                 )}
             </RangePanel>
 
-            <SettingsGroup>
-                <SettingsRow
-                    to={`/${slug}/store/${storeId}/orders`}
-                    search={search}
-                    icon={<ReceiptText {...rowIcon} />}
-                    label={t("store.orders")}
-                />
-                <SettingsRow
-                    to={
-                        onlyDay
-                            ? `/${slug}/store/${storeId}/analytics/days/${onlyDay.id}`
-                            : `/${slug}/store/${storeId}/analytics`
-                    }
-                    search={onlyDay ? undefined : search}
-                    icon={single ? <Info {...rowIcon} /> : <ChartNoAxesCombined {...rowIcon} />}
-                    label={t(single ? "store.details" : "store.dayByDay")}
-                />
-                {/* One day of one store only: its activity, as the seller's day menu has it. */}
-                {onlyDay && (
+            {!notOpened && (
+                <SettingsGroup>
                     <SettingsRow
-                        to={`/${slug}/store/${storeId}/analytics/days/${onlyDay.id}/activity`}
-                        icon={<History {...rowIcon} />}
-                        label={t("analytics.activity")}
+                        to={`/${slug}/store/${storeId}/orders`}
+                        search={search}
+                        icon={<ReceiptText {...rowIcon} />}
+                        label={t("store.orders")}
                     />
-                )}
-            </SettingsGroup>
+                    <SettingsRow
+                        to={
+                            onlyDay
+                                ? `/${slug}/store/${storeId}/analytics/days/${onlyDay.id}`
+                                : `/${slug}/store/${storeId}/analytics`
+                        }
+                        search={onlyDay ? undefined : search}
+                        icon={single ? <Info {...rowIcon} /> : <ChartNoAxesCombined {...rowIcon} />}
+                        label={t(single ? "store.details" : "store.dayByDay")}
+                    />
+                    {/* One day of one store only: its activity, as the seller's day menu has it. */}
+                    {onlyDay && (
+                        <SettingsRow
+                            to={`/${slug}/store/${storeId}/analytics/days/${onlyDay.id}/activity`}
+                            icon={<History {...rowIcon} />}
+                            label={t("analytics.activity")}
+                        />
+                    )}
+                </SettingsGroup>
+            )}
         </div>
     );
 }

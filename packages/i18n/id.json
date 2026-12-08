@@ -285,6 +285,7 @@
         "title": "Toko",
         "sellerSince": "{name} · sejak {time}",
         "notOpened": "Belum pernah buka",
+        "hours": "Jam buka {open} – {close}",
         "byHour": "per jam",
         "sales": "Total Penjualan",
         "cups": "Cups",

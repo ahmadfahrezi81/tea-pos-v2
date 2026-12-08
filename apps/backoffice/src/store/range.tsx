@@ -9,7 +9,7 @@ import {
     type DateRange,
     type StoreChoice,
 } from "@tea-pos/ui/DateRangeSheet";
-import { PickerButton } from "@tea-pos/ui/PickerButton";
+import { PickerButton, PickerRow } from "@tea-pos/ui/PickerButton";
 import {
     useLocation,
     useNavigate,
@@ -92,8 +92,11 @@ export function useRange() {
     };
 }
 
-/** The heading of a Store screen and its selector at once: what is picked; a tap opens the sheet. */
-export function RangeBar() {
+/**
+ * The heading of a Store screen and its selector at once: what is picked; a tap opens the sheet.
+ * `bare`: no card of its own, as the top of the sales card.
+ */
+export function RangeBar({ bare = false }: { bare?: boolean }) {
     const firstMonth = useFirstMonth();
     const t = useT();
     const locale = useLocale();
@@ -103,13 +106,23 @@ export function RangeBar() {
     const store = useStoreChoice();
     return (
         <>
-            <PickerButton
-                heading={store.options.find((o) => o.id === store.picked)?.name}
-                withStore={store.options.length > 1}
-                label={label}
-                detail={detail}
-                onClick={() => setOpen(true)}
-            />
+            {bare ? (
+                <div className="-mx-3 -mt-3 overflow-hidden rounded-t-2xl border-b-2 border-slate-100 px-1 has-[:active]:bg-gray-50">
+                    <PickerRow
+                        heading={store.options.find((o) => o.id === store.picked)?.name}
+                        label={label}
+                        detail={detail}
+                        onClick={() => setOpen(true)}
+                    />
+                </div>
+            ) : (
+                <PickerButton
+                    heading={store.options.find((o) => o.id === store.picked)?.name}
+                    label={label}
+                    detail={detail}
+                    onClick={() => setOpen(true)}
+                />
+            )}
             <DateRangeSheet
                 store={store}
                 open={open}
@@ -158,12 +171,15 @@ function useStoreChoice(): StoreChoice {
             : id
               ? `/${slug}/store/${id}`
               : `/${slug}/home`;
-        void navigate({ to, search: ((prev: object) => prev) as never, replace: true });
+        // From Home it opens the store (back returns Home); between a store's screens it swaps in place.
+        const onStore = /\/store\//.test(path);
+        void navigate({ to, search: ((prev: object) => prev) as never, replace: onStore });
     };
     return {
         menuTitle: t("shell.storeAndDate"),
         label: t("shell.store"),
         dateLabel: t("shell.date"),
+        seeAll: t("store.seeAll"),
         options: [
             { id: null, name: t("shell.allStores") },
             ...stores.map((s) => storeOption(s, t)),

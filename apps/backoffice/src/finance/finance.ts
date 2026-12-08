@@ -11,6 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 export type FinancePlace = components["schemas"]["FinancePlace"];
 export type FinanceLine = components["schemas"]["FinanceLine"];
 export type FinanceMonth = components["schemas"]["FinanceMonth"];
+export type FinanceTotal = components["schemas"]["FinanceTotal"];
 export type FinanceEntry = components["schemas"]["FinanceEntry"];
 export type FinanceEntryChange = components["schemas"]["FinanceEntryChange"];
 export type FinanceCount = components["schemas"]["FinanceCount"];

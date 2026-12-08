@@ -83,6 +83,7 @@ export function useStoreChoice(dateLabel: string): StoreChoice | undefined {
         menuTitle: t("shell.storeAndDate"),
         label: t("shell.store"),
         dateLabel,
+        seeAll: t("store.seeAll"),
         options: [
             ...(mode === "all" ? [{ id: null, name: t("shell.allStores") }] : []),
             ...state.stores

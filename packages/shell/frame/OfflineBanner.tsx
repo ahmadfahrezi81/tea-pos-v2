@@ -11,7 +11,7 @@ const LOOK: Partial<Record<Level, [MessageKey, string]>> = {
     slow: ["connection.slow", "bg-amber-600"],
 };
 
-/** Under the tabs, only when the connection is in trouble, as Spotify and YouTube do; then "Back online" briefly. */
+/** Over the tabs, only when the connection is in trouble, as Spotify and YouTube do; then "Back online" briefly. */
 export function OfflineBanner() {
     const t = useT();
     const level = useConnection();
@@ -34,7 +34,7 @@ export function OfflineBanner() {
     return (
         <div
             role="status"
-            className={`px-4 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] text-center text-sm font-semibold text-white ${color}`}
+            className={`px-4 py-1.5 text-center text-sm font-semibold text-white ${color}`}
         >
             {t(key)}
         </div>

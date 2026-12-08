@@ -64,6 +64,7 @@
         "onlyAdmins": "Only backoffice admins see Finance.",
         "thisMonth": "This month",
         "total": "Total money",
+        "vsDay": "vs {date}",
         "notCounted": "Not counted yet",
         "spentShare": "{pct}% of what came in went out",
         "renameBody": "Give it its own name, like BCA. Leave it empty for “{word}”.",

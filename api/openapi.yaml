@@ -2033,9 +2033,15 @@ components:
           items:
             $ref: "#/components/schemas/FinancePlace"
           type: array
+        totals:
+          description: The total money at the end of each of the last 30 days and now, oldest first; none before every counted place's first check
+          items:
+            $ref: "#/components/schemas/FinanceTotal"
+          type: array
       required:
         - places
         - month
+        - totals
       type: object
     FinancePlace:
       additionalProperties: false
@@ -2072,6 +2078,21 @@ components:
           type: array
       required:
         - places
+      type: object
+    FinanceTotal:
+      additionalProperties: false
+      properties:
+        date:
+          description: "The day it closed; today: now"
+          format: date
+          type: string
+        total:
+          description: Rupiah
+          format: int64
+          type: integer
+      required:
+        - date
+        - total
       type: object
     HealthOutputBody:
       additionalProperties: false

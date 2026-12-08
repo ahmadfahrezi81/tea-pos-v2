@@ -14,6 +14,7 @@ export function Sheet({
     title,
     beside,
     onBack,
+    grey = false,
     children,
 }: {
     open: boolean;
@@ -23,10 +24,18 @@ export function Sheet({
     beside?: ReactNode;
     /** Back to the sheet this one opened from. */
     onBack?: () => void;
+    /** The app's grey, for white cards inside (as a screen's). */
+    grey?: boolean;
     children: ReactNode;
 }) {
     return (
-        <Drawer open={open} onClose={onClose} label={title} className="px-4 pt-5 pb-2.5">
+        <Drawer
+            open={open}
+            onClose={onClose}
+            label={title}
+            surface={grey ? "bg-slate-100" : "bg-white"}
+            className="px-4 pt-5 pb-2.5"
+        >
             <DrawerHandle />
             <div data-drag className="flex items-center justify-between mb-4 touch-none">
                 <div className="flex items-center gap-3 min-w-0">

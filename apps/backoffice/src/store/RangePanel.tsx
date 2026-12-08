@@ -9,6 +9,8 @@ import {
     localHour,
 } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
+import { useTenant } from "@tea-pos/shell/tenant";
+import { Change } from "@tea-pos/ui/Change";
 import { Panel } from "@tea-pos/ui/Panel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { Sparkline } from "@tea-pos/ui/Sparkline";
@@ -29,10 +31,13 @@ const columns = (facts: Fact[]) =>
  * cups chart (by hour or by day), the rest in a strip under them.
  */
 export function RangePanel({
+    bar,
     stores,
     facts = [],
     children,
 }: {
+    /** At the top of the card: the range's picker. */
+    bar?: ReactNode;
     stores: Store[] | undefined;
     /** More figures in the strip: one store's status and seller. */
     facts?: Fact[];
@@ -55,6 +60,17 @@ export function RangePanel({
               label: formatCalendarDay(d.date, locale, "dayMonth"),
               value: d.cups,
           }));
+    // An empty chart's ends: the stores' hours for a day, the range's first and last day.
+    const tenantStores = useTenant()?.tenant.stores ?? [];
+    const ends = single
+        ? [
+              tenantStores.map((x) => x.openTime).sort()[0] ?? "",
+              tenantStores
+                  .map((x) => x.closeTime)
+                  .sort()
+                  .at(-1) ?? "",
+          ]
+        : [formatCalendarDay(from, locale, "dayMonth"), formatCalendarDay(to, locale, "dayMonth")];
     const sum = (of: (s: Store) => number) => (stores ?? []).reduce((n, s) => n + of(s), 0);
     const cups = sum((s) => s.cups);
     // One day's busiest hour, from the chart's own data.
@@ -110,6 +126,7 @@ export function RangePanel({
           ];
     return (
         <Panel>
+            {bar}
             <div className="grid grid-cols-2 items-start gap-3 px-1">
                 <div className="min-w-0 space-y-1">
                     <p className="text-xs font-semibold text-gray-900">{t("store.salesShort")}</p>
@@ -120,26 +137,26 @@ export function RangePanel({
                     ) : (
                         <Skeleton className="h-7 w-36 rounded" />
                     )}
-                    {stores && change && (
-                        <p className="text-sm text-gray-900">
-                            <span
-                                className={`font-bold ${change.pct > 0 ? "text-green-700" : change.pct < 0 ? "text-red-700" : ""}`}
-                            >
-                                {change.pct > 0 ? "▲" : change.pct < 0 ? "▼" : ""}{" "}
-                                {Math.abs(change.pct)}%
-                            </span>{" "}
-                            {change.against}
-                        </p>
-                    )}
+                    {stores && change && <Change pct={change.pct} against={change.against} />}
                 </div>
                 {!points ? (
                     <Skeleton className="h-16 rounded-xl" />
                 ) : points.length > 0 ? (
                     <Sparkline points={points} height={44} />
                 ) : (
-                    <p className="self-center text-center text-sm text-gray-700">
-                        {t("store.noSales")}
-                    </p>
+                    // No sales: the chart's line flat on the baseline (the same 2 px), its ends under it.
+                    <div>
+                        <div className="relative" style={{ height: 44 + 16 }}>
+                            <p className="absolute top-0 right-0 text-xs font-semibold text-gray-700">
+                                {t("store.noSales")}
+                            </p>
+                            <span className="absolute inset-x-0 bottom-0 h-0.5 bg-slate-300" />
+                        </div>
+                        <div className="flex justify-between pt-1 text-xs text-gray-700">
+                            <span>{ends[0]}</span>
+                            <span>{ends[1]}</span>
+                        </div>
+                    </div>
                 )}
             </div>
             {strip.length > 0 && (
@@ -184,7 +201,7 @@ function useChange(
     from: string,
     to: string,
     single: boolean,
-): { pct: number; against: string } | null {
+): { pct: number | null; against: string } | null {
     const t = useT();
     const locale = useLocale();
     const lastWeek = addDays(from, -7);
@@ -201,13 +218,14 @@ function useChange(
             ? hours.data?.hours.reduce((sum, h) => sum + h.sales * share(h.hour), 0)
             : hours.data?.sales
         : range.totals?.sales;
-    if (!was || hours.isPlaceholderData || range.stale) return null;
+    if (was === undefined || hours.isPlaceholderData || range.stale) return null;
     const name = (o: Intl.DateTimeFormatOptions, d: string) =>
         new Intl.DateTimeFormat(locale, { ...o, timeZone: "UTC" }).format(
             new Date(`${d}T00:00:00Z`),
         );
     return {
-        pct: Math.round(((sales - was) / was) * 100),
+        // Nothing to weigh against: a dash, so the line is always there.
+        pct: was ? Math.round(((sales - was) / was) * 100) : null,
         against: single
             ? t("store.vsLastDay").replace("{day}", name({ weekday: "short" }, from))
             : prev.month

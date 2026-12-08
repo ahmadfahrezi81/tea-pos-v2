@@ -1,21 +1,20 @@
-import { CalendarDays, ChevronDown } from "lucide-react";
+import { ChevronsUpDown } from "lucide-react";
 import type { ComponentType } from "react";
 
 import { ICON } from "../lib/icon";
-import { StoreCalendarIcon } from "./StoreCalendarIcon";
 
 /** The white card a picker row sits in. */
 export const PICKER_CARD = "overflow-hidden rounded-2xl bg-white";
 
 /**
- * One row of a picker card: what is picked, large, and a line under it; its icon in a tinted box on
- * the right. With `onClick` the whole row is the button and an up-down chevron after the text says so.
+ * One row of a picker card: what is picked, large, and a line under it; an icon, if given, in a tinted
+ * box on the right. With `onClick` the whole row is the button and an up-down chevron says so.
  */
 export function PickerRow({
     label,
     detail,
     onClick,
-    icon: Icon = CalendarDays,
+    icon: Icon,
     iconSize = 30,
     heading,
     brand = false,
@@ -30,6 +29,14 @@ export function PickerRow({
     /** The label a store's name: the brand colour. */
     brand?: boolean;
 }) {
+    // With an icon it sits after the text; without, at the right edge.
+    const chevron = (
+        <ChevronsUpDown
+            size={Icon ? ICON : 27}
+            strokeWidth={2.5}
+            className="shrink-0 text-brand/90"
+        />
+    );
     const body = (
         <>
             <span className="flex-1 min-w-0">
@@ -45,13 +52,7 @@ export function PickerRow({
                             {heading}
                         </span>
                     )}
-                    {onClick && (
-                        <ChevronDown
-                            size={ICON}
-                            strokeWidth={2.5}
-                            className="text-brand/90 shrink-0"
-                        />
-                    )}
+                    {onClick && Icon && chevron}
                 </span>
                 {detail && (
                     <span className="block text-sm font-medium text-gray-900 truncate">
@@ -60,12 +61,15 @@ export function PickerRow({
                 )}
             </span>
             {/* As tall as the two lines beside it: 27.5 px heading + 20 px line. */}
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-brand/10">
-                <Icon size={iconSize} className="text-brand" />
-            </span>
+            {onClick && !Icon && chevron}
+            {Icon && (
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-brand/10">
+                    <Icon size={iconSize} className="text-brand" />
+                </span>
+            )}
         </>
     );
-    const row = "w-full flex items-center gap-3 px-4 py-3.5 text-left";
+    const row = `w-full flex items-center gap-3 text-left ${Icon ? "px-4 py-3.5" : "p-3"}`;
     return onClick ? (
         <button onClick={onClick} className={`${row} active:bg-gray-50`}>
             {body}
@@ -81,25 +85,15 @@ export function PickerButton({
     detail,
     onClick,
     heading,
-    withStore = false,
 }: {
     label: string;
     detail?: string;
     onClick: () => void;
     heading?: string;
-    /** The sheet picks the store too: the store-and-calendar icon, else the calendar. */
-    withStore?: boolean;
 }) {
     return (
         <div className={PICKER_CARD}>
-            <PickerRow
-                label={label}
-                detail={detail}
-                onClick={onClick}
-                heading={heading}
-                icon={withStore ? StoreCalendarIcon : CalendarDays}
-                iconSize={withStore ? 34 : 30}
-            />
+            <PickerRow label={label} detail={detail} onClick={onClick} heading={heading} />
         </div>
     );
 }
