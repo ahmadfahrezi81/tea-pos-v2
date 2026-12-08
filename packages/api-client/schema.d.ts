@@ -560,7 +560,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The places with their balance, a month's money and the month before */
+        /** The places with their balance, and a month's money */
         get: operations["getFinance"];
         put?: never;
         post?: never;
@@ -632,6 +632,23 @@ export interface paths {
         };
         /** A month's lines, newest first */
         get: operations["listFinanceLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/finance/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A year of months up to the asked one, for the chart */
+        get: operations["listFinanceMonths"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2379,7 +2396,7 @@ export interface components {
              * @example day_already_closed
              * @enum {string}
              */
-            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_found" | "day_not_in_payout" | "edit_closed" | "entry_not_found" | "error" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "old_day_open" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "proof_required" | "reason_needed" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "unauthorized" | "unknown_app";
+            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_found" | "day_not_in_payout" | "edit_closed" | "entry_not_found" | "error" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "old_day_open" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "proof_required" | "reason_needed" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app";
             details?: string[] | null;
             /** @example The day is already closed */
             message: string;
@@ -2548,6 +2565,15 @@ export interface components {
             notRecorded: number;
             /** @description By type, largest first; none at 0 */
             out: components["schemas"]["FinanceOut"][];
+            /**
+             * Format: int64
+             * @description Rupiah: every type's out together
+             */
+            outTotal: number;
+        };
+        FinanceMonthsOutputBody: {
+            /** @description The 12 months up to the asked one, oldest first */
+            months: components["schemas"]["FinanceMonth"][];
         };
         FinanceOut: {
             /**
@@ -2562,7 +2588,6 @@ export interface components {
             type: "store" | "pay" | "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
         };
         FinanceOutputBody: {
-            lastMonth: components["schemas"]["FinanceMonth"];
             month: components["schemas"]["FinanceMonth"];
             /** @description The cash, then the bank; made the first time */
             places: components["schemas"]["FinancePlace"][];
@@ -5087,6 +5112,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanceLinesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFinanceMonths: {
+        parameters: {
+            query?: {
+                /** @description This month (WIB) when left out */
+                month?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceMonthsOutputBody"];
                 };
             };
             /** @description Error */

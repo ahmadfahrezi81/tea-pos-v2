@@ -1,14 +1,17 @@
 import { $api, api, type components } from "@tea-pos/api-client";
 import { STALE } from "@tea-pos/api-client/query";
+import { localDate } from "@tea-pos/format";
 import type { MessageKey } from "@tea-pos/i18n";
 import { useT } from "@tea-pos/i18n/react";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
+import { useSearchParam } from "@tea-pos/shell/searchParam";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { useQueryClient } from "@tanstack/react-query";
 
 export type FinancePlace = components["schemas"]["FinancePlace"];
 export type FinanceLine = components["schemas"]["FinanceLine"];
 export type FinanceMonth = components["schemas"]["FinanceMonth"];
+export type FinanceEntry = components["schemas"]["FinanceEntry"];
 export type FinanceEntryChange = components["schemas"]["FinanceEntryChange"];
 export type FinanceCount = components["schemas"]["FinanceCount"];
 export type SpendingType = NonNullable<FinanceEntryChange["type"]>;
@@ -48,23 +51,46 @@ export function usePlaceName() {
     return (p: FinancePlace | undefined) => (p ? p.name || t(PLACE_WORD[p.kind]) : "");
 }
 
+const isMonth = (m: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
+
+/** The month in the address (`?month=2026-11`), or this one. */
+export function useMonth() {
+    const [param, setParam] = useSearchParam("month");
+    const thisMonth = localDate().slice(0, 7);
+    const month = isMonth(param) && param <= thisMonth ? param : thisMonth;
+    return [month, (m: string) => setParam(m === thisMonth ? "" : m)] as const;
+}
+
 // A closed day changes the balance too.
 const LIVE = { live: ["finance", "day"] } as const;
 
-/** The places, a month (this one when left out) and the month before. */
-export function useFinance(month?: string) {
+/** The places and this month. */
+export function useFinance() {
     const tenant = useSlug();
     return $api.useQuery(
         "get",
         "/tenants/{tenant}/finance",
-        { params: { path: { tenant }, query: { month } } },
+        { params: { path: { tenant } } },
         { enabled: !!tenant, staleTime: STALE.WARM, meta: LIVE },
     );
 }
 
-/** A month's lines, newest first. */
+/** The 12 months up to this one, oldest first, for Insight. */
+export function useFinanceMonths() {
+    const tenant = useSlug();
+    return $api.useQuery(
+        "get",
+        "/tenants/{tenant}/finance/months",
+        { params: { path: { tenant } } },
+        { enabled: !!tenant, staleTime: STALE.WARM, meta: LIVE },
+    );
+}
+
+/** A month's lines (this one when left out), newest first. */
 export function useFinanceLines(month?: string) {
     const tenant = useSlug();
+    // This month is asked without one, so the tab and History share it.
+    if (month === localDate().slice(0, 7)) month = undefined;
     return $api.useQuery(
         "get",
         "/tenants/{tenant}/finance/lines",
@@ -162,4 +188,11 @@ export function useRenamePlace(id: string) {
         },
         { onSuccess: refetch },
     );
+}
+
+/** Whether a line touched this pocket: a day fills the cash, pay leaves the bank, a move touches both. */
+export function touches(l: FinanceLine, p: FinancePlace) {
+    if (l.kind === "day") return p.kind === "cash";
+    if (l.kind === "payout") return p.kind === "bank";
+    return l.kind === "move" || l.refId === p.id;
 }

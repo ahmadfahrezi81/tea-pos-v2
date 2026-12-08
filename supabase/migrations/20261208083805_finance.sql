@@ -1,5 +1,6 @@
 -- Finance (task 097): where the company's money sits, what was typed by hand, and the balance checks.
--- Closed days, store expenses and payouts are read where they live, never copied. New, empty tables; nothing v1 reads.
+-- Closed days, store expenses and payouts are read where they live, never copied. New, empty tables, plus
+-- indexes on three of v1's tables (days, expenses, payouts) for reading them by tenant and date.
 -- Two places per tenant, made the first time Finance opens: the cash in hand (closed days' cash
 -- comes in here) and the bank (pay is paid from it). An empty name shows the app's word.
 CREATE TABLE public.finance_places (
@@ -50,6 +51,13 @@ CREATE TABLE public.finance_entries (
     CHECK (to_place IS DISTINCT FROM from_place)
 );
 CREATE INDEX finance_entries_tenant_day ON public.finance_entries (tenant_id, on_date) WHERE deleted_at IS NULL;
+CREATE INDEX finance_entries_check ON public.finance_entries (check_id) WHERE check_id IS NOT NULL;
+CREATE INDEX finance_checks_tenant_at ON public.finance_checks (tenant_id, at);
+
+-- Finance reads a tenant's days, expenses and paid payouts by date; none had an index for it.
+CREATE INDEX IF NOT EXISTS store_daily_summaries_tenant_date ON public.store_daily_summaries (tenant_id, date);
+CREATE INDEX IF NOT EXISTS store_expenses_daily_summary ON public.store_expenses (daily_summary_id);
+CREATE INDEX IF NOT EXISTS payroll_payouts_tenant_paid ON public.payroll_payouts (tenant_id, paid_at) WHERE status = 'paid';
 
 -- Go is the only way in: v1's browser carries the Supabase key.
 ALTER TABLE public.finance_places ENABLE ROW LEVEL SECURITY;

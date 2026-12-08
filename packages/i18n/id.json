@@ -277,7 +277,8 @@
         "entry_not_found": "Pengeluaran itu sudah tidak ada.",
         "bad_entry": "Pengeluaran perlu jumlah, untuk apa, dan dari mana. Pindah uang perlu dua tempat yang berbeda.",
         "bad_month": "Bulan itu tidak valid.",
-        "reason_needed": "Tulis alasannya dulu."
+        "reason_needed": "Tulis alasannya dulu.",
+        "too_much_explained": "Penjelasannya lebih besar dari yang kurang."
     },
     "store": {
         "week": "Week",

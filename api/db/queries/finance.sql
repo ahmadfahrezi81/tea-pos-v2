@@ -33,33 +33,49 @@ INSERT INTO finance_checks (tenant_id, place_id, counted, expected, created_by)
 VALUES (@tenant_id, @place_id, @counted, @expected, @created_by)
 RETURNING id;
 
--- name: FinanceMonthTotals :one
--- A month (from_day to to_day): sales in, and what no one recorded (each check's gap less what was explained there).
-SELECT
-    coalesce((SELECT sum(d.total_sales) FROM store_daily_summaries d
-        WHERE d.tenant_id = @tenant_id AND d.date BETWEEN @from_day AND @to_day), 0)::bigint AS sales,
-    coalesce((SELECT sum(k.expected - k.counted - coalesce((SELECT sum(e.amount) FROM finance_entries e
-            WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0))
-        FROM finance_checks k
-        WHERE k.tenant_id = @tenant_id AND (k.at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN @from_day AND @to_day), 0)::bigint AS not_recorded;
+-- name: FinanceMonthTotals :many
+-- Each month from from_day to to_day (whole months): sales in, and what no one recorded (each check's gap
+-- less what was explained there).
+SELECT m.month::date AS month, coalesce(s.sales, 0)::bigint AS sales, coalesce(n.not_recorded, 0)::bigint AS not_recorded
+FROM generate_series(@from_day::date, @to_day::date, interval '1 month') AS m(month)
+LEFT JOIN (
+    SELECT date_trunc('month', d.date)::date AS month, sum(d.total_sales) AS sales
+    FROM store_daily_summaries d
+    WHERE d.tenant_id = @tenant_id AND d.date BETWEEN @from_day AND @to_day
+    GROUP BY 1
+) s ON s.month = m.month::date
+LEFT JOIN (
+    SELECT date_trunc('month', k.at AT TIME ZONE 'Asia/Jakarta')::date AS month,
+        sum(k.expected - k.counted - coalesce((SELECT sum(e.amount) FROM finance_entries e
+            WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0)) AS not_recorded
+    FROM finance_checks k
+    WHERE k.tenant_id = @tenant_id
+        AND k.at >= (sqlc.arg(from_day)::date)::timestamp AT TIME ZONE 'Asia/Jakarta'
+        AND k.at < (sqlc.arg(to_day)::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta'
+    GROUP BY 1
+) n ON n.month = m.month::date
+ORDER BY 1;
 
 -- name: FinanceMonthOut :many
--- A month's money out by type: store expenses (from the days), pay (paid payouts), and what was typed.
-SELECT 'store'::text AS type, coalesce(sum(x.amount), 0)::bigint AS amount
+-- Each month's money out by type: store expenses (from the days), pay (paid payouts), and what was typed.
+SELECT date_trunc('month', d.date)::date AS month, 'store'::text AS type, sum(x.amount)::bigint AS amount
 FROM store_expenses x
 JOIN store_daily_summaries d ON d.id = x.daily_summary_id
-WHERE x.tenant_id = @tenant_id AND d.date BETWEEN @from_day AND @to_day
+WHERE x.tenant_id = @tenant_id AND d.tenant_id = @tenant_id AND d.date BETWEEN @from_day AND @to_day
+GROUP BY 1
 UNION ALL
-SELECT 'pay', coalesce(sum(round(o.total_pay)), 0)::bigint
+SELECT date_trunc('month', o.paid_at AT TIME ZONE 'Asia/Jakarta')::date, 'pay', sum(round(o.total_pay))::bigint
 FROM payroll_payouts o
 WHERE o.tenant_id = @tenant_id AND o.status = 'paid'
-    AND (o.paid_at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN @from_day AND @to_day
+    AND o.paid_at >= (sqlc.arg(from_day)::date)::timestamp AT TIME ZONE 'Asia/Jakarta'
+    AND o.paid_at < (sqlc.arg(to_day)::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta'
+GROUP BY 1
 UNION ALL
-SELECT e.type, sum(e.amount)::bigint
+SELECT date_trunc('month', e.on_date)::date, e.type, sum(e.amount)::bigint
 FROM finance_entries e
 WHERE e.tenant_id = @tenant_id AND e.deleted_at IS NULL AND e.type IS NOT NULL
     AND e.on_date BETWEEN @from_day AND @to_day
-GROUP BY e.type;
+GROUP BY 1, 2;
 
 -- name: ListFinanceLines :many
 -- A month's lines, newest first, one row each (a move once): days, payouts, typed entries, checks.
@@ -78,7 +94,8 @@ SELECT * FROM (
     FROM payroll_payouts o
     LEFT JOIN users u ON u.id = o.user_id
     WHERE o.tenant_id = @tenant_id AND o.status = 'paid'
-        AND (o.paid_at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN @from_day AND @to_day
+        AND o.paid_at >= (sqlc.arg(from_day)::date)::timestamp AT TIME ZONE 'Asia/Jakarta'
+        AND o.paid_at < (sqlc.arg(to_day)::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta'
     UNION ALL
     SELECT CASE WHEN e.to_place IS NULL THEN 'spending' ELSE 'move' END, e.id, e.on_date, e.created_at,
         e.amount, coalesce(e.type, ''), coalesce(s.name, ''), e.note, e.from_place, NULL
@@ -91,7 +108,9 @@ SELECT * FROM (
             WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0))::bigint,
         '', '', '', k.place_id, NULL
     FROM finance_checks k
-    WHERE k.tenant_id = @tenant_id AND (k.at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN @from_day AND @to_day
+    WHERE k.tenant_id = @tenant_id
+        AND k.at >= (sqlc.arg(from_day)::date)::timestamp AT TIME ZONE 'Asia/Jakarta'
+        AND k.at < (sqlc.arg(to_day)::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta'
 ) l
 ORDER BY l.at DESC
 LIMIT 500;

@@ -118,21 +118,24 @@ func (q *Queries) EnsureFinancePlaces(ctx context.Context, tenantID pgtype.UUID)
 }
 
 const financeMonthOut = `-- name: FinanceMonthOut :many
-SELECT 'store'::text AS type, coalesce(sum(x.amount), 0)::bigint AS amount
+SELECT date_trunc('month', d.date)::date AS month, 'store'::text AS type, sum(x.amount)::bigint AS amount
 FROM store_expenses x
 JOIN store_daily_summaries d ON d.id = x.daily_summary_id
-WHERE x.tenant_id = $1 AND d.date BETWEEN $2 AND $3
+WHERE x.tenant_id = $1 AND d.tenant_id = $1 AND d.date BETWEEN $2 AND $3
+GROUP BY 1
 UNION ALL
-SELECT 'pay', coalesce(sum(round(o.total_pay)), 0)::bigint
+SELECT date_trunc('month', o.paid_at AT TIME ZONE 'Asia/Jakarta')::date, 'pay', sum(round(o.total_pay))::bigint
 FROM payroll_payouts o
 WHERE o.tenant_id = $1 AND o.status = 'paid'
-    AND (o.paid_at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN $2 AND $3
+    AND o.paid_at >= ($2::date)::timestamp AT TIME ZONE 'Asia/Jakarta'
+    AND o.paid_at < ($3::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta'
+GROUP BY 1
 UNION ALL
-SELECT e.type, sum(e.amount)::bigint
+SELECT date_trunc('month', e.on_date)::date, e.type, sum(e.amount)::bigint
 FROM finance_entries e
 WHERE e.tenant_id = $1 AND e.deleted_at IS NULL AND e.type IS NOT NULL
     AND e.on_date BETWEEN $2 AND $3
-GROUP BY e.type
+GROUP BY 1, 2
 `
 
 type FinanceMonthOutParams struct {
@@ -142,11 +145,12 @@ type FinanceMonthOutParams struct {
 }
 
 type FinanceMonthOutRow struct {
+	Month  pgtype.Date
 	Type   string
 	Amount int64
 }
 
-// A month's money out by type: store expenses (from the days), pay (paid payouts), and what was typed.
+// Each month's money out by type: store expenses (from the days), pay (paid payouts), and what was typed.
 func (q *Queries) FinanceMonthOut(ctx context.Context, arg FinanceMonthOutParams) ([]FinanceMonthOutRow, error) {
 	rows, err := q.db.Query(ctx, financeMonthOut, arg.TenantID, arg.FromDay, arg.ToDay)
 	if err != nil {
@@ -156,7 +160,7 @@ func (q *Queries) FinanceMonthOut(ctx context.Context, arg FinanceMonthOutParams
 	var items []FinanceMonthOutRow
 	for rows.Next() {
 		var i FinanceMonthOutRow
-		if err := rows.Scan(&i.Type, &i.Amount); err != nil {
+		if err := rows.Scan(&i.Month, &i.Type, &i.Amount); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -167,33 +171,60 @@ func (q *Queries) FinanceMonthOut(ctx context.Context, arg FinanceMonthOutParams
 	return items, nil
 }
 
-const financeMonthTotals = `-- name: FinanceMonthTotals :one
-SELECT
-    coalesce((SELECT sum(d.total_sales) FROM store_daily_summaries d
-        WHERE d.tenant_id = $1 AND d.date BETWEEN $2 AND $3), 0)::bigint AS sales,
-    coalesce((SELECT sum(k.expected - k.counted - coalesce((SELECT sum(e.amount) FROM finance_entries e
-            WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0))
-        FROM finance_checks k
-        WHERE k.tenant_id = $1 AND (k.at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN $2 AND $3), 0)::bigint AS not_recorded
+const financeMonthTotals = `-- name: FinanceMonthTotals :many
+SELECT m.month::date AS month, coalesce(s.sales, 0)::bigint AS sales, coalesce(n.not_recorded, 0)::bigint AS not_recorded
+FROM generate_series($1::date, $2::date, interval '1 month') AS m(month)
+LEFT JOIN (
+    SELECT date_trunc('month', d.date)::date AS month, sum(d.total_sales) AS sales
+    FROM store_daily_summaries d
+    WHERE d.tenant_id = $3 AND d.date BETWEEN $1 AND $2
+    GROUP BY 1
+) s ON s.month = m.month::date
+LEFT JOIN (
+    SELECT date_trunc('month', k.at AT TIME ZONE 'Asia/Jakarta')::date AS month,
+        sum(k.expected - k.counted - coalesce((SELECT sum(e.amount) FROM finance_entries e
+            WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0)) AS not_recorded
+    FROM finance_checks k
+    WHERE k.tenant_id = $3
+        AND k.at >= ($1::date)::timestamp AT TIME ZONE 'Asia/Jakarta'
+        AND k.at < ($2::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta'
+    GROUP BY 1
+) n ON n.month = m.month::date
+ORDER BY 1
 `
 
 type FinanceMonthTotalsParams struct {
-	TenantID pgtype.UUID
 	FromDay  pgtype.Date
 	ToDay    pgtype.Date
+	TenantID pgtype.UUID
 }
 
 type FinanceMonthTotalsRow struct {
+	Month       pgtype.Date
 	Sales       int64
 	NotRecorded int64
 }
 
-// A month (from_day to to_day): sales in, and what no one recorded (each check's gap less what was explained there).
-func (q *Queries) FinanceMonthTotals(ctx context.Context, arg FinanceMonthTotalsParams) (FinanceMonthTotalsRow, error) {
-	row := q.db.QueryRow(ctx, financeMonthTotals, arg.TenantID, arg.FromDay, arg.ToDay)
-	var i FinanceMonthTotalsRow
-	err := row.Scan(&i.Sales, &i.NotRecorded)
-	return i, err
+// Each month from from_day to to_day (whole months): sales in, and what no one recorded (each check's gap
+// less what was explained there).
+func (q *Queries) FinanceMonthTotals(ctx context.Context, arg FinanceMonthTotalsParams) ([]FinanceMonthTotalsRow, error) {
+	rows, err := q.db.Query(ctx, financeMonthTotals, arg.FromDay, arg.ToDay, arg.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FinanceMonthTotalsRow
+	for rows.Next() {
+		var i FinanceMonthTotalsRow
+		if err := rows.Scan(&i.Month, &i.Sales, &i.NotRecorded); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const financePlaceExpected = `-- name: FinancePlaceExpected :one
@@ -324,7 +355,8 @@ SELECT kind, id, on_date, at, amount, type, label, note, ref_id, ref_date FROM (
     FROM payroll_payouts o
     LEFT JOIN users u ON u.id = o.user_id
     WHERE o.tenant_id = $1 AND o.status = 'paid'
-        AND (o.paid_at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN $2 AND $3
+        AND o.paid_at >= ($2::date)::timestamp AT TIME ZONE 'Asia/Jakarta'
+        AND o.paid_at < ($3::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta'
     UNION ALL
     SELECT CASE WHEN e.to_place IS NULL THEN 'spending' ELSE 'move' END, e.id, e.on_date, e.created_at,
         e.amount, coalesce(e.type, ''), coalesce(s.name, ''), e.note, e.from_place, NULL
@@ -337,7 +369,9 @@ SELECT kind, id, on_date, at, amount, type, label, note, ref_id, ref_date FROM (
             WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0))::bigint,
         '', '', '', k.place_id, NULL
     FROM finance_checks k
-    WHERE k.tenant_id = $1 AND (k.at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN $2 AND $3
+    WHERE k.tenant_id = $1
+        AND k.at >= ($2::date)::timestamp AT TIME ZONE 'Asia/Jakarta'
+        AND k.at < ($3::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta'
 ) l
 ORDER BY l.at DESC
 LIMIT 500

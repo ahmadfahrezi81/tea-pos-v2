@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"reflect"
 	"testing"
 	"time"
 
@@ -116,10 +117,14 @@ func TestFinance(t *testing.T) {
 	for _, o := range m.Out {
 		out[o.Type] = o.Amount
 	}
-	if m.In != 1000000 || out["pay"] != 300000 || out["rent"] != 200000 || out["store"] != 50000 || m.NotRecorded != 0 || m.Left != 450000 {
+	if m.In != 1000000 || out["pay"] != 300000 || out["rent"] != 200000 || out["store"] != 50000 || m.OutTotal != 550000 || m.NotRecorded != 0 || m.Left != 450000 {
 		t.Errorf("month: %+v", m)
 	}
 
+	// More explained than is missing is refused.
+	if s, c := send(admin, http.MethodPost, "/checks", `{"places":[{"placeId":"`+cash+`","counted":1000000,"explained":[{"type":"rent","amount":999999}]}]}`, nil); s != 400 || c != "too_much_explained" {
+		t.Errorf("too much explained: %d %s", s, c)
+	}
 	// A check with a gap: part explained, the rest Not recorded; the place starts again from the count.
 	must(http.MethodPost, "/checks", `{"places":[{"placeId":"`+cash+`","counted":1000000,"explained":[{"type":"utilities","amount":60000}]}]}`, nil)
 	f = get()
@@ -171,6 +176,13 @@ func TestFinance(t *testing.T) {
 		if s, c := send(admin, http.MethodPost, "/entries", bad, nil); s != 400 || c != "bad_entry" {
 			t.Errorf("%s: %d %s", bad, s, c)
 		}
+	}
+
+	var months contract.FinanceMonthsOutput
+	must(http.MethodGet, "/months", "", &months.Body)
+	if n := len(months.Body.Months); n != 12 || months.Body.Months[11].Month != today[:7] ||
+		!reflect.DeepEqual(months.Body.Months[11], get().Body.Month) || months.Body.Months[10].In != 0 {
+		t.Errorf("months: %+v", months.Body.Months)
 	}
 
 	if s, _ := send(guest, http.MethodGet, "", "", nil); s != 403 {

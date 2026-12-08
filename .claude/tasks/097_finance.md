@@ -1,6 +1,6 @@
 # Task 097 — Finance, part 1
 
-**Status: built 2026-12-08 on `feat/finance`, not pushed. After the owner's first look: two fixed places (Cash, Bank) made by themselves, no setup screen, the tab redone like a bank app (Jago style). The owner tries it locally (`scripts/local-db.sh backoffice`). Format, lint, typecheck, tests, build and the finance integration test pass.**
+**Status: built 2026-12-08 on `feat/finance`, PR into `staging` for the owner to try there. After the owner's local rounds: two fixed places (Cash, Bank) made by themselves, no setup screen; the tab like a bank app (Jago style) with a page per pocket, Insight (a year of In and Out) and a History page with search and filter. Format, lint, typecheck, tests, build and the finance integration test pass.**
 
 ## The goal
 
@@ -22,11 +22,16 @@ The Finance tab, as decided in [RFC: Finance, the company's money](https://app.n
    - `POST /tenants/{t}/finance/checks`: the counts and the gap's explanations, one transaction, `.Idempotent()`. What a place should hold is its balance on `GET /finance`, so no `GET /check`
    - `GET /tenants/{t}/finance/entries/{id}`: one entry, to change
    - `POST /tenants/{t}/finance/entries`, `PUT …/{id}` (with a reason), `DELETE …/{id}` (soft, with a reason): `.Idempotent()` / `.Repeatable()`
+   - `GET /tenants/{t}/finance/months?month=`: the 12 months up to that one, oldest first, for Insight's chart
    - `PUT /tenants/{t}/finance/places/{id}`: rename only (`GET /finance` makes the two places)
    - Receipts upload with the `reimbursement` purpose (its private bucket); the view `finance_lines` keeps the tables' row security (`security_invoker`)
 4. **Integration tests** (`tests/integration/finance_test.go`): a day, an expense and a payout land as lines; expected after a check; a gap explained and the rest Not recorded; a move changes no total; an edited entry keeps its reason; a guest is refused
 5. **Backoffice** (`apps/backoffice/src/finance/`), from the RFC's sketches:
-   - **Finance tab, like a bank app (Jago):** Total money big on top (before the first count: "Count your money to start" with one big button); the cash and the bank as two coloured pockets (tap to rename); three round buttons with words (Spending, Move money, Balance check); the month card (In and Out side by side, a bar of how much went out, Not recorded only when there is one, Left, last month); Out by type; History grouped by day (Today, Yesterday, Sun 7 Dec) with an icon per kind
+   - **Finance tab, like a bank app (Jago):** a white card with Total money and the two coloured pockets (cash, bank); three tiles (Spending, Move money, Balance check); This month (In, Out, Left) opening Insight; the latest 5 lines with See all
+   - **A pocket's page** (`/finance/cash`, `/finance/bank`): what it holds, its name to change (like BCA), the three tiles starting from it, its latest lines
+   - **Insight** (`/finance/insight`): In and Out per month for a year as bars (a tap picks the month), that month's card (Not recorded only when there is one, Left, last month) and Out by type (a split bar and rows)
+   - **History** (`/finance/lines`): grouped by day (Today, Yesterday, Sun 7 Dec), an icon per kind, a search box and a filter (kind, pocket); one month at a time
+   - **The month bar** (`MonthStepper`, shared with seller's My pay and My claims): the year in the brand colour, no ▾
    - **+ Spending:** how much, what (type), from (place), store (optional), date, note, receipt photo (optional, `PhotoInput`). **Move money:** how much and which way (Cash → Bank or Bank → Cash)
    - **Balance check:** each place's count with what was expected and the gap; explain the gap in a tap (a type and an amount, + another); the rest Not recorded
    - **A line:** a typed one opens to edit or remove (a reason asked); an automatic one opens where it came from (the day, the payout)
@@ -55,3 +60,4 @@ Defaults I will build with unless struck out:
 - **HQ's handover count and Cash screen:** with the HQ app
 - **The 7-day check reminder on Home:** with Home's "Needs you"
 - **Assistant tools** (`finance`, `spending`, `move_money`): [RFC: Assistant and MCP](https://app.notion.com/p/43095a71540581e4add8ccfcf48fbf18)
+- **Paging History past 500 lines a month, and one admin gate for every finance page:** later, if needed

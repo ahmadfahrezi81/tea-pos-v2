@@ -2,6 +2,7 @@ import { formatMoney } from "@tea-pos/format";
 import { useT } from "@tea-pos/i18n/react";
 import { FormFooter } from "@tea-pos/shell/FormFooter";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
+import { useSearchParam } from "@tea-pos/shell/searchParam";
 import { NumberInput } from "@tea-pos/ui/form/NumberInput";
 import { SelectInput } from "@tea-pos/ui/form/SelectInput";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
@@ -28,14 +29,17 @@ export function BalanceCheck() {
     const router = useRouter();
     const { data, error } = useFinance();
     const save = useSaveCheck();
+    const [pocket] = useSearchParam("pocket");
     const [counts, setCounts] = useState<Record<string, Count>>({});
     if (error && !data) return <LoadFailed error={error} />;
     if (!data) return <Skeleton className="h-96 rounded-2xl" />;
-    const counted = data.places.filter((p) => counts[p.id]?.counted != null);
+    // Opened from a pocket: only that one is counted.
+    const places = data.places.filter((p) => !pocket || p.kind === pocket);
+    const counted = places.filter((p) => counts[p.id]?.counted != null);
     return (
         <div className="space-y-3">
             <p className="px-1 text-[16px] text-gray-900">{t("finance.checkHelp")}</p>
-            {data.places.map((p) => (
+            {places.map((p) => (
                 <PlaceCount
                     key={p.id}
                     place={p}
@@ -51,12 +55,16 @@ export function BalanceCheck() {
                     await save.mutateAsync(
                         counted.map((p) => {
                             const c = counts[p.id]!;
+                            // Explanations count only while something is missing (they hide otherwise).
+                            const missing = p.balance !== undefined && p.balance > (c.counted ?? 0);
                             return {
                                 placeId: p.id,
                                 counted: c.counted ?? 0,
-                                explained: c.explained
-                                    .filter((x) => x.amount)
-                                    .map((x) => ({ type: x.type, amount: x.amount ?? 0 })),
+                                explained: missing
+                                    ? c.explained
+                                          .filter((x) => x.amount)
+                                          .map((x) => ({ type: x.type, amount: x.amount ?? 0 }))
+                                    : [],
                             };
                         }),
                     );

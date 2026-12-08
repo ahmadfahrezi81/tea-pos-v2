@@ -51,7 +51,7 @@ function NameForm({
                 }}
                 className="flex w-full items-center justify-center rounded-xl bg-brand py-4 text-base font-semibold text-white disabled:opacity-50"
             >
-                {t("finance.save")}
+                {t("common.save")}
             </ActionButton>
         </div>
     );

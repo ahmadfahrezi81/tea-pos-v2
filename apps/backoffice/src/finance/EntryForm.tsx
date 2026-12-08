@@ -3,6 +3,7 @@ import { formatDateTime, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { FormFooter } from "@tea-pos/shell/FormFooter";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
+import { useSearchParam } from "@tea-pos/shell/searchParam";
 import { useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { ActionButton } from "@tea-pos/ui/ActionButton";
 import { Field } from "@tea-pos/ui/form/Field";
@@ -24,6 +25,7 @@ import {
     useFinanceEntry,
     usePlaceName,
     useSaveEntry,
+    type FinanceEntry,
     type FinanceEntryChange,
     type FinancePlace,
     type SpendingType,
@@ -33,7 +35,6 @@ type Form = {
     amount: number | null;
     type: SpendingType | "";
     from: string;
-    to: string;
     storeId: string;
     date: string;
     note: string;
@@ -72,9 +73,10 @@ function Pills<T extends string>({
 /** New spending (`move` false) or money moved between places. */
 export function NewEntry({ move }: { move: boolean }) {
     const places = useFinance().data?.places;
+    const [pocket] = useSearchParam("pocket");
     if (!places) return <Skeleton className="h-96 rounded-2xl" />;
-    const cash = places.find((p) => p.kind === "cash");
-    const bank = places.find((p) => p.kind === "bank");
+    // Opened from a pocket: it starts from there.
+    const start = places.find((p) => p.kind === (pocket === "bank" ? "bank" : "cash"));
     return (
         <EntryFields
             move={move}
@@ -82,8 +84,7 @@ export function NewEntry({ move }: { move: boolean }) {
             initial={{
                 amount: null,
                 type: "",
-                from: cash?.id ?? "",
-                to: move ? (bank?.id ?? "") : "",
+                from: start?.id ?? "",
                 storeId: "",
                 date: localDate(),
                 note: "",
@@ -100,7 +101,6 @@ export function EditEntry({ id }: { id: string }) {
     if (!places || !entry) return <Skeleton className="h-96 rounded-2xl" />;
     return (
         <EntryFields
-            id={id}
             move={!!entry.to}
             places={places}
             entry={entry}
@@ -108,7 +108,6 @@ export function EditEntry({ id }: { id: string }) {
                 amount: entry.amount,
                 type: entry.type ?? "",
                 from: entry.from,
-                to: entry.to ?? "",
                 storeId: entry.storeId ?? "",
                 date: entry.date,
                 note: entry.note ?? "",
@@ -119,25 +118,17 @@ export function EditEntry({ id }: { id: string }) {
 }
 
 function EntryFields({
-    id,
     move,
     places,
     initial,
     entry,
 }: {
-    id?: string;
     move: boolean;
     places: FinancePlace[];
     initial: Form;
-    entry?: {
-        createdBy: string;
-        createdAt: string;
-        changedBy?: string;
-        changeReason?: string;
-        fromCheck: boolean;
-        photoUrl?: string;
-    };
+    entry?: FinanceEntry;
 }) {
+    const id = entry?.id;
     const t = useT();
     const locale = useLocale();
     const slug = useSlug();
@@ -149,17 +140,13 @@ function EntryFields({
     const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm({ ...form, [k]: v });
     const placeName = usePlaceName();
     const placeChoices = places.map((p) => ({ value: p.id, label: placeName(p) }));
-    const other = (id: string) => places.find((p) => p.id !== id)?.id ?? "";
-    const ready =
-        !!form.amount &&
-        !!form.from &&
-        (move ? !!form.to && form.to !== form.from : !!form.type) &&
-        (!id || !!reason.trim());
+    const other = (from: string) => places.find((p) => p.id !== from);
+    const ready = !!form.amount && !!form.from && (move || !!form.type) && (!id || !!reason.trim());
     const body = (): FinanceEntryChange => ({
         date: form.date,
         amount: form.amount ?? 0,
         from: form.from,
-        to: move ? form.to : undefined,
+        to: move ? other(form.from)?.id : undefined,
         type: move || !form.type ? undefined : form.type,
         storeId: move ? undefined : form.storeId || undefined,
         note: form.note.trim() || undefined,
@@ -191,13 +178,10 @@ function EntryFields({
                                 value: p.value,
                                 label: t("finance.lineMove")
                                     .replace("{from}", p.label)
-                                    .replace(
-                                        "{to}",
-                                        placeChoices.find((q) => q.value !== p.value)?.label ?? "",
-                                    ),
+                                    .replace("{to}", placeName(other(p.value))),
                             }))}
                             value={form.from}
-                            onChange={(v) => setForm({ ...form, from: v, to: other(v) })}
+                            onChange={(v) => set("from", v)}
                         />
                     </Field>
                 ) : (
@@ -292,7 +276,7 @@ function EntryFields({
             )}
             {id && <RemoveEntry id={id} />}
             <FormFooter
-                label={t("finance.save")}
+                label={t("common.save")}
                 busyLabel={t("finance.saving")}
                 disabled={!ready}
                 onSubmit={async () => {
@@ -318,7 +302,7 @@ function RemoveEntry({ id }: { id: string }) {
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-4 text-[16px] font-semibold text-red-600 active:bg-red-50"
             >
                 <Trash2 size={20} />
-                {t("finance.remove")}
+                {t("common.remove")}
             </button>
             <Sheet open={open} onClose={() => setOpen(false)} title={t("finance.removeTitle")}>
                 <div className="space-y-3">
@@ -339,7 +323,7 @@ function RemoveEntry({ id }: { id: string }) {
                         }}
                         className="flex w-full items-center justify-center rounded-xl bg-red-600 py-4 text-base font-semibold text-white disabled:opacity-50"
                     >
-                        {t("finance.remove")}
+                        {t("common.remove")}
                     </ActionButton>
                 </div>
             </Sheet>

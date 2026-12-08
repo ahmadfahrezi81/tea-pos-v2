@@ -19,6 +19,7 @@ type FinanceMonth struct {
 	Month       string       `json:"month" example:"2026-12"`
 	In          int64        `json:"in" doc:"Rupiah: the days' sales"`
 	Out         []FinanceOut `json:"out" nullable:"false" doc:"By type, largest first; none at 0"`
+	OutTotal    int64        `json:"outTotal" doc:"Rupiah: every type's out together"`
 	NotRecorded int64        `json:"notRecorded" doc:"Rupiah: the checks' gaps nobody explained; below 0, more was there than expected"`
 	Left        int64        `json:"left" doc:"Rupiah: in, less out and not recorded"`
 }
@@ -30,9 +31,14 @@ type FinanceOut struct {
 
 type FinanceOutput struct {
 	Body struct {
-		Places    []FinancePlace `json:"places" nullable:"false" doc:"The cash, then the bank; made the first time"`
-		Month     FinanceMonth   `json:"month"`
-		LastMonth FinanceMonth   `json:"lastMonth"`
+		Places []FinancePlace `json:"places" nullable:"false" doc:"The cash, then the bank; made the first time"`
+		Month  FinanceMonth   `json:"month"`
+	}
+}
+
+type FinanceMonthsOutput struct {
+	Body struct {
+		Months []FinanceMonth `json:"months" nullable:"false" doc:"The 12 months up to the asked one, oldest first"`
 	}
 }
 

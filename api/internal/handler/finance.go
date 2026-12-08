@@ -27,6 +27,7 @@ var (
 	errBadEntry      = httpx.New(http.StatusBadRequest, "bad_entry", "Spending needs a type and a place; a move needs two different places and no type")
 	errBadMonth      = httpx.New(http.StatusBadRequest, "bad_month", "A month is YYYY-MM")
 	errReasonNeeded  = httpx.New(http.StatusBadRequest, "reason_needed", "Say why it changed")
+	errTooMuch       = httpx.New(http.StatusBadRequest, "too_much_explained", "The explanations add up to more than the gap")
 )
 
 // financeChanged: a place, an entry or a check changed; Finance refetches.
@@ -39,27 +40,43 @@ func registerFinance(api huma.API, d Deps) {
 	// The company's money: backoffice admins only, reading too (RFC Finance, item 11).
 	admin := auth.App("backoffice", auth.Admin)
 
-	route(api, op("getFinance", http.MethodGet, "", "The places with their balance, a month's money and the month before"), admin,
+	route(api, op("getFinance", http.MethodGet, "", "The places with their balance, and a month's money"), admin,
 		func(ctx context.Context, in *contract.FinanceInput) (*contract.FinanceOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			first, err := monthStart(in.Month)
 			if err != nil {
 				return nil, err
 			}
-			if err := d.Queries.EnsureFinancePlaces(ctx, caller.TenantID); err != nil {
-				return nil, err
-			}
 			out := &contract.FinanceOutput{}
 			if out.Body.Places, err = financePlaces(ctx, d.Queries, caller.TenantID); err != nil {
 				return nil, err
 			}
-			if out.Body.Month, err = financeMonth(ctx, d.Queries, caller.TenantID, first); err != nil {
+			if len(out.Body.Places) < 2 {
+				if err := d.Queries.EnsureFinancePlaces(ctx, caller.TenantID); err != nil {
+					return nil, err
+				}
+				if out.Body.Places, err = financePlaces(ctx, d.Queries, caller.TenantID); err != nil {
+					return nil, err
+				}
+			}
+			months, err := financeMonths(ctx, d.Queries, caller.TenantID, first, first)
+			if err != nil {
 				return nil, err
 			}
-			if out.Body.LastMonth, err = financeMonth(ctx, d.Queries, caller.TenantID, first.AddDate(0, -1, 0)); err != nil {
-				return nil, err
-			}
+			out.Body.Month = months[0]
 			return out, nil
+		})
+
+	route(api, op("listFinanceMonths", http.MethodGet, "/months", "A year of months up to the asked one, for the chart"), admin,
+		func(ctx context.Context, in *contract.FinanceInput) (*contract.FinanceMonthsOutput, error) {
+			caller, _ := auth.CallerFrom(ctx)
+			last, err := monthStart(in.Month)
+			if err != nil {
+				return nil, err
+			}
+			out := &contract.FinanceMonthsOutput{}
+			out.Body.Months, err = financeMonths(ctx, d.Queries, caller.TenantID, last.AddDate(0, -11, 0), last)
+			return out, err
 		})
 
 	route(api, op("listFinanceLines", http.MethodGet, "/lines", "A month's lines, newest first"), admin,
@@ -134,6 +151,13 @@ func registerFinance(api huma.API, d Deps) {
 				if !p.CheckedAt.Valid {
 					// A place's first count is where it starts: no gap.
 					expected = c.Counted
+				}
+				explained := int64(0)
+				for _, x := range c.Explained {
+					explained += x.Amount
+				}
+				if explained > max(0, expected-c.Counted) {
+					return nil, errTooMuch
 				}
 				check, err := q.CreateFinanceCheck(ctx, store.CreateFinanceCheckParams{
 					TenantID: caller.TenantID, PlaceID: id, Counted: c.Counted, Expected: expected, CreatedBy: caller.UserID,
@@ -220,10 +244,9 @@ func registerFinance(api huma.API, d Deps) {
 			return financeEntry(ctx, d, q, caller, id)
 		})
 
-	route(api, huma.Operation{
-		OperationID: "deleteFinanceEntry", Method: http.MethodDelete, Path: "/tenants/{tenant}/finance/entries/{id}",
-		Summary: "Remove a spending or move, with the reason (soft)", Tags: []string{"finance"}, DefaultStatus: http.StatusNoContent,
-	}, admin.Repeatable(),
+	del := op("deleteFinanceEntry", http.MethodDelete, "/entries/{id}", "Remove a spending or move, with the reason (soft)")
+	del.DefaultStatus = http.StatusNoContent
+	route(api, del, admin.Repeatable(),
 		func(ctx context.Context, in *contract.DeleteFinanceEntryInput) (*struct{}, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			id, err := uuid(in.ID, errEntryNotFound)
@@ -276,28 +299,35 @@ func financePlaces(ctx context.Context, q *store.Queries, tenant pgtype.UUID) ([
 	return out, nil
 }
 
-func financeMonth(ctx context.Context, q *store.Queries, tenant pgtype.UUID, first time.Time) (contract.FinanceMonth, error) {
-	from, to := date(first), date(first.AddDate(0, 1, -1))
-	m := contract.FinanceMonth{Month: first.Format("2006-01"), Out: []contract.FinanceOut{}}
-	t, err := q.FinanceMonthTotals(ctx, store.FinanceMonthTotalsParams{TenantID: tenant, FromDay: from, ToDay: to})
+// financeMonths is each month from first to last (first days), oldest first.
+func financeMonths(ctx context.Context, q *store.Queries, tenant pgtype.UUID, first, last time.Time) ([]contract.FinanceMonth, error) {
+	from, to := date(first), date(last.AddDate(0, 1, -1))
+	totals, err := q.FinanceMonthTotals(ctx, store.FinanceMonthTotalsParams{TenantID: tenant, FromDay: from, ToDay: to})
 	if err != nil {
-		return m, err
+		return nil, err
 	}
-	rows, err := q.FinanceMonthOut(ctx, store.FinanceMonthOutParams{TenantID: tenant, FromDay: from, ToDay: to})
+	outs, err := q.FinanceMonthOut(ctx, store.FinanceMonthOutParams{TenantID: tenant, FromDay: from, ToDay: to})
 	if err != nil {
-		return m, err
+		return nil, err
 	}
-	out := int64(0)
-	for _, r := range rows {
-		if r.Amount > 0 {
+	months := make([]contract.FinanceMonth, len(totals))
+	at := make(map[string]*contract.FinanceMonth, len(totals))
+	for i, t := range totals {
+		months[i] = contract.FinanceMonth{Month: t.Month.Time.Format("2006-01"), Out: []contract.FinanceOut{}, In: t.Sales, NotRecorded: t.NotRecorded}
+		at[months[i].Month] = &months[i]
+	}
+	for _, r := range outs {
+		if m := at[r.Month.Time.Format("2006-01")]; m != nil && r.Amount > 0 {
 			m.Out = append(m.Out, contract.FinanceOut{Type: r.Type, Amount: r.Amount})
-			out += r.Amount
+			m.OutTotal += r.Amount
 		}
 	}
-	slices.SortFunc(m.Out, func(a, b contract.FinanceOut) int { return int(b.Amount - a.Amount) })
-	m.In, m.NotRecorded = t.Sales, t.NotRecorded
-	m.Left = m.In - out - m.NotRecorded
-	return m, nil
+	for i := range months {
+		m := &months[i]
+		slices.SortFunc(m.Out, func(a, b contract.FinanceOut) int { return int(b.Amount - a.Amount) })
+		m.Left = m.In - m.OutTotal - m.NotRecorded
+	}
+	return months, nil
 }
 
 // checkEntry checks what the contract cannot: spending or a move, the places and store the tenant's.
@@ -357,8 +387,8 @@ func financeEntry(ctx context.Context, d Deps, q *store.Queries, caller auth.Cal
 	if r.PhotoPath.Valid {
 		bucket := files.Purposes["reimbursement"].Bucket
 		if path := files.PathIn(bucket, r.PhotoPath.String); path != "" {
-			if signed, err := d.Files.SignReads(ctx, bucket, []string{path}, photoTTL); err == nil {
-				e.PhotoURL = signed[path]
+			if signed, err := d.Files.SignRead(ctx, bucket, path, photoTTL); err == nil {
+				e.PhotoURL = signed
 			}
 		}
 	}
