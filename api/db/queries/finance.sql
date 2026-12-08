@@ -1,0 +1,144 @@
+-- name: ListFinancePlaces :many
+-- The places with their last check and balance: the last count plus every line since (lines explaining
+-- a check are inside its count). No check yet: no balance.
+SELECT p.id, p.name, p.kind, p.gets_days, p.pays_payouts, c.at AS checked_at,
+    coalesce(c.counted + coalesce((SELECT sum(l.amount) FROM finance_lines l
+        WHERE l.place_id = p.id AND l.check_id IS NULL AND l.at > c.at), 0), 0)::bigint AS balance
+FROM finance_places p
+LEFT JOIN LATERAL (SELECT k.at, k.counted FROM finance_checks k WHERE k.place_id = p.id ORDER BY k.at DESC LIMIT 1) c ON true
+WHERE p.tenant_id = @tenant_id AND p.deleted_at IS NULL
+ORDER BY p.kind DESC, p.created_at;
+
+-- name: CreateFinancePlace :one
+INSERT INTO finance_places (tenant_id, name, kind, gets_days, pays_payouts)
+VALUES (@tenant_id, @name, @kind, @gets_days, @pays_payouts)
+RETURNING id;
+
+-- name: UpdateFinancePlace :execrows
+UPDATE finance_places SET name = @name, gets_days = @gets_days, pays_payouts = @pays_payouts
+WHERE id = @id AND tenant_id = @tenant_id AND deleted_at IS NULL;
+
+-- name: ClearFinancePlaceRoles :exec
+-- Before a place takes the days or the payouts: no other place keeps them.
+UPDATE finance_places
+SET gets_days = gets_days AND NOT @gets_days::bool, pays_payouts = pays_payouts AND NOT @pays_payouts::bool
+WHERE tenant_id = @tenant_id AND id <> @id AND deleted_at IS NULL;
+
+-- name: FinancePlaceExpected :one
+-- What a place should hold now, and its last check's time (none: its first count starts it).
+SELECT p.id, c.at AS checked_at,
+    coalesce(c.counted + coalesce((SELECT sum(l.amount) FROM finance_lines l
+        WHERE l.place_id = p.id AND l.check_id IS NULL AND l.at > c.at), 0), 0)::bigint AS expected
+FROM finance_places p
+LEFT JOIN LATERAL (SELECT k.at, k.counted FROM finance_checks k WHERE k.place_id = p.id ORDER BY k.at DESC LIMIT 1) c ON true
+WHERE p.id = @id AND p.tenant_id = @tenant_id AND p.deleted_at IS NULL;
+
+-- name: CreateFinanceCheck :one
+INSERT INTO finance_checks (tenant_id, place_id, counted, expected, created_by)
+VALUES (@tenant_id, @place_id, @counted, @expected, @created_by)
+RETURNING id;
+
+-- name: FinanceMonthTotals :one
+-- A month (from_day to to_day): sales in, and what no one recorded (each check's gap less what was explained there).
+SELECT
+    coalesce((SELECT sum(d.total_sales) FROM store_daily_summaries d
+        WHERE d.tenant_id = @tenant_id AND d.date BETWEEN @from_day AND @to_day), 0)::bigint AS sales,
+    coalesce((SELECT sum(k.expected - k.counted - coalesce((SELECT sum(e.amount) FROM finance_entries e
+            WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0))
+        FROM finance_checks k
+        WHERE k.tenant_id = @tenant_id AND (k.at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN @from_day AND @to_day), 0)::bigint AS not_recorded;
+
+-- name: FinanceMonthOut :many
+-- A month's money out by type: store expenses (from the days), pay (paid payouts), and what was typed.
+SELECT 'store'::text AS type, coalesce(sum(x.amount), 0)::bigint AS amount
+FROM store_expenses x
+JOIN store_daily_summaries d ON d.id = x.daily_summary_id
+WHERE x.tenant_id = @tenant_id AND d.date BETWEEN @from_day AND @to_day
+UNION ALL
+SELECT 'pay', coalesce(sum(round(o.total_pay)), 0)::bigint
+FROM payroll_payouts o
+WHERE o.tenant_id = @tenant_id AND o.status = 'paid'
+    AND (o.paid_at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN @from_day AND @to_day
+UNION ALL
+SELECT e.type, sum(e.amount)::bigint
+FROM finance_entries e
+WHERE e.tenant_id = @tenant_id AND e.deleted_at IS NULL AND e.type IS NOT NULL
+    AND e.on_date BETWEEN @from_day AND @to_day
+GROUP BY e.type;
+
+-- name: ListFinanceLines :many
+-- A month's lines, newest first, one row each (a move once): days, payouts, typed entries, checks.
+-- amount is positive; kind says which way.
+SELECT * FROM (
+    SELECT 'day'::text AS kind, d.id, d.date AS on_date, (d.closed_at AT TIME ZONE 'UTC')::timestamptz AS at,
+        (d.actual_cash - d.opening_balance)::bigint AS amount, ''::text AS type,
+        coalesce(s.name, '')::text AS label, ''::text AS note, d.store_id AS ref_id, NULL::date AS ref_date
+    FROM store_daily_summaries d
+    LEFT JOIN stores s ON s.id = d.store_id
+    WHERE d.tenant_id = @tenant_id AND d.date BETWEEN @from_day AND @to_day
+        AND d.closed_at IS NOT NULL AND d.actual_cash IS NOT NULL
+    UNION ALL
+    SELECT 'payout', o.id, (o.paid_at AT TIME ZONE 'Asia/Jakarta')::date, o.paid_at,
+        round(o.total_pay)::bigint, 'pay', coalesce(u.full_name, '')::text, coalesce(o.notes, '')::text, o.user_id, o.start_date
+    FROM payroll_payouts o
+    LEFT JOIN users u ON u.id = o.user_id
+    WHERE o.tenant_id = @tenant_id AND o.status = 'paid'
+        AND (o.paid_at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN @from_day AND @to_day
+    UNION ALL
+    SELECT CASE WHEN e.to_place IS NULL THEN 'spending' ELSE 'move' END, e.id, e.on_date, e.created_at,
+        e.amount, coalesce(e.type, ''), CASE WHEN e.to_place IS NULL THEN coalesce(s.name, '')
+            ELSE f.name || ' → ' || t.name END, e.note, e.from_place, NULL
+    FROM finance_entries e
+    JOIN finance_places f ON f.id = e.from_place
+    LEFT JOIN finance_places t ON t.id = e.to_place
+    LEFT JOIN stores s ON s.id = e.store_id
+    WHERE e.tenant_id = @tenant_id AND e.deleted_at IS NULL AND e.on_date BETWEEN @from_day AND @to_day
+    UNION ALL
+    SELECT 'check', k.id, (k.at AT TIME ZONE 'Asia/Jakarta')::date, k.at,
+        (k.expected - k.counted - coalesce((SELECT sum(e.amount) FROM finance_entries e
+            WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0))::bigint,
+        '', p.name, '', k.place_id, NULL
+    FROM finance_checks k
+    JOIN finance_places p ON p.id = k.place_id
+    WHERE k.tenant_id = @tenant_id AND (k.at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN @from_day AND @to_day
+) l
+ORDER BY l.at DESC
+LIMIT 500;
+
+-- name: GetFinanceEntry :one
+SELECT e.id, e.on_date, e.amount, e.from_place, e.to_place, e.type, e.store_id, e.check_id, e.note, e.photo_path,
+    coalesce(c.full_name, '')::text AS created_by_name, e.created_at,
+    coalesce(u.full_name, '')::text AS updated_by_name, e.updated_at, coalesce(e.change_reason, '')::text AS change_reason
+FROM finance_entries e
+LEFT JOIN users c ON c.id = e.created_by
+LEFT JOIN users u ON u.id = e.updated_by
+WHERE e.id = @id AND e.tenant_id = @tenant_id AND e.deleted_at IS NULL;
+
+-- name: FinanceTargetsOK :one
+-- The places (any given) and the store (if any) are the tenant's.
+SELECT coalesce(
+    (SELECT count(*) FROM finance_places p WHERE p.tenant_id = @tenant_id AND p.deleted_at IS NULL
+        AND p.id IN (@from_place::uuid, coalesce(sqlc.narg(to_place)::uuid, @from_place::uuid)))
+        = CASE WHEN sqlc.narg(to_place)::uuid IS NULL THEN 1 ELSE 2 END
+    AND (sqlc.narg(store_id)::uuid IS NULL OR EXISTS (
+        SELECT 1 FROM stores s WHERE s.id = sqlc.narg(store_id) AND s.tenant_id = @tenant_id)), false)::bool AS ok;
+
+-- name: CreateFinanceEntry :one
+INSERT INTO finance_entries (tenant_id, on_date, amount, from_place, to_place, type, store_id, check_id, note, photo_path, created_by)
+VALUES (@tenant_id, @on_date, @amount, @from_place, sqlc.narg(to_place), sqlc.narg(type), sqlc.narg(store_id),
+    sqlc.narg(check_id), @note, sqlc.narg(photo_path), @created_by)
+RETURNING id;
+
+-- name: UpdateFinanceEntry :execrows
+-- A typed entry changed by an admin, with the reason; a check's explanation keeps its check.
+UPDATE finance_entries
+SET on_date = @on_date, amount = @amount, from_place = @from_place, to_place = sqlc.narg(to_place), type = sqlc.narg(type),
+    store_id = sqlc.narg(store_id), note = @note, photo_path = sqlc.narg(photo_path),
+    updated_by = @updated_by, updated_at = now(), change_reason = @change_reason::text
+WHERE id = @id AND tenant_id = @tenant_id AND deleted_at IS NULL;
+
+-- name: DeleteFinanceEntry :execrows
+-- Soft, with the reason. Again on a removed entry: the same answer.
+UPDATE finance_entries
+SET deleted_at = coalesce(deleted_at, now()), deleted_reason = coalesce(deleted_reason, @deleted_reason::text), updated_by = @updated_by
+WHERE id = @id AND tenant_id = @tenant_id;

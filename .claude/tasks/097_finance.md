@@ -1,6 +1,6 @@
 # Task 097 — Finance, part 1
 
-**Status: planned 2026-12-08, waiting on the owner's review. Build first, adjust after the owner tries it (as Tasks).**
+**Status: built 2026-12-08 on `feat/finance`, not pushed; the owner tries it locally (`scripts/local-db.sh backoffice`). Format, lint, typecheck, tests, build and the finance integration test pass.**
 
 ## The goal
 
@@ -18,10 +18,12 @@ The Finance tab, as decided in [RFC: Finance, the company's money](https://app.n
    - **Expected** for a place = its last check's counted + every line since. Before its first check a place has no balance: "Count it to start"
 3. **Routes** (`api/internal/contract/finance.go`, `handler/finance.go`), all `auth.App("backoffice", auth.Admin)`, live kind `finance` on the tenant topic (and refetch on `day` and `pay`):
    - `GET /tenants/{t}/finance?month=`: places with balance and last check; the month's In (sales), Out by type, Not recorded, Left; last month's beside it
-   - `GET /tenants/{t}/finance/lines?place=&type=&cursor=`: the list, paged (`page.Input`)
-   - `GET /tenants/{t}/finance/check`: what each place should hold now; `POST /tenants/{t}/finance/checks`: the counts and the gap's explanations, one transaction, `.Idempotent()`
+   - `GET /tenants/{t}/finance/lines?month=`: a month's lines, newest first, at most 500 (a month is small; no paging)
+   - `POST /tenants/{t}/finance/checks`: the counts and the gap's explanations, one transaction, `.Idempotent()`. What a place should hold is its balance on `GET /finance`, so no `GET /check`
+   - `GET /tenants/{t}/finance/entries/{id}`: one entry, to change
    - `POST /tenants/{t}/finance/entries`, `PUT …/{id}` (with a reason), `DELETE …/{id}` (soft, with a reason): `.Idempotent()` / `.Repeatable()`
-   - `GET`, `POST`, `PUT /tenants/{t}/finance/places`
+   - `POST`, `PUT /tenants/{t}/finance/places` (the list comes with `GET /finance`)
+   - Receipts upload with the `reimbursement` purpose (its private bucket); the view `finance_lines` keeps the tables' row security (`security_invoker`)
 4. **Integration tests** (`tests/integration/finance_test.go`): a day, an expense and a payout land as lines; expected after a check; a gap explained and the rest Not recorded; a move changes no total; an edited entry keeps its reason; a guest is refused
 5. **Backoffice** (`apps/backoffice/src/finance/`), from the RFC's sketches:
    - **Finance tab:** the places on top (balance, "checked today", "Count it to start"), ⟳ Check; the month (In, Out, Not recorded, Left, a month picker); Out by type as bars; Latest with + Spending. The first visit with no places: add Cash in hand and one bank

@@ -1,0 +1,160 @@
+import { $api, api, type components } from "@tea-pos/api-client";
+import { STALE } from "@tea-pos/api-client/query";
+import type { MessageKey } from "@tea-pos/i18n";
+import { useApiMutation } from "@tea-pos/shell/useApiMutation";
+import { useSlug } from "@tea-pos/shell/tenant";
+import { useQueryClient } from "@tanstack/react-query";
+
+export type FinancePlace = components["schemas"]["FinancePlace"];
+export type FinanceLine = components["schemas"]["FinanceLine"];
+export type FinanceEntryChange = components["schemas"]["FinanceEntryChange"];
+export type FinanceCount = components["schemas"]["FinanceCount"];
+export type SpendingType = NonNullable<FinanceEntryChange["type"]>;
+export type OutType = components["schemas"]["FinanceOut"]["type"];
+
+/** The types a person can pick, in the order they are offered. */
+export const SPENDING_TYPES: SpendingType[] = [
+    "supply",
+    "rent",
+    "utilities",
+    "equipment",
+    "transport",
+    "owner",
+    "other",
+];
+
+export const TYPE_WORD = {
+    store: "finance.types.store",
+    pay: "finance.types.pay",
+    supply: "finance.types.supply",
+    rent: "finance.types.rent",
+    utilities: "finance.types.utilities",
+    equipment: "finance.types.equipment",
+    transport: "finance.types.transport",
+    owner: "finance.types.owner",
+    other: "finance.types.other",
+} as const satisfies Record<OutType, MessageKey>;
+
+// A closed day changes the balance too.
+const LIVE = { live: ["finance", "day"] } as const;
+
+/** The places, a month (this one when left out) and the month before. */
+export function useFinance(month?: string) {
+    const tenant = useSlug();
+    return $api.useQuery(
+        "get",
+        "/tenants/{tenant}/finance",
+        { params: { path: { tenant }, query: { month } } },
+        { enabled: !!tenant, staleTime: STALE.WARM, meta: LIVE },
+    );
+}
+
+/** A month's lines, newest first. */
+export function useFinanceLines(month?: string) {
+    const tenant = useSlug();
+    return $api.useQuery(
+        "get",
+        "/tenants/{tenant}/finance/lines",
+        { params: { path: { tenant }, query: { month } } },
+        { enabled: !!tenant, staleTime: STALE.WARM, meta: LIVE },
+    );
+}
+
+export function useFinanceEntry(id: string) {
+    const tenant = useSlug();
+    return $api.useQuery(
+        "get",
+        "/tenants/{tenant}/finance/entries/{id}",
+        { params: { path: { tenant, id } } },
+        { enabled: !!tenant && !!id, staleTime: STALE.WARM },
+    );
+}
+
+function useRefetchFinance() {
+    const queryClient = useQueryClient();
+    return () =>
+        void queryClient.invalidateQueries({
+            predicate: (q) => String(q.queryKey[1] ?? "").startsWith("/tenants/{tenant}/finance"),
+        });
+}
+
+/** Adds spending or a move, or changes one with `id` (a reason in the body). */
+export function useSaveEntry(id?: string) {
+    const tenant = useSlug();
+    const refetch = useRefetchFinance();
+    return useApiMutation<unknown, FinanceEntryChange>(
+        async (body, headers) => {
+            const res = id
+                ? await api.PUT("/tenants/{tenant}/finance/entries/{id}", {
+                      params: { path: { tenant, id } },
+                      body,
+                      headers,
+                  })
+                : await api.POST("/tenants/{tenant}/finance/entries", {
+                      params: { path: { tenant } },
+                      body,
+                      headers,
+                  });
+            if (res.error) throw res.error;
+        },
+        { onSuccess: refetch },
+    );
+}
+
+export function useDeleteEntry(id: string) {
+    const tenant = useSlug();
+    const refetch = useRefetchFinance();
+    return useApiMutation<unknown, { reason: string }>(
+        async (body, headers) => {
+            const res = await api.DELETE("/tenants/{tenant}/finance/entries/{id}", {
+                params: { path: { tenant, id } },
+                body,
+                headers,
+            });
+            if (res.error) throw res.error;
+        },
+        { onSuccess: refetch },
+    );
+}
+
+/** A balance check: each place's count, and what explains a gap. */
+export function useSaveCheck() {
+    const tenant = useSlug();
+    const refetch = useRefetchFinance();
+    return useApiMutation<unknown, FinanceCount[]>(
+        async (places, headers) => {
+            const res = await api.POST("/tenants/{tenant}/finance/checks", {
+                params: { path: { tenant } },
+                body: { places },
+                headers,
+            });
+            if (res.error) throw res.error;
+        },
+        { onSuccess: refetch },
+    );
+}
+
+type PlaceChange = components["schemas"]["FinancePlaceChange"];
+
+/** Adds a place, or changes one with `id`. */
+export function useSavePlace() {
+    const tenant = useSlug();
+    const refetch = useRefetchFinance();
+    return useApiMutation<unknown, PlaceChange & { id?: string }>(
+        async ({ id, ...body }, headers) => {
+            const res = id
+                ? await api.PUT("/tenants/{tenant}/finance/places/{id}", {
+                      params: { path: { tenant, id } },
+                      body,
+                      headers,
+                  })
+                : await api.POST("/tenants/{tenant}/finance/places", {
+                      params: { path: { tenant } },
+                      body,
+                      headers,
+                  });
+            if (res.error) throw res.error;
+        },
+        { onSuccess: refetch },
+    );
+}

@@ -1447,6 +1447,16 @@ components:
       required:
         - status
       type: object
+    DeleteFinanceEntryInputBody:
+      additionalProperties: false
+      properties:
+        reason:
+          maxLength: 200
+          minLength: 1
+          type: string
+      required:
+        - reason
+      type: object
     Device:
       additionalProperties: false
       properties:
@@ -1581,8 +1591,10 @@ components:
             - bad_claim_code
             - bad_cursor
             - bad_days
+            - bad_entry
             - bad_hours
             - bad_level
+            - bad_month
             - bad_photo
             - bad_proof
             - bad_range
@@ -1607,6 +1619,7 @@ components:
             - day_not_found
             - day_not_in_payout
             - edit_closed
+            - entry_not_found
             - error
             - files_unavailable
             - forbidden
@@ -1636,8 +1649,10 @@ components:
             - period_closed
             - period_not_found
             - person_not_found
+            - place_not_found
             - product_changed
             - proof_required
+            - reason_needed
             - request_not_found
             - route_not_found
             - session_not_found
@@ -1696,6 +1711,384 @@ components:
         - events
         - session
         - device
+      type: object
+    FinanceCheckInputBody:
+      additionalProperties: false
+      properties:
+        places:
+          items:
+            $ref: "#/components/schemas/FinanceCount"
+          minItems: 1
+          type:
+            - array
+            - "null"
+      required:
+        - places
+      type: object
+    FinanceCount:
+      additionalProperties: false
+      properties:
+        counted:
+          description: Rupiah really there
+          format: int64
+          minimum: 0
+          type: integer
+        explained:
+          description: Spending nobody typed, saved as spending from this place; the rest is Not recorded
+          items:
+            $ref: "#/components/schemas/FinanceExplanation"
+          type:
+            - array
+            - "null"
+        placeId:
+          format: uuid
+          type: string
+      required:
+        - placeId
+        - counted
+      type: object
+    FinanceEntry:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Rupiah
+          format: int64
+          minimum: 1
+          type: integer
+        changeReason:
+          type: string
+        changedAt:
+          format: date-time
+          type: string
+        changedBy:
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        createdBy:
+          type: string
+        date:
+          format: date
+          type: string
+        from:
+          description: The place it left
+          format: uuid
+          type: string
+        fromCheck:
+          description: Typed to explain a balance check's gap
+          type: boolean
+        id:
+          format: uuid
+          type: string
+        note:
+          maxLength: 500
+          type: string
+        photo:
+          description: The receipt's address, from POST /files (purpose reimbursement)
+          type: string
+        photoUrl:
+          description: Signed, for a while
+          type: string
+        reason:
+          description: "Changing an entry: why"
+          maxLength: 200
+          type: string
+        storeId:
+          format: uuid
+          type: string
+        to:
+          description: "A move: the place it went to"
+          format: uuid
+          type: string
+        type:
+          description: Spending only
+          enum:
+            - supply
+            - rent
+            - utilities
+            - equipment
+            - transport
+            - owner
+            - other
+          type: string
+      required:
+        - id
+        - fromCheck
+        - createdBy
+        - createdAt
+        - date
+        - amount
+        - from
+      type: object
+    FinanceEntryChange:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Rupiah
+          format: int64
+          minimum: 1
+          type: integer
+        date:
+          format: date
+          type: string
+        from:
+          description: The place it left
+          format: uuid
+          type: string
+        note:
+          maxLength: 500
+          type: string
+        photo:
+          description: The receipt's address, from POST /files (purpose reimbursement)
+          type: string
+        reason:
+          description: "Changing an entry: why"
+          maxLength: 200
+          type: string
+        storeId:
+          format: uuid
+          type: string
+        to:
+          description: "A move: the place it went to"
+          format: uuid
+          type: string
+        type:
+          description: Spending only
+          enum:
+            - supply
+            - rent
+            - utilities
+            - equipment
+            - transport
+            - owner
+            - other
+          type: string
+      required:
+        - date
+        - amount
+        - from
+      type: object
+    FinanceExplanation:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          minimum: 1
+          type: integer
+        note:
+          maxLength: 500
+          type: string
+        type:
+          enum:
+            - supply
+            - rent
+            - utilities
+            - equipment
+            - transport
+            - owner
+            - other
+          type: string
+      required:
+        - type
+        - amount
+      type: object
+    FinanceLine:
+      additionalProperties: false
+      properties:
+        amount:
+          description: "Rupiah. day: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there)"
+          format: int64
+          type: integer
+        at:
+          format: date-time
+          type: string
+        date:
+          format: date
+          type: string
+        id:
+          description: The day, payout, entry or check
+          format: uuid
+          type: string
+        kind:
+          enum:
+            - day
+            - payout
+            - spending
+            - move
+            - check
+          type: string
+        label:
+          description: "day: the store; payout: the person; spending: the store, if any; move: from → to; check: the place"
+          type: string
+        note:
+          type: string
+        refDate:
+          description: "payout: its period's first day"
+          format: date
+          type: string
+        refId:
+          description: "day: the store; payout: the person"
+          format: uuid
+          type: string
+        type:
+          description: Spending's type; pay for a payout
+          type: string
+      required:
+        - kind
+        - id
+        - date
+        - at
+        - amount
+      type: object
+    FinanceLinesOutputBody:
+      additionalProperties: false
+      properties:
+        lines:
+          description: Newest first, at most 500
+          items:
+            $ref: "#/components/schemas/FinanceLine"
+          type: array
+      required:
+        - lines
+      type: object
+    FinanceMonth:
+      additionalProperties: false
+      properties:
+        in:
+          description: "Rupiah: the days' sales"
+          format: int64
+          type: integer
+        left:
+          description: "Rupiah: in, less out and not recorded"
+          format: int64
+          type: integer
+        month:
+          examples:
+            - 2026-12
+          type: string
+        notRecorded:
+          description: "Rupiah: the checks' gaps nobody explained; below 0, more was there than expected"
+          format: int64
+          type: integer
+        out:
+          description: By type, largest first; none at 0
+          items:
+            $ref: "#/components/schemas/FinanceOut"
+          type: array
+      required:
+        - month
+        - in
+        - out
+        - notRecorded
+        - left
+      type: object
+    FinanceOut:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Rupiah
+          format: int64
+          type: integer
+        type:
+          description: "store: the stores' expenses from their days; pay: paid payouts"
+          enum:
+            - store
+            - pay
+            - supply
+            - rent
+            - utilities
+            - equipment
+            - transport
+            - owner
+            - other
+          type: string
+      required:
+        - type
+        - amount
+      type: object
+    FinanceOutputBody:
+      additionalProperties: false
+      properties:
+        lastMonth:
+          $ref: "#/components/schemas/FinanceMonth"
+        month:
+          $ref: "#/components/schemas/FinanceMonth"
+        places:
+          description: Cash first
+          items:
+            $ref: "#/components/schemas/FinancePlace"
+          type: array
+      required:
+        - places
+        - month
+        - lastMonth
+      type: object
+    FinancePlace:
+      additionalProperties: false
+      properties:
+        balance:
+          description: "Rupiah: the last count plus every line since; none before the first check"
+          format: int64
+          type: integer
+        checkedAt:
+          description: "Its last balance check; none: count it to start"
+          format: date-time
+          type: string
+        getsDays:
+          description: A closed day's cash comes in here
+          type: boolean
+        id:
+          format: uuid
+          type: string
+        kind:
+          enum:
+            - cash
+            - bank
+          type: string
+        name:
+          type: string
+        paysPayouts:
+          description: Pay is paid from here
+          type: boolean
+      required:
+        - id
+        - name
+        - kind
+        - getsDays
+        - paysPayouts
+      type: object
+    FinancePlaceChange:
+      additionalProperties: false
+      properties:
+        getsDays:
+          description: Takes the days from any other place
+          type: boolean
+        kind:
+          description: Fixed once made
+          enum:
+            - cash
+            - bank
+          type: string
+        name:
+          maxLength: 60
+          minLength: 1
+          type: string
+        paysPayouts:
+          description: Takes the payouts from any other place
+          type: boolean
+      required:
+        - name
+        - kind
+      type: object
+    FinancePlacesOutputBody:
+      additionalProperties: false
+      properties:
+        places:
+          items:
+            $ref: "#/components/schemas/FinancePlace"
+          type: array
+      required:
+        - places
       type: object
     HealthOutputBody:
       additionalProperties: false
@@ -5119,6 +5512,356 @@ paths:
       x-access:
         tenant: true
         repeatable: true
+        signedIn: true
+  /tenants/{tenant}/finance:
+    get:
+      operationId: getFinance
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - description: This month (WIB) when left out
+          explode: false
+          in: query
+          name: month
+          schema:
+            description: This month (WIB) when left out
+            examples:
+              - 2026-12
+            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: The places with their balance, a month's money and the month before
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        signedIn: true
+  /tenants/{tenant}/finance/checks:
+    post:
+      operationId: checkFinance
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FinanceCheckInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinancePlacesOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "A balance check: what is really in each place, and what explains a gap"
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/finance/entries:
+    post:
+      operationId: createFinanceEntry
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FinanceEntryChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceEntry"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Spending, or money moved between places
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/finance/entries/{id}:
+    delete:
+      operationId: deleteFinanceEntry
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteFinanceEntryInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Remove a spending or move, with the reason (soft)
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        repeatable: true
+        signedIn: true
+    get:
+      operationId: getFinanceEntry
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceEntry"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: One spending or move, to change
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        signedIn: true
+    put:
+      operationId: updateFinanceEntry
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FinanceEntryChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceEntry"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Change a spending or move, with the reason
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/finance/lines:
+    get:
+      operationId: listFinanceLines
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - description: This month (WIB) when left out
+          explode: false
+          in: query
+          name: month
+          schema:
+            description: This month (WIB) when left out
+            examples:
+              - 2026-12
+            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceLinesOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: A month's lines, newest first
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        signedIn: true
+  /tenants/{tenant}/finance/places:
+    post:
+      operationId: createFinancePlace
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FinancePlaceChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinancePlacesOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Add a place money sits
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/finance/places/{id}:
+    put:
+      operationId: updateFinancePlace
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FinancePlaceChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinancePlacesOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Rename a place, or give it the days or the payouts
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
         signedIn: true
   /tenants/{tenant}/my/claim-types:
     get:

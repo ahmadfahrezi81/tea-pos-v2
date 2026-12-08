@@ -80,6 +80,7 @@ func NewAPI(mux *http.ServeMux, d Deps) huma.API {
 	registerChat(api, d)
 	registerPush(api, d)
 	registerTasks(api, d)
+	registerFinance(api, d)
 	registerTestLogin(api, d)
 	if d.Docs {
 		registerDocs(mux, api)

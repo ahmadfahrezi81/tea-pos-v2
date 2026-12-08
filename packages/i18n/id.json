@@ -272,7 +272,12 @@
         "too_far_back": "Tanggal itu terlalu jauh ke belakang.",
         "blank_group_name": "Beri nama grup.",
         "link_not_found": "Layar itu tidak ditemukan",
-        "owner_only": "Hanya pemilik yang bisa melakukan ini"
+        "owner_only": "Hanya pemilik yang bisa melakukan ini",
+        "place_not_found": "Tempat itu sudah tidak ada.",
+        "entry_not_found": "Pengeluaran itu sudah tidak ada.",
+        "bad_entry": "Pengeluaran perlu jumlah, untuk apa, dan dari mana. Pindah uang perlu dua tempat yang berbeda.",
+        "bad_month": "Bulan itu tidak valid.",
+        "reason_needed": "Tulis alasannya dulu."
     },
     "store": {
         "week": "Week",
