@@ -272,7 +272,13 @@
         "too_far_back": "That date is too far back.",
         "blank_group_name": "Give the group a name.",
         "link_not_found": "That screen was not found",
-        "owner_only": "Only the owner can do this"
+        "owner_only": "Only the owner can do this",
+        "place_not_found": "That place is no longer here.",
+        "entry_not_found": "That spending is no longer here.",
+        "bad_entry": "Spending needs how much, what for and where from. Moving money needs two different places.",
+        "bad_month": "That month is not valid.",
+        "reason_needed": "Write why first.",
+        "too_much_explained": "The explanations add up to more than what is missing."
     },
     "store": {
         "week": "Week",

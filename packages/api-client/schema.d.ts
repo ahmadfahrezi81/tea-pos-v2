@@ -553,6 +553,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/finance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The places with their balance, and a month's money */
+        get: operations["getFinance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/finance/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A balance check: what is really in each place, and what explains a gap */
+        post: operations["checkFinance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/finance/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Spending, or money moved between places */
+        post: operations["createFinanceEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/finance/entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One spending or move, to change */
+        get: operations["getFinanceEntry"];
+        /** Change a spending or move, with the reason */
+        put: operations["updateFinanceEntry"];
+        post?: never;
+        /** Remove a spending or move, with the reason (soft) */
+        delete: operations["deleteFinanceEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/finance/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A month's lines, newest first */
+        get: operations["listFinanceLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/finance/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A year of months up to the asked one, for the chart */
+        get: operations["listFinanceMonths"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/finance/places/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename the cash or the bank */
+        put: operations["renameFinancePlace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/my/claim-types": {
         parameters: {
             query?: never;
@@ -2183,6 +2304,9 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "approved" | "rejected";
         };
+        DeleteFinanceEntryInputBody: {
+            reason: string;
+        };
         Device: {
             /** Format: int64 */
             cores?: number;
@@ -2272,7 +2396,7 @@ export interface components {
              * @example day_already_closed
              * @enum {string}
              */
-            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_hours" | "bad_level" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_found" | "day_not_in_payout" | "edit_closed" | "error" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "old_day_open" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "product_changed" | "proof_required" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "unauthorized" | "unknown_app";
+            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_found" | "day_not_in_payout" | "edit_closed" | "entry_not_found" | "error" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "old_day_open" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "proof_required" | "reason_needed" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app";
             details?: string[] | null;
             /** @example The day is already closed */
             message: string;
@@ -2287,6 +2411,207 @@ export interface components {
             events: components["schemas"]["AppEvent"][];
             /** Format: uuid */
             session: string;
+        };
+        FinanceCheckInputBody: {
+            places: components["schemas"]["FinanceCount"][] | null;
+        };
+        FinanceCount: {
+            /**
+             * Format: int64
+             * @description Rupiah really there
+             */
+            counted: number;
+            /** @description Spending nobody typed, saved as spending from this place; the rest is Not recorded */
+            explained?: components["schemas"]["FinanceExplanation"][] | null;
+            /** Format: uuid */
+            placeId: string;
+        };
+        FinanceEntry: {
+            /**
+             * Format: int64
+             * @description Rupiah
+             */
+            amount: number;
+            changeReason?: string;
+            /** Format: date-time */
+            changedAt?: string;
+            changedBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: date */
+            date: string;
+            /**
+             * Format: uuid
+             * @description The place it left
+             */
+            from: string;
+            /** @description Typed to explain a balance check's gap */
+            fromCheck: boolean;
+            /** Format: uuid */
+            id: string;
+            note?: string;
+            /** @description The receipt's address, from POST /files (purpose reimbursement) */
+            photo?: string;
+            /** @description Signed, for a while */
+            photoUrl?: string;
+            /** @description Changing an entry: why */
+            reason?: string;
+            /** Format: uuid */
+            storeId?: string;
+            /**
+             * Format: uuid
+             * @description A move: the place it went to
+             */
+            to?: string;
+            /**
+             * @description Spending only
+             * @enum {string}
+             */
+            type?: "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
+        };
+        FinanceEntryChange: {
+            /**
+             * Format: int64
+             * @description Rupiah
+             */
+            amount: number;
+            /** Format: date */
+            date: string;
+            /**
+             * Format: uuid
+             * @description The place it left
+             */
+            from: string;
+            note?: string;
+            /** @description The receipt's address, from POST /files (purpose reimbursement) */
+            photo?: string;
+            /** @description Changing an entry: why */
+            reason?: string;
+            /** Format: uuid */
+            storeId?: string;
+            /**
+             * Format: uuid
+             * @description A move: the place it went to
+             */
+            to?: string;
+            /**
+             * @description Spending only
+             * @enum {string}
+             */
+            type?: "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
+        };
+        FinanceExplanation: {
+            /** Format: int64 */
+            amount: number;
+            note?: string;
+            /** @enum {string} */
+            type: "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
+        };
+        FinanceLine: {
+            /**
+             * Format: int64
+             * @description Rupiah. day: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there)
+             */
+            amount: number;
+            /** Format: date-time */
+            at: string;
+            /** Format: date */
+            date: string;
+            /**
+             * Format: uuid
+             * @description The day, payout, entry or check
+             */
+            id: string;
+            /** @enum {string} */
+            kind: "day" | "payout" | "spending" | "move" | "check";
+            /** @description day: the store; payout: the person; spending: the store, if any */
+            label?: string;
+            note?: string;
+            /**
+             * Format: date
+             * @description payout: its period's first day
+             */
+            refDate?: string;
+            /**
+             * Format: uuid
+             * @description day: the store; payout: the person; spending and move: the place it left; check: the place counted
+             */
+            refId?: string;
+            /** @description Spending's type; pay for a payout */
+            type?: string;
+        };
+        FinanceLinesOutputBody: {
+            /** @description Newest first, at most 500 */
+            lines: components["schemas"]["FinanceLine"][];
+        };
+        FinanceMonth: {
+            /**
+             * Format: int64
+             * @description Rupiah: the days' sales
+             */
+            in: number;
+            /**
+             * Format: int64
+             * @description Rupiah: in, less out and not recorded
+             */
+            left: number;
+            /** @example 2026-12 */
+            month: string;
+            /**
+             * Format: int64
+             * @description Rupiah: the checks' gaps nobody explained; below 0, more was there than expected
+             */
+            notRecorded: number;
+            /** @description By type, largest first; none at 0 */
+            out: components["schemas"]["FinanceOut"][];
+            /**
+             * Format: int64
+             * @description Rupiah: every type's out together
+             */
+            outTotal: number;
+        };
+        FinanceMonthsOutputBody: {
+            /** @description The 12 months up to the asked one, oldest first */
+            months: components["schemas"]["FinanceMonth"][];
+        };
+        FinanceOut: {
+            /**
+             * Format: int64
+             * @description Rupiah
+             */
+            amount: number;
+            /**
+             * @description store: the stores' expenses from their days; pay: paid payouts
+             * @enum {string}
+             */
+            type: "store" | "pay" | "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
+        };
+        FinanceOutputBody: {
+            month: components["schemas"]["FinanceMonth"];
+            /** @description The cash, then the bank; made the first time */
+            places: components["schemas"]["FinancePlace"][];
+        };
+        FinancePlace: {
+            /**
+             * Format: int64
+             * @description Rupiah: the last count plus every line since; none before the first check
+             */
+            balance?: number;
+            /**
+             * Format: date-time
+             * @description Its last balance check; none: count it to start
+             */
+            checkedAt?: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "cash" | "bank";
+            /** @description Its own name, like BCA; none: the app's word */
+            name?: string;
+        };
+        FinancePlacesOutputBody: {
+            places: components["schemas"]["FinancePlace"][];
         };
         HealthOutputBody: {
             /** @example a1b2c3d */
@@ -2807,6 +3132,10 @@ export interface components {
             lines: {
                 [key: string]: string[] | null;
             };
+        };
+        RenameFinancePlaceInputBody: {
+            /** @description Empty: back to the app's word */
+            name: string;
         };
         ReviewDayInputBody: {
             /** @enum {string} */
@@ -4543,6 +4872,316 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getFinance: {
+        parameters: {
+            query?: {
+                /** @description This month (WIB) when left out */
+                month?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkFinance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceCheckInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancePlacesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createFinanceEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceEntryChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceEntry"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getFinanceEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceEntry"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateFinanceEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceEntryChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceEntry"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteFinanceEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteFinanceEntryInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFinanceLines: {
+        parameters: {
+            query?: {
+                /** @description This month (WIB) when left out */
+                month?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceLinesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFinanceMonths: {
+        parameters: {
+            query?: {
+                /** @description This month (WIB) when left out */
+                month?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceMonthsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    renameFinancePlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameFinancePlaceInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancePlacesOutputBody"];
                 };
             };
             /** @description Error */

@@ -131,6 +131,57 @@ type ChatRead struct {
 	FollowedAt  pgtype.Timestamptz
 }
 
+type FinanceCheck struct {
+	ID        pgtype.UUID
+	TenantID  pgtype.UUID
+	PlaceID   pgtype.UUID
+	At        pgtype.Timestamptz
+	Counted   int64
+	Expected  int64
+	CreatedBy pgtype.UUID
+}
+
+type FinanceEntry struct {
+	ID            pgtype.UUID
+	TenantID      pgtype.UUID
+	OnDate        pgtype.Date
+	Amount        int64
+	FromPlace     pgtype.UUID
+	ToPlace       pgtype.UUID
+	Type          pgtype.Text
+	StoreID       pgtype.UUID
+	CheckID       pgtype.UUID
+	Note          string
+	PhotoPath     pgtype.Text
+	CreatedBy     pgtype.UUID
+	CreatedAt     pgtype.Timestamptz
+	UpdatedBy     pgtype.UUID
+	UpdatedAt     pgtype.Timestamptz
+	ChangeReason  pgtype.Text
+	DeletedAt     pgtype.Timestamptz
+	DeletedReason pgtype.Text
+}
+
+type FinanceLine struct {
+	Kind     string
+	ID       pgtype.UUID
+	TenantID pgtype.UUID
+	PlaceID  pgtype.UUID
+	OnDate   pgtype.Date
+	At       interface{}
+	Amount   int64
+	CheckID  pgtype.UUID
+}
+
+type FinancePlace struct {
+	ID        pgtype.UUID
+	TenantID  pgtype.UUID
+	Name      string
+	Kind      string
+	CreatedAt pgtype.Timestamptz
+	DeletedAt pgtype.Timestamptz
+}
+
 type IdempotencyKey struct {
 	UserID      pgtype.UUID
 	Key         string
