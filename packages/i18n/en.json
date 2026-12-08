@@ -285,6 +285,7 @@
         "title": "Store",
         "sellerSince": "{name} · since {time}",
         "notOpened": "Not opened yet",
+        "hours": "Hours {open} – {close}",
         "byHour": "by hour",
         "sales": "Total Sales",
         "cups": "Cups",

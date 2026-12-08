@@ -52,9 +52,10 @@ function Chats() {
                 value={view === "activity" ? "activity" : "messages"}
                 onChange={(v) => setView(v === "activity" ? v : "")}
                 choices={[
-                    { value: "messages", label: t("chat.messages") },
+                    { value: "messages", label: t("chat.messages"), icon: MessagesSquare },
                     {
                         value: "activity",
+                        icon: Bell,
                         label:
                             activity > 0
                                 ? `${t("chat.activity")} (${activity > 99 ? "99+" : activity})`

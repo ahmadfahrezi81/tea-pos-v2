@@ -284,6 +284,65 @@ func (q *Queries) FinanceTargetsOK(ctx context.Context, arg FinanceTargetsOKPara
 	return ok, err
 }
 
+const financeTotalsAt = `-- name: FinanceTotalsAt :many
+WITH counted AS MATERIALIZED (
+    SELECT p.id, (SELECT min(k.at) FROM finance_checks k WHERE k.place_id = p.id) AS first_at,
+        c.counted + coalesce((SELECT sum(l.amount) FROM finance_lines l
+            WHERE l.place_id = p.id AND l.check_id IS NULL AND l.at > c.at), 0) AS balance
+    FROM finance_places p
+    JOIN LATERAL (SELECT k.at, k.counted FROM finance_checks k WHERE k.place_id = p.id ORDER BY k.at DESC LIMIT 1) c ON true
+    WHERE p.tenant_id = $2 AND p.deleted_at IS NULL
+), whole AS (
+    SELECT coalesce(sum(balance), 0) AS balance, max(first_at) AS first_at, count(*) AS places FROM counted
+), moved AS MATERIALIZED (
+    SELECT l.at, l.amount FROM finance_lines l JOIN counted c ON c.id = l.place_id
+    WHERE l.check_id IS NULL AND l.at > $3::timestamptz
+    UNION ALL
+    SELECT k.at, k.counted - k.expected FROM finance_checks k JOIN counted c ON c.id = k.place_id
+    WHERE k.at > $3::timestamptz
+)
+SELECT t.at::timestamptz AS at, (w.places > 0 AND w.first_at <= t.at)::bool AS ok,
+    (w.balance - coalesce((SELECT sum(m.amount) FROM moved m WHERE m.at > t.at), 0))::bigint AS total
+FROM unnest($1::timestamptz[]) AS t(at)
+CROSS JOIN whole w
+ORDER BY t.at
+`
+
+type FinanceTotalsAtParams struct {
+	Ats      []pgtype.Timestamptz
+	TenantID pgtype.UUID
+	Since    pgtype.Timestamptz
+}
+
+type FinanceTotalsAtRow struct {
+	At    pgtype.Timestamptz
+	Ok    bool
+	Total int64
+}
+
+// The money in the counted places at each time: today's balance less what moved since (lines, and each
+// check's gap: what was counted over what was expected). ok is false before a counted place's first check.
+// What moved since the earliest time is read once, then summed per time.
+func (q *Queries) FinanceTotalsAt(ctx context.Context, arg FinanceTotalsAtParams) ([]FinanceTotalsAtRow, error) {
+	rows, err := q.db.Query(ctx, financeTotalsAt, arg.Ats, arg.TenantID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FinanceTotalsAtRow
+	for rows.Next() {
+		var i FinanceTotalsAtRow
+		if err := rows.Scan(&i.At, &i.Ok, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getFinanceEntry = `-- name: GetFinanceEntry :one
 SELECT e.id, e.on_date, e.amount, e.from_place, e.to_place, e.type, e.store_id, e.check_id, e.note, e.photo_path,
     coalesce(c.full_name, '')::text AS created_by_name, e.created_at,

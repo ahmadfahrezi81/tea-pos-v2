@@ -14,6 +14,7 @@ import (
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/idem"
@@ -64,7 +65,8 @@ func registerFinance(api huma.API, d Deps) {
 				return nil, err
 			}
 			out.Body.Month = months[0]
-			return out, nil
+			out.Body.Totals, err = financeTotals(ctx, d.Queries, caller.TenantID)
+			return out, err
 		})
 
 	route(api, op("listFinanceMonths", http.MethodGet, "/months", "A year of months up to the asked one, for the chart"), admin,
@@ -294,6 +296,30 @@ func financePlaces(ctx context.Context, q *store.Queries, tenant pgtype.UUID) ([
 		if r.CheckedAt.Valid {
 			b := r.Balance
 			out[i].CheckedAt, out[i].Balance = r.CheckedAt.Time.Format(time.RFC3339), &b
+		}
+	}
+	return out, nil
+}
+
+// financeTotals is the money at the end of each of the last 30 days (WIB), then now.
+func financeTotals(ctx context.Context, q *store.Queries, tenant pgtype.UUID) ([]contract.FinanceTotal, error) {
+	now := time.Now().In(domain.WIB)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, domain.WIB)
+	ats := make([]pgtype.Timestamptz, 31)
+	for i := range ats {
+		ats[i] = pgtype.Timestamptz{Time: today.AddDate(0, 0, i-29), Valid: true}
+	}
+	ats[30].Time = now
+	rows, err := q.FinanceTotalsAt(ctx, store.FinanceTotalsAtParams{TenantID: tenant, Ats: ats, Since: ats[0]})
+	if err != nil {
+		return nil, err
+	}
+	out := []contract.FinanceTotal{}
+	for _, r := range rows {
+		if r.Ok {
+			// A day's end is the next day's first moment.
+			day := r.At.Time.In(domain.WIB).Add(-time.Nanosecond).Format(time.DateOnly)
+			out = append(out, contract.FinanceTotal{Date: day, Total: r.Total})
 		}
 	}
 	return out, nil

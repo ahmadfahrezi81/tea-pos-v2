@@ -446,10 +446,10 @@ export function MobileShell({
                             </div>
                         </main>
 
-                        {/* Page slot, route CTA, then tabs; white only when something is in it. The connection
-                            banner, last, takes the safe area below it, so its colour runs to the screen's edge. */}
+                        {/* Page slot, route CTA, the connection banner, then tabs; white only when something is in it.
+                            The banner sits over the tabs, so the safe area below stays the tabs' and it stays thin. */}
                         <footer
-                            className={`shrink-0 ${currentIsSubPage ? "pb-[calc(env(safe-area-inset-bottom)*0.75)]" : "pb-[env(safe-area-inset-bottom)]"} [&:has(>:not(:empty))]:bg-white [&:has(>.is-occupied)]:bg-white [&:has(>[role=status])]:pb-0`}
+                            className={`shell-footer shrink-0 ${currentIsSubPage ? "pb-[calc(env(safe-area-inset-bottom)*0.75)]" : "pb-[env(safe-area-inset-bottom)]"} [&:has(>:not(:empty))]:bg-white [&:has(>.is-occupied)]:bg-white`}
                         >
                             <div ref={setFooterSlotEl} />
                             {footerCtaLabel && (
@@ -462,6 +462,7 @@ export function MobileShell({
                                     </button>
                                 </div>
                             )}
+                            <OfflineBanner />
                             {!currentIsSubPage && tabs.length > 0 && (
                                 <MobileFooterNav
                                     tabs={resolvedTabs}
@@ -469,7 +470,6 @@ export function MobileShell({
                                     onTabClick={navigate}
                                 />
                             )}
-                            <OfflineBanner />
                         </footer>
 
                         {extras}

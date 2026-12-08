@@ -6,6 +6,7 @@
         "./ActionButton": "./controls/ActionButton.tsx",
         "./AreaChart": "./chart/AreaChart.tsx",
         "./Sparkline": "./chart/Sparkline.tsx",
+        "./Change": "./chart/Change.tsx",
         "./Avatar": "./controls/Avatar.tsx",
         "./avatarUrl": "./lib/avatarUrl.ts",
         "./Badge": "./controls/Badge.tsx",

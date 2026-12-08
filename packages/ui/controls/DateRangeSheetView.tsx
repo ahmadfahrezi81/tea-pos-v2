@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Badge } from "./Badge";
 import { RadioMark } from "./ChoiceList";
@@ -15,6 +15,7 @@ import {
     type StoreChoice,
 } from "./dateRange";
 import { ICON } from "../lib/icon";
+import { SectionLabel } from "../layout/SectionLabel";
 import { Sheet } from "../layout/Sheet";
 
 const MAX_DAYS = 400;
@@ -24,8 +25,10 @@ const span = (from: string, to: string) =>
 /**
  * Picks a range of whole days: a tap on a preset applies it and closes; Pick a month opens the
  * months (a tap applies); Custom opens a calendar (tap the first day, then the last, then Apply;
- * with `single`, the day tapped applies). With `store` (two stores or more), it opens on a menu of
- * Store and Date instead; each opens its own view, and back returns to the menu.
+ * with `single`, the day tapped applies). With `store` (two stores or more), it opens on a menu: the
+ * first three stores and the first three presets (a store's tap picks and stays, a preset's applies),
+ * each with See all opening its whole list, and back returns to the menu. With `only`, the date's place
+ * holds the calendar or the months itself.
  * Days are `2026-10-22`; none after `today`.
  */
 export function DateRangeSheetView({
@@ -90,8 +93,71 @@ export function DateRangeSheetView({
               : () => setView("list");
     const row =
         "w-full flex items-center justify-between py-4 text-left text-[17px] font-medium text-gray-900 active:opacity-70";
+    const storeRow = (o: StoreChoice["options"][number], onTap: () => void) => (
+        <button key={o.id ?? "all"} onClick={onTap} className={row}>
+            <span className="flex min-w-0 items-center gap-2">
+                <span className="truncate">{o.name}</span>
+                {o.badge && <Badge>{o.badge}</Badge>}
+            </span>
+            <RadioMark on={o.id === store?.picked} />
+        </button>
+    );
     const more = (on: boolean) =>
         on ? <RadioMark on /> : <ChevronRight size={ICON} className="text-brand/90" />;
+    // The menu's short lists: the first three, the picked one in the last place if further down.
+    const SHORT = 3;
+    const firstFew = <T,>(all: T[], on: (x: T) => boolean) => {
+        const few = all.slice(0, SHORT);
+        const p = all.find(on);
+        return p && !few.includes(p) ? [...few.slice(0, SHORT - 1), p] : few;
+    };
+    const months = (
+        <MonthGrid
+            value={wholeMonth ? month : null}
+            first={firstMonth}
+            today={today}
+            locale={locale}
+            onPick={(m) => {
+                onChange(monthRange(m, today));
+                close();
+            }}
+        />
+    );
+    const calendarProps = {
+        value,
+        firstMonth,
+        today,
+        locale,
+        labels,
+        formatRange,
+        single,
+        onApply: (r: DateRange) => {
+            onChange(r);
+            close();
+        },
+    };
+    const section = (title: string, go: (() => void) | undefined, rows: ReactNode) => (
+        <div className="space-y-2">
+            <div className="flex items-center justify-between">
+                {/* Over a card, as on a screen: inset like Home's, not flush as a sheet's plain rows. */}
+                <div className="pl-3">
+                    <SectionLabel inset={false}>{title}</SectionLabel>
+                </div>
+                {go && (
+                    <button
+                        onClick={go}
+                        className="px-1 text-sm font-semibold text-brand active:opacity-70"
+                    >
+                        {store?.seeAll} ›
+                    </button>
+                )}
+            </div>
+            {/* A thin frame, as Home's Stores and Latest orders. */}
+            <div className="rounded-2xl bg-slate-200/70 p-1">
+                <div className="divide-y divide-gray-100 rounded-xl bg-white px-3">{rows}</div>
+            </div>
+        </div>
+    );
     return (
         <Sheet
             open={open}
@@ -108,74 +174,73 @@ export function DateRangeSheetView({
                           : labels.title
             }
             onBack={back}
+            grey={view === "menu"}
         >
             {view === "menu" && store ? (
-                <div className="divide-y divide-gray-100">
-                    {[
-                        {
-                            label: store.label,
-                            value: store.options.find((o) => o.id === store.picked)?.name ?? "",
-                            go: () => setView("store"),
-                        },
-                        {
-                            label: store.dateLabel,
-                            value: formatRange(value),
-                            go: () => setView(dateView),
-                        },
-                    ].map((r) => (
-                        <button key={r.label} onClick={r.go} className={row}>
-                            <span className="shrink-0">{r.label}</span>
-                            <span className="flex min-w-0 items-center gap-1 text-gray-600">
-                                <span className="truncate">{r.value}</span>
-                                <ChevronRight size={ICON} className="shrink-0 text-brand/90" />
-                            </span>
-                        </button>
-                    ))}
+                <div className="space-y-4">
+                    {section(
+                        store.label,
+                        () => setView("store"),
+                        firstFew(store.options, (o) => o.id === store.picked).map((o) =>
+                            storeRow(o, () => store.onPick(o.id)),
+                        ),
+                    )}
+                    {/* A seller's one picker: the calendar or the months right here, not behind See all. */}
+                    {only
+                        ? section(
+                              store.dateLabel,
+                              undefined,
+                              <div className="py-3">
+                                  {only === "month" ? (
+                                      months
+                                  ) : (
+                                      <Calendar key={value.from} {...calendarProps} compact />
+                                  )}
+                              </div>,
+                          )
+                        : section(
+                              store.dateLabel,
+                              () => setView("list"),
+                              <>
+                                  {(picked
+                                      ? firstFew(presets, (p) => p.key === picked)
+                                      : presets.slice(0, SHORT - 1)
+                                  ).map((p) => (
+                                      <button
+                                          key={p.key}
+                                          onClick={() => {
+                                              onChange({ from: p.from, to: p.to });
+                                              close();
+                                          }}
+                                          className={row}
+                                      >
+                                          {p.label}
+                                          <RadioMark on={picked === p.key} />
+                                      </button>
+                                  ))}
+                                  {/* A month or custom range picked: it, last, opening its own view. */}
+                                  {!picked && (
+                                      <button onClick={() => setView(dateView)} className={row}>
+                                          <span className="truncate">{formatRange(value)}</span>
+                                          <RadioMark on />
+                                      </button>
+                                  )}
+                              </>,
+                          )}
                 </div>
             ) : view === "store" && store ? (
                 <div className="divide-y divide-gray-100">
-                    {store.options.map((o) => (
-                        <button
-                            key={o.id ?? "all"}
-                            onClick={() => {
-                                store.onPick(o.id);
-                                setView("menu");
-                            }}
-                            className={row}
-                        >
-                            <span className="flex min-w-0 items-center gap-2">
-                                <span className="truncate">{o.name}</span>
-                                {o.badge && <Badge>{o.badge}</Badge>}
-                            </span>
-                            <RadioMark on={o.id === store.picked} />
-                        </button>
-                    ))}
+                    {store.options.map((o) =>
+                        storeRow(o, () => {
+                            store.onPick(o.id);
+                            setView("menu");
+                        }),
+                    )}
                 </div>
             ) : view === "month" ? (
-                <MonthGrid
-                    value={wholeMonth ? month : null}
-                    first={firstMonth}
-                    today={today}
-                    locale={locale}
-                    onPick={(m) => {
-                        onChange(monthRange(m, today));
-                        close();
-                    }}
-                />
+                months
             ) : view === "custom" ? (
-                <Calendar
-                    value={value}
-                    firstMonth={firstMonth}
-                    today={today}
-                    locale={locale}
-                    labels={labels}
-                    formatRange={formatRange}
-                    single={single}
-                    onApply={(r) => {
-                        onChange(r);
-                        close();
-                    }}
-                />
+                <Calendar {...calendarProps} />
             ) : (
                 <div className="divide-y divide-gray-100">
                     {presets.map((p) => (
@@ -214,8 +279,11 @@ function Calendar({
     formatRange,
     single,
     onApply,
+    compact = false,
 }: {
     single: boolean;
+    /** Under the stores in the menu: shorter rows, so both fit on a small phone. */
+    compact?: boolean;
     value: DateRange;
     firstMonth: string;
     today: string;
@@ -254,8 +322,9 @@ function Calendar({
         fmt({ weekday: "narrow" }).format(new Date(Date.UTC(2026, 10, 2 + i))),
     );
 
+    const cell = compact ? "h-9" : "h-11";
     return (
-        <div className="space-y-3">
+        <div className={compact ? "space-y-2" : "space-y-3"}>
             <div className="flex items-center justify-between">
                 <button
                     onClick={() => step(-1)}
@@ -279,7 +348,10 @@ function Calendar({
             </div>
             <div className="grid grid-cols-7 text-center">
                 {weekdays.map((d, i) => (
-                    <span key={i} className="py-1 text-sm font-semibold text-gray-900">
+                    <span
+                        key={i}
+                        className={`${compact ? "pb-1" : "py-1"} text-sm font-semibold text-gray-900`}
+                    >
                         {d}
                     </span>
                 ))}
@@ -295,7 +367,7 @@ function Calendar({
                             key={day}
                             disabled={day > today || day < `${firstMonth}-01`}
                             onClick={() => tap(day)}
-                            className={`h-11 text-base font-medium disabled:opacity-30 ${
+                            className={`${cell} text-base font-medium disabled:opacity-30 ${
                                 edge
                                     ? "rounded-lg bg-brand text-white"
                                     : inside
@@ -309,7 +381,7 @@ function Calendar({
                 })}
                 {/* Always six weeks, so the sheet keeps its height from month to month. */}
                 {Array.from({ length: 42 - blanks - count }, (_, i) => (
-                    <span key={`after-${i}`} className="h-11" />
+                    <span key={`after-${i}`} className={cell} />
                 ))}
             </div>
             {!single && (

@@ -1,14 +1,22 @@
-import { formatMoney } from "@tea-pos/format";
-import { useT } from "@tea-pos/i18n/react";
+import { formatCalendarDay, formatMoney } from "@tea-pos/format";
+import { useLocale, useT } from "@tea-pos/i18n/react";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
+import { Change, pctChange } from "@tea-pos/ui/Change";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
+import { Sparkline } from "@tea-pos/ui/Sparkline";
 import { Link } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Lock } from "lucide-react";
 
-import { useFinance, useFinanceLines, type FinanceMonth, type FinancePlace } from "./finance";
+import {
+    useFinance,
+    useFinanceLines,
+    type FinanceMonth,
+    type FinancePlace,
+    type FinanceTotal,
+} from "./finance";
 import { HistorySnippet } from "./History";
 import { ActionTiles, PocketCard } from "./Pockets";
 
@@ -22,8 +30,8 @@ export function FinanceTab() {
     if (error && !data) return <LoadFailed error={error} />;
     if (!data) return <FinanceSkeleton />;
     return (
-        <div className="space-y-5">
-            <Money places={data.places} />
+        <div className="space-y-3">
+            <Money places={data.places} totals={data.totals} />
             <ActionTiles />
             <ThisMonth month={data.month} />
             <HistorySnippet lines={lines} places={data.places} />
@@ -31,26 +39,49 @@ export function FinanceTab() {
     );
 }
 
-/** The total on one line, then both pockets in their own colour; a pocket opens its own page. */
-function Money({ places }: { places: FinancePlace[] }) {
+/**
+ * As Home's Sales, in its own card: the total over its change since the chart's first day, each day's end
+ * of the last 30 beside it. Under it both pockets in their own colour, each opening its own page.
+ */
+function Money({ places, totals }: { places: FinancePlace[]; totals: FinanceTotal[] }) {
     const t = useT();
+    const locale = useLocale();
     const counted = places.filter((p) => p.balance !== undefined);
+    const was = totals.length > 1 ? totals[0] : undefined;
+    const total = counted.length > 0 ? counted.reduce((n, p) => n + (p.balance ?? 0), 0) : null;
+    const day = (date: string) => formatCalendarDay(date, locale, "dayMonth");
     return (
-        <div className="space-y-3 rounded-3xl bg-white p-3">
-            <div className="flex items-baseline justify-between gap-3 px-1">
-                <p className="text-[15px] font-semibold text-gray-900">{t("finance.total")}</p>
-                <p className="truncate text-[20px] font-bold tracking-tight text-gray-900">
-                    {counted.length > 0
-                        ? formatMoney(counted.reduce((n, p) => n + (p.balance ?? 0), 0))
-                        : t("finance.notCounted")}
-                </p>
+        <>
+            <div className="grid grid-cols-2 items-start gap-3 rounded-3xl bg-white px-4 py-3">
+                <div className="min-w-0 space-y-1">
+                    <p className="text-xs font-semibold text-gray-900">{t("finance.total")}</p>
+                    <p className="truncate text-[22px] leading-tight font-bold tracking-tight text-gray-900">
+                        {total === null ? t("finance.notCounted") : formatMoney(total)}
+                    </p>
+                    {total !== null && (
+                        <Change
+                            pct={pctChange(total, was?.total)}
+                            against={was ? t("finance.vsDay").replace("{date}", day(was.date)) : ""}
+                        />
+                    )}
+                </div>
+                {totals.length > 1 && (
+                    <Sparkline
+                        height={44}
+                        bare
+                        points={totals.map((d) => ({
+                            label: day(d.date),
+                            value: d.total,
+                        }))}
+                    />
+                )}
             </div>
             <div className="grid grid-cols-2 gap-2">
                 {places.map((p) => (
                     <PocketCard key={p.id} place={p} />
                 ))}
             </div>
-        </div>
+        </>
     );
 }
 
@@ -117,11 +148,11 @@ function ThisMonth({ month: m }: { month: FinanceMonth }) {
 
 function FinanceSkeleton() {
     return (
-        <div className="space-y-5">
-            <Skeleton className="h-16 w-2/3 rounded-2xl" />
-            <div className="grid grid-cols-2 gap-3">
-                <Skeleton className="h-36 rounded-3xl" />
-                <Skeleton className="h-36 rounded-3xl" />
+        <div className="space-y-3">
+            <Skeleton className="h-24 rounded-3xl" />
+            <div className="grid grid-cols-2 gap-2">
+                <Skeleton className="h-28 rounded-3xl" />
+                <Skeleton className="h-28 rounded-3xl" />
             </div>
             <Skeleton className="h-20 rounded-3xl" />
             <Skeleton className="h-48 rounded-3xl" />

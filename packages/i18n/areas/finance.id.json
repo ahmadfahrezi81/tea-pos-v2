@@ -64,6 +64,7 @@
         "onlyAdmins": "Hanya admin backoffice yang bisa melihat Finance.",
         "thisMonth": "Bulan ini",
         "total": "Total uang",
+        "vsDay": "vs {date}",
         "notCounted": "Belum dihitung",
         "spentShare": "{pct}% dari yang masuk sudah keluar",
         "renameBody": "Beri nama sendiri, misalnya BCA. Kosongkan untuk “{word}”.",

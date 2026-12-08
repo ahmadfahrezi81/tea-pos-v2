@@ -33,7 +33,13 @@ type FinanceOutput struct {
 	Body struct {
 		Places []FinancePlace `json:"places" nullable:"false" doc:"The cash, then the bank; made the first time"`
 		Month  FinanceMonth   `json:"month"`
+		Totals []FinanceTotal `json:"totals" nullable:"false" doc:"The total money at the end of each of the last 30 days and now, oldest first; none before every counted place's first check"`
 	}
+}
+
+type FinanceTotal struct {
+	Date  string `json:"date" format:"date" doc:"The day it closed; today: now"`
+	Total int64  `json:"total" doc:"Rupiah"`
 }
 
 type FinanceMonthsOutput struct {

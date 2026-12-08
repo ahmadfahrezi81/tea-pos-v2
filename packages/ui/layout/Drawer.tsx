@@ -14,6 +14,7 @@ export function Drawer({
     open = true,
     onClose,
     dim = "bg-black/60",
+    grey = false,
     className = "",
     label,
     children,
@@ -22,6 +23,8 @@ export function Drawer({
     onClose: () => void;
     /** The backdrop's colour. */
     dim?: string;
+    /** The app's grey instead of white, for white cards inside (as a screen's). */
+    grey?: boolean;
     /** The panel's padding and spacing. */
     className?: string;
     label?: string;
@@ -82,7 +85,7 @@ export function Drawer({
                 <div
                     role="dialog"
                     aria-label={label}
-                    className={`overflow-x-hidden bg-white rounded-t-2xl pb-[calc(env(safe-area-inset-bottom)*0.5)] ${leaving ? "animate-sheet-out" : "animate-sheet-in"}`}
+                    className={`overflow-x-hidden ${grey ? "bg-slate-100" : "bg-white"} rounded-t-2xl pb-[calc(env(safe-area-inset-bottom)*0.5)] ${leaving ? "animate-sheet-out" : "animate-sheet-in"}`}
                     onClick={(e) => e.stopPropagation()}
                     onPointerDown={startDrag}
                 >

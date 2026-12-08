@@ -2591,6 +2591,8 @@ export interface components {
             month: components["schemas"]["FinanceMonth"];
             /** @description The cash, then the bank; made the first time */
             places: components["schemas"]["FinancePlace"][];
+            /** @description The total money at the end of each of the last 30 days and now, oldest first; none before every counted place's first check */
+            totals: components["schemas"]["FinanceTotal"][];
         };
         FinancePlace: {
             /**
@@ -2612,6 +2614,18 @@ export interface components {
         };
         FinancePlacesOutputBody: {
             places: components["schemas"]["FinancePlace"][];
+        };
+        FinanceTotal: {
+            /**
+             * Format: date
+             * @description The day it closed; today: now
+             */
+            date: string;
+            /**
+             * Format: int64
+             * @description Rupiah
+             */
+            total: number;
         };
         HealthOutputBody: {
             /** @example a1b2c3d */
