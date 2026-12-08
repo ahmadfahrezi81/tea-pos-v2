@@ -133,9 +133,9 @@
         "deleting": "Deleting…",
         "deleteConfirm": "Delete {name}?",
         "deleteBody": "It disappears from every screen and picker. Its days, orders and pay stay in the history.",
-        "routine": "Routine",
-        "routineHint": "What is done here every day or week",
         "everyRoutine": "Routine for every store",
-        "everyRoutineHint": "Open store, close store and the like"
+        "everyRoutineHint": "Open store, close store and the like",
+        "editDetails": "Edit details",
+        "details": "Details"
     }
 }

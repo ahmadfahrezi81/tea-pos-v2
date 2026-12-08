@@ -180,7 +180,7 @@ function useStoresLive(from: string, to: string) {
         "/tenants/{tenant}/stores/live",
         { params: { path: { tenant }, query: { from, to } } },
         {
-            enabled: !!tenant,
+            enabled: !!tenant && !!from,
             staleTime: STALE.WARM,
             placeholderData: (previous, query) =>
                 (query?.queryKey[2] as { params?: { path?: { tenant?: string } } } | undefined)
@@ -219,13 +219,16 @@ export function useLatestOrders(from: string, to: string) {
 /** The stores a screen adds up, from the live list, and their totals: real stores, or the one in the address. */
 export function useScopeStores(from: string, to: string) {
     const storeId = useStoreId();
-    const stores = useStoresLive(from, to).data?.stores.filter((s) =>
+    const live = useStoresLive(from, to);
+    const stores = live.data?.stores.filter((s) =>
         storeId === ALL ? s.status === "active" : s.id === storeId,
     );
     const sum = (k: "sales" | "cups" | "orders") => (stores ?? []).reduce((n, s) => n + s[k], 0);
     return {
         stores,
         totals: stores && { sales: sum("sales"), cups: sum("cups"), orders: sum("orders") },
+        /** Still the last range's, while this one loads. */
+        stale: live.isPlaceholderData,
     };
 }
 

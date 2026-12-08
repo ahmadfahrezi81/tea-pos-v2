@@ -2855,6 +2855,11 @@ export interface components {
             hour: number;
             /** Format: int64 */
             orders: number;
+            /**
+             * Format: int64
+             * @description Rupiah
+             */
+            sales: number;
         };
         SalesHoursOutputBody: {
             /** Format: int64 */

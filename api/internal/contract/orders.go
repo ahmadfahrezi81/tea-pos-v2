@@ -53,4 +53,5 @@ type SalesHour struct {
 	Hour   int   `json:"hour" minimum:"0" maximum:"23"`
 	Orders int64 `json:"orders"`
 	Cups   int64 `json:"cups"`
+	Sales  int64 `json:"sales" doc:"Rupiah"`
 }

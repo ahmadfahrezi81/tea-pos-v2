@@ -129,44 +129,15 @@ func (q *Queries) ListOrderItems(ctx context.Context, orderIds []pgtype.UUID) ([
 	return items, nil
 }
 
-const salesDayTotal = `-- name: SalesDayTotal :one
-SELECT count(*)::bigint AS orders, COALESCE(sum(total_amount), 0)::bigint AS sales
-FROM store_orders
-WHERE tenant_id = $1
-    AND store_id = ANY($2::uuid[])
-    AND created_at >= $3 AND created_at < $4
-`
-
-type SalesDayTotalParams struct {
-	TenantID pgtype.UUID
-	StoreIds []pgtype.UUID
-	DayStart pgtype.Timestamp
-	DayEnd   pgtype.Timestamp
-}
-
-type SalesDayTotalRow struct {
-	Orders int64
-	Sales  int64
-}
-
-func (q *Queries) SalesDayTotal(ctx context.Context, arg SalesDayTotalParams) (SalesDayTotalRow, error) {
-	row := q.db.QueryRow(ctx, salesDayTotal,
-		arg.TenantID,
-		arg.StoreIds,
-		arg.DayStart,
-		arg.DayEnd,
-	)
-	var i SalesDayTotalRow
-	err := row.Scan(&i.Orders, &i.Sales)
-	return i, err
-}
-
 const salesHours = `-- name: SalesHours :many
 SELECT extract(hour FROM (o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Jakarta')::int AS hour,
-    count(DISTINCT o.id)::bigint AS orders,
-    COALESCE(sum(i.quantity), 0)::bigint AS cups
+    count(*)::bigint AS orders,
+    COALESCE(sum(c.cups), 0)::bigint AS cups,
+    COALESCE(sum(o.total_amount), 0)::bigint AS sales
 FROM store_orders o
-LEFT JOIN store_order_items i ON i.order_id = o.id
+CROSS JOIN LATERAL (
+    SELECT COALESCE(sum(i.quantity), 0) AS cups FROM store_order_items i WHERE i.order_id = o.id
+) c
 WHERE o.tenant_id = $1
     AND o.store_id = ANY($2::uuid[])
     AND o.created_at >= $3 AND o.created_at < $4
@@ -185,9 +156,11 @@ type SalesHoursRow struct {
 	Hour   int32
 	Orders int64
 	Cups   int64
+	Sales  int64
 }
 
 // Cups, orders and sales per hour of a day (in WIB) over the stores.
+// Cups per order first, so an order's total counts once however many items it has.
 func (q *Queries) SalesHours(ctx context.Context, arg SalesHoursParams) ([]SalesHoursRow, error) {
 	rows, err := q.db.Query(ctx, salesHours,
 		arg.TenantID,
@@ -202,7 +175,12 @@ func (q *Queries) SalesHours(ctx context.Context, arg SalesHoursParams) ([]Sales
 	var items []SalesHoursRow
 	for rows.Next() {
 		var i SalesHoursRow
-		if err := rows.Scan(&i.Hour, &i.Orders, &i.Cups); err != nil {
+		if err := rows.Scan(
+			&i.Hour,
+			&i.Orders,
+			&i.Cups,
+			&i.Sales,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

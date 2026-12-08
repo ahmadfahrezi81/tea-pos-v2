@@ -1,28 +1,32 @@
 import type { components } from "@tea-pos/api-client";
 import type { ReactNode } from "react";
-import { formatCalendarDay, formatCount, formatMoney } from "@tea-pos/format";
+import {
+    addDays,
+    formatCalendarDay,
+    formatCount,
+    formatMoney,
+    localDate,
+    localHour,
+} from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
-import { AreaChart } from "@tea-pos/ui/AreaChart";
-import { Panel, PanelLabel } from "@tea-pos/ui/Panel";
+import { Panel } from "@tea-pos/ui/Panel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
+import { Sparkline } from "@tea-pos/ui/Sparkline";
 
 import { useRange } from "./range";
-import { useSalesDays, useSalesHours } from "./sales";
-
-const TILE = "rounded-xl bg-slate-100 p-3";
+import { useSalesDays, useSalesHours, useScopeStores } from "./sales";
 
 type Store = components["schemas"]["StoreLive"];
 
-// A label and its value across the row, as a payslip's details; in a grey box as the chart's.
-const fact = (label: string, value: string) => (
-    <div key={label} className="flex items-center justify-between">
-        <span className="text-gray-900">{label}</span>
-        <span className="font-semibold text-gray-900">{value}</span>
-    </div>
-);
+type Fact = { label: string; value: string };
+
+// Three a row while every value is short; two when one is long ("15 Aug · 395 cups", a month's money).
+const columns = (facts: Fact[]) =>
+    facts.some((f) => f.value.length > 12) ? "grid-cols-2" : "grid-cols-3";
 
 /**
- * The store cards below added up: sales, the cups chart (by hour or by day), then its figures.
+ * The store cards below added up, slim as a ticker's row: sales and its main figures beside a small
+ * cups chart (by hour or by day), the rest in a strip under them.
  */
 export function RangePanel({
     stores,
@@ -30,8 +34,8 @@ export function RangePanel({
     children,
 }: {
     stores: Store[] | undefined;
-    /** More label and value rows under the panel's own: one store's status and seller. */
-    facts?: { label: string; value: string }[];
+    /** More figures in the strip: one store's status and seller. */
+    facts?: Fact[];
     /** Under the chart, in the same card: one store's sellers over a range. */
     children?: ReactNode;
 }) {
@@ -53,7 +57,6 @@ export function RangePanel({
           }));
     const sum = (of: (s: Store) => number) => (stores ?? []).reduce((n, s) => n + of(s), 0);
     const cups = sum((s) => s.cups);
-    const orders = sum((s) => s.orders);
     // One day's busiest hour, from the chart's own data.
     const peak = hours.data?.hours.reduce<(typeof hours.data.hours)[number] | undefined>(
         (top, h) => (h.cups > (top?.cups ?? 0) ? h : top),
@@ -76,69 +79,139 @@ export function RangePanel({
         );
     // A store's day on average: cups over every day a store opened.
     const storeDays = sum((s) => s.days);
-    // Every count with its unit and thousands mark: "6.203 cups", "3.290 orders".
-    const count = (n: number, unit: string) => `${formatCount(n)} ${unit}`;
-    const cupsOf = (n: number) => count(n, t("store.cupsUnit").toLowerCase());
+    // Cups with the unit and thousands mark: "6.203 cups".
+    const cupsOf = (n: number) => `${formatCount(n)} ${t("store.cupsUnit").toLowerCase()}`;
     const day = (d: { date: string; cups: number } | undefined) =>
         d ? `${formatCalendarDay(d.date, locale, "dayMonth")} · ${cupsOf(d.cups)}` : "–";
+    const sales = sum((s) => s.sales);
+    const change = useChange(sales, from, to, single);
+    const busiest = peak && peak.cups > 0 ? `${String(peak.hour).padStart(2, "0")}:00` : "–";
+    const expenses = formatMoney(sum((s) => s.expenses));
+    const f = (label: string, value: string): Fact => ({ label, value });
+    const strip: Fact[] = !stores
+        ? []
+        : [
+              f(t("store.cupsTotal"), cupsOf(cups)),
+              ...(single
+                  ? [
+                        f(t("store.busiestHour"), busiest),
+                        ...(stores.length > 1
+                            ? [f(t("store.cupsPerStore"), opened ? cupsOf(cups / opened) : "–")]
+                            : []),
+                    ]
+                  : [
+                        f(t("store.expenses"), expenses),
+                        f(t("store.cupsPerDay"), daysSold ? cupsOf(cups / daysSold) : "–"),
+                        f(t("store.bestDay"), day(best)),
+                        f(t("store.slowestDay"), day(worst)),
+                        f(t("store.cupsPerStoreDay"), storeDays ? cupsOf(cups / storeDays) : "–"),
+                    ]),
+              ...facts,
+          ];
     return (
         <Panel>
-            <div className="px-1">
-                <p className="text-xs font-semibold text-gray-900">{t("store.salesShort")}</p>
-                {stores ? (
-                    <p className="text-[22px] leading-tight font-bold tracking-tight text-green-600">
-                        {formatMoney(sum((s) => s.sales))}
-                    </p>
+            <div className="grid grid-cols-2 items-start gap-3 px-1">
+                <div className="min-w-0 space-y-1">
+                    <p className="text-xs font-semibold text-gray-900">{t("store.salesShort")}</p>
+                    {stores ? (
+                        <p className="text-[22px] leading-tight font-bold tracking-tight text-green-600">
+                            {formatMoney(sales)}
+                        </p>
+                    ) : (
+                        <Skeleton className="h-7 w-36 rounded" />
+                    )}
+                    {stores && change && (
+                        <p className="text-sm text-gray-900">
+                            <span
+                                className={`font-bold ${change.pct > 0 ? "text-green-700" : change.pct < 0 ? "text-red-700" : ""}`}
+                            >
+                                {change.pct > 0 ? "▲" : change.pct < 0 ? "▼" : ""}{" "}
+                                {Math.abs(change.pct)}%
+                            </span>{" "}
+                            {change.against}
+                        </p>
+                    )}
+                </div>
+                {!points ? (
+                    <Skeleton className="h-16 rounded-xl" />
+                ) : points.length > 0 ? (
+                    <Sparkline points={points} height={44} />
                 ) : (
-                    <Skeleton className="h-7 w-40 rounded" />
+                    <p className="self-center text-center text-sm text-gray-700">
+                        {t("store.noSales")}
+                    </p>
                 )}
             </div>
-            {points &&
-                (points.length > 0 ? (
-                    <div className="overflow-hidden rounded-xl bg-slate-100">
-                        <div className="px-3 pt-3">
-                            <PanelLabel>
-                                {t(single ? "store.cupsByHour" : "store.totalCups")}
-                            </PanelLabel>
+            {strip.length > 0 && (
+                // Most important first: read left to right, then down.
+                <div
+                    className={`grid ${columns(strip)} gap-x-3 gap-y-2.5 border-t-2 border-slate-100 px-1 pt-3`}
+                >
+                    {strip.map((x) => (
+                        <div key={x.label} className="min-w-0">
+                            <p className="text-xs text-gray-700">{x.label}</p>
+                            <p className="text-sm font-semibold break-words text-gray-900">
+                                {x.value}
+                            </p>
                         </div>
-                        <AreaChart points={points} unit={t("store.cupsUnit")} height={96} flush />
-                    </div>
-                ) : (
-                    <p className={`${TILE} text-sm text-gray-900`}>{t("store.noSales")}</p>
-                ))}
-            {/* Under the chart, its figures as label and value rows in a grey box like the chart's. */}
-            {stores && (
-                <div className="space-y-2 rounded-xl bg-slate-100 p-3 text-sm">
-                    {fact(t("store.cupsTotal"), cupsOf(cups))}
-                    {fact(t("store.ordersTotal"), count(orders, t("store.orders").toLowerCase()))}
-                    {single ? (
-                        <>
-                            {fact(
-                                t("store.busiestHour"),
-                                peak && peak.cups > 0
-                                    ? `${String(peak.hour).padStart(2, "0")}:00`
-                                    : "–",
-                            )}
-                            {fact(t("store.expenses"), formatMoney(sum((s) => s.expenses)))}
-                            {stores.length > 1 &&
-                                fact(t("store.cupsPerStore"), opened ? cupsOf(cups / opened) : "–")}
-                        </>
-                    ) : (
-                        <>
-                            {fact(t("store.cupsPerDay"), daysSold ? cupsOf(cups / daysSold) : "–")}
-                            {fact(t("store.bestDay"), day(best))}
-                            {fact(t("store.slowestDay"), day(worst))}
-                            {fact(
-                                t("store.cupsPerStoreDay"),
-                                storeDays ? cupsOf(cups / storeDays) : "–",
-                            )}
-                            {fact(t("store.expenses"), formatMoney(sum((s) => s.expenses)))}
-                        </>
-                    )}
-                    {facts.map((f) => fact(f.label, f.value))}
+                    ))}
                 </div>
             )}
             {children}
         </Panel>
     );
+}
+
+/** The days a range is weighed against: the same days of the month before, or as many days before. */
+function before(from: string, to: string) {
+    const n = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+    if (from.endsWith("-01") && from.slice(0, 7) === to.slice(0, 7)) {
+        const start = addDays(from, -1).slice(0, 7) + "-01";
+        const last = addDays(from, -1);
+        const end = `${start.slice(0, 8)}${to.slice(8)}`;
+        return { from: start, to: end < last ? end : last, month: true, n };
+    }
+    return { from: addDays(from, -n), to: addDays(from, -1), month: false, n };
+}
+
+/**
+ * Sales against before, as a ticker's change, in a few words: one day against the same weekday a
+ * week back (today only up to this hour, so a morning is not a drop); a month, or its first days,
+ * against the month before; any other range against as many days before it.
+ */
+function useChange(
+    sales: number,
+    from: string,
+    to: string,
+    single: boolean,
+): { pct: number; against: string } | null {
+    const t = useT();
+    const locale = useLocale();
+    const lastWeek = addDays(from, -7);
+    const prev = before(from, to);
+    const hours = useSalesHours(single ? lastWeek : "");
+    // From orders, as the sales it is weighed with (day totals count only closed days).
+    const range = useScopeStores(single ? "" : prev.from, single ? "" : prev.to);
+    const now = new Date();
+    const hour = localHour(now);
+    // This hour only as far as it has gone, so 11:05 is not weighed against all of 11:00.
+    const share = (h: number) => (h < hour ? 1 : h === hour ? now.getMinutes() / 60 : 0);
+    const was = single
+        ? from === localDate()
+            ? hours.data?.hours.reduce((sum, h) => sum + h.sales * share(h.hour), 0)
+            : hours.data?.sales
+        : range.totals?.sales;
+    if (!was || hours.isPlaceholderData || range.stale) return null;
+    const name = (o: Intl.DateTimeFormatOptions, d: string) =>
+        new Intl.DateTimeFormat(locale, { ...o, timeZone: "UTC" }).format(
+            new Date(`${d}T00:00:00Z`),
+        );
+    return {
+        pct: Math.round(((sales - was) / was) * 100),
+        against: single
+            ? t("store.vsLastDay").replace("{day}", name({ weekday: "short" }, from))
+            : prev.month
+              ? t("store.vsMonth").replace("{month}", name({ month: "short" }, prev.from))
+              : t("store.vsDaysBefore").replace("{n}", String(prev.n)),
+    };
 }

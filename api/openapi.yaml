@@ -2833,10 +2833,15 @@ components:
         orders:
           format: int64
           type: integer
+        sales:
+          description: Rupiah
+          format: int64
+          type: integer
       required:
         - hour
         - orders
         - cups
+        - sales
       type: object
     SalesHoursOutputBody:
       additionalProperties: false
