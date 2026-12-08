@@ -9,7 +9,7 @@ import { RangeBar, useRange } from "./range";
 import { RangePanel } from "./RangePanel";
 import { useDays, useScopeStores, useStoreId } from "./sales";
 import { Sellers } from "@tea-pos/shell/Sellers";
-import { useStatus } from "./StoreList";
+import { useStatus } from "./SalesSummary";
 
 /**
  * One store over the range: who is on (today), the numbers and who sold, then Orders and the

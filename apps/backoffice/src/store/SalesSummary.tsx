@@ -2,7 +2,7 @@ import type { components } from "@tea-pos/api-client";
 import { formatDateTime, formatMoney, formatTime, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
-import { useAccess, useSlug } from "@tea-pos/shell/tenant";
+import { useSlug } from "@tea-pos/shell/tenant";
 import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { ListSection } from "@tea-pos/ui/ListSection";
@@ -11,7 +11,7 @@ import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { Tile } from "@tea-pos/ui/Tile";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChartNoAxesCombined, ReceiptText, Settings } from "lucide-react";
+import { ChartNoAxesCombined, ReceiptText } from "lucide-react";
 
 import { RangeBar, useRange } from "./range";
 import { RangePanel } from "./RangePanel";
@@ -21,13 +21,12 @@ import { Sellers } from "@tea-pos/shell/Sellers";
 type Store = components["schemas"]["StoreLive"];
 
 /**
- * The Store tab's home: how the business did in the range, real stores only, then each store
- * with its numbers before any tap, and the range's orders and days over all of them.
+ * Home's summary: how the business did in the range, real stores only, then each store with its
+ * numbers before any tap, and the range's orders and days over all of them.
  */
-export function StoreList() {
+export function SalesSummary() {
     const t = useT();
     const slug = useSlug();
-    const { canWrite } = useAccess();
     const { from, to, isToday } = useRange();
     const { stores } = useScopeStores(from, to);
     // Today shows who is open first (the API's order); a past range, who sold most.
@@ -68,13 +67,6 @@ export function StoreList() {
                     icon={<ChartNoAxesCombined {...rowIcon} />}
                     label={t("store.dayByDay")}
                 />
-                {canWrite && (
-                    <SettingsRow
-                        to={`/${slug}/store/settings`}
-                        icon={<Settings {...rowIcon} />}
-                        label={t("store.settingsTitle")}
-                    />
-                )}
             </SettingsGroup>
         </div>
     );

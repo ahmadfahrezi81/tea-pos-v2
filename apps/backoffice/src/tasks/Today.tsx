@@ -4,7 +4,6 @@ import { useLocale, useT } from "@tea-pos/i18n/react";
 import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
 import { Fab } from "@tea-pos/shell/Fab";
 import { useSearchParam, useSearchText } from "@tea-pos/shell/searchParam";
-import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { useAccess, useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
@@ -189,7 +188,7 @@ export function TasksTab() {
                 onPick={(d) => setDate(d === today ? "" : d)}
                 marks={marks}
             />
-            <DayList date={date} q={search.trim().toLowerCase()} />
+            <DayList date={date} q={search.trim().toLowerCase()} show={forPerson} />
             <SettingsGroup>
                 <SettingsRow
                     to={`/${slug}/tasks/all`}
@@ -202,12 +201,12 @@ export function TasksTab() {
 }
 
 /** A day's people's tasks, by time; ticked ones move down under Done. */
-function DayList({ date, q }: { date: string; q: string }) {
+function DayList({ date, q, show }: { date: string; q: string; show: (x: DueTask) => boolean }) {
     const t = useT();
     const locale = useLocale();
     const { data } = useDueTasks(date);
     if (!data || data.date !== date) return <Skeleton className="h-48 rounded-2xl" />;
-    const tasks = data.tasks.filter((x) => forPerson(x) && matches(q, x.title, x.assigneeName));
+    const tasks = data.tasks.filter((x) => show(x) && matches(q, x.title, x.assigneeName));
     const title =
         date === localDate()
             ? t("tasks.today")
@@ -262,7 +261,13 @@ export function ManageTasks() {
 }
 
 /** Every task `show` keeps, with a search over them; a tap changes one. */
-function TaskList({ show }: { show: (x: Task) => boolean }) {
+function TaskList({
+    show,
+    searchable = true,
+}: {
+    show: (x: Task) => boolean;
+    searchable?: boolean;
+}) {
     const t = useT();
     const slug = useSlug();
     const navigate = useNavigate();
@@ -276,12 +281,14 @@ function TaskList({ show }: { show: (x: Task) => boolean }) {
     );
     return (
         <div className="space-y-3">
-            <SearchBox
-                value={search}
-                onChange={setSearch}
-                placeholder={t("tasks.search")}
-                clearLabel={t("common.close")}
-            />
+            {searchable && (
+                <SearchBox
+                    value={search}
+                    onChange={setSearch}
+                    placeholder={t("tasks.search")}
+                    clearLabel={t("common.close")}
+                />
+            )}
             {!tasks ? (
                 <ListCard>
                     {[1, 2, 3].map((i) => (
@@ -326,28 +333,39 @@ function TaskList({ show }: { show: (x: Task) => boolean }) {
     );
 }
 
-/** A store's routine (or, with "every", every store's), in Store settings; the + starts on it. */
+/** A store's routine on its page: today's ticks, then the list to change; the + starts on it. */
 export function StoreRoutine({ storeId }: { storeId: string }) {
+    const t = useT();
+    // Every store's tasks land only on open stores, never a demo or closed one.
+    const open = useTenant()?.tenant.stores.find((s) => s.id === storeId)?.status === "active";
+    return (
+        <div className="space-y-3 pb-20">
+            <AddToRoutine store={storeId} />
+            <DayList date={localDate()} q="" show={(x) => x.storeId === storeId} />
+            <SectionLabel>{t("tasks.routine")}</SectionLabel>
+            <TaskList
+                show={(x) => (open && x.everyStore) || x.storeId === storeId}
+                searchable={false}
+            />
+        </div>
+    );
+}
+
+/** Every open store's routine: the tasks on each of their lists, with a search. */
+export function EveryStoreRoutine() {
+    return (
+        <div className="pb-20">
+            <AddToRoutine store="every" />
+            <TaskList show={(x) => x.everyStore} />
+        </div>
+    );
+}
+
+function AddToRoutine({ store }: { store: string }) {
     const t = useT();
     const slug = useSlug();
     const { canWrite } = useAccess();
-    const every = storeId === "every";
-    const store = useTenant()?.tenant.stores.find((s) => s.id === storeId);
-    return (
-        <div className="pb-20">
-            <HeaderTitle>
-                {every
-                    ? t("tasks.everyRoutine")
-                    : t("tasks.routineOf").replace("{store}", store?.name ?? "")}
-            </HeaderTitle>
-            {canWrite && (
-                <Fab
-                    to={`/${slug}/tasks/add`}
-                    search={{ store: storeId }}
-                    label={t("tasks.newTask")}
-                />
-            )}
-            <TaskList show={(x) => x.everyStore || (!every && x.storeId === storeId)} />
-        </div>
-    );
+    return canWrite ? (
+        <Fab to={`/${slug}/tasks/add`} search={{ store }} label={t("tasks.newTask")} />
+    ) : null;
 }

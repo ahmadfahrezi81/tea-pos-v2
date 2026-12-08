@@ -49,7 +49,6 @@
         "notDone": "Not done yet",
         "nothingOnDay": "No tasks on this day",
         "routine": "Routine",
-        "routineOf": "{store} routine",
         "everyRoutine": "Routine for every store"
     }
 }

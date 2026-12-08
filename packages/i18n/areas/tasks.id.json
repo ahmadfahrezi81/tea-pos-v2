@@ -49,7 +49,6 @@
         "notDone": "Belum selesai",
         "nothingOnDay": "Tidak ada tugas di hari ini",
         "routine": "Rutinitas",
-        "routineOf": "Rutinitas {store}",
         "everyRoutine": "Rutinitas semua toko"
     }
 }

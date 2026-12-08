@@ -5,6 +5,7 @@
     "exports": {
         "./ActionButton": "./controls/ActionButton.tsx",
         "./AreaChart": "./chart/AreaChart.tsx",
+        "./Sparkline": "./chart/Sparkline.tsx",
         "./Avatar": "./controls/Avatar.tsx",
         "./avatarUrl": "./lib/avatarUrl.ts",
         "./Badge": "./controls/Badge.tsx",

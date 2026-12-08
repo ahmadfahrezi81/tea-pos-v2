@@ -3,6 +3,7 @@ import { STALE } from "@tea-pos/api-client/query";
 import type { MessageKey } from "@tea-pos/i18n";
 import { useT } from "@tea-pos/i18n/react";
 import { ConfirmSheet, FormFooter } from "@tea-pos/shell/FormFooter";
+import { Fab } from "@tea-pos/shell/Fab";
 import { HeaderActions, HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { useListFilter } from "@tea-pos/shell/ListFilter";
 import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
@@ -19,7 +20,7 @@ import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { ListChecks, Trash2 } from "lucide-react";
+import { ListChecks, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 type Store = components["schemas"]["StoreSettings"];
@@ -66,6 +67,10 @@ function useStore(storeId: string) {
     );
 }
 
+// "08:00 – 22:00 · Jl. Pagelaran 12": a store's hours and address on one line.
+const hoursAndAddress = (s: Store) =>
+    [`${s.openTime} – ${s.closeTime}`, s.address].filter(Boolean).join(" · ");
+
 /** After a write: the settings, and /me, whose stores every picker shows. */
 function useRefetch() {
     const queryClient = useQueryClient();
@@ -76,11 +81,12 @@ function useRefetch() {
         });
 }
 
-/** Store settings: every store, active, then demo, then inactive; a tap opens its details. */
+/** The Store area: every store, active, then demo, then inactive; a tap opens its page. */
 export function StoreSettingsList() {
     const t = useT();
     const slug = useSlug();
     const navigate = useNavigate();
+    const { canWrite } = useAccess();
     const { data } = useStores();
     const { q, filter, bar } = useListFilter({
         placeholder: t("storeSettings.search"),
@@ -94,10 +100,11 @@ export function StoreSettingsList() {
             (!q || `${s.name} ${s.address}`.toLowerCase().includes(q)),
     );
     return (
-        <div className="space-y-3">
+        <div className="space-y-3 pb-20">
+            {canWrite && <Fab to={`/${slug}/stores/add`} label={t("storeSettings.new")} />}
             <SettingsGroup>
                 <SettingsRow
-                    to={`/${slug}/store/settings/routine/every`}
+                    to={`/${slug}/stores/routine`}
                     icon={<ListChecks {...rowIcon} />}
                     label={t("storeSettings.everyRoutine")}
                     sublabel={t("storeSettings.everyRoutineHint")}
@@ -119,19 +126,40 @@ export function StoreSettingsList() {
                                       <span className="block space-y-1 pt-1">
                                           <Badge tone={TONE[s.status]}>{t(LABEL[s.status])}</Badge>
                                           <span className="block text-gray-900 truncate">
-                                              {[`${s.openTime} – ${s.closeTime}`, s.address]
-                                                  .filter(Boolean)
-                                                  .join(" · ")}
+                                              {hoursAndAddress(s)}
                                           </span>
                                       </span>
                                   }
-                                  onClick={() =>
-                                      void navigate({ to: `/${slug}/store/settings/${s.id}` })
-                                  }
+                                  onClick={() => void navigate({ to: `/${slug}/stores/${s.id}` })}
                               />
                           ))}
                 </ListCard>
             )}
+        </div>
+    );
+}
+
+/** The top of a store's page: its status, hours and address, and the way to change them. */
+export function StoreDetails({ storeId }: { storeId: string }) {
+    const t = useT();
+    const slug = useSlug();
+    const { canWrite } = useAccess();
+    const { data } = useStore(storeId);
+    if (!data) return <Skeleton className="h-32 rounded-2xl" />;
+    return (
+        <div className="space-y-3">
+            <HeaderTitle>{data.name}</HeaderTitle>
+            <div className="space-y-1.5 rounded-2xl bg-white p-4">
+                <Badge tone={TONE[data.status]}>{t(LABEL[data.status])}</Badge>
+                <p className="text-base text-gray-900">{hoursAndAddress(data)}</p>
+            </div>
+            <SettingsGroup>
+                <SettingsRow
+                    to={`/${slug}/stores/${storeId}/edit`}
+                    icon={<Pencil {...rowIcon} />}
+                    label={t(canWrite ? "storeSettings.editDetails" : "storeSettings.details")}
+                />
+            </SettingsGroup>
         </div>
     );
 }
@@ -275,14 +303,6 @@ export function StoreSettingsEdit({ storeId }: { storeId: string }) {
         <div className="space-y-4">
             <HeaderTitle>{data.name}</HeaderTitle>
             <Fields form={form} set={(f) => setForm({ ...f, id: data.id })} disabled={!canWrite} />
-            <SettingsGroup>
-                <SettingsRow
-                    to={`/${tenant}/store/settings/routine/${storeId}`}
-                    icon={<ListChecks {...rowIcon} />}
-                    label={t("storeSettings.routine")}
-                    sublabel={t("storeSettings.routineHint")}
-                />
-            </SettingsGroup>
             {/* Delete in the header's ⋯, as chat's menu: the page keeps only the form and Save (task 085). */}
             {canWrite && (
                 <HeaderActions actions={[{ kind: "more", onClick: () => setMenu(true) }]} />

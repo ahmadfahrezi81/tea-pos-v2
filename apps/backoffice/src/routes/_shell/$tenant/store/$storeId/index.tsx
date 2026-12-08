@@ -7,11 +7,11 @@ import { StorePage } from "../../../../../store/StorePage";
 
 export const Route = createFileRoute("/_shell/$tenant/store/$storeId/")({
     validateSearch: rangeSearch,
-    // All stores together is the home itself; its Orders and Day by day come back there.
+    // All stores together is Home; its Orders and Day by day come back there.
     beforeLoad: ({ params, search }) => {
         if (params.storeId === ALL)
             throw redirect({
-                to: "/$tenant/store",
+                to: "/$tenant/home",
                 params: { tenant: params.tenant },
                 search,
                 replace: true,

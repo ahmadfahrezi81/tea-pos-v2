@@ -141,8 +141,8 @@ export function RangeBar() {
 /**
  * A Store screen's store, for its picker card and the sheet's Store and Date menu: All stores, then
  * each store the tenant shows. The store is in the address, so a pick goes to the same screen of the
- * other store, keeping the dates: the Store home to a store's page, a store's page back to All stores
- * as the Store home.
+ * other store, keeping the dates: Home to a store's sales, a store's sales back to All stores
+ * as Home.
  */
 function useStoreChoice(): StoreChoice {
     const t = useT();
@@ -157,7 +157,7 @@ function useStoreChoice(): StoreChoice {
             ? `/${slug}/store/${id ?? ALL}${rest}`
             : id
               ? `/${slug}/store/${id}`
-              : `/${slug}/store`;
+              : `/${slug}/home`;
         void navigate({ to, search: ((prev: object) => prev) as never, replace: true });
     };
     return {

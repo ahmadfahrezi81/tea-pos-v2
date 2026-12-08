@@ -133,9 +133,9 @@
         "deleting": "Menghapus…",
         "deleteConfirm": "Hapus {name}?",
         "deleteBody": "Toko ini hilang dari semua layar dan pilihan toko. Hari, pesanan, dan gajinya tetap ada di riwayat.",
-        "routine": "Rutinitas",
-        "routineHint": "Yang dikerjakan di sini setiap hari atau setiap week",
         "everyRoutine": "Rutinitas semua toko",
-        "everyRoutineHint": "Buka toko, tutup toko dan sejenisnya"
+        "everyRoutineHint": "Buka toko, tutup toko dan sejenisnya",
+        "editDetails": "Ubah detail",
+        "details": "Detail"
     }
 }
