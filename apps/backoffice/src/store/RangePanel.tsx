@@ -10,7 +10,7 @@ import {
 } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useTenant } from "@tea-pos/shell/tenant";
-import { Change } from "@tea-pos/ui/Change";
+import { Change, pctChange } from "@tea-pos/ui/Change";
 import { Panel } from "@tea-pos/ui/Panel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { Sparkline } from "@tea-pos/ui/Sparkline";
@@ -225,7 +225,7 @@ function useChange(
         );
     return {
         // Nothing to weigh against: a dash, so the line is always there.
-        pct: was ? Math.round(((sales - was) / was) * 100) : null,
+        pct: pctChange(sales, was),
         against: single
             ? t("store.vsLastDay").replace("{day}", name({ weekday: "short" }, from))
             : prev.month

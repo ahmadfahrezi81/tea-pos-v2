@@ -33,7 +33,7 @@ export function Sheet({
             open={open}
             onClose={onClose}
             label={title}
-            surface={grey ? "bg-slate-100" : "bg-white"}
+            grey={grey}
             className="px-4 pt-5 pb-2.5"
         >
             <DrawerHandle />

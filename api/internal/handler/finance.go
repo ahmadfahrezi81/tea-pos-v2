@@ -310,7 +310,7 @@ func financeTotals(ctx context.Context, q *store.Queries, tenant pgtype.UUID) ([
 		ats[i] = pgtype.Timestamptz{Time: today.AddDate(0, 0, i-29), Valid: true}
 	}
 	ats[30].Time = now
-	rows, err := q.FinanceTotalsAt(ctx, store.FinanceTotalsAtParams{TenantID: tenant, Ats: ats})
+	rows, err := q.FinanceTotalsAt(ctx, store.FinanceTotalsAtParams{TenantID: tenant, Ats: ats, Since: ats[0]})
 	if err != nil {
 		return nil, err
 	}

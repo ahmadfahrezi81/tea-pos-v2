@@ -1,3 +1,7 @@
+/** How far `now` moved from `was`, in whole percent; null with nothing to weigh against. */
+export const pctChange = (now: number, was: number | undefined): number | null =>
+    was ? Math.round(((now - was) / Math.abs(was)) * 100) : null;
+
 /** `▲ 12% vs last Tue` under a figure: green up, red down; null (nothing to weigh against) is a dash. */
 export function Change({ pct, against }: { pct: number | null; against: string }) {
     return (

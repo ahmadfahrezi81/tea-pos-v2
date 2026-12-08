@@ -3,7 +3,7 @@ import { useLocale, useT } from "@tea-pos/i18n/react";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
-import { Change } from "@tea-pos/ui/Change";
+import { Change, pctChange } from "@tea-pos/ui/Change";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { Sparkline } from "@tea-pos/ui/Sparkline";
@@ -48,11 +48,7 @@ function Money({ places, totals }: { places: FinancePlace[]; totals: FinanceTota
     const locale = useLocale();
     const counted = places.filter((p) => p.balance !== undefined);
     const was = totals.length > 1 ? totals[0] : undefined;
-    const now = totals.at(-1);
-    const pct =
-        was?.total && now
-            ? Math.round(((now.total - was.total) / Math.abs(was.total)) * 100)
-            : null;
+    const total = counted.length > 0 ? counted.reduce((n, p) => n + (p.balance ?? 0), 0) : null;
     const day = (date: string) => formatCalendarDay(date, locale, "dayMonth");
     return (
         <>
@@ -60,13 +56,11 @@ function Money({ places, totals }: { places: FinancePlace[]; totals: FinanceTota
                 <div className="min-w-0 space-y-1">
                     <p className="text-xs font-semibold text-gray-900">{t("finance.total")}</p>
                     <p className="truncate text-[22px] leading-tight font-bold tracking-tight text-gray-900">
-                        {counted.length > 0
-                            ? formatMoney(counted.reduce((n, p) => n + (p.balance ?? 0), 0))
-                            : t("finance.notCounted")}
+                        {total === null ? t("finance.notCounted") : formatMoney(total)}
                     </p>
-                    {counted.length > 0 && (
+                    {total !== null && (
                         <Change
-                            pct={pct}
+                            pct={pctChange(total, was?.total)}
                             against={was ? t("finance.vsDay").replace("{date}", day(was.date)) : ""}
                         />
                     )}
@@ -154,11 +148,11 @@ function ThisMonth({ month: m }: { month: FinanceMonth }) {
 
 function FinanceSkeleton() {
     return (
-        <div className="space-y-5">
-            <Skeleton className="h-16 w-2/3 rounded-2xl" />
-            <div className="grid grid-cols-2 gap-3">
-                <Skeleton className="h-36 rounded-3xl" />
-                <Skeleton className="h-36 rounded-3xl" />
+        <div className="space-y-3">
+            <Skeleton className="h-24 rounded-3xl" />
+            <div className="grid grid-cols-2 gap-2">
+                <Skeleton className="h-28 rounded-3xl" />
+                <Skeleton className="h-28 rounded-3xl" />
             </div>
             <Skeleton className="h-20 rounded-3xl" />
             <Skeleton className="h-48 rounded-3xl" />

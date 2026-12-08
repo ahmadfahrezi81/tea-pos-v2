@@ -104,24 +104,20 @@ export function RangeBar({ bare = false }: { bare?: boolean }) {
     const set = useSetSearch();
     const [open, setOpen] = useState(false);
     const store = useStoreChoice();
+    const picker = {
+        heading: store.options.find((o) => o.id === store.picked)?.name,
+        label,
+        detail,
+        onClick: () => setOpen(true),
+    };
     return (
         <>
             {bare ? (
                 <div className="-mx-3 -mt-3 overflow-hidden rounded-t-2xl border-b-2 border-slate-100 px-1 has-[:active]:bg-gray-50">
-                    <PickerRow
-                        heading={store.options.find((o) => o.id === store.picked)?.name}
-                        label={label}
-                        detail={detail}
-                        onClick={() => setOpen(true)}
-                    />
+                    <PickerRow {...picker} />
                 </div>
             ) : (
-                <PickerButton
-                    heading={store.options.find((o) => o.id === store.picked)?.name}
-                    label={label}
-                    detail={detail}
-                    onClick={() => setOpen(true)}
-                />
+                <PickerButton {...picker} />
             )}
             <DateRangeSheet
                 store={store}
@@ -172,8 +168,8 @@ function useStoreChoice(): StoreChoice {
               ? `/${slug}/store/${id}`
               : `/${slug}/home`;
         // From Home it opens the store (back returns Home); between a store's screens it swaps in place.
-        const onStore = /\/store\//.test(path);
-        void navigate({ to, search: ((prev: object) => prev) as never, replace: onStore });
+        const swap = /\/store\//.test(path) || to === path;
+        void navigate({ to, search: ((prev: object) => prev) as never, replace: swap });
     };
     return {
         menuTitle: t("shell.storeAndDate"),

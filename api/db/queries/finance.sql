@@ -12,27 +12,27 @@ ORDER BY p.kind DESC;
 -- name: FinanceTotalsAt :many
 -- The money in the counted places at each time: today's balance less what moved since (lines, and each
 -- check's gap: what was counted over what was expected). ok is false before a counted place's first check.
-WITH counted AS (
+-- What moved since the earliest time is read once, then summed per time.
+WITH counted AS MATERIALIZED (
     SELECT p.id, (SELECT min(k.at) FROM finance_checks k WHERE k.place_id = p.id) AS first_at,
         c.counted + coalesce((SELECT sum(l.amount) FROM finance_lines l
             WHERE l.place_id = p.id AND l.check_id IS NULL AND l.at > c.at), 0) AS balance
     FROM finance_places p
     JOIN LATERAL (SELECT k.at, k.counted FROM finance_checks k WHERE k.place_id = p.id ORDER BY k.at DESC LIMIT 1) c ON true
     WHERE p.tenant_id = @tenant_id AND p.deleted_at IS NULL
-), times AS (
-    SELECT unnest(@ats::timestamptz[]) AS at
-), moved AS (
+), whole AS (
+    SELECT coalesce(sum(balance), 0) AS balance, max(first_at) AS first_at, count(*) AS places FROM counted
+), moved AS MATERIALIZED (
     SELECT l.at, l.amount FROM finance_lines l JOIN counted c ON c.id = l.place_id
-    WHERE l.check_id IS NULL AND l.at > (SELECT min(at) FROM times)
+    WHERE l.check_id IS NULL AND l.at > @since::timestamptz
     UNION ALL
     SELECT k.at, k.counted - k.expected FROM finance_checks k JOIN counted c ON c.id = k.place_id
-    WHERE k.at > (SELECT min(at) FROM times)
+    WHERE k.at > @since::timestamptz
 )
-SELECT t.at::timestamptz AS at,
-    coalesce((SELECT bool_and(c.first_at <= t.at) FROM counted c), false)::bool AS ok,
-    (coalesce((SELECT sum(c.balance) FROM counted c), 0)
-        - coalesce((SELECT sum(m.amount) FROM moved m WHERE m.at > t.at), 0))::bigint AS total
-FROM times t
+SELECT t.at::timestamptz AS at, (w.places > 0 AND w.first_at <= t.at)::bool AS ok,
+    (w.balance - coalesce((SELECT sum(m.amount) FROM moved m WHERE m.at > t.at), 0))::bigint AS total
+FROM unnest(@ats::timestamptz[]) AS t(at)
+CROSS JOIN whole w
 ORDER BY t.at;
 
 -- name: EnsureFinancePlaces :exec

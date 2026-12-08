@@ -134,6 +134,10 @@ func TestFinance(t *testing.T) {
 	if f.Body.Month.NotRecorded != 40000 || f.Body.Month.Left != 450000-60000-40000 {
 		t.Errorf("month after the check: %+v", f.Body.Month)
 	}
+	// The chart: nothing before the first counts (today), then now is both places together.
+	if tt := f.Body.Totals; len(tt) != 1 || tt[0].Date != today || tt[0].Total != balance(f, cash)+balance(f, bank) {
+		t.Errorf("totals: %+v", tt)
+	}
 
 	var lines contract.FinanceLinesOutput
 	must(http.MethodGet, "/lines", "", &lines.Body)

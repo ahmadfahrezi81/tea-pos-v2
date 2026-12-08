@@ -9,14 +9,14 @@
                 "A chat's info no longer shows photos and shares from deleted messages.",
                 "You can now make tasks for people and see them on a calendar in the Tasks tab.",
                 "Home now shows today's sales; Store shows each store's details and routine.",
-                "You can now see the company's money in Finance: cash, bank, spending and balance checks."
+                "You can now see the company's money in Finance: cash, bank, spending, balance checks and a 30-day chart."
             ],
             "id": [
                 "Tamu tidak lagi melihat tombol Settings toko dan Settings gaji.",
                 "Info chat tidak lagi menampilkan foto dan kiriman dari pesan yang dihapus.",
                 "Kamu sekarang bisa membuat tugas untuk orang dan melihatnya di kalender di tab Tugas.",
                 "Home sekarang menampilkan penjualan hari ini; Toko menampilkan detail dan rutinitas tiap toko.",
-                "Kamu sekarang bisa melihat uang perusahaan di Finance: tunai, bank, pengeluaran, dan cek saldo."
+                "Kamu sekarang bisa melihat uang perusahaan di Finance: tunai, bank, pengeluaran, cek saldo, dan grafik 30 hari."
             ]
         }
     },
@@ -27,11 +27,17 @@
         "lines": {
             "en": [
                 "Analytics' month picker shows the month's short name, like Dec.",
-                "Picking a month now marks the month you are on."
+                "Picking a month now marks the month you are on.",
+                "Picking a day now shows the calendar right under the store.",
+                "The connection message is thinner and sits above the tabs.",
+                "On iPhone, a Save button no longer leaves a gap above the keyboard."
             ],
             "id": [
                 "Pilihan bulan di Analitik menampilkan nama bulan yang singkat, seperti Des.",
-                "Saat memilih bulan, bulan yang sedang dipilih sekarang ditandai."
+                "Saat memilih bulan, bulan yang sedang dipilih sekarang ditandai.",
+                "Saat memilih hari, kalender sekarang langsung ada di bawah toko.",
+                "Pesan koneksi sekarang lebih tipis dan ada di atas tab.",
+                "Di iPhone, tombol Simpan tidak lagi menyisakan celah di atas keyboard."
             ]
         }
     },

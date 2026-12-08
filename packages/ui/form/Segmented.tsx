@@ -1,4 +1,9 @@
-/** Pick one of a few short words, side by side; the compact ChoiceList. `lg`: seller's POS / Manage look. */
+import type { ComponentType } from "react";
+
+/**
+ * Pick one of a few short words, side by side; the compact ChoiceList. `lg`: seller's POS / Manage
+ * look, each word with its icon and the picked one lifted on a white pill.
+ */
 export function Segmented<T extends string>({
     choices,
     value,
@@ -6,7 +11,11 @@ export function Segmented<T extends string>({
     disabled = false,
     size = "md",
 }: {
-    choices: { value: T; label: string }[];
+    choices: {
+        value: T;
+        label: string;
+        icon?: ComponentType<{ size?: number; strokeWidth?: number }>;
+    }[];
     value: T;
     onChange: (value: T) => void;
     disabled?: boolean;
@@ -25,10 +34,11 @@ export function Segmented<T extends string>({
                         onClick={() => onChange(c.value)}
                         className={
                             lg
-                                ? `flex-1 rounded-lg px-3.5 py-1 text-lg font-semibold transition-all duration-200 disabled:opacity-40 ${on ? "bg-white text-slate-950" : "text-slate-600"}`
+                                ? `flex flex-1 items-center justify-center gap-2 rounded-lg px-3.5 py-1.5 text-lg font-semibold transition-all duration-200 disabled:opacity-40 ${on ? "bg-white text-slate-950 shadow-sm" : "text-slate-600"}`
                                 : `flex-1 rounded-lg py-2 text-sm font-semibold text-gray-900 disabled:opacity-40 ${on ? "bg-white shadow-sm" : ""}`
                         }
                     >
+                        {c.icon && <c.icon size={20} strokeWidth={2.25} />}
                         {c.label}
                     </button>
                 );

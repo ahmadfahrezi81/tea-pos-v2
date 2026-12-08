@@ -1,42 +1,27 @@
 import { ChevronsUpDown } from "lucide-react";
-import type { ComponentType } from "react";
-
-import { ICON } from "../lib/icon";
 
 /** The white card a picker row sits in. */
 export const PICKER_CARD = "overflow-hidden rounded-2xl bg-white";
 
 /**
- * One row of a picker card: what is picked, large, and a line under it; an icon, if given, in a tinted
- * box on the right. With `onClick` the whole row is the button and an up-down chevron says so.
+ * One row of a picker card: what is picked, large, and a line under it. With `onClick` the whole row is
+ * the button and an up-down chevron at the right edge says so.
  */
 export function PickerRow({
     label,
     detail,
     onClick,
-    icon: Icon,
-    iconSize = 30,
     heading,
     brand = false,
 }: {
     label: string;
     detail?: string;
     onClick?: () => void;
-    icon?: ComponentType<{ size?: number; className?: string }>;
-    iconSize?: number;
     /** The screen's store, after the date on the same line: as much the heading as the date. */
     heading?: string;
     /** The label a store's name: the brand colour. */
     brand?: boolean;
 }) {
-    // With an icon it sits after the text; without, at the right edge.
-    const chevron = (
-        <ChevronsUpDown
-            size={Icon ? ICON : 27}
-            strokeWidth={2.5}
-            className="shrink-0 text-brand/90"
-        />
-    );
     const body = (
         <>
             <span className="flex-1 min-w-0">
@@ -52,7 +37,6 @@ export function PickerRow({
                             {heading}
                         </span>
                     )}
-                    {onClick && Icon && chevron}
                 </span>
                 {detail && (
                     <span className="block text-sm font-medium text-gray-900 truncate">
@@ -61,15 +45,12 @@ export function PickerRow({
                 )}
             </span>
             {/* As tall as the two lines beside it: 27.5 px heading + 20 px line. */}
-            {onClick && !Icon && chevron}
-            {Icon && (
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-brand/10">
-                    <Icon size={iconSize} className="text-brand" />
-                </span>
+            {onClick && (
+                <ChevronsUpDown size={27} strokeWidth={2.5} className="shrink-0 text-brand/90" />
             )}
         </>
     );
-    const row = `w-full flex items-center gap-3 text-left ${Icon ? "px-4 py-3.5" : "p-3"}`;
+    const row = "w-full flex items-center gap-3 text-left p-3";
     return onClick ? (
         <button onClick={onClick} className={`${row} active:bg-gray-50`}>
             {body}

@@ -1,7 +1,6 @@
 import { useT } from "@tea-pos/i18n/react";
 import type { StoreChoice } from "@tea-pos/ui/DateRangeSheet";
 import { PickerRow } from "@tea-pos/ui/PickerButton";
-import { Store } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 
 import { useApp } from "../session/AppContext";
@@ -43,7 +42,6 @@ export function StoreLabel({
         <>
             <PickerRow
                 label={name}
-                icon={Store}
                 brand
                 detail={
                     detail ??
