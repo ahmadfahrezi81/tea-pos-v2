@@ -46,6 +46,9 @@ func registerFinance(api huma.API, d Deps) {
 			if err != nil {
 				return nil, err
 			}
+			if err := d.Queries.EnsureFinancePlaces(ctx, caller.TenantID); err != nil {
+				return nil, err
+			}
 			out := &contract.FinanceOutput{}
 			if out.Body.Places, err = financePlaces(ctx, d.Queries, caller.TenantID); err != nil {
 				return nil, err
@@ -86,35 +89,28 @@ func registerFinance(api huma.API, d Deps) {
 			return out, nil
 		})
 
-	route(api, op("createFinancePlace", http.MethodPost, "/places", "Add a place money sits"), admin.Idempotent(),
-		func(ctx context.Context, in *contract.CreateFinancePlaceInput) (*contract.FinancePlacesOutput, error) {
-			caller, _ := auth.CallerFrom(ctx)
-			name := strings.TrimSpace(in.Body.Name)
-			if name == "" {
-				return nil, errBadEntry
-			}
-			q := idem.Queries(ctx, d.Queries)
-			id, err := q.CreateFinancePlace(ctx, store.CreateFinancePlaceParams{
-				TenantID: caller.TenantID, Name: name, Kind: in.Body.Kind,
-			})
-			if err != nil {
-				return nil, err
-			}
-			return placeChanged(ctx, q, caller, id, name, in.Body)
-		})
-
-	route(api, op("updateFinancePlace", http.MethodPut, "/places/{id}", "Rename a place, or give it the days or the payouts"), admin.Idempotent(),
-		func(ctx context.Context, in *contract.UpdateFinancePlaceInput) (*contract.FinancePlacesOutput, error) {
+	route(api, op("renameFinancePlace", http.MethodPut, "/places/{id}", "Rename the cash or the bank"), admin.Repeatable(),
+		func(ctx context.Context, in *contract.RenameFinancePlaceInput) (*contract.FinancePlacesOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			id, err := uuid(in.ID, errPlaceNotFound)
 			if err != nil {
 				return nil, err
 			}
-			name := strings.TrimSpace(in.Body.Name)
-			if name == "" {
-				return nil, errBadEntry
+			n, err := d.Queries.RenameFinancePlace(ctx, store.RenameFinancePlaceParams{
+				ID: id, TenantID: caller.TenantID, Name: strings.TrimSpace(in.Body.Name),
+			})
+			if err != nil {
+				return nil, err
 			}
-			return placeChanged(ctx, idem.Queries(ctx, d.Queries), caller, id, name, in.Body)
+			if n == 0 {
+				return nil, errPlaceNotFound
+			}
+			if err := announceFinance(ctx, d.Queries, caller); err != nil {
+				return nil, err
+			}
+			out := &contract.FinancePlacesOutput{}
+			out.Body.Places, err = financePlaces(ctx, d.Queries, caller.TenantID)
+			return out, err
 		})
 
 	route(api, op("checkFinance", http.MethodPost, "/checks", "A balance check: what is really in each place, and what explains a gap"), admin.Idempotent(),
@@ -271,7 +267,7 @@ func financePlaces(ctx context.Context, q *store.Queries, tenant pgtype.UUID) ([
 	}
 	out := make([]contract.FinancePlace, len(rows))
 	for i, r := range rows {
-		out[i] = contract.FinancePlace{ID: r.ID.String(), Name: r.Name, Kind: r.Kind, GetsDays: r.GetsDays, PaysPayouts: r.PaysPayouts}
+		out[i] = contract.FinancePlace{ID: r.ID.String(), Name: r.Name, Kind: r.Kind}
 		if r.CheckedAt.Valid {
 			b := r.Balance
 			out[i].CheckedAt, out[i].Balance = r.CheckedAt.Time.Format(time.RFC3339), &b
@@ -302,30 +298,6 @@ func financeMonth(ctx context.Context, q *store.Queries, tenant pgtype.UUID, fir
 	m.In, m.NotRecorded = t.Sales, t.NotRecorded
 	m.Left = m.In - out - m.NotRecorded
 	return m, nil
-}
-
-// placeChanged saves a place's name and its days and payouts (taking them from any other place).
-func placeChanged(ctx context.Context, q *store.Queries, caller auth.Caller, id pgtype.UUID, name string, c contract.FinancePlaceChange) (*contract.FinancePlacesOutput, error) {
-	if err := q.ClearFinancePlaceRoles(ctx, store.ClearFinancePlaceRolesParams{
-		TenantID: caller.TenantID, ID: id, GetsDays: c.GetsDays, PaysPayouts: c.PaysPayouts,
-	}); err != nil {
-		return nil, err
-	}
-	n, err := q.UpdateFinancePlace(ctx, store.UpdateFinancePlaceParams{
-		ID: id, TenantID: caller.TenantID, Name: name, GetsDays: c.GetsDays, PaysPayouts: c.PaysPayouts,
-	})
-	if err != nil {
-		return nil, err
-	}
-	if n == 0 {
-		return nil, errPlaceNotFound
-	}
-	if err := announceFinance(ctx, q, caller); err != nil {
-		return nil, err
-	}
-	out := &contract.FinancePlacesOutput{}
-	out.Body.Places, err = financePlaces(ctx, q, caller.TenantID)
-	return out, err
 }
 
 // checkEntry checks what the contract cannot: spending or a move, the places and store the tenant's.

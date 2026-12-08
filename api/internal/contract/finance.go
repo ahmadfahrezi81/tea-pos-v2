@@ -1,14 +1,12 @@
 package contract
 
-// FinancePlace is where money sits: the cash in hand, or a bank account.
+// FinancePlace is where money sits: the cash in hand (closed days come in here) or the bank (pay leaves it).
 type FinancePlace struct {
-	ID          string `json:"id" format:"uuid"`
-	Name        string `json:"name"`
-	Kind        string `json:"kind" enum:"cash,bank"`
-	GetsDays    bool   `json:"getsDays" doc:"A closed day's cash comes in here"`
-	PaysPayouts bool   `json:"paysPayouts" doc:"Pay is paid from here"`
-	CheckedAt   string `json:"checkedAt,omitempty" format:"date-time" doc:"Its last balance check; none: count it to start"`
-	Balance     *int64 `json:"balance,omitempty" doc:"Rupiah: the last count plus every line since; none before the first check"`
+	ID        string `json:"id" format:"uuid"`
+	Name      string `json:"name,omitempty" doc:"Its own name, like BCA; none: the app's word"`
+	Kind      string `json:"kind" enum:"cash,bank"`
+	CheckedAt string `json:"checkedAt,omitempty" format:"date-time" doc:"Its last balance check; none: count it to start"`
+	Balance   *int64 `json:"balance,omitempty" doc:"Rupiah: the last count plus every line since; none before the first check"`
 }
 
 type FinanceInput struct {
@@ -32,7 +30,7 @@ type FinanceOut struct {
 
 type FinanceOutput struct {
 	Body struct {
-		Places    []FinancePlace `json:"places" nullable:"false" doc:"Cash first"`
+		Places    []FinancePlace `json:"places" nullable:"false" doc:"The cash, then the bank; made the first time"`
 		Month     FinanceMonth   `json:"month"`
 		LastMonth FinanceMonth   `json:"lastMonth"`
 	}
@@ -46,9 +44,9 @@ type FinanceLine struct {
 	At      string `json:"at" format:"date-time"`
 	Amount  int64  `json:"amount" doc:"Rupiah. day: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there)"`
 	Type    string `json:"type,omitempty" doc:"Spending's type; pay for a payout"`
-	Label   string `json:"label,omitempty" doc:"day: the store; payout: the person; spending: the store, if any; move: from → to; check: the place"`
+	Label   string `json:"label,omitempty" doc:"day: the store; payout: the person; spending: the store, if any"`
 	Note    string `json:"note,omitempty"`
-	RefID   string `json:"refId,omitempty" format:"uuid" doc:"day: the store; payout: the person"`
+	RefID   string `json:"refId,omitempty" format:"uuid" doc:"day: the store; payout: the person; spending and move: the place it left; check: the place counted"`
 	RefDate string `json:"refDate,omitempty" format:"date" doc:"payout: its period's first day"`
 }
 
@@ -58,23 +56,12 @@ type FinanceLinesOutput struct {
 	}
 }
 
-// FinancePlaceChange is a place's fields, set at once.
-type FinancePlaceChange struct {
-	Name        string `json:"name" minLength:"1" maxLength:"60"`
-	Kind        string `json:"kind" enum:"cash,bank" doc:"Fixed once made"`
-	GetsDays    bool   `json:"getsDays,omitempty" doc:"Takes the days from any other place"`
-	PaysPayouts bool   `json:"paysPayouts,omitempty" doc:"Takes the payouts from any other place"`
-}
-
-type CreateFinancePlaceInput struct {
-	Tenant string `path:"tenant"`
-	Body   FinancePlaceChange
-}
-
-type UpdateFinancePlaceInput struct {
+type RenameFinancePlaceInput struct {
 	Tenant string `path:"tenant"`
 	ID     string `path:"id" format:"uuid"`
-	Body   FinancePlaceChange
+	Body   struct {
+		Name string `json:"name" maxLength:"60" doc:"Empty: back to the app's word"`
+	}
 }
 
 type FinancePlacesOutput struct {

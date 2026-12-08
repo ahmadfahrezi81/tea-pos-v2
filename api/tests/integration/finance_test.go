@@ -62,15 +62,20 @@ func TestFinance(t *testing.T) {
 	}
 	today := time.Now().In(domain.WIB).Format(time.DateOnly)
 
-	var places contract.FinancePlacesOutput
-	must(http.MethodPost, "/places", `{"name":"Cash in hand","kind":"cash","getsDays":true}`, &places.Body)
-	must(http.MethodPost, "/places", `{"name":" BCA ","kind":"bank","paysPayouts":true}`, &places.Body)
-	if len(places.Body.Places) != 2 || places.Body.Places[0].Name != "Cash in hand" || places.Body.Places[1].Name != "BCA" {
-		t.Fatalf("places: %+v", places.Body.Places)
+	// The cash and the bank are made the first time, once.
+	get()
+	first := get().Body.Places
+	if len(first) != 2 || first[0].Kind != "cash" || first[1].Kind != "bank" || first[0].Name != "" {
+		t.Fatalf("places: %+v", first)
 	}
-	cash, bank := places.Body.Places[0].ID, places.Body.Places[1].ID
-	if places.Body.Places[0].Balance != nil {
+	cash, bank := first[0].ID, first[1].ID
+	if first[0].Balance != nil {
 		t.Error("a place never counted has a balance")
+	}
+	var places contract.FinancePlacesOutput
+	must(http.MethodPut, "/places/"+bank, `{"name":" BCA "}`, &places.Body)
+	if places.Body.Places[1].Name != "BCA" {
+		t.Errorf("renamed: %+v", places.Body.Places)
 	}
 
 	// The first counts start each place: no gap.
@@ -166,21 +171,6 @@ func TestFinance(t *testing.T) {
 		if s, c := send(admin, http.MethodPost, "/entries", bad, nil); s != 400 || c != "bad_entry" {
 			t.Errorf("%s: %d %s", bad, s, c)
 		}
-	}
-
-	// The days move to another place: the first one lets them go.
-	must(http.MethodPost, "/places", `{"name":"Safe","kind":"cash","getsDays":true}`, &places.Body)
-	days := 0
-	for _, p := range places.Body.Places {
-		if p.GetsDays {
-			days++
-			if p.Name != "Safe" {
-				t.Errorf("days still on %s", p.Name)
-			}
-		}
-	}
-	if days != 1 {
-		t.Errorf("%d places get the days", days)
 	}
 
 	if s, _ := send(guest, http.MethodGet, "", "", nil); s != 403 {

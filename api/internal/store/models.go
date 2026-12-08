@@ -174,14 +174,12 @@ type FinanceLine struct {
 }
 
 type FinancePlace struct {
-	ID          pgtype.UUID
-	TenantID    pgtype.UUID
-	Name        string
-	Kind        string
-	GetsDays    bool
-	PaysPayouts bool
-	CreatedAt   pgtype.Timestamptz
-	DeletedAt   pgtype.Timestamptz
+	ID        pgtype.UUID
+	TenantID  pgtype.UUID
+	Name      string
+	Kind      string
+	CreatedAt pgtype.Timestamptz
+	DeletedAt pgtype.Timestamptz
 }
 
 type IdempotencyKey struct {

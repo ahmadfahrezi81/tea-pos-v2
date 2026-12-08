@@ -235,19 +235,17 @@ $$;
 -- 20261208083805_finance.sql
 -- Finance (task 097): where the company's money sits, what was typed by hand, and the balance checks.
 -- Closed days, store expenses and payouts are read where they live, never copied. New, empty tables; nothing v1 reads.
+-- Two places per tenant, made the first time Finance opens: the cash in hand (closed days' cash
+-- comes in here) and the bank (pay is paid from it). An empty name shows the app's word.
 CREATE TABLE public.finance_places (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL REFERENCES public.tenants (id),
-    name text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 60),
+    name text NOT NULL DEFAULT '' CHECK (char_length(name) <= 60),
     kind text NOT NULL CHECK (kind IN ('cash', 'bank')),
-    -- Where a closed day's cash goes, and where pay is paid from: one place each.
-    gets_days boolean NOT NULL DEFAULT false,
-    pays_payouts boolean NOT NULL DEFAULT false,
     created_at timestamptz NOT NULL DEFAULT now(),
     deleted_at timestamptz
 );
-CREATE UNIQUE INDEX finance_places_days ON public.finance_places (tenant_id) WHERE gets_days AND deleted_at IS NULL;
-CREATE UNIQUE INDEX finance_places_payouts ON public.finance_places (tenant_id) WHERE pays_payouts AND deleted_at IS NULL;
+CREATE UNIQUE INDEX finance_places_kind ON public.finance_places (tenant_id, kind) WHERE deleted_at IS NULL;
 
 CREATE TABLE public.finance_checks (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -294,20 +292,20 @@ ALTER TABLE public.finance_checks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.finance_entries ENABLE ROW LEVEL SECURITY;
 
 -- Every line that moves a place's money, signed (+ in, − out), one row per place: a move is two rows.
--- A closed day puts its counted cash less the morning float (it goes back out next morning) into the days place;
--- store expenses are already out of that cash. A paid payout leaves the payouts place.
+-- A closed day puts its counted cash less the morning float (it goes back out next morning) into the cash;
+-- store expenses are already out of that cash. A paid payout leaves the bank.
 -- security_invoker: the view keeps the tables' RLS, so the Supabase key reads nothing through it.
 CREATE VIEW public.finance_lines WITH (security_invoker = true) AS
 SELECT 'day'::text AS kind, d.id, d.tenant_id, p.id AS place_id, d.date AS on_date,
     (d.closed_at AT TIME ZONE 'UTC') AS at, (d.actual_cash - d.opening_balance)::bigint AS amount, NULL::uuid AS check_id
 FROM public.store_daily_summaries d
-JOIN public.finance_places p ON p.tenant_id = d.tenant_id AND p.gets_days AND p.deleted_at IS NULL
+JOIN public.finance_places p ON p.tenant_id = d.tenant_id AND p.kind = 'cash' AND p.deleted_at IS NULL
 WHERE d.closed_at IS NOT NULL AND d.actual_cash IS NOT NULL
 UNION ALL
 SELECT 'payout', o.id, o.tenant_id, p.id, (o.paid_at AT TIME ZONE 'Asia/Jakarta')::date, o.paid_at,
     -round(o.total_pay)::bigint, NULL
 FROM public.payroll_payouts o
-JOIN public.finance_places p ON p.tenant_id = o.tenant_id AND p.pays_payouts AND p.deleted_at IS NULL
+JOIN public.finance_places p ON p.tenant_id = o.tenant_id AND p.kind = 'bank' AND p.deleted_at IS NULL
 WHERE o.status = 'paid' AND o.paid_at IS NOT NULL
 UNION ALL
 SELECT CASE WHEN e.to_place IS NULL THEN 'spending' ELSE 'move' END, e.id, e.tenant_id, e.from_place, e.on_date,

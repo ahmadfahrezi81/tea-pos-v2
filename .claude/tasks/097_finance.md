@@ -1,6 +1,6 @@
 # Task 097 — Finance, part 1
 
-**Status: built 2026-12-08 on `feat/finance`, not pushed; the owner tries it locally (`scripts/local-db.sh backoffice`). Format, lint, typecheck, tests, build and the finance integration test pass.**
+**Status: built 2026-12-08 on `feat/finance`, not pushed. After the owner's first look: two fixed places (Cash, Bank) made by themselves, no setup screen, the tab redone like a bank app (Jago style). The owner tries it locally (`scripts/local-db.sh backoffice`). Format, lint, typecheck, tests, build and the finance integration test pass.**
 
 ## The goal
 
@@ -9,12 +9,12 @@ The Finance tab, as decided in [RFC: Finance, the company's money](https://app.n
 ## The plan
 
 1. **Migration** `supabase migration new finance`:
-   - `finance_places`: tenant, name ("Cash in hand", "BCA"), `kind` (`cash | bank`), `sort`, `deleted_at`
+   - `finance_places`: exactly two per tenant, the cash and the bank (`kind`, one each), made the first time Finance opens; `name` is optional (empty shows Cash or Bank; the owner can rename Bank to BCA)
    - `finance_entries`: tenant, `on_date`, `amount` (bigint rupiah, positive), `from_place` (null: money in), `to_place` (null: money out), `type` (`supply | rent | utilities | equipment | transport | owner | other`, null for a move), `store_id` (optional), `check_id` (set when it explains a check's gap), `note`, `photo_path`, `created_by`, `updated_by`, `deleted_at`, `deleted_reason`. Checks: an amount above 0; a place on at least one side; a type unless it is a move
    - `finance_checks`: tenant, `place_id`, `at`, `counted`, `expected`, `created_by`
 2. **The lines** (one SQL query, nothing copied): typed entries ∪ closed days ∪ store expenses ∪ settled payouts, each with its source kind and id, so a line opens where it came from
    - **A closed day** puts its counted cash minus the morning float (`actual_cash − opening_balance`) into Cash in hand: the float goes back out the next morning, so it is not income. Store expenses are already out of that cash, so they count in the month's Out by type, not again in the balance
-   - **A settled payout** comes out of the place set as "Pay is paid from" (a setting on the places, default the bank)
+   - **A settled payout** comes out of the bank
    - **Expected** for a place = its last check's counted + every line since. Before its first check a place has no balance: "Count it to start"
 3. **Routes** (`api/internal/contract/finance.go`, `handler/finance.go`), all `auth.App("backoffice", auth.Admin)`, live kind `finance` on the tenant topic (and refetch on `day` and `pay`):
    - `GET /tenants/{t}/finance?month=`: places with balance and last check; the month's In (sales), Out by type, Not recorded, Left; last month's beside it
@@ -22,12 +22,12 @@ The Finance tab, as decided in [RFC: Finance, the company's money](https://app.n
    - `POST /tenants/{t}/finance/checks`: the counts and the gap's explanations, one transaction, `.Idempotent()`. What a place should hold is its balance on `GET /finance`, so no `GET /check`
    - `GET /tenants/{t}/finance/entries/{id}`: one entry, to change
    - `POST /tenants/{t}/finance/entries`, `PUT …/{id}` (with a reason), `DELETE …/{id}` (soft, with a reason): `.Idempotent()` / `.Repeatable()`
-   - `POST`, `PUT /tenants/{t}/finance/places` (the list comes with `GET /finance`)
+   - `PUT /tenants/{t}/finance/places/{id}`: rename only (`GET /finance` makes the two places)
    - Receipts upload with the `reimbursement` purpose (its private bucket); the view `finance_lines` keeps the tables' row security (`security_invoker`)
 4. **Integration tests** (`tests/integration/finance_test.go`): a day, an expense and a payout land as lines; expected after a check; a gap explained and the rest Not recorded; a move changes no total; an edited entry keeps its reason; a guest is refused
 5. **Backoffice** (`apps/backoffice/src/finance/`), from the RFC's sketches:
-   - **Finance tab:** the places on top (balance, "checked today", "Count it to start"), ⟳ Check; the month (In, Out, Not recorded, Left, a month picker); Out by type as bars; Latest with + Spending. The first visit with no places: add Cash in hand and one bank
-   - **+ Spending:** how much, what (type), from (place), store (optional), date, note, receipt photo (optional, `PhotoInput`). **Move money** the same, from and to
+   - **Finance tab, like a bank app (Jago):** Total money big on top (before the first count: "Count your money to start" with one big button); the cash and the bank as two coloured pockets (tap to rename); three round buttons with words (Spending, Move money, Balance check); the month card (In and Out side by side, a bar of how much went out, Not recorded only when there is one, Left, last month); Out by type; History grouped by day (Today, Yesterday, Sun 7 Dec) with an icon per kind
+   - **+ Spending:** how much, what (type), from (place), store (optional), date, note, receipt photo (optional, `PhotoInput`). **Move money:** how much and which way (Cash → Bank or Bank → Cash)
    - **Balance check:** each place's count with what was expected and the gap; explain the gap in a tap (a type and an amount, + another); the rest Not recorded
    - **A line:** a typed one opens to edit or remove (a reason asked); an automatic one opens where it came from (the day, the payout)
    - Words in an area file (`areas/finance.<lang>.json`); big numbers in rupiah, every button a word, nothing swipe-only
@@ -42,7 +42,7 @@ The Finance tab, as decided in [RFC: Finance, the company's money](https://app.n
 Defaults I will build with unless struck out:
 
 - **A day's cash** goes in without the morning float (`actual_cash − opening_balance`), since the float goes back to the store next morning
-- **Pay** comes out of the bank by default (a setting on the places)
+- **Pay** comes out of the bank
 
 ## Done when
 

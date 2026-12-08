@@ -1,12 +1,14 @@
 import { $api, api, type components } from "@tea-pos/api-client";
 import { STALE } from "@tea-pos/api-client/query";
 import type { MessageKey } from "@tea-pos/i18n";
+import { useT } from "@tea-pos/i18n/react";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { useQueryClient } from "@tanstack/react-query";
 
 export type FinancePlace = components["schemas"]["FinancePlace"];
 export type FinanceLine = components["schemas"]["FinanceLine"];
+export type FinanceMonth = components["schemas"]["FinanceMonth"];
 export type FinanceEntryChange = components["schemas"]["FinanceEntryChange"];
 export type FinanceCount = components["schemas"]["FinanceCount"];
 export type SpendingType = NonNullable<FinanceEntryChange["type"]>;
@@ -34,6 +36,17 @@ export const TYPE_WORD = {
     owner: "finance.types.owner",
     other: "finance.types.other",
 } as const satisfies Record<OutType, MessageKey>;
+
+export const PLACE_WORD = {
+    cash: "finance.cash",
+    bank: "finance.bank",
+} as const satisfies Record<FinancePlace["kind"], MessageKey>;
+
+/** A place's own name (BCA), else the app's word for it. */
+export function usePlaceName() {
+    const t = useT();
+    return (p: FinancePlace | undefined) => (p ? p.name || t(PLACE_WORD[p.kind]) : "");
+}
 
 // A closed day changes the balance too.
 const LIVE = { live: ["finance", "day"] } as const;
@@ -134,25 +147,17 @@ export function useSaveCheck() {
     );
 }
 
-type PlaceChange = components["schemas"]["FinancePlaceChange"];
-
-/** Adds a place, or changes one with `id`. */
-export function useSavePlace() {
+/** Renames the cash or the bank; an empty name goes back to the app's word. */
+export function useRenamePlace(id: string) {
     const tenant = useSlug();
     const refetch = useRefetchFinance();
-    return useApiMutation<unknown, PlaceChange & { id?: string }>(
-        async ({ id, ...body }, headers) => {
-            const res = id
-                ? await api.PUT("/tenants/{tenant}/finance/places/{id}", {
-                      params: { path: { tenant, id } },
-                      body,
-                      headers,
-                  })
-                : await api.POST("/tenants/{tenant}/finance/places", {
-                      params: { path: { tenant } },
-                      body,
-                      headers,
-                  });
+    return useApiMutation<unknown, { name: string }>(
+        async (body, headers) => {
+            const res = await api.PUT("/tenants/{tenant}/finance/places/{id}", {
+                params: { path: { tenant, id } },
+                body,
+                headers,
+            });
             if (res.error) throw res.error;
         },
         { onSuccess: refetch },

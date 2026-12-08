@@ -11,30 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const clearFinancePlaceRoles = `-- name: ClearFinancePlaceRoles :exec
-UPDATE finance_places
-SET gets_days = gets_days AND NOT $1::bool, pays_payouts = pays_payouts AND NOT $2::bool
-WHERE tenant_id = $3 AND id <> $4 AND deleted_at IS NULL
-`
-
-type ClearFinancePlaceRolesParams struct {
-	GetsDays    bool
-	PaysPayouts bool
-	TenantID    pgtype.UUID
-	ID          pgtype.UUID
-}
-
-// Before a place takes the days or the payouts: no other place keeps them.
-func (q *Queries) ClearFinancePlaceRoles(ctx context.Context, arg ClearFinancePlaceRolesParams) error {
-	_, err := q.db.Exec(ctx, clearFinancePlaceRoles,
-		arg.GetsDays,
-		arg.PaysPayouts,
-		arg.TenantID,
-		arg.ID,
-	)
-	return err
-}
-
 const createFinanceCheck = `-- name: CreateFinanceCheck :one
 INSERT INTO finance_checks (tenant_id, place_id, counted, expected, created_by)
 VALUES ($1, $2, $3, $4, $5)
@@ -102,33 +78,6 @@ func (q *Queries) CreateFinanceEntry(ctx context.Context, arg CreateFinanceEntry
 	return id, err
 }
 
-const createFinancePlace = `-- name: CreateFinancePlace :one
-INSERT INTO finance_places (tenant_id, name, kind, gets_days, pays_payouts)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id
-`
-
-type CreateFinancePlaceParams struct {
-	TenantID    pgtype.UUID
-	Name        string
-	Kind        string
-	GetsDays    bool
-	PaysPayouts bool
-}
-
-func (q *Queries) CreateFinancePlace(ctx context.Context, arg CreateFinancePlaceParams) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, createFinancePlace,
-		arg.TenantID,
-		arg.Name,
-		arg.Kind,
-		arg.GetsDays,
-		arg.PaysPayouts,
-	)
-	var id pgtype.UUID
-	err := row.Scan(&id)
-	return id, err
-}
-
 const deleteFinanceEntry = `-- name: DeleteFinanceEntry :execrows
 UPDATE finance_entries
 SET deleted_at = coalesce(deleted_at, now()), deleted_reason = coalesce(deleted_reason, $1::text), updated_by = $2
@@ -154,6 +103,18 @@ func (q *Queries) DeleteFinanceEntry(ctx context.Context, arg DeleteFinanceEntry
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const ensureFinancePlaces = `-- name: EnsureFinancePlaces :exec
+INSERT INTO finance_places (tenant_id, kind)
+SELECT $1, k FROM unnest(ARRAY['cash', 'bank']) AS k
+ON CONFLICT (tenant_id, kind) WHERE deleted_at IS NULL DO NOTHING
+`
+
+// The cash and the bank, made once.
+func (q *Queries) EnsureFinancePlaces(ctx context.Context, tenantID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, ensureFinancePlaces, tenantID)
+	return err
 }
 
 const financeMonthOut = `-- name: FinanceMonthOut :many
@@ -366,20 +327,16 @@ SELECT kind, id, on_date, at, amount, type, label, note, ref_id, ref_date FROM (
         AND (o.paid_at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN $2 AND $3
     UNION ALL
     SELECT CASE WHEN e.to_place IS NULL THEN 'spending' ELSE 'move' END, e.id, e.on_date, e.created_at,
-        e.amount, coalesce(e.type, ''), CASE WHEN e.to_place IS NULL THEN coalesce(s.name, '')
-            ELSE f.name || ' → ' || t.name END, e.note, e.from_place, NULL
+        e.amount, coalesce(e.type, ''), coalesce(s.name, ''), e.note, e.from_place, NULL
     FROM finance_entries e
-    JOIN finance_places f ON f.id = e.from_place
-    LEFT JOIN finance_places t ON t.id = e.to_place
     LEFT JOIN stores s ON s.id = e.store_id
     WHERE e.tenant_id = $1 AND e.deleted_at IS NULL AND e.on_date BETWEEN $2 AND $3
     UNION ALL
     SELECT 'check', k.id, (k.at AT TIME ZONE 'Asia/Jakarta')::date, k.at,
         (k.expected - k.counted - coalesce((SELECT sum(e.amount) FROM finance_entries e
             WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0))::bigint,
-        '', p.name, '', k.place_id, NULL
+        '', '', '', k.place_id, NULL
     FROM finance_checks k
-    JOIN finance_places p ON p.id = k.place_id
     WHERE k.tenant_id = $1 AND (k.at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN $2 AND $3
 ) l
 ORDER BY l.at DESC
@@ -439,23 +396,21 @@ func (q *Queries) ListFinanceLines(ctx context.Context, arg ListFinanceLinesPara
 }
 
 const listFinancePlaces = `-- name: ListFinancePlaces :many
-SELECT p.id, p.name, p.kind, p.gets_days, p.pays_payouts, c.at AS checked_at,
+SELECT p.id, p.name, p.kind, c.at AS checked_at,
     coalesce(c.counted + coalesce((SELECT sum(l.amount) FROM finance_lines l
         WHERE l.place_id = p.id AND l.check_id IS NULL AND l.at > c.at), 0), 0)::bigint AS balance
 FROM finance_places p
 LEFT JOIN LATERAL (SELECT k.at, k.counted FROM finance_checks k WHERE k.place_id = p.id ORDER BY k.at DESC LIMIT 1) c ON true
 WHERE p.tenant_id = $1 AND p.deleted_at IS NULL
-ORDER BY p.kind DESC, p.created_at
+ORDER BY p.kind DESC
 `
 
 type ListFinancePlacesRow struct {
-	ID          pgtype.UUID
-	Name        string
-	Kind        string
-	GetsDays    bool
-	PaysPayouts bool
-	CheckedAt   pgtype.Timestamptz
-	Balance     int64
+	ID        pgtype.UUID
+	Name      string
+	Kind      string
+	CheckedAt pgtype.Timestamptz
+	Balance   int64
 }
 
 // The places with their last check and balance: the last count plus every line since (lines explaining
@@ -473,8 +428,6 @@ func (q *Queries) ListFinancePlaces(ctx context.Context, tenantID pgtype.UUID) (
 			&i.ID,
 			&i.Name,
 			&i.Kind,
-			&i.GetsDays,
-			&i.PaysPayouts,
 			&i.CheckedAt,
 			&i.Balance,
 		); err != nil {
@@ -486,6 +439,25 @@ func (q *Queries) ListFinancePlaces(ctx context.Context, tenantID pgtype.UUID) (
 		return nil, err
 	}
 	return items, nil
+}
+
+const renameFinancePlace = `-- name: RenameFinancePlace :execrows
+UPDATE finance_places SET name = $1
+WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL
+`
+
+type RenameFinancePlaceParams struct {
+	Name     string
+	ID       pgtype.UUID
+	TenantID pgtype.UUID
+}
+
+func (q *Queries) RenameFinancePlace(ctx context.Context, arg RenameFinancePlaceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renameFinancePlace, arg.Name, arg.ID, arg.TenantID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateFinanceEntry = `-- name: UpdateFinanceEntry :execrows
@@ -524,33 +496,6 @@ func (q *Queries) UpdateFinanceEntry(ctx context.Context, arg UpdateFinanceEntry
 		arg.PhotoPath,
 		arg.UpdatedBy,
 		arg.ChangeReason,
-		arg.ID,
-		arg.TenantID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const updateFinancePlace = `-- name: UpdateFinancePlace :execrows
-UPDATE finance_places SET name = $1, gets_days = $2, pays_payouts = $3
-WHERE id = $4 AND tenant_id = $5 AND deleted_at IS NULL
-`
-
-type UpdateFinancePlaceParams struct {
-	Name        string
-	GetsDays    bool
-	PaysPayouts bool
-	ID          pgtype.UUID
-	TenantID    pgtype.UUID
-}
-
-func (q *Queries) UpdateFinancePlace(ctx context.Context, arg UpdateFinancePlaceParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateFinancePlace,
-		arg.Name,
-		arg.GetsDays,
-		arg.PaysPayouts,
 		arg.ID,
 		arg.TenantID,
 	)

@@ -1918,7 +1918,7 @@ components:
             - check
           type: string
         label:
-          description: "day: the store; payout: the person; spending: the store, if any; move: from → to; check: the place"
+          description: "day: the store; payout: the person; spending: the store, if any"
           type: string
         note:
           type: string
@@ -1927,7 +1927,7 @@ components:
           format: date
           type: string
         refId:
-          description: "day: the store; payout: the person"
+          description: "day: the store; payout: the person; spending and move: the place it left; check: the place counted"
           format: uuid
           type: string
         type:
@@ -2014,7 +2014,7 @@ components:
         month:
           $ref: "#/components/schemas/FinanceMonth"
         places:
-          description: Cash first
+          description: The cash, then the bank; made the first time
           items:
             $ref: "#/components/schemas/FinancePlace"
           type: array
@@ -2034,9 +2034,6 @@ components:
           description: "Its last balance check; none: count it to start"
           format: date-time
           type: string
-        getsDays:
-          description: A closed day's cash comes in here
-          type: boolean
         id:
           format: uuid
           type: string
@@ -2046,38 +2043,10 @@ components:
             - bank
           type: string
         name:
+          description: "Its own name, like BCA; none: the app's word"
           type: string
-        paysPayouts:
-          description: Pay is paid from here
-          type: boolean
       required:
         - id
-        - name
-        - kind
-        - getsDays
-        - paysPayouts
-      type: object
-    FinancePlaceChange:
-      additionalProperties: false
-      properties:
-        getsDays:
-          description: Takes the days from any other place
-          type: boolean
-        kind:
-          description: Fixed once made
-          enum:
-            - cash
-            - bank
-          type: string
-        name:
-          maxLength: 60
-          minLength: 1
-          type: string
-        paysPayouts:
-          description: Takes the payouts from any other place
-          type: boolean
-      required:
-        - name
         - kind
       type: object
     FinancePlacesOutputBody:
@@ -3143,6 +3112,16 @@ components:
       required:
         - apps
         - lines
+      type: object
+    RenameFinancePlaceInputBody:
+      additionalProperties: false
+      properties:
+        name:
+          description: "Empty: back to the app's word"
+          maxLength: 60
+          type: string
+      required:
+        - name
       type: object
     ReviewDayInputBody:
       additionalProperties: false
@@ -5783,46 +5762,9 @@ paths:
         level: admin
         tenant: true
         signedIn: true
-  /tenants/{tenant}/finance/places:
-    post:
-      operationId: createFinancePlace
-      parameters:
-        - in: path
-          name: tenant
-          required: true
-          schema:
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/FinancePlaceChange"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FinancePlacesOutputBody"
-          description: OK
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Error
-      summary: Add a place money sits
-      tags:
-        - finance
-      x-access:
-        app: backoffice
-        level: admin
-        tenant: true
-        idempotent: true
-        signedIn: true
   /tenants/{tenant}/finance/places/{id}:
     put:
-      operationId: updateFinancePlace
+      operationId: renameFinancePlace
       parameters:
         - in: path
           name: tenant
@@ -5839,7 +5781,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/FinancePlaceChange"
+              $ref: "#/components/schemas/RenameFinancePlaceInputBody"
         required: true
       responses:
         "200":
@@ -5854,14 +5796,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Error
-      summary: Rename a place, or give it the days or the payouts
+      summary: Rename the cash or the bank
       tags:
         - finance
       x-access:
         app: backoffice
         level: admin
         tenant: true
-        idempotent: true
+        repeatable: true
         signedIn: true
   /tenants/{tenant}/my/claim-types:
     get:

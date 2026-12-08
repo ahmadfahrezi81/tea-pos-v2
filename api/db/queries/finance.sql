@@ -1,28 +1,23 @@
 -- name: ListFinancePlaces :many
 -- The places with their last check and balance: the last count plus every line since (lines explaining
 -- a check are inside its count). No check yet: no balance.
-SELECT p.id, p.name, p.kind, p.gets_days, p.pays_payouts, c.at AS checked_at,
+SELECT p.id, p.name, p.kind, c.at AS checked_at,
     coalesce(c.counted + coalesce((SELECT sum(l.amount) FROM finance_lines l
         WHERE l.place_id = p.id AND l.check_id IS NULL AND l.at > c.at), 0), 0)::bigint AS balance
 FROM finance_places p
 LEFT JOIN LATERAL (SELECT k.at, k.counted FROM finance_checks k WHERE k.place_id = p.id ORDER BY k.at DESC LIMIT 1) c ON true
 WHERE p.tenant_id = @tenant_id AND p.deleted_at IS NULL
-ORDER BY p.kind DESC, p.created_at;
+ORDER BY p.kind DESC;
 
--- name: CreateFinancePlace :one
-INSERT INTO finance_places (tenant_id, name, kind, gets_days, pays_payouts)
-VALUES (@tenant_id, @name, @kind, @gets_days, @pays_payouts)
-RETURNING id;
+-- name: EnsureFinancePlaces :exec
+-- The cash and the bank, made once.
+INSERT INTO finance_places (tenant_id, kind)
+SELECT @tenant_id, k FROM unnest(ARRAY['cash', 'bank']) AS k
+ON CONFLICT (tenant_id, kind) WHERE deleted_at IS NULL DO NOTHING;
 
--- name: UpdateFinancePlace :execrows
-UPDATE finance_places SET name = @name, gets_days = @gets_days, pays_payouts = @pays_payouts
+-- name: RenameFinancePlace :execrows
+UPDATE finance_places SET name = @name
 WHERE id = @id AND tenant_id = @tenant_id AND deleted_at IS NULL;
-
--- name: ClearFinancePlaceRoles :exec
--- Before a place takes the days or the payouts: no other place keeps them.
-UPDATE finance_places
-SET gets_days = gets_days AND NOT @gets_days::bool, pays_payouts = pays_payouts AND NOT @pays_payouts::bool
-WHERE tenant_id = @tenant_id AND id <> @id AND deleted_at IS NULL;
 
 -- name: FinancePlaceExpected :one
 -- What a place should hold now, and its last check's time (none: its first count starts it).
@@ -86,20 +81,16 @@ SELECT * FROM (
         AND (o.paid_at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN @from_day AND @to_day
     UNION ALL
     SELECT CASE WHEN e.to_place IS NULL THEN 'spending' ELSE 'move' END, e.id, e.on_date, e.created_at,
-        e.amount, coalesce(e.type, ''), CASE WHEN e.to_place IS NULL THEN coalesce(s.name, '')
-            ELSE f.name || ' → ' || t.name END, e.note, e.from_place, NULL
+        e.amount, coalesce(e.type, ''), coalesce(s.name, ''), e.note, e.from_place, NULL
     FROM finance_entries e
-    JOIN finance_places f ON f.id = e.from_place
-    LEFT JOIN finance_places t ON t.id = e.to_place
     LEFT JOIN stores s ON s.id = e.store_id
     WHERE e.tenant_id = @tenant_id AND e.deleted_at IS NULL AND e.on_date BETWEEN @from_day AND @to_day
     UNION ALL
     SELECT 'check', k.id, (k.at AT TIME ZONE 'Asia/Jakarta')::date, k.at,
         (k.expected - k.counted - coalesce((SELECT sum(e.amount) FROM finance_entries e
             WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0))::bigint,
-        '', p.name, '', k.place_id, NULL
+        '', '', '', k.place_id, NULL
     FROM finance_checks k
-    JOIN finance_places p ON p.id = k.place_id
     WHERE k.tenant_id = @tenant_id AND (k.at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN @from_day AND @to_day
 ) l
 ORDER BY l.at DESC

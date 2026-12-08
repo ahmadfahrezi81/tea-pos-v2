@@ -640,23 +640,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/tenants/{tenant}/finance/places": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Add a place money sits */
-        post: operations["createFinancePlace"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/tenants/{tenant}/finance/places/{id}": {
         parameters: {
             query?: never;
@@ -665,8 +648,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Rename a place, or give it the days or the payouts */
-        put: operations["updateFinancePlace"];
+        /** Rename the cash or the bank */
+        put: operations["renameFinancePlace"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2525,7 +2508,7 @@ export interface components {
             id: string;
             /** @enum {string} */
             kind: "day" | "payout" | "spending" | "move" | "check";
-            /** @description day: the store; payout: the person; spending: the store, if any; move: from → to; check: the place */
+            /** @description day: the store; payout: the person; spending: the store, if any */
             label?: string;
             note?: string;
             /**
@@ -2535,7 +2518,7 @@ export interface components {
             refDate?: string;
             /**
              * Format: uuid
-             * @description day: the store; payout: the person
+             * @description day: the store; payout: the person; spending and move: the place it left; check: the place counted
              */
             refId?: string;
             /** @description Spending's type; pay for a payout */
@@ -2581,7 +2564,7 @@ export interface components {
         FinanceOutputBody: {
             lastMonth: components["schemas"]["FinanceMonth"];
             month: components["schemas"]["FinanceMonth"];
-            /** @description Cash first */
+            /** @description The cash, then the bank; made the first time */
             places: components["schemas"]["FinancePlace"][];
         };
         FinancePlace: {
@@ -2595,27 +2578,12 @@ export interface components {
              * @description Its last balance check; none: count it to start
              */
             checkedAt?: string;
-            /** @description A closed day's cash comes in here */
-            getsDays: boolean;
             /** Format: uuid */
             id: string;
             /** @enum {string} */
             kind: "cash" | "bank";
-            name: string;
-            /** @description Pay is paid from here */
-            paysPayouts: boolean;
-        };
-        FinancePlaceChange: {
-            /** @description Takes the days from any other place */
-            getsDays?: boolean;
-            /**
-             * @description Fixed once made
-             * @enum {string}
-             */
-            kind: "cash" | "bank";
-            name: string;
-            /** @description Takes the payouts from any other place */
-            paysPayouts?: boolean;
+            /** @description Its own name, like BCA; none: the app's word */
+            name?: string;
         };
         FinancePlacesOutputBody: {
             places: components["schemas"]["FinancePlace"][];
@@ -3139,6 +3107,10 @@ export interface components {
             lines: {
                 [key: string]: string[] | null;
             };
+        };
+        RenameFinancePlaceInputBody: {
+            /** @description Empty: back to the app's word */
+            name: string;
         };
         ReviewDayInputBody: {
             /** @enum {string} */
@@ -5128,42 +5100,7 @@ export interface operations {
             };
         };
     };
-    createFinancePlace: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenant: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FinancePlaceChange"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FinancePlacesOutputBody"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    updateFinancePlace: {
+    renameFinancePlace: {
         parameters: {
             query?: never;
             header?: never;
@@ -5175,7 +5112,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FinancePlaceChange"];
+                "application/json": components["schemas"]["RenameFinancePlaceInputBody"];
             };
         };
         responses: {

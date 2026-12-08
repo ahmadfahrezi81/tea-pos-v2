@@ -22,6 +22,7 @@ import {
     useDeleteEntry,
     useFinance,
     useFinanceEntry,
+    usePlaceName,
     useSaveEntry,
     type FinanceEntryChange,
     type FinancePlace,
@@ -72,8 +73,8 @@ function Pills<T extends string>({
 export function NewEntry({ move }: { move: boolean }) {
     const places = useFinance().data?.places;
     if (!places) return <Skeleton className="h-96 rounded-2xl" />;
-    const cash = places.find((p) => p.kind === "cash") ?? places[0];
-    const bank = places.find((p) => p.id !== cash?.id);
+    const cash = places.find((p) => p.kind === "cash");
+    const bank = places.find((p) => p.kind === "bank");
     return (
         <EntryFields
             move={move}
@@ -146,7 +147,9 @@ function EntryFields({
     const [form, setForm] = useState(initial);
     const [reason, setReason] = useState("");
     const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm({ ...form, [k]: v });
-    const placeChoices = places.map((p) => ({ value: p.id, label: p.name }));
+    const placeName = usePlaceName();
+    const placeChoices = places.map((p) => ({ value: p.id, label: placeName(p) }));
+    const other = (id: string) => places.find((p) => p.id !== id)?.id ?? "";
     const ready =
         !!form.amount &&
         !!form.from &&
@@ -181,19 +184,28 @@ function EntryFields({
                         />
                     </Field>
                 )}
-                <Field label={t("finance.from")} required>
-                    <Pills
-                        choices={placeChoices}
-                        value={form.from}
-                        onChange={(v) => set("from", v)}
-                    />
-                </Field>
-                {move && (
-                    <Field label={t("finance.to")} required>
+                {move ? (
+                    <Field label={t("finance.whichWay")} required>
                         <Pills
-                            choices={placeChoices.filter((p) => p.value !== form.from)}
-                            value={form.to}
-                            onChange={(v) => set("to", v)}
+                            choices={placeChoices.map((p) => ({
+                                value: p.value,
+                                label: t("finance.lineMove")
+                                    .replace("{from}", p.label)
+                                    .replace(
+                                        "{to}",
+                                        placeChoices.find((q) => q.value !== p.value)?.label ?? "",
+                                    ),
+                            }))}
+                            value={form.from}
+                            onChange={(v) => setForm({ ...form, from: v, to: other(v) })}
+                        />
+                    </Field>
+                ) : (
+                    <Field label={t("finance.from")} required>
+                        <Pills
+                            choices={placeChoices}
+                            value={form.from}
+                            onChange={(v) => set("from", v)}
                         />
                     </Field>
                 )}

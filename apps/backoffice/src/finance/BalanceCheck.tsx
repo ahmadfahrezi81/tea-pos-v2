@@ -13,6 +13,7 @@ import {
     SPENDING_TYPES,
     TYPE_WORD,
     useFinance,
+    usePlaceName,
     useSaveCheck,
     type FinancePlace,
     type SpendingType,
@@ -76,6 +77,7 @@ function PlaceCount({
     onChange: (c: Count) => void;
 }) {
     const t = useT();
+    const name = usePlaceName()(place);
     const expected = place.balance;
     const gap = expected !== undefined && count.counted !== null ? expected - count.counted : 0;
     const explained = count.explained.reduce((n, x) => n + (x.amount ?? 0), 0);
@@ -83,7 +85,7 @@ function PlaceCount({
     return (
         <div className="space-y-3 rounded-2xl bg-white p-4">
             <div className="space-y-0.5">
-                <p className="text-[18px] font-bold text-gray-900">{place.name}</p>
+                <p className="text-[18px] font-bold text-gray-900">{name}</p>
                 <p className="text-[15px] text-gray-700">
                     {expected === undefined
                         ? t("finance.firstCount")

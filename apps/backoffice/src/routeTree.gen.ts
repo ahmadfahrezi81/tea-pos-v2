@@ -29,7 +29,6 @@ import { Route as ShellTenantFinanceIndexRouteImport } from './routes/_shell/$te
 import { Route as ShellTenantFinanceCheckRouteImport } from './routes/_shell/$tenant/finance/check'
 import { Route as ShellTenantFinanceLinesRouteImport } from './routes/_shell/$tenant/finance/lines'
 import { Route as ShellTenantFinanceMoveRouteImport } from './routes/_shell/$tenant/finance/move'
-import { Route as ShellTenantFinancePlacesRouteImport } from './routes/_shell/$tenant/finance/places'
 import { Route as ShellTenantFinanceSpendingRouteImport } from './routes/_shell/$tenant/finance/spending'
 import { Route as ShellTenantHelpIndexRouteImport } from './routes/_shell/$tenant/help/index'
 import { Route as ShellTenantPayIndexRouteImport } from './routes/_shell/$tenant/pay/index'
@@ -187,12 +186,6 @@ const ShellTenantFinanceMoveRoute = ShellTenantFinanceMoveRouteImport.update({
   path: '/finance/move',
   getParentRoute: () => ShellTenantRoute,
 } as any)
-const ShellTenantFinancePlacesRoute =
-  ShellTenantFinancePlacesRouteImport.update({
-    id: '/finance/places',
-    path: '/finance/places',
-    getParentRoute: () => ShellTenantRoute,
-  } as any)
 const ShellTenantFinanceSpendingRoute =
   ShellTenantFinanceSpendingRouteImport.update({
     id: '/finance/spending',
@@ -519,7 +512,6 @@ export interface FileRoutesByFullPath {
   '/$tenant/finance/check': typeof ShellTenantFinanceCheckRoute
   '/$tenant/finance/lines': typeof ShellTenantFinanceLinesRoute
   '/$tenant/finance/move': typeof ShellTenantFinanceMoveRoute
-  '/$tenant/finance/places': typeof ShellTenantFinancePlacesRoute
   '/$tenant/finance/spending': typeof ShellTenantFinanceSpendingRoute
   '/$tenant/screen-lab/$case': typeof ShellTenantScreenLabCaseRoute
   '/$tenant/settings/schedule': typeof ShellTenantSettingsScheduleRoute
@@ -593,7 +585,6 @@ export interface FileRoutesByTo {
   '/$tenant/finance/check': typeof ShellTenantFinanceCheckRoute
   '/$tenant/finance/lines': typeof ShellTenantFinanceLinesRoute
   '/$tenant/finance/move': typeof ShellTenantFinanceMoveRoute
-  '/$tenant/finance/places': typeof ShellTenantFinancePlacesRoute
   '/$tenant/finance/spending': typeof ShellTenantFinanceSpendingRoute
   '/$tenant/screen-lab/$case': typeof ShellTenantScreenLabCaseRoute
   '/$tenant/settings/schedule': typeof ShellTenantSettingsScheduleRoute
@@ -670,7 +661,6 @@ export interface FileRoutesById {
   '/_shell/$tenant/finance/check': typeof ShellTenantFinanceCheckRoute
   '/_shell/$tenant/finance/lines': typeof ShellTenantFinanceLinesRoute
   '/_shell/$tenant/finance/move': typeof ShellTenantFinanceMoveRoute
-  '/_shell/$tenant/finance/places': typeof ShellTenantFinancePlacesRoute
   '/_shell/$tenant/finance/spending': typeof ShellTenantFinanceSpendingRoute
   '/_shell/$tenant/screen-lab/$case': typeof ShellTenantScreenLabCaseRoute
   '/_shell/$tenant/settings/schedule': typeof ShellTenantSettingsScheduleRoute
@@ -747,7 +737,6 @@ export interface FileRouteTypes {
     | '/$tenant/finance/check'
     | '/$tenant/finance/lines'
     | '/$tenant/finance/move'
-    | '/$tenant/finance/places'
     | '/$tenant/finance/spending'
     | '/$tenant/screen-lab/$case'
     | '/$tenant/settings/schedule'
@@ -821,7 +810,6 @@ export interface FileRouteTypes {
     | '/$tenant/finance/check'
     | '/$tenant/finance/lines'
     | '/$tenant/finance/move'
-    | '/$tenant/finance/places'
     | '/$tenant/finance/spending'
     | '/$tenant/screen-lab/$case'
     | '/$tenant/settings/schedule'
@@ -897,7 +885,6 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/finance/check'
     | '/_shell/$tenant/finance/lines'
     | '/_shell/$tenant/finance/move'
-    | '/_shell/$tenant/finance/places'
     | '/_shell/$tenant/finance/spending'
     | '/_shell/$tenant/screen-lab/$case'
     | '/_shell/$tenant/settings/schedule'
@@ -1101,13 +1088,6 @@ declare module '@tanstack/react-router' {
       path: '/finance/move'
       fullPath: '/$tenant/finance/move'
       preLoaderRoute: typeof ShellTenantFinanceMoveRouteImport
-      parentRoute: typeof ShellTenantRoute
-    }
-    '/_shell/$tenant/finance/places': {
-      id: '/_shell/$tenant/finance/places'
-      path: '/finance/places'
-      fullPath: '/$tenant/finance/places'
-      preLoaderRoute: typeof ShellTenantFinancePlacesRouteImport
       parentRoute: typeof ShellTenantRoute
     }
     '/_shell/$tenant/finance/spending': {
@@ -1498,7 +1478,6 @@ interface ShellTenantRouteChildren {
   ShellTenantFinanceCheckRoute: typeof ShellTenantFinanceCheckRoute
   ShellTenantFinanceLinesRoute: typeof ShellTenantFinanceLinesRoute
   ShellTenantFinanceMoveRoute: typeof ShellTenantFinanceMoveRoute
-  ShellTenantFinancePlacesRoute: typeof ShellTenantFinancePlacesRoute
   ShellTenantFinanceSpendingRoute: typeof ShellTenantFinanceSpendingRoute
   ShellTenantScreenLabCaseRoute: typeof ShellTenantScreenLabCaseRoute
   ShellTenantSettingsScheduleRoute: typeof ShellTenantSettingsScheduleRoute
@@ -1571,7 +1550,6 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantFinanceCheckRoute: ShellTenantFinanceCheckRoute,
   ShellTenantFinanceLinesRoute: ShellTenantFinanceLinesRoute,
   ShellTenantFinanceMoveRoute: ShellTenantFinanceMoveRoute,
-  ShellTenantFinancePlacesRoute: ShellTenantFinancePlacesRoute,
   ShellTenantFinanceSpendingRoute: ShellTenantFinanceSpendingRoute,
   ShellTenantScreenLabCaseRoute: ShellTenantScreenLabCaseRoute,
   ShellTenantSettingsScheduleRoute: ShellTenantSettingsScheduleRoute,
