@@ -77,6 +77,7 @@ export function HomeHeader() {
                 {past && (
                     <Segmented
                         size="lg"
+                        group="home"
                         value={onManage ? "manage" : "pos"}
                         onChange={(v) =>
                             void navigate({
