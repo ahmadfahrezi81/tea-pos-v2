@@ -1,62 +1,41 @@
 [
     {
-        "version": "2026.12.8",
+        "version": "2026.12.7",
         "date": "2026-12-09",
         "apps": ["backoffice"],
         "lines": {
             "en": [
-                "You can now search inside a chat with the search button at the top.",
-                "Activity now has filters: Unread, Mentions, Replies, Reactions and System.",
-                "Activity now shows when someone reacts to your message.",
-                "Back on a chat opened from a notification or a link now goes to Chats instead of closing the app.",
-                "The date card on Home and each store now picks only the dates; open a store from the list below it."
-            ],
-            "id": [
-                "Kamu sekarang bisa mencari di dalam chat lewat tombol cari di atas.",
-                "Activity sekarang punya filter: Belum dibaca, Sebutan, Balasan, Reaksi dan Sistem.",
-                "Activity sekarang menampilkan saat seseorang bereaksi ke pesanmu.",
-                "Kembali dari chat yang dibuka lewat notifikasi atau link sekarang ke Chats, tidak menutup aplikasi.",
-                "Kartu tanggal di Home dan tiap toko sekarang hanya memilih tanggal; buka toko dari daftar di bawahnya."
-            ]
-        }
-    },
-    {
-        "version": "2026.12.7",
-        "date": "2026-12-07",
-        "apps": ["backoffice"],
-        "lines": {
-            "en": [
-                "Guests no longer see the Store settings and Pay settings buttons.",
-                "A chat's info no longer shows photos and shares from deleted messages.",
                 "You can now make tasks for people and see them on a calendar in the Tasks tab.",
-                "Home now shows today's sales; Store shows each store's details and routine.",
-                "You can now see the company's money in Finance: cash, bank, spending, balance checks and a 30-day chart."
+                "You can now see the company's money in Finance: cash, bank, spending, balance checks and a 30-day chart.",
+                "Home now shows today's sales; open a store from the list to see its own.",
+                "You can now search inside a chat, and filter Activity by unread, mentions, replies and reactions.",
+                "Back on a chat opened from a notification or a link now goes to Chats instead of closing the app."
             ],
             "id": [
-                "Tamu tidak lagi melihat tombol Settings toko dan Settings gaji.",
-                "Info chat tidak lagi menampilkan foto dan kiriman dari pesan yang dihapus.",
                 "Kamu sekarang bisa membuat tugas untuk orang dan melihatnya di kalender di tab Tugas.",
-                "Home sekarang menampilkan penjualan hari ini; Toko menampilkan detail dan rutinitas tiap toko.",
-                "Kamu sekarang bisa melihat uang perusahaan di Finance: tunai, bank, pengeluaran, cek saldo, dan grafik 30 hari."
+                "Kamu sekarang bisa melihat uang perusahaan di Finance: tunai, bank, pengeluaran, cek saldo, dan grafik 30 hari.",
+                "Home sekarang menampilkan penjualan hari ini; buka toko dari daftar untuk melihat penjualannya.",
+                "Kamu sekarang bisa mencari di dalam chat, dan memfilter Activity: belum dibaca, sebutan, balasan, dan reaksi.",
+                "Kembali dari chat yang dibuka lewat notifikasi atau link sekarang ke Chats, tidak menutup aplikasi."
             ]
         }
     },
     {
         "version": "2026.12.7",
-        "date": "2026-12-07",
+        "date": "2026-12-09",
         "apps": ["seller"],
         "lines": {
             "en": [
                 "Analytics' month picker shows the month's short name, like Dec.",
                 "Picking a month now marks the month you are on.",
-                "Picking a day now shows the calendar right under the store.",
+                "The store and date sheet is shorter: your store in one row, the calendar right under it.",
                 "The connection message is thinner and sits above the tabs.",
                 "On iPhone, a Save button no longer leaves a gap above the keyboard."
             ],
             "id": [
                 "Pilihan bulan di Analitik menampilkan nama bulan yang singkat, seperti Des.",
                 "Saat memilih bulan, bulan yang sedang dipilih sekarang ditandai.",
-                "Saat memilih hari, kalender sekarang langsung ada di bawah toko.",
+                "Pilihan toko dan tanggal lebih pendek: tokomu dalam satu baris, kalender langsung di bawahnya.",
                 "Pesan koneksi sekarang lebih tipis dan ada di atas tab.",
                 "Di iPhone, tombol Simpan tidak lagi menyisakan celah di atas keyboard."
             ]
