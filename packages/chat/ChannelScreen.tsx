@@ -668,7 +668,8 @@ const JOIN_MS = 5 * 60_000;
 
 /** Whether a message names me (or everyone), as the server saved it (task 102): its row is tinted, as Slack's. */
 function mentions(m: ChatMessage, me: string) {
-    return !!m.mentions?.some((x) => x === me || x === "everyone");
+    // System's @everyone cards are not tinted: yellow is for a person naming you.
+    return !!m.authorId && !!m.mentions?.some((x) => x === me || x === "everyone");
 }
 
 /** A message with a card (System's, a shared screen): its name and photo always show (task 080). */
@@ -893,6 +894,7 @@ function Message({
                                     ? weatherRecap(m.data, t)
                                     : undefined
                             }
+                            rained={Array.isArray(m.data?.rained) && m.data.rained.length > 0}
                         />
                     </div>
                 )}
