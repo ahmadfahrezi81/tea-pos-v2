@@ -93,7 +93,9 @@ func registerMe(api huma.API, d Deps) {
 				Access: contract.MeAccess{
 					Seller:     level("seller", t.SellerAccess),
 					Backoffice: level("backoffice", t.BackofficeAccess),
-					Chat:       string(auth.ChatLevel(t.Status, t.IsOwner, t.ChatAccess)),
+					Chat:       string(auth.GrantedLevel(t.Status, t.IsOwner, t.ChatAccess)),
+					Tasks:      string(auth.GrantedLevel(t.Status, t.IsOwner, t.TasksAccess)),
+					Finance:    string(auth.GrantedLevel(t.Status, t.IsOwner, t.FinanceAccess)),
 				},
 				Owner:  t.IsOwner,
 				Stores: append([]contract.MeStore{}, byTenant[id]...),

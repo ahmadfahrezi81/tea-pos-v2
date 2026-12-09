@@ -18,7 +18,7 @@ import {
     PeopleFilterSheet,
     type PeopleFilter,
 } from "./PeopleFilter";
-import { useUac, type Person } from "./uac";
+import { APP_LABEL, APPS, useUac, type Person } from "./uac";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 
@@ -163,24 +163,13 @@ function Badges({ person: p }: { person: Person }) {
         <span className="block space-y-1 pt-1">
             <span className="flex flex-wrap gap-1.5">
                 {p.owner && <Badge>{t("uac.owner")}</Badge>}
-                {!p.owner && !p.access.seller && !p.access.backoffice && !p.access.chat && (
-                    <Badge>{t("uac.noAccess")}</Badge>
-                )}
-                {!p.owner && p.access.seller && (
-                    <Badge>
-                        {t("uac.seller")} · {level(p.access.seller)}
-                    </Badge>
-                )}
-                {!p.owner && p.access.backoffice && (
-                    <Badge>
-                        {t("uac.office")} · {level(p.access.backoffice)}
-                    </Badge>
-                )}
-                {!p.owner && p.access.chat && (
-                    <Badge>
-                        {t("uac.chat")} · {level(p.access.chat)}
-                    </Badge>
-                )}
+                {!p.owner && APPS.every((a) => !p.access[a]) && <Badge>{t("uac.noAccess")}</Badge>}
+                {!p.owner &&
+                    APPS.filter((a) => p.access[a]).map((a) => (
+                        <Badge key={a}>
+                            {t(APP_LABEL[a])} · {level(p.access[a]!)}
+                        </Badge>
+                    ))}
             </span>
             <span className="block text-xs text-gray-900">{glance}</span>
         </span>

@@ -20,6 +20,8 @@ import (
 func TestFinance(t *testing.T) {
 	pool := testkit.DB(t)
 	a := testkit.NewAPI(t, pool, "")
+	grantArea(t, pool, testkit.AdminA, "finance", "admin")
+	grantArea(t, pool, testkit.GuestA, "finance", "guest")
 	admin := testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice"))
 	guest := testkit.Session(a.SignIn(t, testkit.GuestA, "backoffice"))
 	n := 0
@@ -189,7 +191,10 @@ func TestFinance(t *testing.T) {
 		t.Errorf("months: %+v", months.Body.Months)
 	}
 
-	if s, _ := send(guest, http.MethodGet, "", "", nil); s != 403 {
-		t.Errorf("a guest reading Finance: %d", s)
+	if s, _ := send(guest, http.MethodGet, "", "", nil); s != 200 {
+		t.Errorf("a Finance guest reading: %d", s)
+	}
+	if s, _ := send(guest, http.MethodPut, "/places/"+bank, `{"name":"x"}`, nil); s != 403 {
+		t.Errorf("a Finance guest renaming: %d", s)
 	}
 }

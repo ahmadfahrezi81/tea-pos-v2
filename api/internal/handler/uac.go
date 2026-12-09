@@ -351,7 +351,10 @@ func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p stor
 			return false, errOwnerKept
 		}
 	}
-	levels := map[string]string{"seller": c.Access.Seller, "backoffice": c.Access.Backoffice, auth.Chat: c.Access.Chat}
+	levels := map[string]string{
+		"seller": c.Access.Seller, "backoffice": c.Access.Backoffice, auth.Chat: c.Access.Chat,
+		"tasks": c.Access.Tasks, "finance": c.Access.Finance,
+	}
 	for app, level := range levels {
 		if level != "" && !slices.Contains(auth.Levels[app], auth.Level(level)) {
 			return false, errBadLevel
@@ -436,7 +439,9 @@ func uacPerson(p store.ListTenantPeopleRow) contract.UacPerson {
 		Active: p.Status == "active", Owner: p.IsOwner,
 		Access: contract.MeAccess{
 			Seller: level("seller", p.SellerAccess), Backoffice: level("backoffice", p.BackofficeAccess),
-			Chat: string(auth.ChatLevel(p.Status, p.IsOwner, p.ChatAccess)),
+			Chat:    string(auth.GrantedLevel(p.Status, p.IsOwner, p.ChatAccess)),
+			Tasks:   string(auth.GrantedLevel(p.Status, p.IsOwner, p.TasksAccess)),
+			Finance: string(auth.GrantedLevel(p.Status, p.IsOwner, p.FinanceAccess)),
 		},
 		StoreIDs:         make([]string, len(p.StoreIds)),
 		CommissionTypeID: p.CommissionTypeID, CommissionName: p.CommissionName, CommissionRate: p.CommissionRate,

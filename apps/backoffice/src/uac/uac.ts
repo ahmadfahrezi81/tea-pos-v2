@@ -231,3 +231,14 @@ export function useSetChatGroups(userId: string) {
         },
     );
 }
+
+/** Every app and area a person gets a level in, as UAC lists them (auth.Levels in Go). */
+export const APPS = ["seller", "backoffice", "chat", "tasks", "finance"] as const;
+
+export const APP_LABEL = {
+    seller: "uac.seller",
+    backoffice: "uac.office",
+    chat: "uac.chat",
+    tasks: "uac.tasks",
+    finance: "uac.finance",
+} as const;

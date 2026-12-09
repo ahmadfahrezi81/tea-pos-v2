@@ -1,6 +1,6 @@
 import { formatCalendarDay, formatMoney, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
-import { useSlug } from "@tea-pos/shell/tenant";
+import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, Landmark, ListChecks, Receipt, Wallet } from "lucide-react";
 
@@ -66,6 +66,7 @@ export function PocketCard({ place, big }: { place: FinancePlace; big?: boolean 
 export function ActionTiles({ pocket }: { pocket?: FinancePlace["kind"] }) {
     const t = useT();
     const slug = useSlug();
+    if (!useAccess("finance").canWrite) return null;
     const tiles = [
         ["/$tenant/finance/spending", Receipt, t("finance.spending")],
         ["/$tenant/finance/move", ArrowLeftRight, t("finance.moveMoney")],

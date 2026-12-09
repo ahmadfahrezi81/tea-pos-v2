@@ -12,7 +12,7 @@ import { Segmented, slideFrom, useSwitchFrom } from "@tea-pos/ui/form/Segmented"
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { useNavigate } from "@tanstack/react-router";
-import { Bell, ChevronDown, Lock, MessageSquareText, MessagesSquare, Plus } from "lucide-react";
+import { Bell, ChevronDown, Hash, Lock, MessagesSquare, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { ActivityList, useActivityUnread } from "./ActivityList";
@@ -46,7 +46,7 @@ function Chats() {
                 value={view === "activity" ? "activity" : "messages"}
                 onChange={(v) => setView(v === "activity" ? v : "")}
                 choices={[
-                    { value: "messages", label: t("chat.groups"), icon: MessageSquareText },
+                    { value: "messages", label: t("chat.channels"), icon: Hash },
                     {
                         value: "activity",
                         icon: Bell,

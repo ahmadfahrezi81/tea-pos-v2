@@ -10,8 +10,8 @@ import { useTenant } from "../session/tenant";
 const StoreSheet = lazy(() => import("./StoreSheet"));
 
 /**
- * Which store the screen is about, as a picker card's row: most people work in one store, so it is
- * only its name; with more than one to pick from it gets a chevron and a tap opens the store sheet.
+ * Which store the screen is about, as a picker card's row; a tap opens the store sheet, also with one
+ * store, which then shows only it, picked.
  */
 export function StoreLabel({
     detail,
@@ -25,8 +25,6 @@ export function StoreLabel({
     const [open, setOpen] = useState(false);
     const [opened, setOpened] = useState(false);
     if (!state || (mode === "one" && !state.store)) return null;
-    const choices = mode === "all" ? 2 : state.stores.filter((s) => s.status !== "inactive").length;
-    const pickable = choices > 1;
     const name = state.store?.name ?? t("shell.allStores");
     const show = () => {
         setOpened(true);
@@ -47,7 +45,7 @@ export function StoreLabel({
                     detail ??
                     (s?.openTime && s.closeTime ? `${s.openTime} – ${s.closeTime}` : undefined)
                 }
-                onClick={pickable ? show : undefined}
+                onClick={show}
             />
             {sheet}
         </>
@@ -55,10 +53,7 @@ export function StoreLabel({
 }
 
 /** A store as a picker's option: a demo or closed one (shown only when chosen) says so. */
-export function storeOption(
-    s: { id: string; name: string; status: string },
-    t: ReturnType<typeof useT>,
-) {
+function storeOption(s: { id: string; name: string; status: string }, t: ReturnType<typeof useT>) {
     const badge =
         s.status === "fake"
             ? t("shell.demo")
@@ -81,7 +76,7 @@ export function useStoreChoice(dateLabel: string): StoreChoice | undefined {
         menuTitle: t("shell.storeAndDate"),
         label: t("shell.store"),
         dateLabel,
-        seeAll: t("store.seeAll"),
+        change: t("shell.change"),
         options: [
             ...(mode === "all" ? [{ id: null, name: t("shell.allStores") }] : []),
             ...state.stores

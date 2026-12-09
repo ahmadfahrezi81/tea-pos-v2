@@ -1,5 +1,6 @@
 import { HeaderActions, HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
+import { useAccess } from "@tea-pos/shell/tenant";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useState } from "react";
 
@@ -14,13 +15,16 @@ export function Pocket({ kind }: { kind: FinancePlace["kind"] }) {
     const { data, error } = useFinance();
     const lines = useFinanceLines().data?.lines;
     const [renameOpen, setRenameOpen] = useState(false);
+    const { canWrite } = useAccess("finance");
     const place = data?.places.find((p) => p.kind === kind);
     if (error && !data) return <LoadFailed error={error} />;
     if (!place) return <Skeleton className="h-44 rounded-3xl" />;
     return (
         <div className="space-y-5">
             <HeaderTitle>{placeName(place)}</HeaderTitle>
-            <HeaderActions actions={[{ kind: "edit", onClick: () => setRenameOpen(true) }]} />
+            {canWrite && (
+                <HeaderActions actions={[{ kind: "edit", onClick: () => setRenameOpen(true) }]} />
+            )}
             <PocketCard place={place} big />
             <ActionTiles pocket={kind} />
             <HistorySnippet lines={lines} places={data?.places ?? []} pocket={place} />

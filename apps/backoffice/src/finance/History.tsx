@@ -2,7 +2,7 @@ import { formatDay, formatMoney, formatMonth, localDate } from "@tea-pos/format"
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
 import { useSearchParam, useSearchText, useSetSearch } from "@tea-pos/shell/searchParam";
-import { useFirstMonth, useSlug } from "@tea-pos/shell/tenant";
+import { useAccess, useFirstMonth, useSlug } from "@tea-pos/shell/tenant";
 import { ChoiceList } from "@tea-pos/ui/ChoiceList";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { FilterButton } from "@tea-pos/ui/FilterButton";
@@ -271,12 +271,13 @@ function LineRow({
 }) {
     const slug = useSlug();
     const navigate = useNavigate();
+    const { canWrite } = useAccess("finance");
     const to =
         l.kind === "day" && l.refId
             ? `/${slug}/store/${l.refId}/analytics/days/${l.id}`
             : l.kind === "payout" && l.refId && l.refDate
               ? `/${slug}/pay/${l.refDate}/${l.refId}`
-              : l.kind === "spending" || l.kind === "move"
+              : canWrite && (l.kind === "spending" || l.kind === "move")
                 ? `/${slug}/finance/entries/${l.id}`
                 : undefined;
     const Icon = KIND_ICON[l.kind];

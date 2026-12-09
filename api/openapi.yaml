@@ -2210,8 +2210,14 @@ components:
         chat:
           description: "member, admin, or '' for none: shown inside either app"
           type: string
+        finance:
+          description: "guest, admin, or '' for none: the backoffice's Finance"
+          type: string
         seller:
           description: member, or '' for none
+          type: string
+        tasks:
+          description: "guest, admin, or '' for none: the backoffice's Tasks"
           type: string
       required:
         - seller
@@ -5700,7 +5706,8 @@ paths:
         - finance
       x-access:
         app: backoffice
-        level: admin
+        level: guest
+        area: finance
         tenant: true
         signedIn: true
   /tenants/{tenant}/finance/checks:
@@ -5737,6 +5744,7 @@ paths:
       x-access:
         app: backoffice
         level: admin
+        area: finance
         tenant: true
         idempotent: true
         signedIn: true
@@ -5774,6 +5782,7 @@ paths:
       x-access:
         app: backoffice
         level: admin
+        area: finance
         tenant: true
         idempotent: true
         signedIn: true
@@ -5813,6 +5822,7 @@ paths:
       x-access:
         app: backoffice
         level: admin
+        area: finance
         tenant: true
         repeatable: true
         signedIn: true
@@ -5848,7 +5858,8 @@ paths:
         - finance
       x-access:
         app: backoffice
-        level: admin
+        level: guest
+        area: finance
         tenant: true
         signedIn: true
     put:
@@ -5890,6 +5901,7 @@ paths:
       x-access:
         app: backoffice
         level: admin
+        area: finance
         tenant: true
         idempotent: true
         signedIn: true
@@ -5930,7 +5942,8 @@ paths:
         - finance
       x-access:
         app: backoffice
-        level: admin
+        level: guest
+        area: finance
         tenant: true
         signedIn: true
   /tenants/{tenant}/finance/months:
@@ -5970,7 +5983,8 @@ paths:
         - finance
       x-access:
         app: backoffice
-        level: admin
+        level: guest
+        area: finance
         tenant: true
         signedIn: true
   /tenants/{tenant}/finance/places/{id}:
@@ -6013,6 +6027,7 @@ paths:
       x-access:
         app: backoffice
         level: admin
+        area: finance
         tenant: true
         repeatable: true
         signedIn: true
@@ -7870,6 +7885,7 @@ paths:
       x-access:
         app: backoffice
         level: admin
+        area: tasks
         tenant: true
         idempotent: true
         signedIn: true
@@ -7901,6 +7917,7 @@ paths:
       x-access:
         app: backoffice
         level: guest
+        area: tasks
         tenant: true
         signedIn: true
   /tenants/{tenant}/tasks/days:
@@ -7947,6 +7964,7 @@ paths:
       x-access:
         app: backoffice
         level: guest
+        area: tasks
         tenant: true
         signedIn: true
   /tenants/{tenant}/tasks/{id}:
@@ -7979,6 +7997,7 @@ paths:
       x-access:
         app: backoffice
         level: admin
+        area: tasks
         tenant: true
         repeatable: true
         signedIn: true
@@ -8021,6 +8040,7 @@ paths:
       x-access:
         app: backoffice
         level: admin
+        area: tasks
         tenant: true
         idempotent: true
         signedIn: true

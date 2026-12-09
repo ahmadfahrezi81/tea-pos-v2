@@ -30,7 +30,9 @@ type Caller struct {
 	Owner bool
 	// ChatLevel is the caller's chat level there (tenant routes), whatever the app around it.
 	ChatLevel Level
-	token     string
+	// Areas: the caller's level in each backoffice area there (tasks, finance).
+	Areas map[string]Level
+	token string
 }
 
 type callerKey struct{}
@@ -158,9 +160,15 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 			}
 			level := LevelIn(app, Membership{Status: m.Status, Owner: m.IsOwner, Access: m.Access, HasLevels: m.HasLevels, Role: session.Role})
 			// Seller also needs an active account, read fresh so someone just let in gets in at once.
-			chat := ChatLevel(m.Status, m.IsOwner, m.ChatAccess)
+			chat := GrantedLevel(m.Status, m.IsOwner, m.ChatAccess)
+			areas := map[string]Level{
+				"tasks":   GrantedLevel(m.Status, m.IsOwner, m.TasksAccess),
+				"finance": GrantedLevel(m.Status, m.IsOwner, m.FinanceAccess),
+			}
 			ok := level != None && (app != "seller" || m.UserStatus == "active")
 			switch {
+			case access.Area != "":
+				ok = ok && access.App == app && areas[access.Area].AtLeast(access.Level)
 			case access.App == Chat:
 				ok = ok && chat.AtLeast(access.Level)
 			case access.App != "":
@@ -170,7 +178,7 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 				write(ctx, errNotAllowed)
 				return
 			}
-			caller.TenantID, caller.Level, caller.Owner, caller.ChatLevel = m.ID, level, m.IsOwner, chat
+			caller.TenantID, caller.Level, caller.Owner, caller.ChatLevel, caller.Areas = m.ID, level, m.IsOwner, chat, areas
 			info.SetCaller(caller.UserID.String(), m.ID.String())
 		}
 		// After the tenant, so a rule can name one; routes outside a tenant match on role and app only.

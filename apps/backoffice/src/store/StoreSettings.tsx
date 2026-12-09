@@ -87,6 +87,7 @@ export function StoreSettingsList() {
     const slug = useSlug();
     const navigate = useNavigate();
     const { canWrite } = useAccess();
+    const tasks = !!useAccess("tasks").level;
     const { data } = useStores();
     const { q, filter, bar } = useListFilter({
         placeholder: t("storeSettings.search"),
@@ -102,14 +103,16 @@ export function StoreSettingsList() {
     return (
         <div className="space-y-3 pb-20">
             {canWrite && <Fab to={`/${slug}/stores/add`} label={t("storeSettings.new")} />}
-            <SettingsGroup>
-                <SettingsRow
-                    to={`/${slug}/stores/routine`}
-                    icon={<ListChecks {...rowIcon} />}
-                    label={t("storeSettings.everyRoutine")}
-                    sublabel={t("storeSettings.everyRoutineHint")}
-                />
-            </SettingsGroup>
+            {tasks && (
+                <SettingsGroup>
+                    <SettingsRow
+                        to={`/${slug}/stores/routine`}
+                        icon={<ListChecks {...rowIcon} />}
+                        label={t("storeSettings.everyRoutine")}
+                        sublabel={t("storeSettings.everyRoutineHint")}
+                    />
+                </SettingsGroup>
+            )}
             {bar}
             {data && stores.length === 0 ? (
                 <EmptyState title={t("common.noMatch")} body={t("common.noMatchBody")} />

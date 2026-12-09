@@ -22,6 +22,8 @@ func TestPermission_EveryRoute(t *testing.T) {
 	admin := api.SignIn(t, testkit.AdminA, "seller")
 	sellerB := api.SignIn(t, testkit.SellerB, "seller")
 	guest := api.SignIn(t, testkit.GuestA, "backoffice")
+	// A backoffice admin given no area (task 100).
+	officeAdmin := api.SignIn(t, testkit.AdminA, "backoffice")
 
 	checked := 0
 	for path, item := range spec.Paths {
@@ -59,6 +61,11 @@ func TestPermission_EveryRoute(t *testing.T) {
 					if resp := api.Request(t, method, url, "backoffice", testkit.Session(guest)); resp.StatusCode != http.StatusForbidden {
 						t.Errorf("%s as a backoffice guest: status %d, want 403", name, resp.StatusCode)
 					}
+				}
+			}
+			if access.Area != "" {
+				if resp := api.Request(t, method, url, "backoffice", testkit.Session(officeAdmin)); resp.StatusCode != http.StatusForbidden {
+					t.Errorf("%s as a backoffice admin without %s: status %d, want 403", name, access.Area, resp.StatusCode)
 				}
 			}
 			if access.App == "seller" {
