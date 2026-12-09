@@ -262,7 +262,7 @@ jobs:
                       pr: "${{ needs.plan.outputs.pr }}",
                       step: apps,
                       state: running,
-                      detail: deploying seller and backoffice,
+                      detail: "deploying seller, backoffice and center",
                   }
 
     # The apps go out only after the API they call (production's previews and staging alias alike).
@@ -306,7 +306,7 @@ jobs:
                       pr: "${{ needs.plan.outputs.pr }}",
                       step: apps,
                       state: success,
-                      detail: "[seller](https://tea-pos-staging.lykostech.app) · [backoffice](https://tea-office-staging.lykostech.app)",
+                      detail: "[seller](https://tea-pos-staging.lykostech.app) · [backoffice](https://tea-office-staging.lykostech.app) · [center](https://tea-center-staging.lykostech.app)",
                   }
             - uses: ./.github/actions/report
               with:
@@ -376,7 +376,7 @@ jobs:
                       pr: "${{ needs.plan.outputs.pr }}",
                       step: apps,
                       state: success,
-                      detail: "[tea-pos](https://tea-pos.lykostech.app) · [tea-office](https://tea-office.lykostech.app)",
+                      detail: "[tea-pos](https://tea-pos.lykostech.app) · [tea-office](https://tea-office.lykostech.app) · [tea-center](https://tea-center.lykostech.app)",
                   }
             - id: check
               env:
@@ -392,14 +392,14 @@ jobs:
                       *api*) check "API runs the release" "$got" "$GITHUB_SHA" "\`${GITHUB_SHA:0:7}\`" "${got:+\`${got:0:7}\`}${got:-no answer}" ;;
                       *) if [ -n "$got" ]; then row ✅ "API unchanged" "\`${got:0:7}\`"; else row ❌ "API unchanged" "no answer"; fi ;;
                   esac
-                  for app in tea-pos tea-office; do
+                  for app in tea-pos tea-office tea-center; do
                       # "|| true": a down app must become a ❌ row, not stop the step before the comment.
                       code=$(curl -s -o /dev/null -w '%{http_code}' "https://$app.lykostech.app/api/health" || true)
                       check "$app /api/health" "$code" 200 "$code" "$code"
                       me=$(curl -s "https://$app.lykostech.app/api/me" | jq -r .code 2>/dev/null || true)
                       check "$app /api/me signed out" "$me" not_signed_in "$me" "${me:-no answer}"
                   done
-                  if $ok; then echo "detail=API and both apps respond" >> "$GITHUB_OUTPUT"; else echo "detail=not answering correctly, see below" >> "$GITHUB_OUTPUT"; fi
+                  if $ok; then echo "detail=API and every app respond" >> "$GITHUB_OUTPUT"; else echo "detail=not answering correctly, see below" >> "$GITHUB_OUTPUT"; fi
                   { echo "body<<EOF"; echo "| | Check | Result |"; echo "| --- | --- | --- |"; printf '%s' "$rows"; echo EOF; } >> "$GITHUB_OUTPUT"
                   echo "ok=$ok" >> "$GITHUB_OUTPUT"
             - uses: ./.github/actions/report
