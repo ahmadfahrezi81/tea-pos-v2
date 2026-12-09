@@ -9,14 +9,14 @@
                 "Activity now has filters: Unread, Mentions, Replies, Reactions and System.",
                 "Activity now shows when someone reacts to your message.",
                 "Back on a chat opened from a notification or a link now goes to Chats instead of closing the app.",
-                "Switches like Groups and Activity now slide."
+                "The date card on Home and each store now picks only the dates; open a store from the list below it."
             ],
             "id": [
                 "Kamu sekarang bisa mencari di dalam chat lewat tombol cari di atas.",
                 "Activity sekarang punya filter: Belum dibaca, Sebutan, Balasan, Reaksi dan Sistem.",
                 "Activity sekarang menampilkan saat seseorang bereaksi ke pesanmu.",
                 "Kembali dari chat yang dibuka lewat notifikasi atau link sekarang ke Chats, tidak menutup aplikasi.",
-                "Pilihan seperti Grup dan Activity sekarang bergeser."
+                "Kartu tanggal di Home dan tiap toko sekarang hanya memilih tanggal; buka toko dari daftar di bawahnya."
             ]
         }
     },

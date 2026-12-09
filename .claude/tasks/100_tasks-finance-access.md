@@ -1,6 +1,6 @@
 # Task 100 — Tasks and Finance get their own access; Channels; date-only range
 
-**Status: approved 2026-12-09, in progress on `feat/tasks-finance-access`.**
+**Status: built 2026-12-09 on `feat/tasks-finance-access`, waiting on the owner's check; lint, typecheck, unit and integration tests pass (`TestSellerCloseDay` fails as on staging).**
 
 ## The goal
 
@@ -11,7 +11,8 @@ Chosen over a PostHog flag: per person, set from the backoffice, no second tool.
 Also before the release (owner, 2026-12-09):
 
 - **Channels:** Chats' switch says "Channels" (Indonesian too: "Channel"), with the `#` icon (`Hash`), instead of Groups.
-- **Date only in the backoffice:** the Store screens' picker (Home's "Today · All Stores" card and each store's) picks the dates only. Home is always all stores; a store is opened from the list below it, and back returns to all. No store list in the sheet. The seller app keeps its picker as it is.
+- **Date only in the backoffice:** the Store screens' picker (Home's "Today · All Stores" card and each store's) picks the dates only. Home is always all stores; a store is opened from the list below it, and back returns to all. No store list in the sheet.
+- **Seller's sheet shorter:** its Store and date sheet shows one row, the picked store with "Change ›" opening the list (none with one store). The store card on POS opens the store sheet even with one store, showing it picked.
 
 ## The plan
 
@@ -25,7 +26,7 @@ Also before the release (owner, 2026-12-09):
    - `handler/finance.go`: every route moves from `auth.App("backoffice", …)` to `auth.Area("finance", …)`, keeping its level (reads Guest, writes Admin).
    - `handler/tasks.go`: the backoffice's routes (calendar, every task, changes) the same, with `"tasks"`. The ones any member calls (`listDueTasks`, ticking a task done) stay open: the seller's day uses them.
 5. **`/me`:** each tenant's `access` gets `tasks` and `finance`, as it has `chat`.
-6. **Backoffice:** the Tasks and Finance tabs stay. Without access, the screen is the lock, like Chats' (`EmptyState` with `Lock`): "Not open to you yet" / "Ask the owner for access." (id: "Belum dibuka untukmu" / "Minta akses ke pemilik."). Home's shortcuts to them are hidden without access.
+6. **Backoffice:** the Tasks and Finance tabs stay. Without access, the screen is the lock, like Chats' (`EmptyState` with `Lock`): "Not open to you yet" / "Ask the owner for access." (id: "Belum dibuka untukmu" / "Minta akses ke pemilik."). Home has no shortcuts to them; the Stores page's routine row and a store's routine hide without Tasks. A Finance guest sees no actions, no rename, and history lines do not open the edit form.
 7. **UAC** (`apps/backoffice/src/uac/PersonPage.tsx`): Tasks and Finance appear as two more apps after Chat, each with None / Guest / Admin and a one-line hint. The people list shows their levels too.
 8. **Channels** (`packages/chat/ChatsScreen.tsx`, chat area i18n): `chat.groups` becomes `chat.channels` ("Channels" / "Channel"), icon `Hash`.
 9. **Date only** (`apps/backoffice/src/store/range.tsx`): `RangeBar` no longer passes `store` to `DateRangeSheet`, and `useStoreChoice` goes; the card still names the store it shows ("All Stores" on Home, the store's name on a store), as a heading, not a choice.
@@ -45,10 +46,9 @@ After the release: in UAC, give Tasks and Finance to whoever should have them (y
 - The owner sees both as before
 - Sellers' daily tasks work as before
 - Chats' switch reads "# Channels"
-- The backoffice's range sheet shows dates only; the seller's is unchanged
+- The backoffice's range sheet shows dates only; the seller's shows one store row
 - `pnpm lint`, `pnpm typecheck`, the integration tests pass
 
 ## Not in this task
 
 - Removing Tasks' access once ready (a later small migration plus code)
-- The store filter feedback (owner: later)
