@@ -37,6 +37,8 @@ import {
     useSetPerson,
     useUacChatGroups,
     useUacPerson,
+    APP_LABEL,
+    APPS,
     type Change,
     type Person,
 } from "./uac";
@@ -46,9 +48,9 @@ const LEVELS = {
     seller: ["", "member"],
     backoffice: ["", "guest", "admin"],
     chat: ["", "member", "vip", "admin"],
+    tasks: ["", "guest", "admin"],
+    finance: ["", "guest", "admin"],
 } as const;
-
-const APP_LABEL = { seller: "uac.seller", backoffice: "uac.office", chat: "uac.chat" } as const;
 
 // Chat's levels mean other things than the apps' own.
 const CHAT_HINTS: Record<string, MessageKey> = {
@@ -132,7 +134,7 @@ export function PersonPage({ userId }: { userId: string }) {
                     "apps",
                     <LayoutGrid {...rowIcon} />,
                     t("uac.apps"),
-                    `${level("seller")} · ${level("backoffice")} · ${level("chat")}`,
+                    APPS.map(level).join(" · "),
                     access,
                 )}
                 {row(
@@ -539,7 +541,7 @@ function AppLevels({ change, set, disabled }: Parameters<Fields>[0]) {
     const t = useT();
     return (
         <div className="space-y-3">
-            {(["seller", "backoffice", "chat"] as const).map((app) => (
+            {APPS.map((app) => (
                 <section key={app} className="space-y-1.5">
                     <PanelLabel>{t(APP_LABEL[app])}</PanelLabel>
                     <ChoiceList

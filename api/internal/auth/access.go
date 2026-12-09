@@ -14,6 +14,8 @@ type Access struct {
 	// App and Level: the caller's level in that app, in the route's tenant, must be at least Level.
 	App   string `json:"app,omitempty"`
 	Level Level  `json:"level,omitempty"`
+	// Area: a part of the backoffice with its own access (tasks, finance); Level is then the caller's level there.
+	Area string `json:"area,omitempty"`
 	// Tenant routes carry {tenant} (a slug) in the path; the caller must be assigned to it.
 	Tenant bool `json:"tenant,omitempty"`
 	// RateLimited routes allow a few calls a minute per caller IP (sign-in).
@@ -32,6 +34,11 @@ var (
 
 // App is a tenant route for callers with at least level in app: a guest reads, an admin writes.
 func App(app string, level Level) Access { return Access{App: app, Level: level, Tenant: true} }
+
+// Area is a backoffice route inside one of its Areas: any backoffice level, and at least level in area.
+func Area(area string, level Level) Access {
+	return Access{App: "backoffice", Area: area, Level: level, Tenant: true}
+}
 
 func (a Access) InTenant() Access   { a.Tenant = true; return a }
 func (a Access) RateLimit() Access  { a.RateLimited = true; return a }
@@ -83,15 +90,17 @@ var Levels = map[string][]Level{
 	"seller":     {Member},
 	"backoffice": {Guest, Admin},
 	"chat":       {Member, VIP, Admin},
+	"tasks":      {Guest, Admin},
+	"finance":    {Guest, Admin},
 }
 
 // Chat is the app shown inside the others: its routes are reached from any app's session, with
 // the caller's chat level checked, not their level in the app around it.
 const Chat = "chat"
 
-// ChatLevel is someone's chat level in one tenant: the owner always an admin, an inactive member
-// none, else their chat row; never users.role, so nobody has chat until given it.
-func ChatLevel(status string, owner bool, access string) Level {
+// GrantedLevel is someone's level in chat or an area in one tenant: the owner always an admin, an
+// inactive member none, else their row; never users.role, so nobody has one until given it.
+func GrantedLevel(status string, owner bool, access string) Level {
 	switch {
 	case status != "active":
 		return None

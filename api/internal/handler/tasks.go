@@ -37,13 +37,13 @@ func registerTasks(api huma.API, d Deps) {
 	}
 	// Every app shows its own tasks; only the backoffice makes them, or lists everyone's.
 	anyone := auth.SignedIn.InTenant()
-	write := auth.App("backoffice", auth.Admin)
+	read, write := auth.Area("tasks", auth.Guest), auth.Area("tasks", auth.Admin)
 
 	route(api, op("listDueTasks", http.MethodGet, "", "The tasks due on a day, with that day's ticks"), anyone,
 		func(ctx context.Context, in *contract.DueTasksInput) (*contract.DueTasksOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			everyone := in.View == "everyone"
-			if everyone && caller.App != "backoffice" {
+			if everyone && (caller.App != "backoffice" || caller.Areas["tasks"] == auth.None) {
 				return nil, errNotAllowed
 			}
 			day := today()
@@ -77,7 +77,7 @@ func registerTasks(api huma.API, d Deps) {
 			return out, nil
 		})
 
-	route(api, op("listTaskDays", http.MethodGet, "/days", "Per day, people's tasks due and done: the calendar"), auth.App("backoffice", auth.Guest),
+	route(api, op("listTaskDays", http.MethodGet, "/days", "Per day, people's tasks due and done: the calendar"), read,
 		func(ctx context.Context, in *contract.TaskDaysInput) (*contract.TaskDaysOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			from, err1 := time.Parse(time.DateOnly, in.From)
@@ -99,7 +99,7 @@ func registerTasks(api huma.API, d Deps) {
 			return out, nil
 		})
 
-	route(api, op("listTasks", http.MethodGet, "/all", "Every task, to change them"), auth.App("backoffice", auth.Guest),
+	route(api, op("listTasks", http.MethodGet, "/all", "Every task, to change them"), read,
 		func(ctx context.Context, _ *contract.TenantInput) (*contract.TasksOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			rows, err := d.Queries.ListTasks(ctx, caller.TenantID)
@@ -252,7 +252,7 @@ func registerTasks(api huma.API, d Deps) {
 }
 
 // mayTick checks the caller may tick task on day: theirs, or a store's they work at, or as a
-// backoffice admin; it returns the store the tick is saved on (none for a person's task).
+// Tasks admin in the backoffice; it returns the store the tick is saved on (none for a person's task).
 func mayTick(ctx context.Context, q *store.Queries, caller auth.Caller, task, storeID pgtype.UUID, day pgtype.Date) (pgtype.UUID, error) {
 	r, err := q.GetTaskForTick(ctx, store.GetTaskForTickParams{
 		ID: task, TenantID: caller.TenantID, StoreID: storeID, UserID: caller.UserID, Day: day,
@@ -266,7 +266,7 @@ func mayTick(ctx context.Context, q *store.Queries, caller auth.Caller, task, st
 	if !r.Due {
 		return pgtype.UUID{}, errTaskNotDue
 	}
-	admin := caller.App == "backoffice" && caller.Level == auth.Admin
+	admin := caller.App == "backoffice" && caller.Areas["tasks"] == auth.Admin
 	if r.AssigneeID.Valid {
 		if r.AssigneeID != caller.UserID && !admin {
 			return pgtype.UUID{}, errNotAllowed

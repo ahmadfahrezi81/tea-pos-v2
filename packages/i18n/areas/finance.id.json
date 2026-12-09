@@ -61,7 +61,6 @@
         "saveCheck": "Simpan hitungan",
         "cash": "Tunai",
         "bank": "Bank",
-        "onlyAdmins": "Hanya admin backoffice yang bisa melihat Finance.",
         "thisMonth": "Bulan ini",
         "total": "Total uang",
         "vsDay": "vs {date}",

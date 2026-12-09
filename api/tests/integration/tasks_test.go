@@ -19,6 +19,8 @@ import (
 func TestTasks(t *testing.T) {
 	pool := testkit.DB(t)
 	a := testkit.NewAPI(t, pool, "")
+	grantArea(t, pool, testkit.AdminA, "tasks", "admin")
+	grantArea(t, pool, testkit.GuestA, "tasks", "guest")
 	admin := testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice"))
 	guest := testkit.Session(a.SignIn(t, testkit.GuestA, "backoffice"))
 	seller := testkit.Session(a.SignIn(t, testkit.SellerA, "seller"))

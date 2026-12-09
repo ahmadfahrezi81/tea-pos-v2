@@ -2694,8 +2694,12 @@ export interface components {
             backoffice: string;
             /** @description member, admin, or '' for none: shown inside either app */
             chat?: string;
+            /** @description guest, admin, or '' for none: the backoffice's Finance */
+            finance?: string;
             /** @description member, or '' for none */
             seller: string;
+            /** @description guest, admin, or '' for none: the backoffice's Tasks */
+            tasks?: string;
         };
         MePatchInputBody: {
             fullName?: string;

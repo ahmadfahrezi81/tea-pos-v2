@@ -324,3 +324,14 @@ UNION ALL
 SELECT 'move', e.id, e.tenant_id, e.to_place, e.on_date, e.created_at, e.amount, NULL
 FROM public.finance_entries e
 WHERE e.deleted_at IS NULL AND e.to_place IS NOT NULL;
+
+-- 20261209062924_tasks_finance_access.sql
+-- Tasks and Finance get their own access inside the backoffice (task 100). Only widens the check.
+ALTER TABLE public.user_app_access DROP CONSTRAINT user_app_access_check;
+ALTER TABLE public.user_app_access ADD CONSTRAINT user_app_access_check CHECK (
+    (app = 'seller' AND access = 'member')
+    OR (app = 'backoffice' AND access IN ('guest', 'admin'))
+    OR (app = 'chat' AND access IN ('member', 'vip', 'admin'))
+    OR (app = 'tasks' AND access IN ('guest', 'admin'))
+    OR (app = 'finance' AND access IN ('guest', 'admin'))
+);

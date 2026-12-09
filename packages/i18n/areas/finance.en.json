@@ -61,7 +61,6 @@
         "saveCheck": "Save the count",
         "cash": "Cash",
         "bank": "Bank",
-        "onlyAdmins": "Only backoffice admins see Finance.",
         "thisMonth": "This month",
         "total": "Total money",
         "vsDay": "vs {date}",

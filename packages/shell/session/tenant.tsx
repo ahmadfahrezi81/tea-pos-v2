@@ -130,10 +130,14 @@ export function useSlug(): string {
     return useTenant()?.tenant.slug ?? "";
 }
 
-export function useAccess(): { level: string; canWrite: boolean; owner: boolean } {
+export function useAccess(area?: "tasks" | "finance"): {
+    level: string;
+    canWrite: boolean;
+    owner: boolean;
+} {
     const { id } = useApp();
     const tenant = useTenant()?.tenant;
-    const level = tenant?.access[id as keyof Tenant["access"]] ?? "";
+    const level = tenant?.access[area ?? (id as keyof Tenant["access"])] ?? "";
     return {
         level,
         canWrite: level === "member" || level === "admin",

@@ -133,6 +133,9 @@
         "tasks": "Tugas"
     },
     "shell": {
+        "change": "Ganti",
+        "notOpen": "Belum dibuka untukmu",
+        "notOpenSub": "Minta akses ke pemilik.",
         "account": "Akun",
         "add": "Tambah",
         "edit": "Ubah",

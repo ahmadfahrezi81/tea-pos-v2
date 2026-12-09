@@ -38,10 +38,10 @@ func registerFinance(api huma.API, d Deps) {
 	op := func(id, method, path, summary string) huma.Operation {
 		return huma.Operation{OperationID: id, Method: method, Path: "/tenants/{tenant}/finance" + path, Summary: summary, Tags: []string{"finance"}}
 	}
-	// The company's money: backoffice admins only, reading too (RFC Finance, item 11).
-	admin := auth.App("backoffice", auth.Admin)
+	// The company's money: only for those given Finance (task 100); its guests read.
+	read, admin := auth.Area("finance", auth.Guest), auth.Area("finance", auth.Admin)
 
-	route(api, op("getFinance", http.MethodGet, "", "The places with their balance, and a month's money"), admin,
+	route(api, op("getFinance", http.MethodGet, "", "The places with their balance, and a month's money"), read,
 		func(ctx context.Context, in *contract.FinanceInput) (*contract.FinanceOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			first, err := monthStart(in.Month)
@@ -69,7 +69,7 @@ func registerFinance(api huma.API, d Deps) {
 			return out, err
 		})
 
-	route(api, op("listFinanceMonths", http.MethodGet, "/months", "A year of months up to the asked one, for the chart"), admin,
+	route(api, op("listFinanceMonths", http.MethodGet, "/months", "A year of months up to the asked one, for the chart"), read,
 		func(ctx context.Context, in *contract.FinanceInput) (*contract.FinanceMonthsOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			last, err := monthStart(in.Month)
@@ -81,7 +81,7 @@ func registerFinance(api huma.API, d Deps) {
 			return out, err
 		})
 
-	route(api, op("listFinanceLines", http.MethodGet, "/lines", "A month's lines, newest first"), admin,
+	route(api, op("listFinanceLines", http.MethodGet, "/lines", "A month's lines, newest first"), read,
 		func(ctx context.Context, in *contract.FinanceInput) (*contract.FinanceLinesOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			first, err := monthStart(in.Month)
@@ -185,7 +185,7 @@ func registerFinance(api huma.API, d Deps) {
 			return out, err
 		})
 
-	route(api, op("getFinanceEntry", http.MethodGet, "/entries/{id}", "One spending or move, to change"), admin,
+	route(api, op("getFinanceEntry", http.MethodGet, "/entries/{id}", "One spending or move, to change"), read,
 		func(ctx context.Context, in *contract.FinanceEntryInput) (*contract.FinanceEntryOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			id, err := uuid(in.ID, errEntryNotFound)

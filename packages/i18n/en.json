@@ -133,6 +133,9 @@
         "tasks": "Tasks"
     },
     "shell": {
+        "change": "Change",
+        "notOpen": "Not open to you yet",
+        "notOpenSub": "Ask the owner for access.",
         "account": "Account",
         "add": "Add",
         "edit": "Edit",

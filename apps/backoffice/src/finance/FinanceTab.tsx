@@ -1,14 +1,13 @@
 import { formatCalendarDay, formatMoney } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
-import { useAccess, useSlug } from "@tea-pos/shell/tenant";
-import { EmptyState } from "@tea-pos/ui/EmptyState";
+import { useSlug } from "@tea-pos/shell/tenant";
 import { Change, pctChange } from "@tea-pos/ui/Change";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { Sparkline } from "@tea-pos/ui/Sparkline";
 import { Link } from "@tanstack/react-router";
-import { ArrowDownLeft, ArrowUpRight, Lock } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 
 import {
     useFinance,
@@ -22,11 +21,8 @@ import { ActionTiles, PocketCard } from "./Pockets";
 
 /** Finance, like a bank app: the money in one coloured card, three actions, this month, the history. */
 export function FinanceTab() {
-    const t = useT();
-    const { level } = useAccess();
     const { data, error } = useFinance();
     const lines = useFinanceLines().data?.lines;
-    if (level !== "admin") return <EmptyState icon={Lock} title={t("finance.onlyAdmins")} />;
     if (error && !data) return <LoadFailed error={error} />;
     if (!data) return <FinanceSkeleton />;
     return (

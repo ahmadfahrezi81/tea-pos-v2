@@ -7,6 +7,8 @@
         "apps": "Apps",
         "seller": "Seller",
         "backoffice": "Backoffice",
+        "tasks": "Tasks",
+        "finance": "Finance",
         "chat": "Chat",
         "chatMemberHint": "Reads and posts in their chats",
         "chatAdminHint": "Every chat, the VIP chat, deletes any message",
