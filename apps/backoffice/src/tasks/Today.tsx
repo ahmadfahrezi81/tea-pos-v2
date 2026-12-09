@@ -153,7 +153,7 @@ const matches = (q: string, ...names: (string | undefined)[]) =>
 
 const forPerson = (x: { assigneeId?: string }) => !!x.assigneeId;
 
-/** The Tasks tab: people's tasks (office and HQ) on a week calendar; stores' routines live in Store settings. */
+/** The Tasks tab: people's tasks (office and Center) on a week calendar; stores' routines live in Store settings. */
 export function TasksTab() {
     const t = useT();
     const slug = useSlug();
