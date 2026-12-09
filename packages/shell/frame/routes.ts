@@ -31,6 +31,11 @@ declare module "@tanstack/react-router" {
     }
 }
 
+/** A parent relative to the screen (`..` is one level up), as a path with no trailing slash. */
+export function up(pathname: string, relative: string): string {
+    return new URL(relative, `https://app${pathname}/`).pathname.replace(/\/$/, "") || "/";
+}
+
 /** A route is a subpage exactly when it has somewhere to go back to. */
 export const isSubPage = (route: ShellRoute | undefined): boolean =>
     route ? route.parent !== null : false;
