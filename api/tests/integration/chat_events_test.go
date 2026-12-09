@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -111,10 +112,10 @@ func TestChatPayoutPaid(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&th.Body); err != nil || len(th.Body.Items) != 3 {
 		t.Fatalf("the period's thread: %v %+v", err, th.Body.Items)
 	}
-	if l := th.Body.Items[1]; l.Event != chatevent.PayoutPaid || l.Body != "Admin A paid Seller A Rp 15.000 for 28 Sep–11 Oct" || l.Link == nil || l.Link.Kind != chatevent.LinkPayout {
+	if l := th.Body.Items[1]; l.Event != chatevent.PayoutPaid || l.Body != "@everyone Admin A paid Seller A Rp 15.000 for 28 Sep–11 Oct" || l.Link == nil || l.Link.Kind != chatevent.LinkPayout {
 		t.Errorf("the payout's line: %+v", l)
 	}
-	if l := th.Body.Items[2]; l.Event != chatevent.PayAllPaid || l.Body != "Everyone is paid for 28 Sep–11 Oct: Rp 15.000" {
+	if l := th.Body.Items[2]; l.Event != chatevent.PayAllPaid || l.Body != "@everyone Everyone is paid for 28 Sep–11 Oct: Rp 15.000" {
 		t.Errorf("the last line: %+v", l)
 	}
 	for _, c := range chatChannels(t, a, testkit.GuestA, "backoffice") {
@@ -198,7 +199,7 @@ func TestChatWeather(t *testing.T) {
 			if e == chatevent.WeatherDay {
 				cards++
 			} else {
-				lines = append(lines, body)
+				lines = append(lines, strings.TrimPrefix(body, "@everyone "))
 			}
 		}
 		return cards, lines
@@ -267,11 +268,9 @@ func TestChatWeather(t *testing.T) {
 		!reflect.DeepEqual(card.Rained, [][2]int{{10, 12}}) {
 		t.Errorf("the card's hours: %s", meta)
 	}
-	// A line's push goes to the chat's people: its first message is System's.
-	var root bool
-	if err := pool.QueryRow(ctx, `SELECT (rt.author_id IS NULL) FROM chat_messages m JOIN chat_messages rt ON rt.id = m.thread_root_id
-		WHERE m.event_type = 'weather_line' LIMIT 1`).Scan(&root); err != nil || !root {
-		t.Errorf("a line's first message is not System's: %v", err)
+	// Every line is tagged @everyone, so it reaches the chat's people (task 102).
+	if n := count(t, pool, `SELECT count(*) FROM chat_messages WHERE event_type = 'weather_line' AND body NOT LIKE '@everyone %'`); n != 0 {
+		t.Errorf("lines without the tag: %d", n)
 	}
 }
 

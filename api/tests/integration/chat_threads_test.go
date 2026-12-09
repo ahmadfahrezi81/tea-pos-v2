@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
@@ -82,7 +83,6 @@ func TestChatThreads(t *testing.T) {
 	if seen(testkit.GuestA, "backoffice") {
 		t.Error("Guest A sees a thread they are not in")
 	}
-
 	// Pushes: only the thread's people, never its author.
 	execT(t, pool, `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES
 		($1, 'https://push.test/seller', 'k', 'a'), ($2, 'https://push.test/guest', 'k', 'a'), ($3, 'https://push.test/admin', 'k', 'a')`,
@@ -115,6 +115,36 @@ func TestChatThreads(t *testing.T) {
 	got = messages(t, a, testkit.GuestA, "backoffice", general, "")
 	if !after.After(before) || len(got) != 1 || got[0].Thread != nil {
 		t.Errorf("after the delete: changed %v, %+v", after.After(before), got)
+	}
+
+	// Named, or @everyone (System's tag), a reply reaches them anyway, and counts as unread (task 102).
+	_, other := post(t, a, testkit.SellerA, "seller", general, "Es habis", "thread-root-key-4")
+	unread := activityUnread(t, a, testkit.GuestA)
+	threadReply(t, a, testkit.AdminA, "backoffice", general, other.ID, "@Guest A cek ya", "thread-reply-key-3")
+	tx, err := pool.Begin(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tenant, chID, rootID pgtype.UUID
+	_ = tenant.Scan(tenantA)
+	_ = chID.Scan(general)
+	_ = rootID.Scan(other.ID)
+	if err := chatevent.Line(context.Background(), tx, nil, tenant, chID, rootID, chatevent.WeatherLine, map[string]any{"kind": "off"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	named, everyone := false, false
+	for _, x := range activity(t, a, testkit.GuestA, "backoffice").Body.Items {
+		named = named || x.Body == "@Guest A cek ya"
+		everyone = everyone || x.Event == chatevent.WeatherLine
+	}
+	if !named || !everyone {
+		t.Errorf("Guest A's Activity: named %v, @everyone %v", named, everyone)
+	}
+	if n := activityUnread(t, a, testkit.GuestA); n != unread+2 {
+		t.Errorf("Guest A's Activity unread: %d, want %d", n, unread+2)
 	}
 }
 

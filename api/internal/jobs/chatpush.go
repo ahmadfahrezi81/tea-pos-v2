@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -265,23 +266,30 @@ func pushBody(m store.LatestChatMessageRow, lang string) string {
 	return "#" + chatTitle(m.Kind, m.ChannelName, lang) + "\n" + text
 }
 
-// threadTargets is who a thread reply goes to: the thread's people, or for a thread of the
-// app's own message (the weather card, task 081) the chat's people, as its messages go.
+// threadTargets is who a thread reply goes to: the thread's people, and the chat's people it
+// names (@everyone: all of them), as Activity counts it (task 102).
 func threadTargets(ctx context.Context, q *store.Queries, m store.ChatThreadMessageRow) ([]store.ChatThreadPushTargetsRow, error) {
-	if !m.RootSystem {
-		return q.ChatThreadPushTargets(ctx, store.ChatThreadPushTargetsParams{
-			ChannelID: m.ChannelID, RootID: m.ThreadRootID, AuthorID: m.AuthorID,
-		})
+	out, err := q.ChatThreadPushTargets(ctx, store.ChatThreadPushTargetsParams{
+		ChannelID: m.ChannelID, RootID: m.ThreadRootID, AuthorID: m.AuthorID,
+	})
+	if err != nil || !strings.Contains(m.Body, "@") {
+		return out, err
 	}
-	rows, err := q.ChatPushTargets(ctx, store.ChatPushTargetsParams{
+	members, err := q.ChatPushTargets(ctx, store.ChatPushTargetsParams{
 		ChannelID: m.ChannelID, AuthorID: m.AuthorID, System: !m.AuthorID.Valid, At: m.CreatedAt,
 	})
 	if err != nil {
 		return nil, err
 	}
-	out := make([]store.ChatThreadPushTargetsRow, len(rows))
-	for i, r := range rows {
-		out[i] = store.ChatThreadPushTargetsRow(r)
+	phones := map[string]bool{}
+	for _, t := range out {
+		phones[t.Endpoint] = true
+	}
+	everyone := strings.Contains(m.Body, "@everyone")
+	for _, r := range members {
+		if !phones[r.Endpoint] && (everyone || (r.FullName != "" && strings.Contains(m.Body, "@"+r.FullName))) {
+			out = append(out, store.ChatThreadPushTargetsRow(r))
+		}
 	}
 	return out, nil
 }

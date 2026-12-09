@@ -141,8 +141,8 @@ func Update(ctx context.Context, tx pgx.Tx, ch, id pgtype.UUID, event string, da
 	return announce(ctx, q, ch)
 }
 
-// Line posts one of the app's lines in the thread of its message root (task 081), and queues
-// its push to the chat's people.
+// Line posts one of the app's lines in the thread of its message root (task 081), tagged
+// @everyone so it reaches the chat's people, in Activity and by push (task 102).
 func Line(ctx context.Context, tx pgx.Tx, queue ThreadQueue, tenant, ch, root pgtype.UUID, event string, data map[string]any) error {
 	q := store.New(tx)
 	meta, err := json.Marshal(data)
@@ -151,7 +151,7 @@ func Line(ctx context.Context, tx pgx.Tx, queue ThreadQueue, tenant, ch, root pg
 	}
 	id, err := q.InsertChatThreadEvent(ctx, store.InsertChatThreadEventParams{
 		TenantID: tenant, ChannelID: ch, EventType: pgtype.Text{String: event, Valid: true},
-		Body: Text(event, data, "en"), Metadata: meta, RootID: root,
+		Body: "@everyone " + Text(event, data, "en"), Metadata: meta, RootID: root,
 	})
 	if err != nil {
 		return err

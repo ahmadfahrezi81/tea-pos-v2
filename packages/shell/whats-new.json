@@ -9,6 +9,19 @@
         }
     },
     {
+        "version": "2026.12.8",
+        "date": "2026-12-09",
+        "apps": ["seller", "backoffice"],
+        "lines": {
+            "en": [
+                "Rain updates and pay lines in a chat's threads now show in Activity, and a thread reply that names you reaches you."
+            ],
+            "id": [
+                "Kabar hujan dan gaji di thread chat sekarang muncul di Activity, dan balasan thread yang menyebut namamu sampai ke kamu."
+            ]
+        }
+    },
+    {
         "version": "2026.12.7",
         "date": "2026-12-09",
         "apps": ["backoffice"],

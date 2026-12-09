@@ -84,8 +84,11 @@ SELECT count(*)::int FROM (
     LEFT JOIN chat_reads cr ON cr.channel_id = c.id AND cr.user_id = $1
     WHERE c.tenant_id = $2 AND m.deleted_at IS NULL
       AND m.created_at > coalesce(c.cleared_at, '-infinity')
-      AND (NOT m.in_thread OR EXISTS (SELECT 1 FROM chat_messages pr
-        WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.author_id = $1))
+      AND (NOT m.in_thread
+        OR position('@everyone' IN m.body) > 0
+        OR position('@' || (SELECT nullif(me.full_name, '') FROM users me WHERE me.id = $1) IN m.body) > 0
+        OR EXISTS (SELECT 1 FROM chat_messages pr
+          WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.author_id = $1))
       AND m.author_id IS DISTINCT FROM $1
       AND m.created_at > coalesce(cr.last_read_at, '-infinity')
       AND (CASE c.kind
@@ -603,7 +606,10 @@ activity AS (
     LEFT JOIN chat_messages rt ON rt.id = m.thread_root_id
     WHERE m.deleted_at IS NULL
       AND m.created_at > coalesce(ch.cleared_at, '-infinity')
-      AND (NOT m.in_thread OR EXISTS (SELECT 1 FROM chat_messages pr
+      AND (NOT m.in_thread
+        OR position('@everyone' IN m.body) > 0
+        OR position('@' || (SELECT nullif(me.full_name, '') FROM users me WHERE me.id = $5) IN m.body) > 0
+        OR EXISTS (SELECT 1 FROM chat_messages pr
             WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.author_id = $5))
       AND m.author_id IS DISTINCT FROM $5
       AND $3::text <> 'reactions'
@@ -669,7 +675,8 @@ type ListChatActivityRow struct {
 }
 
 // Activity, as Slack's: every message from someone else across the caller's channels, newest
-// first, without opening them; a reply to one of theirs is marked. Unread past their read mark.
+// first, without opening them; a reply to one of theirs is marked. A thread reply only from
+// their threads, or naming them or @everyone (task 102). Unread past their read mark.
 // Reactions to the caller's own messages come as one row per message, at the latest one, never
 // unread. @filter picks one kind (Slack's chips): all, unread, mentions, replies, reactions, system.
 func (q *Queries) ListChatActivity(ctx context.Context, arg ListChatActivityParams) ([]ListChatActivityRow, error) {

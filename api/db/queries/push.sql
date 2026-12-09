@@ -33,7 +33,7 @@ LIMIT 1;
 -- Who a channel's newest message is pushed to: its members but the author, who want it (their
 -- level) and have not read it yet, with each of their phones (one app per phone), even with
 -- the app open.
-SELECT u.id AS user_id, u.preferred_language, ps.endpoint, ps.p256dh, ps.auth
+SELECT u.id AS user_id, u.preferred_language, coalesce(u.full_name, '')::text AS full_name, ps.endpoint, ps.p256dh, ps.auth
 FROM chat_channels c
 JOIN tenants t ON t.id = c.tenant_id
 JOIN user_tenant_assignments a ON a.tenant_id = c.tenant_id AND a.status = 'active'
@@ -96,15 +96,13 @@ SELECT count(*)::int FROM (
 ) u;
 
 -- name: ChatThreadMessage :one
--- A thread reply, as its push says it (task 079), with its thread's first message (System's: task 081).
+-- A thread reply, as its push says it (task 079).
 SELECT m.id, m.author_type, m.author_id, m.body, m.created_at,
     coalesce(m.event_type, '')::text AS event_type, m.metadata,
     coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
     (SELECT count(*) FROM chat_message_photos p WHERE p.message_id = m.id)::int AS photos,
-    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id,
-    (rt.author_id IS NULL)::bool AS root_system
+    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id
 FROM chat_messages m
-JOIN chat_messages rt ON rt.id = m.thread_root_id
 JOIN chat_channels c ON c.id = m.channel_id
 JOIN tenants t ON t.id = c.tenant_id
 LEFT JOIN stores s ON s.id = c.store_id
@@ -114,7 +112,7 @@ WHERE m.id = @id AND m.in_thread AND m.deleted_at IS NULL;
 -- name: ChatThreadPushTargets :many
 -- Who a thread reply is pushed to (task 079): only the thread's people (who wrote its first
 -- message, who replied), not its author, who want pushes, each of their phones (one app each).
-SELECT u.id AS user_id, u.preferred_language, ps.endpoint, ps.p256dh, ps.auth
+SELECT u.id AS user_id, u.preferred_language, coalesce(u.full_name, '')::text AS full_name, ps.endpoint, ps.p256dh, ps.auth
 FROM users u
 JOIN push_subscriptions ps ON ps.user_id = u.id
 LEFT JOIN chat_reads r ON r.channel_id = @channel_id AND r.user_id = u.id
