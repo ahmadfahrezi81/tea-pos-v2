@@ -267,7 +267,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         // In a thread, the first reply always has its own name and photo.
                         grouped={!(root && i === 1) && !hasCard(m) && joins(items[i - 1], m)}
                         myName={myName}
-                        mentionsMe={mentions(m.body, myName)}
+                        mentionsMe={mentions(m, me)}
                         names={channel.members.map((x) => x.name)}
                         onHold={() => {
                             setMenuOf(m);
@@ -350,7 +350,6 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 closed={root && items[0]?.deleted ? t("chat.threadClosed") : undefined}
                 editing={editing}
                 onCancelEdit={() => setEditing(null)}
-                canEveryone={!!channel.members.find((x) => x.id === me)?.vip}
                 me={me}
                 onSent={() => {
                     setEditing(null);
@@ -667,9 +666,10 @@ const TEXT = "text-[17px] leading-6 text-gray-900 whitespace-pre-wrap break-word
 /** The same person again within this long, the same day: no new name line, as Slack. */
 const JOIN_MS = 5 * 60_000;
 
-/** Whether a message names me (or everyone): its row is tinted, as Slack's. */
-function mentions(body: string, myName: string) {
-    return !!body && ((!!myName && body.includes(`@${myName}`)) || body.includes("@everyone"));
+/** Whether a message names me (or everyone), as the server saved it (task 102): its row is tinted, as Slack's. */
+function mentions(m: ChatMessage, me: string) {
+    // System's @everyone cards are not tinted: yellow is for a person naming you.
+    return !!m.authorId && !!m.mentions?.some((x) => x === me || x === "everyone");
 }
 
 /** A message with a card (System's, a shared screen): its name and photo always show (task 080). */
@@ -894,6 +894,7 @@ function Message({
                                     ? weatherRecap(m.data, t)
                                     : undefined
                             }
+                            rained={Array.isArray(m.data?.rained) && m.data.rained.length > 0}
                         />
                     </div>
                 )}
@@ -1097,7 +1098,6 @@ function Composer({
     closed,
     editing,
     onCancelEdit,
-    canEveryone,
     me,
     onSent,
     down,
@@ -1114,8 +1114,6 @@ function Composer({
     /** My message being edited: its text in the box, "Editing" over it. */
     editing: ChatMessage | null;
     onCancelEdit: () => void;
-    /** A VIP or an admin may @everyone. */
-    canEveryone: boolean;
     me: string;
     onSent: () => void;
     /** Scrolled up: the arrow back to the newest, with how many came meanwhile. */
@@ -1149,7 +1147,8 @@ function Composer({
             ? []
             : [
                   ...members.filter((x) => x.id !== me),
-                  ...(canEveryone ? [{ name: "everyone", avatar: undefined }] : []),
+                  // Anyone may @everyone (task 102).
+                  { name: "everyone", avatar: undefined },
               ]
                   .filter((x) => x.name.toLowerCase().includes(asked.toLowerCase()))
                   .slice(0, 5);

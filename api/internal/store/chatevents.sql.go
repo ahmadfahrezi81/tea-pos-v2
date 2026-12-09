@@ -119,19 +119,20 @@ func (q *Queries) EnsureChatChannel(ctx context.Context, arg EnsureChatChannelPa
 }
 
 const insertChatEvent = `-- name: InsertChatEvent :one
-INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, metadata, event_key)
-VALUES ($1, $2, 'system', $3, $4, $5, $6)
+INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, metadata, event_key, mention_everyone)
+VALUES ($1, $2, 'system', $3, $4, $5, $6, $7)
 ON CONFLICT (channel_id, event_key) WHERE event_key IS NOT NULL DO NOTHING
 RETURNING id, created_at
 `
 
 type InsertChatEventParams struct {
-	TenantID  pgtype.UUID
-	ChannelID pgtype.UUID
-	EventType pgtype.Text
-	Body      string
-	Metadata  []byte
-	EventKey  pgtype.Text
+	TenantID        pgtype.UUID
+	ChannelID       pgtype.UUID
+	EventType       pgtype.Text
+	Body            string
+	Metadata        []byte
+	EventKey        pgtype.Text
+	MentionEveryone bool
 }
 
 type InsertChatEventRow struct {
@@ -148,6 +149,7 @@ func (q *Queries) InsertChatEvent(ctx context.Context, arg InsertChatEventParams
 		arg.Body,
 		arg.Metadata,
 		arg.EventKey,
+		arg.MentionEveryone,
 	)
 	var i InsertChatEventRow
 	err := row.Scan(&i.ID, &i.CreatedAt)

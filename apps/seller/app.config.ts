@@ -2,6 +2,7 @@ import { defineApp } from "@tea-pos/config/app";
 
 export default defineApp({
     id: "seller",
+    port: 5174,
     name: "Tea-Seller",
     shortName: "Tea-Seller",
     description: "Tea-Seller by Lykos Tech: orders and sales at the stand.",

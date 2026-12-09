@@ -37,6 +37,7 @@ type MeTenant struct {
 type MeAccess struct {
 	Seller     string `json:"seller" doc:"member, or '' for none"`
 	Backoffice string `json:"backoffice" doc:"guest, admin, or '' for none"`
+	Center     string `json:"center" required:"false" doc:"member, admin, or '' for none: Tea-Center"`
 	Chat       string `json:"chat" required:"false" doc:"member, admin, or '' for none: shown inside either app"`
 	Tasks      string `json:"tasks" required:"false" doc:"guest, admin, or '' for none: the backoffice's Tasks"`
 	Finance    string `json:"finance" required:"false" doc:"guest, admin, or '' for none: the backoffice's Finance"`

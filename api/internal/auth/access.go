@@ -89,6 +89,7 @@ const (
 var Levels = map[string][]Level{
 	"seller":     {Member},
 	"backoffice": {Guest, Admin},
+	"center":     {Member, Admin},
 	"chat":       {Member, VIP, Admin},
 	"tasks":      {Guest, Admin},
 	"finance":    {Guest, Admin},
@@ -97,6 +98,10 @@ var Levels = map[string][]Level{
 // Chat is the app shown inside the others: its routes are reached from any app's session, with
 // the caller's chat level checked, not their level in the app around it.
 const Chat = "chat"
+
+// Center is the Tea-Center app (task 101): a sign-in app with no users.role fallback, so nobody
+// has it until given it.
+const Center = "center"
 
 // GrantedLevel is someone's level in chat or an area in one tenant: the owner always an admin, an
 // inactive member none, else their row; never users.role, so nobody has one until given it.
@@ -131,7 +136,7 @@ func LevelIn(app string, m Membership) Level {
 		return None
 	case m.Owner:
 		return Admin
-	case m.HasLevels:
+	case m.HasLevels || app == Center:
 		return Level(m.Access)
 	default:
 		return roleLevels[m.Role][app]
@@ -156,8 +161,9 @@ func Allowed(app, role, status string, apps []string) bool {
 		return true
 	}
 	in := slices.Contains(apps, app)
-	if len(apps) == 0 {
-		in = roleLevels[role][app] != None
+	// users.role still speaks for seller and backoffice until someone has a row in either.
+	if !slices.ContainsFunc(apps, func(a string) bool { return a == "seller" || a == "backoffice" }) {
+		in = in || roleLevels[role][app] != None
 	}
 	return in && (app != "seller" || status == "active")
 }

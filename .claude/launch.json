@@ -34,6 +34,22 @@
             "port": 5174
         },
         {
+            "name": "center",
+            "runtimeExecutable": "pnpm",
+            "runtimeArgs": [
+                "center"
+            ],
+            "port": 5175
+        },
+        {
+            "name": "center-prod",
+            "runtimeExecutable": "pnpm",
+            "runtimeArgs": [
+                "center:prod"
+            ],
+            "port": 5175
+        },
+        {
             "name": "backoffice-localdb",
             "runtimeExecutable": "pnpm",
             "runtimeArgs": [
@@ -43,6 +59,17 @@
                 "backoffice"
             ],
             "port": 5173
+        },
+        {
+            "name": "center-localdb",
+            "runtimeExecutable": "pnpm",
+            "runtimeArgs": [
+                "exec",
+                "bash",
+                "scripts/local-db.sh",
+                "center"
+            ],
+            "port": 5175
         }
     ]
 }

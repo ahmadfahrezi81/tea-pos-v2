@@ -335,3 +335,43 @@ ALTER TABLE public.user_app_access ADD CONSTRAINT user_app_access_check CHECK (
     OR (app = 'tasks' AND access IN ('guest', 'admin'))
     OR (app = 'finance' AND access IN ('guest', 'admin'))
 );
+
+-- 20261209092832_tea_center.sql
+-- Tea-Center, the third app (task 101): its own level, and its sessions and phones. Only widens checks.
+ALTER TABLE public.user_app_access DROP CONSTRAINT user_app_access_check;
+ALTER TABLE public.user_app_access ADD CONSTRAINT user_app_access_check CHECK (
+    (app = 'seller' AND access = 'member')
+    OR (app = 'backoffice' AND access IN ('guest', 'admin'))
+    OR (app = 'chat' AND access IN ('member', 'vip', 'admin'))
+    OR (app = 'tasks' AND access IN ('guest', 'admin'))
+    OR (app = 'finance' AND access IN ('guest', 'admin'))
+    OR (app = 'center' AND access IN ('member', 'admin'))
+);
+
+ALTER TABLE public.sessions DROP CONSTRAINT sessions_app_check;
+ALTER TABLE public.sessions ADD CONSTRAINT sessions_app_check CHECK (app IN ('seller', 'backoffice', 'center'));
+
+ALTER TABLE public.push_subscriptions DROP CONSTRAINT IF EXISTS push_subscriptions_app_check;
+ALTER TABLE public.push_subscriptions ADD CONSTRAINT push_subscriptions_app_check CHECK (app IN ('seller', 'backoffice', 'center'));
+
+-- 20261209111027_chat_mentions.sql
+-- Who a message names, saved once when it is written (task 102): Activity, its count, pushes and
+-- the yellow row read these instead of searching the text.
+ALTER TABLE public.chat_messages
+    ADD COLUMN IF NOT EXISTS mentioned uuid[] NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS mention_everyone boolean NOT NULL DEFAULT false;
+
+-- Older messages, as the text search found them; harmless to run twice.
+UPDATE public.chat_messages m SET
+    mention_everyone = position('@everyone' IN m.body) > 0,
+    mentioned = coalesce(ARRAY(
+        SELECT u.id FROM public.users u
+        JOIN public.user_tenant_assignments a ON a.user_id = u.id AND a.tenant_id = m.tenant_id
+        WHERE u.full_name <> '' AND position('@' || u.full_name IN m.body) > 0), '{}')
+WHERE position('@' IN m.body) > 0;
+
+-- The weather and pay cards of the last two weeks: their threads keep reaching everyone, as
+-- they did before (task 081's rule, now this tag).
+UPDATE public.chat_messages SET mention_everyone = true
+WHERE author_type = 'system' AND event_type IN ('weather_day', 'pay_total')
+  AND created_at > now() - interval '14 days' AND NOT mention_everyone;

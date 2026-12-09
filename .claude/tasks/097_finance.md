@@ -56,8 +56,8 @@ Defaults I will build with unless struck out:
 
 ## Not in this task
 
-- **Purchases with items and quantities:** with Supply (HQ). Until then Supply spending is an amount and a note
-- **HQ's handover count and Cash screen:** with the HQ app
+- **Purchases with items and quantities:** with Supply (Center). Until then Supply spending is an amount and a note
+- **The Center's handover count and Cash screen:** with the Tea-Center app
 - **The 7-day check reminder on Home:** with Home's "Needs you"
 - **Assistant tools** (`finance`, `spending`, `move_money`): [RFC: Assistant and MCP](https://app.notion.com/p/43095a71540581e4add8ccfcf48fbf18)
 - **Paging History past 500 lines a month, and one admin gate for every finance page:** later, if needed

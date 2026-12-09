@@ -1,5 +1,29 @@
 [
     {
+        "version": "2026.12.8",
+        "date": "2026-12-09",
+        "apps": ["center"],
+        "lines": {
+            "en": ["Tea-Center is here: your tasks for today, and chat."],
+            "id": ["Tea-Center sudah ada: tugasmu hari ini, dan chat."]
+        }
+    },
+    {
+        "version": "2026.12.8",
+        "date": "2026-12-09",
+        "apps": ["seller", "backoffice"],
+        "lines": {
+            "en": [
+                "Rain updates and pay lines in a chat's threads now show in Activity.",
+                "Anyone can now mention @everyone, and a thread that names you reaches you."
+            ],
+            "id": [
+                "Kabar hujan dan gaji di thread chat sekarang muncul di Activity.",
+                "Semua orang sekarang bisa menyebut @semua orang, dan thread yang menyebut namamu sampai ke kamu."
+            ]
+        }
+    },
+    {
         "version": "2026.12.7",
         "date": "2026-12-09",
         "apps": ["backoffice"],

@@ -65,6 +65,8 @@ type Event struct {
 	Data   map[string]any
 	// Key: posted once per channel (a day, a payout); "" posts every time.
 	Key string
+	// Everyone tags it @everyone: everyone in the chat is then in its thread (task 102).
+	Everyone bool
 }
 
 // changed is the hub's kind for a channel with something new (handler's chatChanged).
@@ -87,6 +89,7 @@ func Post(ctx context.Context, tx pgx.Tx, queue Queue, e Event) (bool, error) {
 	row, err := q.InsertChatEvent(ctx, store.InsertChatEventParams{
 		TenantID: e.Tenant, ChannelID: ch, EventType: pgtype.Text{String: e.Type, Valid: true},
 		Body: Text(e.Type, e.Data, "en"), Metadata: meta, EventKey: pgtype.Text{String: e.Key, Valid: e.Key != ""},
+		MentionEveryone: e.Everyone,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
@@ -141,8 +144,8 @@ func Update(ctx context.Context, tx pgx.Tx, ch, id pgtype.UUID, event string, da
 	return announce(ctx, q, ch)
 }
 
-// Line posts one of the app's lines in the thread of its message root (task 081), and queues
-// its push to the chat's people.
+// Line posts one of the app's lines in the thread of its message root (task 081); it reaches
+// whoever is in that thread (the root's @everyone: the chat's people).
 func Line(ctx context.Context, tx pgx.Tx, queue ThreadQueue, tenant, ch, root pgtype.UUID, event string, data map[string]any) error {
 	q := store.New(tx)
 	meta, err := json.Marshal(data)

@@ -394,6 +394,8 @@ export function appConfig(config: AppConfig) {
         build: { manifest: true, sourcemap: "hidden" },
         // Local dev reaches the API the way the Pages forwarder does (API_ORIGIN=http://localhost:8080 for a local Go).
         server: {
+            port: app.port,
+            strictPort: true,
             proxy: {
                 ...realtimeProxy(app),
                 "/api": {

@@ -103,7 +103,7 @@ func TestChatPayoutPaid(t *testing.T) {
 		t.Errorf("payouts in VIP's chat: %d, want 0 (in the thread)", n)
 	}
 	period := events(all, chatevent.PayTotal)
-	if len(period) != 1 || period[0].Body != "Pay for 28 Sep–11 Oct: Rp 15.000 for 1 people" {
+	if len(period) != 1 || period[0].Body != "Pay for 28 Sep–11 Oct: Rp 15.000 for 1 people" || !reflect.DeepEqual(period[0].Mentions, []string{"everyone"}) {
 		t.Fatalf("VIP's period: %+v", period)
 	}
 	resp = a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+admin+"/threads/"+period[0].ID, "backoffice", testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice")))
@@ -267,11 +267,9 @@ func TestChatWeather(t *testing.T) {
 		!reflect.DeepEqual(card.Rained, [][2]int{{10, 12}}) {
 		t.Errorf("the card's hours: %s", meta)
 	}
-	// A line's push goes to the chat's people: its first message is System's.
-	var root bool
-	if err := pool.QueryRow(ctx, `SELECT (rt.author_id IS NULL) FROM chat_messages m JOIN chat_messages rt ON rt.id = m.thread_root_id
-		WHERE m.event_type = 'weather_line' LIMIT 1`).Scan(&root); err != nil || !root {
-		t.Errorf("a line's first message is not System's: %v", err)
+	// The card is tagged @everyone, kept through its changes, so its lines reach the chat's people (task 102).
+	if n := count(t, pool, `SELECT count(*) FROM chat_messages WHERE event_type = 'weather_day' AND NOT mention_everyone`); n != 0 {
+		t.Errorf("cards without the tag: %d", n)
 	}
 }
 

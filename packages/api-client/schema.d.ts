@@ -1744,6 +1744,8 @@ export interface components {
             id: string;
             /** @description What it points at: a card that opens it, or a plain chip */
             link?: components["schemas"]["ChatLink"];
+            /** @description Who it names (task 102): user ids, and "everyone" */
+            mentions?: string[] | null;
             /** @description @ the caller's name, or @everyone */
             mentionsMe?: boolean;
             photos?: components["schemas"]["ChatPhoto"][] | null;
@@ -1973,6 +1975,8 @@ export interface components {
             id: string;
             /** @description What it points at: a card that opens it, or a plain chip */
             link?: components["schemas"]["ChatLink"];
+            /** @description Who it names (task 102): user ids, and "everyone" */
+            mentions?: string[] | null;
             photos?: components["schemas"]["ChatPhoto"][] | null;
             /** @description Each emoji used, in the order first used */
             reactions?: components["schemas"]["ChatReaction"][] | null;
@@ -2692,6 +2696,8 @@ export interface components {
         MeAccess: {
             /** @description guest, admin, or '' for none */
             backoffice: string;
+            /** @description member, admin, or '' for none: Tea-Center */
+            center?: string;
             /** @description member, admin, or '' for none: shown inside either app */
             chat?: string;
             /** @description guest, admin, or '' for none: the backoffice's Finance */

@@ -97,6 +97,7 @@ type ChatMessage struct {
 	Event    string         `json:"event,omitempty" doc:"A system message's kind, written in the reader's language"`
 	Data     map[string]any `json:"data,omitempty"`
 	Body     string         `json:"body"`
+	Mentions []string       `json:"mentions,omitempty" doc:"Who it names (task 102): user ids, and \"everyone\""`
 	// The phone's Idempotency-Key, so it swaps its own copy for this one.
 	ClientKey string         `json:"clientKey,omitempty"`
 	EditedAt  string         `json:"editedAt,omitempty" format:"date-time"`

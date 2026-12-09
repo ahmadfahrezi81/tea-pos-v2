@@ -1,6 +1,6 @@
 # Task 099 — Switches slide; search inside a chat; Activity filters; back from a link
 
-**Status: in progress 2026-12-09 on `feat/switch-slide`.**
+**Status: done 2026-12-09, PR #225, released in 2026.12.7. Verified: the owner checked it on staging before the release.**
 
 ## The goal
 

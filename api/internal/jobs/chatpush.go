@@ -149,7 +149,9 @@ func (w *ChatThreadPushWorker) Work(ctx context.Context, j *river.Job[ChatThread
 	if err != nil {
 		return err
 	}
-	targets, err := threadTargets(ctx, w.Queries, m)
+	targets, err := w.Queries.ChatPushTargets(ctx, store.ChatPushTargetsParams{
+		ChannelID: m.ChannelID, AuthorID: m.AuthorID, System: m.AuthorType == "system", At: m.CreatedAt, RootID: m.ThreadRootID,
+	})
 	if err != nil {
 		return err
 	}
@@ -263,25 +265,4 @@ func pushBody(m store.LatestChatMessageRow, lang string) string {
 		return text
 	}
 	return "#" + chatTitle(m.Kind, m.ChannelName, lang) + "\n" + text
-}
-
-// threadTargets is who a thread reply goes to: the thread's people, or for a thread of the
-// app's own message (the weather card, task 081) the chat's people, as its messages go.
-func threadTargets(ctx context.Context, q *store.Queries, m store.ChatThreadMessageRow) ([]store.ChatThreadPushTargetsRow, error) {
-	if !m.RootSystem {
-		return q.ChatThreadPushTargets(ctx, store.ChatThreadPushTargetsParams{
-			ChannelID: m.ChannelID, RootID: m.ThreadRootID, AuthorID: m.AuthorID,
-		})
-	}
-	rows, err := q.ChatPushTargets(ctx, store.ChatPushTargetsParams{
-		ChannelID: m.ChannelID, AuthorID: m.AuthorID, System: !m.AuthorID.Valid, At: m.CreatedAt,
-	})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]store.ChatThreadPushTargetsRow, len(rows))
-	for i, r := range rows {
-		out[i] = store.ChatThreadPushTargetsRow(r)
-	}
-	return out, nil
 }

@@ -93,6 +93,7 @@ func registerMe(api huma.API, d Deps) {
 				Access: contract.MeAccess{
 					Seller:     level("seller", t.SellerAccess),
 					Backoffice: level("backoffice", t.BackofficeAccess),
+					Center:     level(auth.Center, t.CenterAccess),
 					Chat:       string(auth.GrantedLevel(t.Status, t.IsOwner, t.ChatAccess)),
 					Tasks:      string(auth.GrantedLevel(t.Status, t.IsOwner, t.TasksAccess)),
 					Finance:    string(auth.GrantedLevel(t.Status, t.IsOwner, t.FinanceAccess)),
@@ -132,7 +133,7 @@ func registerMePatch(api huma.API, d Deps) {
 	})
 }
 
-// listStores is the stores the app shows: seller its roster, backoffice the whole tenant.
+// listStores is the stores the app shows: seller its roster, backoffice and Tea-Center the whole tenant.
 func listStores(ctx context.Context, q *store.Queries, caller auth.Caller) ([]store.ListAssignedStoresRow, error) {
 	if caller.App == "seller" {
 		return q.ListAssignedStores(ctx, caller.UserID)

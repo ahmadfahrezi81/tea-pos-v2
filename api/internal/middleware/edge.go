@@ -36,7 +36,7 @@ func Edge(secret string) func(http.Handler) http.Handler {
 				ip, _, _ = net.SplitHostPort(r.RemoteAddr)
 			}
 			ctx := context.WithValue(r.Context(), clientIPKey{}, ip)
-			if app := r.Header.Get("X-App"); app == "seller" || app == "backoffice" {
+			if app := r.Header.Get("X-App"); app == "seller" || app == "backoffice" || app == "center" {
 				ctx = context.WithValue(ctx, appKey{}, app)
 			}
 			if origin, err := url.Parse(r.Header.Get("X-App-Origin")); err == nil &&
@@ -53,7 +53,7 @@ func ClientIP(ctx context.Context) string {
 	return ip
 }
 
-// App is the app calling, "seller" or "backoffice"; empty when the forwarder did not say.
+// App is the app calling, "seller", "backoffice" or "center"; empty when the forwarder did not say.
 func App(ctx context.Context) string {
 	app, _ := ctx.Value(appKey{}).(string)
 	return app

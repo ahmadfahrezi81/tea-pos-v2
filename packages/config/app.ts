@@ -3,7 +3,9 @@ import type { Locale, MessageKey } from "@tea-pos/i18n";
 /** Everything that makes one app differ from another, in one file per app (`app.config.ts`). */
 export interface AppConfig {
     /** Which app this is, as the API knows it. */
-    id: "seller" | "backoffice";
+    id: "seller" | "backoffice" | "center";
+    /** Its own port locally, so each keeps its sign-in address (Supabase allows only these). */
+    port: 5173 | 5174 | 5175;
     /** Home-screen and window title. */
     name: string;
     shortName: string;

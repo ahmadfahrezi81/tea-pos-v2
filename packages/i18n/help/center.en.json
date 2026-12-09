@@ -1,0 +1,34 @@
+[
+    {
+        "id": "start",
+        "title": "Getting started",
+        "topics": [
+            {
+                "id": "signin",
+                "title": "Signing in",
+                "points": [
+                    "Sign in with the Google account the owner gave access to.",
+                    "The app opens on Cook."
+                ],
+                "if": "If it says you cannot use this app, ask the owner to give you Tea-Center."
+            },
+            {
+                "id": "tasks",
+                "title": "Your tasks",
+                "points": [
+                    "Cook shows your tasks for today.",
+                    "Tap a task to tick it done; tap again to undo.",
+                    "Only today's tasks can be ticked."
+                ]
+            },
+            {
+                "id": "chat",
+                "title": "Chats",
+                "points": [
+                    "Chats is the same chat as the other apps.",
+                    "A red number on the tab means new messages."
+                ]
+            }
+        ]
+    }
+]

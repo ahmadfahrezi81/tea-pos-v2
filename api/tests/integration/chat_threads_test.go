@@ -82,7 +82,6 @@ func TestChatThreads(t *testing.T) {
 	if seen(testkit.GuestA, "backoffice") {
 		t.Error("Guest A sees a thread they are not in")
 	}
-
 	// Pushes: only the thread's people, never its author.
 	execT(t, pool, `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES
 		($1, 'https://push.test/seller', 'k', 'a'), ($2, 'https://push.test/guest', 'k', 'a'), ($3, 'https://push.test/admin', 'k', 'a')`,
@@ -92,7 +91,7 @@ func TestChatThreads(t *testing.T) {
 	_ = ch.Scan(general)
 	_ = rid.Scan(root.ID)
 	_ = author.Scan(testkit.AdminA)
-	targets, err := q.ChatThreadPushTargets(context.Background(), store.ChatThreadPushTargetsParams{ChannelID: ch, RootID: rid, AuthorID: author})
+	targets, err := q.ChatPushTargets(context.Background(), store.ChatPushTargetsParams{ChannelID: ch, RootID: rid, AuthorID: author})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,6 +114,38 @@ func TestChatThreads(t *testing.T) {
 	got = messages(t, a, testkit.GuestA, "backoffice", general, "")
 	if !after.After(before) || len(got) != 1 || got[0].Thread != nil {
 		t.Errorf("after the delete: changed %v, %+v", after.After(before), got)
+	}
+
+	// In a thread is also named in it: a reply naming Guest A, or any reply under a first message
+	// tagged @everyone (System's weather and pay cards), reaches them and counts as unread (task 102).
+	_, other := post(t, a, testkit.SellerA, "seller", general, "Es habis", "thread-root-key-4")
+	_, all := post(t, a, testkit.SellerA, "seller", general, "@everyone Stok", "thread-root-key-5")
+	unread := activityUnread(t, a, testkit.GuestA)
+	threadReply(t, a, testkit.AdminA, "backoffice", general, other.ID, "@Guest A cek ya", "thread-reply-key-3")
+	threadReply(t, a, testkit.AdminA, "backoffice", general, all.ID, "Sudah dicek", "thread-reply-key-6")
+	threadReply(t, a, testkit.AdminA, "backoffice", general, other.ID, "Oke", "thread-reply-key-7")
+	reached := map[string]bool{}
+	for _, x := range activity(t, a, testkit.GuestA, "backoffice").Body.Items {
+		reached[x.Body] = true
+	}
+	if !reached["@Guest A cek ya"] || !reached["Sudah dicek"] || !reached["Oke"] {
+		t.Errorf("Guest A's Activity: %v", reached)
+	}
+	if n := activityUnread(t, a, testkit.GuestA); n != unread+3 {
+		t.Errorf("Guest A's Activity unread: %d, want %d", n, unread+3)
+	}
+	// Pushes the same: the @everyone thread reaches Guest A and Seller A, not its author.
+	_ = rid.Scan(all.ID)
+	targets, err = q.ChatPushTargets(context.Background(), store.ChatPushTargetsParams{ChannelID: ch, RootID: rid, AuthorID: author})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pushed := map[string]bool{}
+	for _, x := range targets {
+		pushed[x.Endpoint] = true
+	}
+	if len(pushed) != 2 || !pushed["https://push.test/guest"] || !pushed["https://push.test/seller"] {
+		t.Errorf("the @everyone thread pushed to %v", pushed)
 	}
 }
 
