@@ -366,6 +366,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/chat/channels/{id}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A chat's messages holding the words, newest first */
+        get: operations["searchChatMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/chat/channels/{id}/threads/{message}": {
         parameters: {
             query?: never;
@@ -1730,6 +1747,8 @@ export interface components {
             /** @description @ the caller's name, or @everyone */
             mentionsMe?: boolean;
             photos?: components["schemas"]["ChatPhoto"][] | null;
+            /** @description Others reacted to the caller's message: this row is that message, at the latest reaction */
+            reacted?: components["schemas"]["ChatActivityReacted"];
             /** @description Each emoji used, in the order first used */
             reactions?: components["schemas"]["ChatReaction"][] | null;
             /** @description The message this one answers, quoted above it */
@@ -1753,6 +1772,10 @@ export interface components {
              * @description How many are unread, stops at 100: the Activity switch's count
              */
             unread: number;
+        };
+        ChatActivityReacted: {
+            emojis: string[];
+            names: string[];
         };
         ChatChannel: {
             /** @description An archived group: read only, its history kept */
@@ -2012,6 +2035,15 @@ export interface components {
             emoji: string;
             mine?: boolean;
             names: string[];
+        };
+        ChatSearchHit: {
+            /** Format: date-time */
+            at: string;
+            authorAvatar: string;
+            authorName: string;
+            body: string;
+            /** Format: uuid */
+            id: string;
         };
         ChatThreadOutputBody: {
             /** @description The thread's first message, then its replies, oldest first */
@@ -2819,6 +2851,10 @@ export interface components {
         };
         OutputChatMessage: {
             items: components["schemas"]["ChatMessage"][];
+            next?: string;
+        };
+        OutputChatSearchHit: {
+            items: components["schemas"]["ChatSearchHit"][];
             next?: string;
         };
         OutputOrder: {
@@ -4067,6 +4103,8 @@ export interface operations {
     listChatActivity: {
         parameters: {
             query?: {
+                /** @description One kind only, as Slack's chips */
+                filter?: "all" | "unread" | "mentions" | "replies" | "reactions" | "system";
                 /** @description From the previous page's next; empty for the first */
                 cursor?: string;
                 limit?: number;
@@ -4516,6 +4554,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    searchChatMessages: {
+        parameters: {
+            query?: {
+                /** @description The words, as typed; case does not matter */
+                q?: string;
+                /** @description From the previous page's next; empty for the first */
+                cursor?: string;
+                limit?: number;
+                /** @description Only rows changed after this (a list catching up) */
+                since?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutputChatSearchHit"];
+                };
             };
             /** @description Error */
             default: {

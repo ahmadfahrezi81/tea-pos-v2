@@ -202,6 +202,9 @@ components:
           type:
             - array
             - "null"
+        reacted:
+          $ref: "#/components/schemas/ChatActivityReacted"
+          description: "Others reacted to the caller's message: this row is that message, at the latest reaction"
         reactions:
           description: Each emoji used, in the order first used
           items:
@@ -248,6 +251,21 @@ components:
       required:
         - unread
         - items
+      type: object
+    ChatActivityReacted:
+      additionalProperties: false
+      properties:
+        emojis:
+          items:
+            type: string
+          type: array
+        names:
+          items:
+            type: string
+          type: array
+      required:
+        - names
+        - emojis
       type: object
     ChatChannel:
       additionalProperties: false
@@ -789,6 +807,28 @@ components:
       required:
         - emoji
         - names
+      type: object
+    ChatSearchHit:
+      additionalProperties: false
+      properties:
+        at:
+          format: date-time
+          type: string
+        authorAvatar:
+          type: string
+        authorName:
+          type: string
+        body:
+          type: string
+        id:
+          format: uuid
+          type: string
+      required:
+        - id
+        - authorName
+        - authorAvatar
+        - body
+        - at
       type: object
     ChatThreadOutputBody:
       additionalProperties: false
@@ -2519,6 +2559,18 @@ components:
         items:
           items:
             $ref: "#/components/schemas/ChatMessage"
+          type: array
+        next:
+          type: string
+      required:
+        - items
+      type: object
+    OutputChatSearchHit:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ChatSearchHit"
           type: array
         next:
           type: string
@@ -4520,6 +4572,21 @@ paths:
           required: true
           schema:
             type: string
+        - description: One kind only, as Slack's chips
+          explode: false
+          in: query
+          name: filter
+          schema:
+            default: all
+            description: One kind only, as Slack's chips
+            enum:
+              - all
+              - unread
+              - mentions
+              - replies
+              - reactions
+              - system
+            type: string
         - description: From the previous page's next; empty for the first
           explode: false
           in: query
@@ -5097,6 +5164,75 @@ paths:
         level: member
         tenant: true
         repeatable: true
+        signedIn: true
+  /tenants/{tenant}/chat/channels/{id}/search:
+    get:
+      operationId: searchChatMessages
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: The words, as typed; case does not matter
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: The words, as typed; case does not matter
+            maxLength: 100
+            minLength: 2
+            type: string
+        - description: From the previous page's next; empty for the first
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: From the previous page's next; empty for the first
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 30
+            format: int64
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: Only rows changed after this (a list catching up)
+          explode: false
+          in: query
+          name: since
+          schema:
+            description: Only rows changed after this (a list catching up)
+            format: date-time
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutputChatSearchHit"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: A chat's messages holding the words, newest first
+      tags:
+        - chat
+      x-access:
+        app: chat
+        level: member
+        tenant: true
         signedIn: true
   /tenants/{tenant}/chat/channels/{id}/threads/{message}:
     get:

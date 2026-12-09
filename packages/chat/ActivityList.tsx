@@ -1,7 +1,9 @@
 import { api, type components } from "@tea-pos/api-client";
+import type { MessageKey } from "@tea-pos/i18n";
 import { useInfiniteList } from "@tea-pos/api-client/list";
 import { STALE } from "@tea-pos/api-client/query";
 import { useLocale, useT } from "@tea-pos/i18n/react";
+import { useSearchParam } from "@tea-pos/shell/searchParam";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
@@ -17,6 +19,17 @@ import { channelName, KIND_ICON, listTime } from "./labels";
 import { linkLabel } from "./links";
 
 type Activity = components["schemas"]["ChatActivity"];
+
+// Slack's chips: one line, sideways when wider than the phone.
+const FILTERS = [
+    { value: "all", labelKey: "chat.filterAll" },
+    { value: "unread", labelKey: "chat.filterUnread" },
+    { value: "mentions", labelKey: "chat.filterMentions" },
+    { value: "replies", labelKey: "chat.filterReplies" },
+    { value: "reactions", labelKey: "chat.filterReactions" },
+    { value: "system", labelKey: "chat.filterSystem" },
+] as const satisfies readonly { value: string; labelKey: MessageKey }[];
+type Filter = (typeof FILTERS)[number]["value"];
 
 /** How many of Activity's are unread, for the switch: one small ask, refreshed with chat's changes. */
 export function useActivityUnread(tenant: string) {
@@ -41,13 +54,50 @@ export function useActivityUnread(tenant: string) {
  * first, without opening them; a reply to me is marked. A tap opens the channel at that message.
  */
 export function ActivityList() {
+    const [saved, setFilter] = useSearchParam("filter");
+    const filter = FILTERS.find((f) => f.value === saved)?.value ?? "all";
+    return (
+        <div className="space-y-3">
+            <FilterChips value={filter} onChange={setFilter} />
+            <Activities filter={filter} />
+        </div>
+    );
+}
+
+function FilterChips({ value, onChange }: { value: Filter; onChange: (v: string) => void }) {
+    const t = useT();
+    return (
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 no-scrollbar">
+            {FILTERS.map((f) => (
+                <button
+                    key={f.value}
+                    type="button"
+                    aria-pressed={f.value === value}
+                    onClick={() => onChange(f.value === "all" ? "" : f.value)}
+                    className={`shrink-0 rounded-full px-3.5 py-2 text-[15px] font-semibold transition-colors ${
+                        f.value === value
+                            ? "bg-gray-900 text-white"
+                            : "bg-white text-gray-900 active:bg-slate-100"
+                    }`}
+                >
+                    {t(f.labelKey)}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+function Activities({ filter }: { filter: Filter }) {
     const t = useT();
     const slug = useSlug();
     const list = useInfiniteList<Activity>(
-        ["chat-activity", slug],
+        ["chat-activity", slug, filter],
         async (cursor) => {
             const { data, error } = await api.GET("/tenants/{tenant}/chat/activity", {
-                params: { path: { tenant: slug }, query: { cursor: cursor || undefined } },
+                params: {
+                    path: { tenant: slug },
+                    query: { filter, cursor: cursor || undefined },
+                },
             });
             if (error) throw error;
             return { items: data.items ?? [], next: data.next };
@@ -65,8 +115,8 @@ export function ActivityList() {
     if (list.data.length === 0)
         return (
             <EmptyState
-                title={t("chat.noActivity")}
-                body={t("chat.noActivitySub")}
+                title={t(filter === "all" ? "chat.noActivity" : "chat.noActivityFilter")}
+                body={filter === "all" ? t("chat.noActivitySub") : undefined}
                 icon={Bell}
                 className="py-16"
             />
@@ -93,9 +143,16 @@ function ActivityRow({ a }: { a: Activity }) {
     const locale = useLocale();
     const slug = useSlug();
     const navigate = useNavigate();
-    const system = !a.authorId;
+    const system = !a.authorId && !a.reacted;
     const Icon = KIND_ICON[a.channelKind];
     const where = channelName({ kind: a.channelKind, name: a.channelName }, t);
+    const how = a.reacted
+        ? "chat.activityReacted"
+        : a.mentionsMe
+          ? "chat.activityMentioned"
+          : a.toMe
+            ? "chat.activityReplied"
+            : "chat.activityPosted";
     const text = a.deleted
         ? t("chat.deleted")
         : a.event
@@ -138,6 +195,8 @@ function ActivityRow({ a }: { a: Activity }) {
                                 {t("chat.system")}
                                 <BotBadge />
                             </span>
+                        ) : a.reacted ? (
+                            `${a.reacted.names.join(", ")} ${a.reacted.emojis.join("")}`
                         ) : (
                             a.author
                         )}
@@ -148,15 +207,7 @@ function ActivityRow({ a }: { a: Activity }) {
                     {a.unread && <span className="size-2 shrink-0 rounded-full bg-brand" />}
                 </span>
                 <span className="flex min-w-0 items-center gap-1 text-[12px] leading-4 text-gray-600">
-                    <span className="shrink-0">
-                        {t(
-                            a.mentionsMe
-                                ? "chat.activityMentioned"
-                                : a.toMe
-                                  ? "chat.activityReplied"
-                                  : "chat.activityPosted",
-                        )}
-                    </span>
+                    <span className="shrink-0">{t(how)}</span>
                     <Icon size={12} strokeWidth={2.5} className="shrink-0" />
                     <span className="truncate font-medium">{where}</span>
                 </span>

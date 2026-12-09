@@ -16,9 +16,11 @@ export function useInfiniteList<T>(
     live: readonly string[] = [],
     /** While a new key loads, the last one's rows stay on screen if this says they may. */
     keepWhile?: (previousKey: QueryKey) => boolean,
+    enabled = true,
 ) {
     return useInfiniteQuery<Page<T>, Error, T[], QueryKey, string>({
         queryKey,
+        enabled,
         placeholderData: keepWhile
             ? (previous, previousQuery) =>
                   previousQuery && keepWhile(previousQuery.queryKey) ? previous : undefined

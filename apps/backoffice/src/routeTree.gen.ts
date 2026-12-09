@@ -47,6 +47,7 @@ import { Route as ShellTenantTasksAddRouteImport } from './routes/_shell/$tenant
 import { Route as ShellTenantTasksAllRouteImport } from './routes/_shell/$tenant/tasks/all'
 import { Route as ShellTenantUacIndexRouteImport } from './routes/_shell/$tenant/uac/index'
 import { Route as ShellTenantChatsChannelIdInfoRouteImport } from './routes/_shell/$tenant/chats/$channelId_.info'
+import { Route as ShellTenantChatsChannelIdSearchRouteImport } from './routes/_shell/$tenant/chats/$channelId_.search'
 import { Route as ShellTenantFinanceEntriesIdRouteImport } from './routes/_shell/$tenant/finance/entries/$id'
 import { Route as ShellTenantHelpPageTopicRouteImport } from './routes/_shell/$tenant/help/$page/$topic'
 import { Route as ShellTenantPayStartIndexRouteImport } from './routes/_shell/$tenant/pay/$start/index'
@@ -285,6 +286,12 @@ const ShellTenantChatsChannelIdInfoRoute =
   ShellTenantChatsChannelIdInfoRouteImport.update({
     id: '/chats/$channelId_/info',
     path: '/chats/$channelId/info',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
+const ShellTenantChatsChannelIdSearchRoute =
+  ShellTenantChatsChannelIdSearchRouteImport.update({
+    id: '/chats/$channelId_/search',
+    path: '/chats/$channelId/search',
     getParentRoute: () => ShellTenantRoute,
   } as any)
 const ShellTenantFinanceEntriesIdRoute =
@@ -547,6 +554,7 @@ export interface FileRoutesByFullPath {
   '/$tenant/tasks/': typeof ShellTenantTasksIndexRoute
   '/$tenant/uac/': typeof ShellTenantUacIndexRoute
   '/$tenant/chats/$channelId/info': typeof ShellTenantChatsChannelIdInfoRoute
+  '/$tenant/chats/$channelId/search': typeof ShellTenantChatsChannelIdSearchRoute
   '/$tenant/finance/entries/$id': typeof ShellTenantFinanceEntriesIdRoute
   '/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/$tenant/store/settings/$storeId': typeof ShellTenantStoreSettingsStoreIdRoute
@@ -622,6 +630,7 @@ export interface FileRoutesByTo {
   '/$tenant/tasks': typeof ShellTenantTasksIndexRoute
   '/$tenant/uac': typeof ShellTenantUacIndexRoute
   '/$tenant/chats/$channelId/info': typeof ShellTenantChatsChannelIdInfoRoute
+  '/$tenant/chats/$channelId/search': typeof ShellTenantChatsChannelIdSearchRoute
   '/$tenant/finance/entries/$id': typeof ShellTenantFinanceEntriesIdRoute
   '/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/$tenant/store/settings/$storeId': typeof ShellTenantStoreSettingsStoreIdRoute
@@ -700,6 +709,7 @@ export interface FileRoutesById {
   '/_shell/$tenant/tasks/': typeof ShellTenantTasksIndexRoute
   '/_shell/$tenant/uac/': typeof ShellTenantUacIndexRoute
   '/_shell/$tenant/chats/$channelId_/info': typeof ShellTenantChatsChannelIdInfoRoute
+  '/_shell/$tenant/chats/$channelId_/search': typeof ShellTenantChatsChannelIdSearchRoute
   '/_shell/$tenant/finance/entries/$id': typeof ShellTenantFinanceEntriesIdRoute
   '/_shell/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/_shell/$tenant/store/settings/$storeId': typeof ShellTenantStoreSettingsStoreIdRoute
@@ -778,6 +788,7 @@ export interface FileRouteTypes {
     | '/$tenant/tasks/'
     | '/$tenant/uac/'
     | '/$tenant/chats/$channelId/info'
+    | '/$tenant/chats/$channelId/search'
     | '/$tenant/finance/entries/$id'
     | '/$tenant/help/$page/$topic'
     | '/$tenant/store/settings/$storeId'
@@ -853,6 +864,7 @@ export interface FileRouteTypes {
     | '/$tenant/tasks'
     | '/$tenant/uac'
     | '/$tenant/chats/$channelId/info'
+    | '/$tenant/chats/$channelId/search'
     | '/$tenant/finance/entries/$id'
     | '/$tenant/help/$page/$topic'
     | '/$tenant/store/settings/$storeId'
@@ -930,6 +942,7 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/tasks/'
     | '/_shell/$tenant/uac/'
     | '/_shell/$tenant/chats/$channelId_/info'
+    | '/_shell/$tenant/chats/$channelId_/search'
     | '/_shell/$tenant/finance/entries/$id'
     | '/_shell/$tenant/help/$page/$topic'
     | '/_shell/$tenant/store/settings/$storeId'
@@ -1242,6 +1255,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellTenantChatsChannelIdInfoRouteImport
       parentRoute: typeof ShellTenantRoute
     }
+    '/_shell/$tenant/chats/$channelId_/search': {
+      id: '/_shell/$tenant/chats/$channelId_/search'
+      path: '/chats/$channelId/search'
+      fullPath: '/$tenant/chats/$channelId/search'
+      preLoaderRoute: typeof ShellTenantChatsChannelIdSearchRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
     '/_shell/$tenant/finance/entries/$id': {
       id: '/_shell/$tenant/finance/entries/$id'
       path: '/finance/entries/$id'
@@ -1539,6 +1559,7 @@ interface ShellTenantRouteChildren {
   ShellTenantTasksIndexRoute: typeof ShellTenantTasksIndexRoute
   ShellTenantUacIndexRoute: typeof ShellTenantUacIndexRoute
   ShellTenantChatsChannelIdInfoRoute: typeof ShellTenantChatsChannelIdInfoRoute
+  ShellTenantChatsChannelIdSearchRoute: typeof ShellTenantChatsChannelIdSearchRoute
   ShellTenantFinanceEntriesIdRoute: typeof ShellTenantFinanceEntriesIdRoute
   ShellTenantHelpPageTopicRoute: typeof ShellTenantHelpPageTopicRoute
   ShellTenantStoreSettingsStoreIdRoute: typeof ShellTenantStoreSettingsStoreIdRoute
@@ -1613,6 +1634,7 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantTasksIndexRoute: ShellTenantTasksIndexRoute,
   ShellTenantUacIndexRoute: ShellTenantUacIndexRoute,
   ShellTenantChatsChannelIdInfoRoute: ShellTenantChatsChannelIdInfoRoute,
+  ShellTenantChatsChannelIdSearchRoute: ShellTenantChatsChannelIdSearchRoute,
   ShellTenantFinanceEntriesIdRoute: ShellTenantFinanceEntriesIdRoute,
   ShellTenantHelpPageTopicRoute: ShellTenantHelpPageTopicRoute,
   ShellTenantStoreSettingsStoreIdRoute: ShellTenantStoreSettingsStoreIdRoute,

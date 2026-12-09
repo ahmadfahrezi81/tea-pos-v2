@@ -281,6 +281,7 @@ type ChatMessageInput struct {
 
 type ChatActivityInput struct {
 	Tenant string `path:"tenant"`
+	Filter string `query:"filter" enum:"all,unread,mentions,replies,reactions,system" default:"all" doc:"One kind only, as Slack's chips"`
 	page.Input
 }
 
@@ -294,13 +295,40 @@ type ChatActivityOutput struct {
 // ChatActivity is one message from someone else in the caller's channels (Activity).
 type ChatActivity struct {
 	ChatMessage
-	ChannelID   string `json:"channelId" format:"uuid"`
-	ChannelKind string `json:"channelKind" enum:"general,store,group,admin,personal"`
-	ChannelName string `json:"channelName,omitempty"`
-	Unread      bool   `json:"unread"`
-	ToMe        bool   `json:"toMe,omitempty" doc:"A reply to one of the caller's messages"`
-	MentionsMe  bool   `json:"mentionsMe,omitempty" doc:"@ the caller's name, or @everyone"`
-	ThreadRoot  string `json:"threadRoot,omitempty" format:"uuid" doc:"A reply in a thread: the thread's first message, to open"`
+	ChannelID   string               `json:"channelId" format:"uuid"`
+	ChannelKind string               `json:"channelKind" enum:"general,store,group,admin,personal"`
+	ChannelName string               `json:"channelName,omitempty"`
+	Unread      bool                 `json:"unread"`
+	ToMe        bool                 `json:"toMe,omitempty" doc:"A reply to one of the caller's messages"`
+	MentionsMe  bool                 `json:"mentionsMe,omitempty" doc:"@ the caller's name, or @everyone"`
+	ThreadRoot  string               `json:"threadRoot,omitempty" format:"uuid" doc:"A reply in a thread: the thread's first message, to open"`
+	Reacted     *ChatActivityReacted `json:"reacted,omitempty" doc:"Others reacted to the caller's message: this row is that message, at the latest reaction"`
+}
+
+type ChatActivityReacted struct {
+	Names  []string `json:"names" nullable:"false"`
+	Emojis []string `json:"emojis" nullable:"false"`
+}
+
+type ChatSearchInput struct {
+	Tenant string `path:"tenant"`
+	ID     string `path:"id" format:"uuid"`
+	Q      string `query:"q" minLength:"2" maxLength:"100" doc:"The words, as typed; case does not matter"`
+	page.Input
+}
+
+// ChatSearchHit is one message a chat's search found.
+type ChatSearchHit struct {
+	ID           string `json:"id" format:"uuid"`
+	AuthorName   string `json:"authorName"`
+	AuthorAvatar string `json:"authorAvatar"`
+	Body         string `json:"body"`
+	At           string `json:"at" format:"date-time"`
+}
+
+type ChatSearchOutput struct {
+	// Newest first.
+	Body page.Output[ChatSearchHit]
 }
 
 type ChatThreadInput struct {
