@@ -166,7 +166,7 @@ func minAppVersions(s string) (map[string]version.Release, error) {
 		}
 		app, v, _ := strings.Cut(part, "@")
 		r, ok := version.ParseRelease(v)
-		if (app != "seller" && app != "backoffice") || !ok {
+		if (app != "seller" && app != "backoffice" && app != "center") || !ok {
 			return nil, fmt.Errorf("MIN_APP_VERSION: want app@YYYY.MM.N, e.g. seller@2026.10.4, got %q", part)
 		}
 		out[app] = r

@@ -2692,6 +2692,8 @@ export interface components {
         MeAccess: {
             /** @description guest, admin, or '' for none */
             backoffice: string;
+            /** @description member, admin, or '' for none: Tea-Center */
+            center?: string;
             /** @description member, admin, or '' for none: shown inside either app */
             chat?: string;
             /** @description guest, admin, or '' for none: the backoffice's Finance */
