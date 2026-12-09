@@ -32,7 +32,9 @@ export function MonthStepper({
         const d = new Date(Date.UTC(y!, m! - 1 + by, 1));
         onChange(d.toISOString().slice(0, 7));
     };
-    const [, name, year] = /^(.*?)\s*(\d{4})$/.exec(label) ?? [label, label, ""];
+    // "Dec 2026": the year apart, in the brand colour.
+    const year = /^\d{4}$/.test(label.slice(-4)) ? label.slice(-4) : "";
+    const name = year ? label.slice(0, -4).trimEnd() : label;
     const text = (
         <span className="truncate text-lg font-bold text-gray-900">
             {name} {year && <span className="text-brand">{year}</span>}
