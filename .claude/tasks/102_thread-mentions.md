@@ -1,6 +1,6 @@
 # Task 102 — Threads reach whoever they name
 
-**Status: built 2026-12-09 on `fix/chat-thread-mentions`: integration tests, lint and typecheck pass. Pushes checked by reading, not by a test (a real push needs a phone's keys).**
+**Status: done 2026-12-09, PR #231. Verified by integration tests (Activity, its count, push targets, the mention reader); lint and typecheck pass. The owner checks the weather card and Activity on staging.**
 
 ## The goal
 

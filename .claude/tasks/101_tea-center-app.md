@@ -1,6 +1,6 @@
 # Task 101 — The Tea-Center app, empty
 
-**Status: built 2026-12-09 on `feat/tea-center-app`, not pushed: checks and integration tests pass. Icon picked 2026-12-09 (H4b: a hub, six hexagon stores, dark green). Footer has all five tabs (Supply and Cash under development).**
+**Status: done 2026-12-09, PR #230. Verified: the owner set up Cloudflare (tea-center, both domains) and Supabase (both redirects), installed it on their phone from staging, signed in and it works. Icon H4b (a hub, six hexagon stores, dark green); footer has all five tabs (Supply and Cash under development).**
 
 ## The goal
 
