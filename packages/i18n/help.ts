@@ -15,6 +15,10 @@ const backoffice: HelpFiles = {
     en: () => import("./help/backoffice.en.json"),
     id: () => import("./help/backoffice.id.json"),
 };
+const center: HelpFiles = {
+    en: () => import("./help/center.en.json"),
+    id: () => import("./help/center.id.json"),
+};
 
 const loaded = new Map<string, Promise<HelpGroup[]>>();
 
@@ -26,6 +30,7 @@ function load(app: string, files: HelpFiles): Promise<HelpGroup[]> {
 /** An app's Help in the active language, downloaded once. */
 export const loadSellerHelp = () => load("seller", seller);
 export const loadBackofficeHelp = () => load("backoffice", backoffice);
+export const loadCenterHelp = () => load("center", center);
 
 /** A topic by its address, `/help/<group>/<topic>`. */
 export const helpTopic = (groups: HelpGroup[], group: string, topic: string) =>

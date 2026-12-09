@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # An app on a local copy of staging's database, with this checkout's new migrations (db/pending.sql)
 # applied: for trying a feature whose tables staging does not have yet. Staging is only read.
-# Usage: scripts/local-db.sh <seller|backoffice>   (FRESH=1 copies staging again)
+# Usage: scripts/local-db.sh <seller|backoffice|center>   (FRESH=1 copies staging again)
 # Needs Homebrew's postgresql@17 and `infisical login`. Sign in with Google as on staging.
 set -euo pipefail
 trap 'kill 0' EXIT
@@ -11,8 +11,8 @@ PG=/opt/homebrew/opt/postgresql@17/bin
 DIR="${LOCAL_DB_DIR:-$HOME/.tea-pos/local-db}"
 mkdir -p "$(dirname "$DIR")"
 PORT=5433
-GO_PORT=8090
-HUB_PORT=8091
+GO_PORT=${GO_PORT:-8090}
+HUB_PORT=${HUB_PORT:-8091}
 URL="postgres://postgres@localhost:$PORT/postgres?sslmode=disable"
 LOG="$DIR.log.d"
 mkdir -p "$LOG"

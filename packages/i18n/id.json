@@ -130,7 +130,9 @@
         "home": "Home",
         "finance": "Finance",
         "supply": "Supply",
-        "tasks": "Tugas"
+        "tasks": "Tugas",
+        "cook": "Masak",
+        "cash": "Kas"
     },
     "shell": {
         "change": "Ganti",
@@ -176,6 +178,8 @@
         "sellerSub": "Siap berjualan? Ayo masuk.",
         "backofficeTitle": "Tea-Office",
         "backofficeSub": "Toko, gaji, dan orang Anda, semua di satu tempat.",
+        "centerTitle": "Tea-Center",
+        "centerSub": "Masak, stok dan uang, di satu tempat.",
         "by": "oleh",
         "privacy": "Privasi",
         "terms": "Ketentuan",
@@ -381,5 +385,10 @@
         "openInChromeSub": "Chrome bisa menanyakannya di sana. Mengizinkannya di sana juga mengizinkan aplikasinya.",
         "gotIt": "Oke",
         "samsung": "Buka Samsung Internet, ketuk ≡, lalu Pengaturan → Situs dan unduhan → Izin situs, dan izinkan {site}."
+    },
+    "cook": {
+        "today": "Hari ini",
+        "nothing": "Tidak ada tugas hari ini",
+        "nothingBody": "Tugasmu hari ini muncul di sini."
     }
 }

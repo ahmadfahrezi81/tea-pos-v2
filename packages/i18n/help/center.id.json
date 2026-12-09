@@ -1,0 +1,34 @@
+[
+    {
+        "id": "start",
+        "title": "Mulai",
+        "topics": [
+            {
+                "id": "signin",
+                "title": "Masuk",
+                "points": [
+                    "Masuk dengan akun Google yang sudah diberi akses oleh pemilik.",
+                    "Aplikasi terbuka di Masak."
+                ],
+                "if": "Kalau muncul tulisan tidak bisa pakai aplikasi ini, minta pemilik memberi akses Tea-Center."
+            },
+            {
+                "id": "tasks",
+                "title": "Tugasmu",
+                "points": [
+                    "Masak menampilkan tugasmu hari ini.",
+                    "Ketuk tugas untuk menandai selesai; ketuk lagi untuk membatalkan.",
+                    "Hanya tugas hari ini yang bisa ditandai."
+                ]
+            },
+            {
+                "id": "chat",
+                "title": "Chat",
+                "points": [
+                    "Chat sama dengan chat di aplikasi lain.",
+                    "Angka merah di tab berarti ada pesan baru."
+                ]
+            }
+        ]
+    }
+]
