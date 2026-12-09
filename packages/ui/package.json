@@ -5,6 +5,8 @@
     "exports": {
         "./ActionButton": "./controls/ActionButton.tsx",
         "./AreaChart": "./chart/AreaChart.tsx",
+        "./Sparkline": "./chart/Sparkline.tsx",
+        "./Change": "./chart/Change.tsx",
         "./Avatar": "./controls/Avatar.tsx",
         "./avatarUrl": "./lib/avatarUrl.ts",
         "./Badge": "./controls/Badge.tsx",
@@ -41,7 +43,8 @@
         "./Tile": "./controls/Tile.tsx",
         "./permissions": "./lib/permissions.ts",
         "./toast": "./toast/Toast.tsx",
-        "./weather": "./lib/weather.ts"
+        "./weather": "./lib/weather.ts",
+        "./WeekCalendar": "./controls/WeekCalendar.tsx"
     },
     "scripts": {
         "lint": "eslint .",

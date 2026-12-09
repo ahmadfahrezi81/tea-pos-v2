@@ -22,6 +22,7 @@ import { savedUser } from "./session";
 import { hideSplash } from "../lib/splash";
 import { trackFirstLoads } from "../lib/trackFirstLoads";
 import { API_CONTRACT } from "../lib/version";
+import { up } from "../frame/routes";
 
 const queryClient = createQueryClient();
 trackFirstLoads(queryClient);
@@ -41,6 +42,30 @@ export function createAppRouter<TRouteTree extends AnyRoute>(routeTree: TRouteTr
     });
 }
 
+/** Opened straight onto an inner screen: its parents go under it, so every back walks up (task 099). */
+async function stackParents(router: ReturnType<typeof createAppRouter>) {
+    const state = window.history.state as { __TSR_index?: number } | null;
+    if (state?.__TSR_index) return;
+    const chain: string[] = [];
+    let path = location.pathname;
+    for (let i = 0; i < 8; i++) {
+        const [routes] = router.getMatchedRoutes(path);
+        const parent = routes.findLast((r) => r.options.staticData?.shell)?.options.staticData
+            ?.shell?.parent;
+        if (!parent || parent === "lastRootTab") break;
+        path = parent.startsWith(".") ? up(path, parent) : parent;
+        chain.unshift(path);
+    }
+    if (!chain.length) return;
+    chain.push(location.pathname + location.search + location.hash);
+    for (const [i, p] of chain.entries()) {
+        if (i === 0) router.history.replace(p);
+        else router.history.push(p);
+        // The history merges changes made in one tick into one entry.
+        await new Promise<void>((r) => queueMicrotask(r));
+    }
+}
+
 /** `?screen` in the address (any build) turns on the screen check for the visit (task 073). */
 function screenCheckWanted(): boolean {
     try {
@@ -54,6 +79,7 @@ function screenCheckWanted(): boolean {
 
 /** Loads the active language only, then draws the app. */
 export async function startApp(router: ReturnType<typeof createAppRouter>, app: AppConfig) {
+    await stackParents(router);
     // A screen that is ready on first draw (sign-in, not found) lifts the splash at once.
     const offRendered = router.subscribe("onRendered", () => {
         offRendered();

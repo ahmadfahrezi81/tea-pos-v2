@@ -6,6 +6,7 @@
         "./ChatsScreen": "./ChatsScreen.tsx",
         "./ChannelScreen": "./ChannelScreen.tsx",
         "./ChannelInfoScreen": "./ChannelInfo.tsx",
+        "./ChannelSearchScreen": "./ChannelSearch.tsx",
         "./ShareAction": "./ShareAction.tsx"
     },
     "scripts": {

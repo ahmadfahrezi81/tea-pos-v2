@@ -17,8 +17,16 @@ SELECT t.id, t.slug, t.name, t.pay_frequency, t.created_at, a.status,
         SELECT x.access FROM user_app_access x
         WHERE x.tenant_id = t.id AND x.user_id = a.user_id AND x.app = 'chat'
     ), '')::text AS chat_access,
+    coalesce((
+        SELECT x.access FROM user_app_access x
+        WHERE x.tenant_id = t.id AND x.user_id = a.user_id AND x.app = 'tasks'
+    ), '')::text AS tasks_access,
+    coalesce((
+        SELECT x.access FROM user_app_access x
+        WHERE x.tenant_id = t.id AND x.user_id = a.user_id AND x.app = 'finance'
+    ), '')::text AS finance_access,
     (a.levels_set OR EXISTS (
-        SELECT 1 FROM user_app_access x WHERE x.tenant_id = t.id AND x.user_id = a.user_id AND x.app <> 'chat'
+        SELECT 1 FROM user_app_access x WHERE x.tenant_id = t.id AND x.user_id = a.user_id AND x.app IN ('seller', 'backoffice')
     ))::bool AS has_levels
 FROM tenants t
 JOIN user_tenant_assignments a ON a.tenant_id = t.id

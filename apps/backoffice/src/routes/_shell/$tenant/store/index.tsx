@@ -1,10 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { rangeSearch } from "../../../../store/range";
-import { StoreList } from "../../../../store/StoreList";
 
+// The sales of every store live on Home now; /store/<id>/… is still one store's sales.
 export const Route = createFileRoute("/_shell/$tenant/store/")({
     validateSearch: rangeSearch,
-    staticData: { shell: { titleKey: "store.title", parent: null, refreshable: true } },
-    component: StoreList,
+    beforeLoad: ({ params, search }) => {
+        throw redirect({ to: "/$tenant/home", params, search, replace: true });
+    },
 });

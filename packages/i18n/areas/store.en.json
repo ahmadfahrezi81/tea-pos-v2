@@ -132,6 +132,10 @@
         "delete": "Delete store",
         "deleting": "Deleting…",
         "deleteConfirm": "Delete {name}?",
-        "deleteBody": "It disappears from every screen and picker. Its days, orders and pay stay in the history."
+        "deleteBody": "It disappears from every screen and picker. Its days, orders and pay stay in the history.",
+        "everyRoutine": "Routine for every store",
+        "everyRoutineHint": "Open store, close store and the like",
+        "editDetails": "Edit details",
+        "details": "Details"
     }
 }

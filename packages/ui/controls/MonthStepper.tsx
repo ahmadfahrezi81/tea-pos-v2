@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 
 import { Sheet } from "../layout/Sheet";
@@ -8,8 +8,9 @@ export { STEP_ARROW, stepIcon };
 import { FIRST_MONTH } from "./months";
 
 /**
- * The old backoffice's month bar: ‹ the month ›. Months are "YYYY-MM"; the label is the caller's.
- * With `pick`, a tap on the label opens the months in a sheet; nothing after `pick.today`'s month.
+ * The month bar: ‹ December 2026 ›, the year in the brand colour. Months are "YYYY-MM"; the label
+ * is the caller's. With `pick`, a tap on the label opens the months in a sheet; nothing after
+ * `pick.today`'s month.
  */
 export function MonthStepper({
     month,
@@ -31,6 +32,14 @@ export function MonthStepper({
         const d = new Date(Date.UTC(y!, m! - 1 + by, 1));
         onChange(d.toISOString().slice(0, 7));
     };
+    // "Dec 2026": the year apart, in the brand colour.
+    const year = /^\d{4}$/.test(label.slice(-4)) ? label.slice(-4) : "";
+    const name = year ? label.slice(0, -4).trimEnd() : label;
+    const text = (
+        <span className="truncate text-lg font-bold text-gray-900">
+            {name} {year && <span className="text-brand">{year}</span>}
+        </span>
+    );
     return (
         <div className="flex items-center justify-between gap-2 bg-white rounded-xl px-2 py-1.5">
             <button
@@ -44,13 +53,12 @@ export function MonthStepper({
             {pick ? (
                 <button
                     onClick={() => setOpen(true)}
-                    className="flex min-w-0 items-center gap-1 rounded-lg px-2 py-1 text-lg font-semibold text-gray-900 active:bg-slate-100"
+                    className="flex min-w-0 items-center rounded-lg px-2 py-1 active:bg-slate-100"
                 >
-                    <span className="truncate">{label}</span>
-                    <ChevronDown size={18} strokeWidth={2.5} className="shrink-0 text-gray-500" />
+                    {text}
                 </button>
             ) : (
-                <p className="text-lg font-semibold text-gray-900">{label}</p>
+                <p className="min-w-0 px-2 py-1">{text}</p>
             )}
             <button
                 onClick={() => step(1)}

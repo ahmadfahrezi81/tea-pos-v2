@@ -366,6 +366,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/chat/channels/{id}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A chat's messages holding the words, newest first */
+        get: operations["searchChatMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/chat/channels/{id}/threads/{message}": {
         parameters: {
             query?: never;
@@ -547,6 +564,127 @@ export interface paths {
         put?: never;
         /** An address to upload one photo to, straight to Storage */
         post: operations["signUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/finance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The places with their balance, and a month's money */
+        get: operations["getFinance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/finance/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A balance check: what is really in each place, and what explains a gap */
+        post: operations["checkFinance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/finance/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Spending, or money moved between places */
+        post: operations["createFinanceEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/finance/entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One spending or move, to change */
+        get: operations["getFinanceEntry"];
+        /** Change a spending or move, with the reason */
+        put: operations["updateFinanceEntry"];
+        post?: never;
+        /** Remove a spending or move, with the reason (soft) */
+        delete: operations["deleteFinanceEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/finance/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A month's lines, newest first */
+        get: operations["listFinanceLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/finance/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A year of months up to the asked one, for the chart */
+        get: operations["listFinanceMonths"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/finance/places/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename the cash or the bank */
+        put: operations["renameFinancePlace"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1189,6 +1327,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The tasks due on a day, with that day's ticks */
+        get: operations["listDueTasks"];
+        put?: never;
+        /** Make a task */
+        post: operations["createTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/tasks/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every task, to change them */
+        get: operations["listTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/tasks/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Per day, people's tasks due and done: the calendar */
+        get: operations["listTaskDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a task's fields, at once */
+        put: operations["updateTask"];
+        post?: never;
+        /** Delete a task: off every list, its ticks kept (soft) */
+        delete: operations["deleteTask"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/tasks/{id}/ticks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tick a task done today; again keeps the first tick */
+        post: operations["tickTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/tasks/{id}/ticks/{tick}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Undo today's tick */
+        delete: operations["untickTask"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/tea-waste": {
         parameters: {
             query?: never;
@@ -1505,6 +1747,8 @@ export interface components {
             /** @description @ the caller's name, or @everyone */
             mentionsMe?: boolean;
             photos?: components["schemas"]["ChatPhoto"][] | null;
+            /** @description Others reacted to the caller's message: this row is that message, at the latest reaction */
+            reacted?: components["schemas"]["ChatActivityReacted"];
             /** @description Each emoji used, in the order first used */
             reactions?: components["schemas"]["ChatReaction"][] | null;
             /** @description The message this one answers, quoted above it */
@@ -1528,6 +1772,10 @@ export interface components {
              * @description How many are unread, stops at 100: the Activity switch's count
              */
             unread: number;
+        };
+        ChatActivityReacted: {
+            emojis: string[];
+            names: string[];
         };
         ChatChannel: {
             /** @description An archived group: read only, its history kept */
@@ -1787,6 +2035,15 @@ export interface components {
             emoji: string;
             mine?: boolean;
             names: string[];
+        };
+        ChatSearchHit: {
+            /** Format: date-time */
+            at: string;
+            authorAvatar: string;
+            authorName: string;
+            body: string;
+            /** Format: uuid */
+            id: string;
         };
         ChatThreadOutputBody: {
             /** @description The thread's first message, then its replies, oldest first */
@@ -2079,6 +2336,9 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "approved" | "rejected";
         };
+        DeleteFinanceEntryInputBody: {
+            reason: string;
+        };
         Device: {
             /** Format: int64 */
             cores?: number;
@@ -2114,6 +2374,52 @@ export interface components {
             /** Format: int64 */
             screenWidth?: number;
         };
+        DueTask: {
+            assigneeAvatar?: string;
+            /**
+             * Format: uuid
+             * @description Set: a person's task
+             */
+            assigneeId?: string;
+            assigneeName?: string;
+            /** @example 07:00 */
+            at?: string;
+            details?: string;
+            /** @description On every open store's list, not demo or closed ones */
+            everyStore: boolean;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description none: once
+             * @enum {string}
+             */
+            repeat: "none" | "daily" | "weekly";
+            /**
+             * Format: date
+             * @description A one-off's day, or the first day a repeat is due
+             */
+            startsOn: string;
+            /**
+             * Format: uuid
+             * @description A store's task: anyone on shift there
+             */
+            storeId?: string;
+            storeName?: string;
+            /** @description Ticked that day */
+            tick?: components["schemas"]["TaskTick"];
+            title: string;
+            /**
+             * Format: int64
+             * @description Weekly: a bit per day, Monday 1 to Sunday 64
+             */
+            weekdays: number;
+        };
+        DueTasksOutputBody: {
+            /** Format: date */
+            date: string;
+            /** @description By time, then title, then store */
+            tasks: components["schemas"]["DueTask"][];
+        };
         EditChatMessageInputBody: {
             body: string;
         };
@@ -2122,7 +2428,7 @@ export interface components {
              * @example day_already_closed
              * @enum {string}
              */
-            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_hours" | "bad_level" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_found" | "day_not_in_payout" | "edit_closed" | "error" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "old_day_open" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "product_changed" | "proof_required" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "too_far_back" | "too_large" | "too_many_requests" | "unauthorized" | "unknown_app";
+            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_found" | "day_not_in_payout" | "edit_closed" | "entry_not_found" | "error" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "old_day_open" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "proof_required" | "reason_needed" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app";
             details?: string[] | null;
             /** @example The day is already closed */
             message: string;
@@ -2137,6 +2443,221 @@ export interface components {
             events: components["schemas"]["AppEvent"][];
             /** Format: uuid */
             session: string;
+        };
+        FinanceCheckInputBody: {
+            places: components["schemas"]["FinanceCount"][] | null;
+        };
+        FinanceCount: {
+            /**
+             * Format: int64
+             * @description Rupiah really there
+             */
+            counted: number;
+            /** @description Spending nobody typed, saved as spending from this place; the rest is Not recorded */
+            explained?: components["schemas"]["FinanceExplanation"][] | null;
+            /** Format: uuid */
+            placeId: string;
+        };
+        FinanceEntry: {
+            /**
+             * Format: int64
+             * @description Rupiah
+             */
+            amount: number;
+            changeReason?: string;
+            /** Format: date-time */
+            changedAt?: string;
+            changedBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: date */
+            date: string;
+            /**
+             * Format: uuid
+             * @description The place it left
+             */
+            from: string;
+            /** @description Typed to explain a balance check's gap */
+            fromCheck: boolean;
+            /** Format: uuid */
+            id: string;
+            note?: string;
+            /** @description The receipt's address, from POST /files (purpose reimbursement) */
+            photo?: string;
+            /** @description Signed, for a while */
+            photoUrl?: string;
+            /** @description Changing an entry: why */
+            reason?: string;
+            /** Format: uuid */
+            storeId?: string;
+            /**
+             * Format: uuid
+             * @description A move: the place it went to
+             */
+            to?: string;
+            /**
+             * @description Spending only
+             * @enum {string}
+             */
+            type?: "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
+        };
+        FinanceEntryChange: {
+            /**
+             * Format: int64
+             * @description Rupiah
+             */
+            amount: number;
+            /** Format: date */
+            date: string;
+            /**
+             * Format: uuid
+             * @description The place it left
+             */
+            from: string;
+            note?: string;
+            /** @description The receipt's address, from POST /files (purpose reimbursement) */
+            photo?: string;
+            /** @description Changing an entry: why */
+            reason?: string;
+            /** Format: uuid */
+            storeId?: string;
+            /**
+             * Format: uuid
+             * @description A move: the place it went to
+             */
+            to?: string;
+            /**
+             * @description Spending only
+             * @enum {string}
+             */
+            type?: "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
+        };
+        FinanceExplanation: {
+            /** Format: int64 */
+            amount: number;
+            note?: string;
+            /** @enum {string} */
+            type: "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
+        };
+        FinanceLine: {
+            /**
+             * Format: int64
+             * @description Rupiah. day: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there)
+             */
+            amount: number;
+            /** Format: date-time */
+            at: string;
+            /** Format: date */
+            date: string;
+            /**
+             * Format: uuid
+             * @description The day, payout, entry or check
+             */
+            id: string;
+            /** @enum {string} */
+            kind: "day" | "payout" | "spending" | "move" | "check";
+            /** @description day: the store; payout: the person; spending: the store, if any */
+            label?: string;
+            note?: string;
+            /**
+             * Format: date
+             * @description payout: its period's first day
+             */
+            refDate?: string;
+            /**
+             * Format: uuid
+             * @description day: the store; payout: the person; spending and move: the place it left; check: the place counted
+             */
+            refId?: string;
+            /** @description Spending's type; pay for a payout */
+            type?: string;
+        };
+        FinanceLinesOutputBody: {
+            /** @description Newest first, at most 500 */
+            lines: components["schemas"]["FinanceLine"][];
+        };
+        FinanceMonth: {
+            /**
+             * Format: int64
+             * @description Rupiah: the days' sales
+             */
+            in: number;
+            /**
+             * Format: int64
+             * @description Rupiah: in, less out and not recorded
+             */
+            left: number;
+            /** @example 2026-12 */
+            month: string;
+            /**
+             * Format: int64
+             * @description Rupiah: the checks' gaps nobody explained; below 0, more was there than expected
+             */
+            notRecorded: number;
+            /** @description By type, largest first; none at 0 */
+            out: components["schemas"]["FinanceOut"][];
+            /**
+             * Format: int64
+             * @description Rupiah: every type's out together
+             */
+            outTotal: number;
+        };
+        FinanceMonthsOutputBody: {
+            /** @description The 12 months up to the asked one, oldest first */
+            months: components["schemas"]["FinanceMonth"][];
+        };
+        FinanceOut: {
+            /**
+             * Format: int64
+             * @description Rupiah
+             */
+            amount: number;
+            /**
+             * @description store: the stores' expenses from their days; pay: paid payouts
+             * @enum {string}
+             */
+            type: "store" | "pay" | "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
+        };
+        FinanceOutputBody: {
+            month: components["schemas"]["FinanceMonth"];
+            /** @description The cash, then the bank; made the first time */
+            places: components["schemas"]["FinancePlace"][];
+            /** @description The total money at the end of each of the last 30 days and now, oldest first; none before every counted place's first check */
+            totals: components["schemas"]["FinanceTotal"][];
+        };
+        FinancePlace: {
+            /**
+             * Format: int64
+             * @description Rupiah: the last count plus every line since; none before the first check
+             */
+            balance?: number;
+            /**
+             * Format: date-time
+             * @description Its last balance check; none: count it to start
+             */
+            checkedAt?: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "cash" | "bank";
+            /** @description Its own name, like BCA; none: the app's word */
+            name?: string;
+        };
+        FinancePlacesOutputBody: {
+            places: components["schemas"]["FinancePlace"][];
+        };
+        FinanceTotal: {
+            /**
+             * Format: date
+             * @description The day it closed; today: now
+             */
+            date: string;
+            /**
+             * Format: int64
+             * @description Rupiah
+             */
+            total: number;
         };
         HealthOutputBody: {
             /** @example a1b2c3d */
@@ -2173,8 +2694,12 @@ export interface components {
             backoffice: string;
             /** @description member, admin, or '' for none: shown inside either app */
             chat?: string;
+            /** @description guest, admin, or '' for none: the backoffice's Finance */
+            finance?: string;
             /** @description member, or '' for none */
             seller: string;
+            /** @description guest, admin, or '' for none: the backoffice's Tasks */
+            tasks?: string;
         };
         MePatchInputBody: {
             fullName?: string;
@@ -2330,6 +2855,10 @@ export interface components {
         };
         OutputChatMessage: {
             items: components["schemas"]["ChatMessage"][];
+            next?: string;
+        };
+        OutputChatSearchHit: {
+            items: components["schemas"]["ChatSearchHit"][];
             next?: string;
         };
         OutputOrder: {
@@ -2658,6 +3187,10 @@ export interface components {
                 [key: string]: string[] | null;
             };
         };
+        RenameFinancePlaceInputBody: {
+            /** @description Empty: back to the app's word */
+            name: string;
+        };
         ReviewDayInputBody: {
             /** @enum {string} */
             status: "approved" | "rejected";
@@ -2705,6 +3238,11 @@ export interface components {
             hour: number;
             /** Format: int64 */
             orders: number;
+            /**
+             * Format: int64
+             * @description Rupiah
+             */
+            sales: number;
         };
         SalesHoursOutputBody: {
             /** Format: int64 */
@@ -2934,6 +3472,93 @@ export interface components {
             /** @description Open stores first, then by name */
             stores: components["schemas"]["StoreLive"][];
         };
+        Task: {
+            assigneeAvatar?: string;
+            /**
+             * Format: uuid
+             * @description Set: a person's task
+             */
+            assigneeId?: string;
+            assigneeName?: string;
+            /** @example 07:00 */
+            at?: string;
+            details?: string;
+            /** @description On every open store's list, not demo or closed ones */
+            everyStore: boolean;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description none: once
+             * @enum {string}
+             */
+            repeat: "none" | "daily" | "weekly";
+            /**
+             * Format: date
+             * @description A one-off's day, or the first day a repeat is due
+             */
+            startsOn: string;
+            /**
+             * Format: uuid
+             * @description A store's task: anyone on shift there
+             */
+            storeId?: string;
+            storeName?: string;
+            title: string;
+            /**
+             * Format: int64
+             * @description Weekly: a bit per day, Monday 1 to Sunday 64
+             */
+            weekdays: number;
+        };
+        TaskChange: {
+            /**
+             * Format: uuid
+             * @description A person; leave out for a store's task
+             */
+            assigneeId?: string;
+            /** @example 07:00 */
+            at?: string;
+            details?: string;
+            /** @description No person, no store: on every open store's list, not demo or closed ones */
+            everyStore?: boolean;
+            /** @enum {string} */
+            repeat: "none" | "daily" | "weekly";
+            /** Format: date */
+            startsOn: string;
+            /**
+             * Format: uuid
+             * @description A store; leave out for a person's task
+             */
+            storeId?: string;
+            title: string;
+            /**
+             * Format: int64
+             * @description Weekly only, at least one day
+             */
+            weekdays?: number;
+        };
+        TaskDay: {
+            /** Format: date */
+            date: string;
+            /** Format: int64 */
+            done: number;
+            /** Format: int64 */
+            due: number;
+        };
+        TaskDaysOutputBody: {
+            days: components["schemas"]["TaskDay"][] | null;
+        };
+        TaskTick: {
+            /** Format: date-time */
+            doneAt: string;
+            doneBy: string;
+            /** Format: uuid */
+            id: string;
+        };
+        TasksOutputBody: {
+            /** @description By title */
+            tasks: components["schemas"]["Task"][];
+        };
         TeaWasteDay: {
             /** Format: date */
             date: string;
@@ -2943,6 +3568,17 @@ export interface components {
         TeaWasteOutputBody: {
             /** @description Only days whose tea was measured at closing */
             days: components["schemas"]["TeaWasteDay"][];
+        };
+        TickTaskInputBody: {
+            /**
+             * Format: uuid
+             * @description A store's task: which store's list
+             */
+            storeId?: string;
+        };
+        TickTaskOutputBody: {
+            /** Format: uuid */
+            id: string;
         };
         TransferSessionInputBody: {
             claimCode: string;
@@ -3471,6 +4107,8 @@ export interface operations {
     listChatActivity: {
         parameters: {
             query?: {
+                /** @description One kind only, as Slack's chips */
+                filter?: "all" | "unread" | "mentions" | "replies" | "reactions" | "system";
                 /** @description From the previous page's next; empty for the first */
                 cursor?: string;
                 limit?: number;
@@ -3932,6 +4570,46 @@ export interface operations {
             };
         };
     };
+    searchChatMessages: {
+        parameters: {
+            query?: {
+                /** @description The words, as typed; case does not matter */
+                q?: string;
+                /** @description From the previous page's next; empty for the first */
+                cursor?: string;
+                limit?: number;
+                /** @description Only rows changed after this (a list catching up) */
+                since?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutputChatSearchHit"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listChatThread: {
         parameters: {
             query?: never;
@@ -4290,6 +4968,316 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getFinance: {
+        parameters: {
+            query?: {
+                /** @description This month (WIB) when left out */
+                month?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkFinance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceCheckInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancePlacesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createFinanceEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceEntryChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceEntry"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getFinanceEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceEntry"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateFinanceEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceEntryChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceEntry"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteFinanceEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteFinanceEntryInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFinanceLines: {
+        parameters: {
+            query?: {
+                /** @description This month (WIB) when left out */
+                month?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceLinesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFinanceMonths: {
+        parameters: {
+            query?: {
+                /** @description This month (WIB) when left out */
+                month?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceMonthsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    renameFinancePlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameFinancePlaceInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancePlacesOutputBody"];
                 };
             };
             /** @description Error */
@@ -5789,6 +6777,276 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StoreGate"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listDueTasks: {
+        parameters: {
+            query?: {
+                /** @description mine: mine and my stores'; everyone: the backoffice only */
+                view?: "mine" | "everyone";
+                /** @description Today (WIB) when left out */
+                date?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueTasksOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TasksOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTaskDays: {
+        parameters: {
+            query: {
+                from: string;
+                /** @description At most 62 days after from */
+                to: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDaysOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    tickTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TickTaskInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TickTaskOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    untickTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+                tick: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

@@ -1,6 +1,6 @@
 # Task 090 — Read-only rules for the Supabase, Railway and PostHog plugins
 
-**Status: approved 2026-12-06 in chat, in progress.**
+**Status: done 2026-12-06, #214 (merged into staging).**
 
 ## The goal
 

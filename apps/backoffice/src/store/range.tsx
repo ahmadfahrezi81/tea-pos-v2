@@ -1,21 +1,10 @@
 import { addDays, formatCalendarDay, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useSetSearch } from "@tea-pos/shell/searchParam";
-import { storeOption } from "@tea-pos/shell/StoreLabel";
-import { useFirstMonth, useSlug, useTenant } from "@tea-pos/shell/tenant";
-import {
-    DateRangeSheet,
-    monthRange,
-    type DateRange,
-    type StoreChoice,
-} from "@tea-pos/ui/DateRangeSheet";
-import { PickerButton } from "@tea-pos/ui/PickerButton";
-import {
-    useLocation,
-    useNavigate,
-    useSearch,
-    type SearchSchemaInput,
-} from "@tanstack/react-router";
+import { useFirstMonth, useTenant } from "@tea-pos/shell/tenant";
+import { DateRangeSheet, monthRange, type DateRange } from "@tea-pos/ui/DateRangeSheet";
+import { PickerButton, PickerRow } from "@tea-pos/ui/PickerButton";
+import { useSearch, type SearchSchemaInput } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { isoWeek } from "../pay/dates";
@@ -92,26 +81,33 @@ export function useRange() {
     };
 }
 
-/** The heading of a Store screen and its selector at once: what is picked; a tap opens the sheet. */
-export function RangeBar() {
+/**
+ * The heading of a Store screen and its selector at once: what is picked; a tap opens the sheet.
+ * `bare`: no card of its own, as the top of the sales card.
+ */
+export function RangeBar({ bare = false }: { bare?: boolean }) {
     const firstMonth = useFirstMonth();
     const t = useT();
     const locale = useLocale();
     const { from, to, today, label, detail, dates } = useRange();
     const set = useSetSearch();
     const [open, setOpen] = useState(false);
-    const store = useStoreChoice();
+    const picker = {
+        heading: useStoreName(),
+        label,
+        detail,
+        onClick: () => setOpen(true),
+    };
     return (
         <>
-            <PickerButton
-                heading={store.options.find((o) => o.id === store.picked)?.name}
-                withStore={store.options.length > 1}
-                label={label}
-                detail={detail}
-                onClick={() => setOpen(true)}
-            />
+            {bare ? (
+                <div className="-mx-3 -mt-3 overflow-hidden rounded-t-2xl border-b-2 border-slate-100 px-1 has-[:active]:bg-gray-50">
+                    <PickerRow {...picker} />
+                </div>
+            ) : (
+                <PickerButton {...picker} />
+            )}
             <DateRangeSheet
-                store={store}
                 open={open}
                 onClose={() => setOpen(false)}
                 value={{ from, to }}
@@ -138,37 +134,11 @@ export function RangeBar() {
     );
 }
 
-/**
- * A Store screen's store, for its picker card and the sheet's Store and Date menu: All stores, then
- * each store the tenant shows. The store is in the address, so a pick goes to the same screen of the
- * other store, keeping the dates: the Store home to a store's page, a store's page back to All stores
- * as the Store home.
- */
-function useStoreChoice(): StoreChoice {
+/** The store a Store screen shows, named on its card: picked from Home's list, not in the sheet. */
+function useStoreName(): string | undefined {
     const t = useT();
-    const slug = useSlug();
     const storeId = useStoreId();
     const stores = useTenant()?.stores ?? [];
-    const path = useLocation({ select: (l) => l.pathname });
-    const navigate = useNavigate();
-    const rest = path.match(/\/store\/[^/]+(\/.*)?$/)?.[1] ?? "";
-    const pick = (id: string | null) => {
-        const to = rest
-            ? `/${slug}/store/${id ?? ALL}${rest}`
-            : id
-              ? `/${slug}/store/${id}`
-              : `/${slug}/store`;
-        void navigate({ to, search: ((prev: object) => prev) as never, replace: true });
-    };
-    return {
-        menuTitle: t("shell.storeAndDate"),
-        label: t("shell.store"),
-        dateLabel: t("shell.date"),
-        options: [
-            { id: null, name: t("shell.allStores") },
-            ...stores.map((s) => storeOption(s, t)),
-        ],
-        picked: storeId === ALL ? null : storeId,
-        onPick: pick,
-    };
+    if (storeId === ALL) return t("shell.allStores");
+    return stores.find((x) => x.id === storeId)?.name;
 }

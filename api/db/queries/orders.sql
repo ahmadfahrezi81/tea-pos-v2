@@ -23,19 +23,16 @@ ORDER BY i.created_at, i.id;
 -- name: SalesHours :many
 -- Cups, orders and sales per hour of a day (in WIB) over the stores.
 SELECT extract(hour FROM (o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Jakarta')::int AS hour,
-    count(DISTINCT o.id)::bigint AS orders,
-    COALESCE(sum(i.quantity), 0)::bigint AS cups
+    count(*)::bigint AS orders,
+    COALESCE(sum(c.cups), 0)::bigint AS cups,
+    COALESCE(sum(o.total_amount), 0)::bigint AS sales
 FROM store_orders o
-LEFT JOIN store_order_items i ON i.order_id = o.id
+-- Cups per order first, so an order's total counts once however many items it has.
+CROSS JOIN LATERAL (
+    SELECT COALESCE(sum(i.quantity), 0) AS cups FROM store_order_items i WHERE i.order_id = o.id
+) c
 WHERE o.tenant_id = @tenant_id
     AND o.store_id = ANY(@store_ids::uuid[])
     AND o.created_at >= @day_start AND o.created_at < @day_end
 GROUP BY 1
 ORDER BY 1;
-
--- name: SalesDayTotal :one
-SELECT count(*)::bigint AS orders, COALESCE(sum(total_amount), 0)::bigint AS sales
-FROM store_orders
-WHERE tenant_id = @tenant_id
-    AND store_id = ANY(@store_ids::uuid[])
-    AND created_at >= @day_start AND created_at < @day_end;

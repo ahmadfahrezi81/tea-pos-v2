@@ -20,7 +20,7 @@ export function MobileFooterNav({ tabs, currentPath, onTabClick }: MobileFooterN
                         <button
                             key={tab.path}
                             onClick={() => onTabClick(tab.path)}
-                            className={`flex-1 py-3 px-4 pb-2 flex flex-col items-center space-y-1 relative active:scale-[0.98] ${
+                            className={`flex-1 min-w-0 py-3 px-1 pb-2 flex flex-col items-center space-y-1 relative active:scale-[0.98] ${
                                 isActive
                                     ? "text-brand bg-brand/5 rounded-2xl"
                                     : "text-gray-600 hover:text-brand"
@@ -34,7 +34,7 @@ export function MobileFooterNav({ tabs, currentPath, onTabClick }: MobileFooterN
                                     </span>
                                 )}
                             </span>
-                            <span className="text-[11px] font-medium tracking-wide">
+                            <span className="max-w-full truncate text-[11px] font-medium tracking-wide">
                                 {t(tab.labelKey)}
                             </span>
                         </button>

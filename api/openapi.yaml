@@ -202,6 +202,9 @@ components:
           type:
             - array
             - "null"
+        reacted:
+          $ref: "#/components/schemas/ChatActivityReacted"
+          description: "Others reacted to the caller's message: this row is that message, at the latest reaction"
         reactions:
           description: Each emoji used, in the order first used
           items:
@@ -248,6 +251,21 @@ components:
       required:
         - unread
         - items
+      type: object
+    ChatActivityReacted:
+      additionalProperties: false
+      properties:
+        emojis:
+          items:
+            type: string
+          type: array
+        names:
+          items:
+            type: string
+          type: array
+      required:
+        - names
+        - emojis
       type: object
     ChatChannel:
       additionalProperties: false
@@ -789,6 +807,28 @@ components:
       required:
         - emoji
         - names
+      type: object
+    ChatSearchHit:
+      additionalProperties: false
+      properties:
+        at:
+          format: date-time
+          type: string
+        authorAvatar:
+          type: string
+        authorName:
+          type: string
+        body:
+          type: string
+        id:
+          format: uuid
+          type: string
+      required:
+        - id
+        - authorName
+        - authorAvatar
+        - body
+        - at
       type: object
     ChatThreadOutputBody:
       additionalProperties: false
@@ -1447,6 +1487,16 @@ components:
       required:
         - status
       type: object
+    DeleteFinanceEntryInputBody:
+      additionalProperties: false
+      properties:
+        reason:
+          maxLength: 200
+          minLength: 1
+          type: string
+      required:
+        - reason
+      type: object
     Device:
       additionalProperties: false
       properties:
@@ -1489,6 +1539,78 @@ components:
           format: int64
           type: integer
       type: object
+    DueTask:
+      additionalProperties: false
+      properties:
+        assigneeAvatar:
+          type: string
+        assigneeId:
+          description: "Set: a person's task"
+          format: uuid
+          type: string
+        assigneeName:
+          type: string
+        at:
+          examples:
+            - "07:00"
+          type: string
+        details:
+          type: string
+        everyStore:
+          description: On every open store's list, not demo or closed ones
+          type: boolean
+        id:
+          format: uuid
+          type: string
+        repeat:
+          description: "none: once"
+          enum:
+            - none
+            - daily
+            - weekly
+          type: string
+        startsOn:
+          description: A one-off's day, or the first day a repeat is due
+          format: date
+          type: string
+        storeId:
+          description: "A store's task: anyone on shift there"
+          format: uuid
+          type: string
+        storeName:
+          type: string
+        tick:
+          $ref: "#/components/schemas/TaskTick"
+          description: Ticked that day
+        title:
+          type: string
+        weekdays:
+          description: "Weekly: a bit per day, Monday 1 to Sunday 64"
+          format: int64
+          type: integer
+      required:
+        - id
+        - title
+        - everyStore
+        - repeat
+        - weekdays
+        - startsOn
+      type: object
+    DueTasksOutputBody:
+      additionalProperties: false
+      properties:
+        date:
+          format: date
+          type: string
+        tasks:
+          description: By time, then title, then store
+          items:
+            $ref: "#/components/schemas/DueTask"
+          type: array
+      required:
+        - date
+        - tasks
+      type: object
     EditChatMessageInputBody:
       additionalProperties: false
       properties:
@@ -1508,13 +1630,17 @@ components:
             - auto_needs_hours
             - bad_claim_code
             - bad_cursor
+            - bad_days
+            - bad_entry
             - bad_hours
             - bad_level
+            - bad_month
             - bad_photo
             - bad_proof
             - bad_range
             - bad_receipt
             - bad_request
+            - bad_task
             - blank_group_name
             - blank_message
             - blank_name
@@ -1533,6 +1659,7 @@ components:
             - day_not_found
             - day_not_in_payout
             - edit_closed
+            - entry_not_found
             - error
             - files_unavailable
             - forbidden
@@ -1562,8 +1689,10 @@ components:
             - period_closed
             - period_not_found
             - person_not_found
+            - place_not_found
             - product_changed
             - proof_required
+            - reason_needed
             - request_not_found
             - route_not_found
             - session_not_found
@@ -1573,9 +1702,13 @@ components:
             - store_not_found
             - store_not_open
             - store_required
+            - task_not_due
+            - task_not_found
+            - tick_closed
             - too_far_back
             - too_large
             - too_many_requests
+            - too_much_explained
             - unauthorized
             - unknown_app
           examples:
@@ -1619,6 +1752,387 @@ components:
         - events
         - session
         - device
+      type: object
+    FinanceCheckInputBody:
+      additionalProperties: false
+      properties:
+        places:
+          items:
+            $ref: "#/components/schemas/FinanceCount"
+          minItems: 1
+          type:
+            - array
+            - "null"
+      required:
+        - places
+      type: object
+    FinanceCount:
+      additionalProperties: false
+      properties:
+        counted:
+          description: Rupiah really there
+          format: int64
+          minimum: 0
+          type: integer
+        explained:
+          description: Spending nobody typed, saved as spending from this place; the rest is Not recorded
+          items:
+            $ref: "#/components/schemas/FinanceExplanation"
+          type:
+            - array
+            - "null"
+        placeId:
+          format: uuid
+          type: string
+      required:
+        - placeId
+        - counted
+      type: object
+    FinanceEntry:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Rupiah
+          format: int64
+          minimum: 1
+          type: integer
+        changeReason:
+          type: string
+        changedAt:
+          format: date-time
+          type: string
+        changedBy:
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        createdBy:
+          type: string
+        date:
+          format: date
+          type: string
+        from:
+          description: The place it left
+          format: uuid
+          type: string
+        fromCheck:
+          description: Typed to explain a balance check's gap
+          type: boolean
+        id:
+          format: uuid
+          type: string
+        note:
+          maxLength: 500
+          type: string
+        photo:
+          description: The receipt's address, from POST /files (purpose reimbursement)
+          type: string
+        photoUrl:
+          description: Signed, for a while
+          type: string
+        reason:
+          description: "Changing an entry: why"
+          maxLength: 200
+          type: string
+        storeId:
+          format: uuid
+          type: string
+        to:
+          description: "A move: the place it went to"
+          format: uuid
+          type: string
+        type:
+          description: Spending only
+          enum:
+            - supply
+            - rent
+            - utilities
+            - equipment
+            - transport
+            - owner
+            - other
+          type: string
+      required:
+        - id
+        - fromCheck
+        - createdBy
+        - createdAt
+        - date
+        - amount
+        - from
+      type: object
+    FinanceEntryChange:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Rupiah
+          format: int64
+          minimum: 1
+          type: integer
+        date:
+          format: date
+          type: string
+        from:
+          description: The place it left
+          format: uuid
+          type: string
+        note:
+          maxLength: 500
+          type: string
+        photo:
+          description: The receipt's address, from POST /files (purpose reimbursement)
+          type: string
+        reason:
+          description: "Changing an entry: why"
+          maxLength: 200
+          type: string
+        storeId:
+          format: uuid
+          type: string
+        to:
+          description: "A move: the place it went to"
+          format: uuid
+          type: string
+        type:
+          description: Spending only
+          enum:
+            - supply
+            - rent
+            - utilities
+            - equipment
+            - transport
+            - owner
+            - other
+          type: string
+      required:
+        - date
+        - amount
+        - from
+      type: object
+    FinanceExplanation:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          minimum: 1
+          type: integer
+        note:
+          maxLength: 500
+          type: string
+        type:
+          enum:
+            - supply
+            - rent
+            - utilities
+            - equipment
+            - transport
+            - owner
+            - other
+          type: string
+      required:
+        - type
+        - amount
+      type: object
+    FinanceLine:
+      additionalProperties: false
+      properties:
+        amount:
+          description: "Rupiah. day: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there)"
+          format: int64
+          type: integer
+        at:
+          format: date-time
+          type: string
+        date:
+          format: date
+          type: string
+        id:
+          description: The day, payout, entry or check
+          format: uuid
+          type: string
+        kind:
+          enum:
+            - day
+            - payout
+            - spending
+            - move
+            - check
+          type: string
+        label:
+          description: "day: the store; payout: the person; spending: the store, if any"
+          type: string
+        note:
+          type: string
+        refDate:
+          description: "payout: its period's first day"
+          format: date
+          type: string
+        refId:
+          description: "day: the store; payout: the person; spending and move: the place it left; check: the place counted"
+          format: uuid
+          type: string
+        type:
+          description: Spending's type; pay for a payout
+          type: string
+      required:
+        - kind
+        - id
+        - date
+        - at
+        - amount
+      type: object
+    FinanceLinesOutputBody:
+      additionalProperties: false
+      properties:
+        lines:
+          description: Newest first, at most 500
+          items:
+            $ref: "#/components/schemas/FinanceLine"
+          type: array
+      required:
+        - lines
+      type: object
+    FinanceMonth:
+      additionalProperties: false
+      properties:
+        in:
+          description: "Rupiah: the days' sales"
+          format: int64
+          type: integer
+        left:
+          description: "Rupiah: in, less out and not recorded"
+          format: int64
+          type: integer
+        month:
+          examples:
+            - 2026-12
+          type: string
+        notRecorded:
+          description: "Rupiah: the checks' gaps nobody explained; below 0, more was there than expected"
+          format: int64
+          type: integer
+        out:
+          description: By type, largest first; none at 0
+          items:
+            $ref: "#/components/schemas/FinanceOut"
+          type: array
+        outTotal:
+          description: "Rupiah: every type's out together"
+          format: int64
+          type: integer
+      required:
+        - month
+        - in
+        - out
+        - outTotal
+        - notRecorded
+        - left
+      type: object
+    FinanceMonthsOutputBody:
+      additionalProperties: false
+      properties:
+        months:
+          description: The 12 months up to the asked one, oldest first
+          items:
+            $ref: "#/components/schemas/FinanceMonth"
+          type: array
+      required:
+        - months
+      type: object
+    FinanceOut:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Rupiah
+          format: int64
+          type: integer
+        type:
+          description: "store: the stores' expenses from their days; pay: paid payouts"
+          enum:
+            - store
+            - pay
+            - supply
+            - rent
+            - utilities
+            - equipment
+            - transport
+            - owner
+            - other
+          type: string
+      required:
+        - type
+        - amount
+      type: object
+    FinanceOutputBody:
+      additionalProperties: false
+      properties:
+        month:
+          $ref: "#/components/schemas/FinanceMonth"
+        places:
+          description: The cash, then the bank; made the first time
+          items:
+            $ref: "#/components/schemas/FinancePlace"
+          type: array
+        totals:
+          description: The total money at the end of each of the last 30 days and now, oldest first; none before every counted place's first check
+          items:
+            $ref: "#/components/schemas/FinanceTotal"
+          type: array
+      required:
+        - places
+        - month
+        - totals
+      type: object
+    FinancePlace:
+      additionalProperties: false
+      properties:
+        balance:
+          description: "Rupiah: the last count plus every line since; none before the first check"
+          format: int64
+          type: integer
+        checkedAt:
+          description: "Its last balance check; none: count it to start"
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        kind:
+          enum:
+            - cash
+            - bank
+          type: string
+        name:
+          description: "Its own name, like BCA; none: the app's word"
+          type: string
+      required:
+        - id
+        - kind
+      type: object
+    FinancePlacesOutputBody:
+      additionalProperties: false
+      properties:
+        places:
+          items:
+            $ref: "#/components/schemas/FinancePlace"
+          type: array
+      required:
+        - places
+      type: object
+    FinanceTotal:
+      additionalProperties: false
+      properties:
+        date:
+          description: "The day it closed; today: now"
+          format: date
+          type: string
+        total:
+          description: Rupiah
+          format: int64
+          type: integer
+      required:
+        - date
+        - total
       type: object
     HealthOutputBody:
       additionalProperties: false
@@ -1696,8 +2210,14 @@ components:
         chat:
           description: "member, admin, or '' for none: shown inside either app"
           type: string
+        finance:
+          description: "guest, admin, or '' for none: the backoffice's Finance"
+          type: string
         seller:
           description: member, or '' for none
+          type: string
+        tasks:
+          description: "guest, admin, or '' for none: the backoffice's Tasks"
           type: string
       required:
         - seller
@@ -2045,6 +2565,18 @@ components:
         items:
           items:
             $ref: "#/components/schemas/ChatMessage"
+          type: array
+        next:
+          type: string
+      required:
+        - items
+      type: object
+    OutputChatSearchHit:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ChatSearchHit"
           type: array
         next:
           type: string
@@ -2674,6 +3206,16 @@ components:
         - apps
         - lines
       type: object
+    RenameFinancePlaceInputBody:
+      additionalProperties: false
+      properties:
+        name:
+          description: "Empty: back to the app's word"
+          maxLength: 60
+          type: string
+      required:
+        - name
+      type: object
     ReviewDayInputBody:
       additionalProperties: false
       properties:
@@ -2756,10 +3298,15 @@ components:
         orders:
           format: int64
           type: integer
+        sales:
+          description: Rupiah
+          format: int64
+          type: integer
       required:
         - hour
         - orders
         - cups
+        - sales
       type: object
     SalesHoursOutputBody:
       additionalProperties: false
@@ -3198,6 +3745,162 @@ components:
         - date
         - stores
       type: object
+    Task:
+      additionalProperties: false
+      properties:
+        assigneeAvatar:
+          type: string
+        assigneeId:
+          description: "Set: a person's task"
+          format: uuid
+          type: string
+        assigneeName:
+          type: string
+        at:
+          examples:
+            - "07:00"
+          type: string
+        details:
+          type: string
+        everyStore:
+          description: On every open store's list, not demo or closed ones
+          type: boolean
+        id:
+          format: uuid
+          type: string
+        repeat:
+          description: "none: once"
+          enum:
+            - none
+            - daily
+            - weekly
+          type: string
+        startsOn:
+          description: A one-off's day, or the first day a repeat is due
+          format: date
+          type: string
+        storeId:
+          description: "A store's task: anyone on shift there"
+          format: uuid
+          type: string
+        storeName:
+          type: string
+        title:
+          type: string
+        weekdays:
+          description: "Weekly: a bit per day, Monday 1 to Sunday 64"
+          format: int64
+          type: integer
+      required:
+        - id
+        - title
+        - everyStore
+        - repeat
+        - weekdays
+        - startsOn
+      type: object
+    TaskChange:
+      additionalProperties: false
+      properties:
+        assigneeId:
+          description: A person; leave out for a store's task
+          format: uuid
+          type: string
+        at:
+          examples:
+            - "07:00"
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+        details:
+          maxLength: 1000
+          type: string
+        everyStore:
+          description: "No person, no store: on every open store's list, not demo or closed ones"
+          type: boolean
+        repeat:
+          enum:
+            - none
+            - daily
+            - weekly
+          type: string
+        startsOn:
+          format: date
+          type: string
+        storeId:
+          description: A store; leave out for a person's task
+          format: uuid
+          type: string
+        title:
+          maxLength: 120
+          minLength: 1
+          type: string
+        weekdays:
+          description: Weekly only, at least one day
+          format: int64
+          maximum: 127
+          minimum: 0
+          type: integer
+      required:
+        - title
+        - repeat
+        - startsOn
+      type: object
+    TaskDay:
+      additionalProperties: false
+      properties:
+        date:
+          format: date
+          type: string
+        done:
+          format: int64
+          type: integer
+        due:
+          format: int64
+          type: integer
+      required:
+        - date
+        - due
+        - done
+      type: object
+    TaskDaysOutputBody:
+      additionalProperties: false
+      properties:
+        days:
+          items:
+            $ref: "#/components/schemas/TaskDay"
+          type:
+            - array
+            - "null"
+      required:
+        - days
+      type: object
+    TaskTick:
+      additionalProperties: false
+      properties:
+        doneAt:
+          format: date-time
+          type: string
+        doneBy:
+          type: string
+        id:
+          format: uuid
+          type: string
+      required:
+        - id
+        - doneAt
+        - doneBy
+      type: object
+    TasksOutputBody:
+      additionalProperties: false
+      properties:
+        tasks:
+          description: By title
+          items:
+            $ref: "#/components/schemas/Task"
+          type: array
+      required:
+        - tasks
+      type: object
     TeaWasteDay:
       additionalProperties: false
       properties:
@@ -3221,6 +3924,23 @@ components:
           type: array
       required:
         - days
+      type: object
+    TickTaskInputBody:
+      additionalProperties: false
+      properties:
+        storeId:
+          description: "A store's task: which store's list"
+          format: uuid
+          type: string
+      type: object
+    TickTaskOutputBody:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+      required:
+        - id
       type: object
     TransferSessionInputBody:
       additionalProperties: false
@@ -3858,6 +4578,21 @@ paths:
           required: true
           schema:
             type: string
+        - description: One kind only, as Slack's chips
+          explode: false
+          in: query
+          name: filter
+          schema:
+            default: all
+            description: One kind only, as Slack's chips
+            enum:
+              - all
+              - unread
+              - mentions
+              - replies
+              - reactions
+              - system
+            type: string
         - description: From the previous page's next; empty for the first
           explode: false
           in: query
@@ -4436,6 +5171,75 @@ paths:
         tenant: true
         repeatable: true
         signedIn: true
+  /tenants/{tenant}/chat/channels/{id}/search:
+    get:
+      operationId: searchChatMessages
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: The words, as typed; case does not matter
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: The words, as typed; case does not matter
+            maxLength: 100
+            minLength: 2
+            type: string
+        - description: From the previous page's next; empty for the first
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: From the previous page's next; empty for the first
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 30
+            format: int64
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: Only rows changed after this (a list catching up)
+          explode: false
+          in: query
+          name: since
+          schema:
+            description: Only rows changed after this (a list catching up)
+            format: date-time
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutputChatSearchHit"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: A chat's messages holding the words, newest first
+      tags:
+        - chat
+      x-access:
+        app: chat
+        level: member
+        tenant: true
+        signedIn: true
   /tenants/{tenant}/chat/channels/{id}/threads/{message}:
     get:
       operationId: listChatThread
@@ -4862,6 +5666,368 @@ paths:
       tags:
         - files
       x-access:
+        tenant: true
+        repeatable: true
+        signedIn: true
+  /tenants/{tenant}/finance:
+    get:
+      operationId: getFinance
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - description: This month (WIB) when left out
+          explode: false
+          in: query
+          name: month
+          schema:
+            description: This month (WIB) when left out
+            examples:
+              - 2026-12
+            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: The places with their balance, and a month's money
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: guest
+        area: finance
+        tenant: true
+        signedIn: true
+  /tenants/{tenant}/finance/checks:
+    post:
+      operationId: checkFinance
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FinanceCheckInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinancePlacesOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "A balance check: what is really in each place, and what explains a gap"
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        area: finance
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/finance/entries:
+    post:
+      operationId: createFinanceEntry
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FinanceEntryChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceEntry"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Spending, or money moved between places
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        area: finance
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/finance/entries/{id}:
+    delete:
+      operationId: deleteFinanceEntry
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteFinanceEntryInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Remove a spending or move, with the reason (soft)
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        area: finance
+        tenant: true
+        repeatable: true
+        signedIn: true
+    get:
+      operationId: getFinanceEntry
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceEntry"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: One spending or move, to change
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: guest
+        area: finance
+        tenant: true
+        signedIn: true
+    put:
+      operationId: updateFinanceEntry
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FinanceEntryChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceEntry"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Change a spending or move, with the reason
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        area: finance
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/finance/lines:
+    get:
+      operationId: listFinanceLines
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - description: This month (WIB) when left out
+          explode: false
+          in: query
+          name: month
+          schema:
+            description: This month (WIB) when left out
+            examples:
+              - 2026-12
+            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceLinesOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: A month's lines, newest first
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: guest
+        area: finance
+        tenant: true
+        signedIn: true
+  /tenants/{tenant}/finance/months:
+    get:
+      operationId: listFinanceMonths
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - description: This month (WIB) when left out
+          explode: false
+          in: query
+          name: month
+          schema:
+            description: This month (WIB) when left out
+            examples:
+              - 2026-12
+            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceMonthsOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: A year of months up to the asked one, for the chart
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: guest
+        area: finance
+        tenant: true
+        signedIn: true
+  /tenants/{tenant}/finance/places/{id}:
+    put:
+      operationId: renameFinancePlace
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameFinancePlaceInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinancePlacesOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Rename the cash or the bank
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        area: finance
         tenant: true
         repeatable: true
         signedIn: true
@@ -6638,6 +7804,323 @@ paths:
         level: member
         tenant: true
         idempotent: true
+        signedIn: true
+  /tenants/{tenant}/tasks:
+    get:
+      operationId: listDueTasks
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - description: "mine: mine and my stores'; everyone: the backoffice only"
+          explode: false
+          in: query
+          name: view
+          schema:
+            default: mine
+            description: "mine: mine and my stores'; everyone: the backoffice only"
+            enum:
+              - mine
+              - everyone
+            type: string
+        - description: Today (WIB) when left out
+          explode: false
+          in: query
+          name: date
+          schema:
+            description: Today (WIB) when left out
+            format: date
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DueTasksOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: The tasks due on a day, with that day's ticks
+      tags:
+        - tasks
+      x-access:
+        tenant: true
+        signedIn: true
+    post:
+      operationId: createTask
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Make a task
+      tags:
+        - tasks
+      x-access:
+        app: backoffice
+        level: admin
+        area: tasks
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/tasks/all:
+    get:
+      operationId: listTasks
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TasksOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Every task, to change them
+      tags:
+        - tasks
+      x-access:
+        app: backoffice
+        level: guest
+        area: tasks
+        tenant: true
+        signedIn: true
+  /tenants/{tenant}/tasks/days:
+    get:
+      operationId: listTaskDays
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: from
+          required: true
+          schema:
+            format: date
+            type: string
+        - description: At most 62 days after from
+          explode: false
+          in: query
+          name: to
+          required: true
+          schema:
+            description: At most 62 days after from
+            format: date
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskDaysOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "Per day, people's tasks due and done: the calendar"
+      tags:
+        - tasks
+      x-access:
+        app: backoffice
+        level: guest
+        area: tasks
+        tenant: true
+        signedIn: true
+  /tenants/{tenant}/tasks/{id}:
+    delete:
+      operationId: deleteTask
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "Delete a task: off every list, its ticks kept (soft)"
+      tags:
+        - tasks
+      x-access:
+        app: backoffice
+        level: admin
+        area: tasks
+        tenant: true
+        repeatable: true
+        signedIn: true
+    put:
+      operationId: updateTask
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Change a task's fields, at once
+      tags:
+        - tasks
+      x-access:
+        app: backoffice
+        level: admin
+        area: tasks
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/tasks/{id}/ticks:
+    post:
+      operationId: tickTask
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TickTaskInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TickTaskOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Tick a task done today; again keeps the first tick
+      tags:
+        - tasks
+      x-access:
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/tasks/{id}/ticks/{tick}:
+    delete:
+      operationId: untickTask
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: tick
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Undo today's tick
+      tags:
+        - tasks
+      x-access:
+        tenant: true
+        repeatable: true
         signedIn: true
   /tenants/{tenant}/tea-waste:
     get:

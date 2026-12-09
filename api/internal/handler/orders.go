@@ -2,9 +2,7 @@ package handler
 
 import (
 	"context"
-	"errors"
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -87,24 +85,11 @@ func registerOrders(api huma.API, d Deps) {
 		if err != nil {
 			return nil, err
 		}
-		var (
-			wg    sync.WaitGroup
-			hours []store.SalesHoursRow
-			total store.SalesDayTotalRow
-			errs  [2]error
-		)
-		wg.Go(func() {
-			hours, errs[0] = d.Queries.SalesHours(ctx, store.SalesHoursParams{TenantID: caller.TenantID, StoreIds: ids, DayStart: start, DayEnd: end})
-		})
-		wg.Go(func() {
-			total, errs[1] = d.Queries.SalesDayTotal(ctx, store.SalesDayTotalParams{TenantID: caller.TenantID, StoreIds: ids, DayStart: start, DayEnd: end})
-		})
-		wg.Wait()
-		if err := errors.Join(errs[:]...); err != nil {
+		hours, err := d.Queries.SalesHours(ctx, store.SalesHoursParams{TenantID: caller.TenantID, StoreIds: ids, DayStart: start, DayEnd: end})
+		if err != nil {
 			return nil, err
 		}
 		out := &contract.SalesHoursOutput{}
-		out.Body.Orders, out.Body.Sales = total.Orders, total.Sales
 		out.Body.Hours = []contract.SalesHour{}
 		if len(hours) == 0 {
 			return out, nil
@@ -112,12 +97,15 @@ func registerOrders(api huma.API, d Deps) {
 		byHour := map[int]store.SalesHoursRow{}
 		for _, h := range hours {
 			byHour[int(h.Hour)] = h
+			// Every order falls in an hour: the day's totals are the hours' sum.
 			out.Body.Cups += h.Cups
+			out.Body.Orders += h.Orders
+			out.Body.Sales += h.Sales
 		}
 		// Every hour from the one before the first sale to the one after the last, as the old app.
 		first, last := max(0, int(hours[0].Hour)-1), min(23, int(hours[len(hours)-1].Hour)+1)
 		for h := first; h <= last; h++ {
-			out.Body.Hours = append(out.Body.Hours, contract.SalesHour{Hour: h, Orders: byHour[h].Orders, Cups: byHour[h].Cups})
+			out.Body.Hours = append(out.Body.Hours, contract.SalesHour{Hour: h, Orders: byHour[h].Orders, Cups: byHour[h].Cups, Sales: byHour[h].Sales})
 		}
 		return out, nil
 	})

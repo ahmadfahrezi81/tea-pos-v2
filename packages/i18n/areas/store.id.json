@@ -54,7 +54,7 @@
         "noActivity": "Tidak ada aktivitas tercatat hari ini.",
         "noSessions": "Tidak ada session tercatat hari ini.",
         "sessionActive": "Aktif",
-        "sessionNow": "sekarang"
+        "sessionNow": "now"
     },
     "orders": {
         "noOrders": "Tidak ada pesanan",
@@ -132,6 +132,10 @@
         "delete": "Hapus toko",
         "deleting": "Menghapus…",
         "deleteConfirm": "Hapus {name}?",
-        "deleteBody": "Toko ini hilang dari semua layar dan pilihan toko. Hari, pesanan, dan gajinya tetap ada di riwayat."
+        "deleteBody": "Toko ini hilang dari semua layar dan pilihan toko. Hari, pesanan, dan gajinya tetap ada di riwayat.",
+        "everyRoutine": "Rutinitas semua toko",
+        "everyRoutineHint": "Buka toko, tutup toko dan sejenisnya",
+        "editDetails": "Ubah detail",
+        "details": "Detail"
     }
 }

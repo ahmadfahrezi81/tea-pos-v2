@@ -1,7 +1,7 @@
 {
     "weather": {
         "asOf": "Per",
-        "now": "Sekarang",
+        "now": "Now",
         "noData": "Belum ada data cuaca",
         "clear": "Cerah",
         "mostlyClear": "Cerah Berawan",
@@ -20,6 +20,6 @@
         "unknown": "Tidak diketahui"
     },
     "moreRows": {
-        "settings": "Pengaturan"
+        "settings": "Settings"
     }
 }

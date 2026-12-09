@@ -9,6 +9,8 @@ export type StoreChoice = {
     menuTitle: string;
     label: string;
     dateLabel: string;
+    /** On the menu's one store row: opens the stores to pick another. */
+    change: string;
     /** `badge`: Demo or Inactive, on a store the picker shows only because it is the chosen one. */
     options: { id: string | null; name: string; badge?: string }[];
     picked: string | null;

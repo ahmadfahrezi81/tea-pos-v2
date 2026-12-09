@@ -320,6 +320,10 @@ a,
 :root[data-keyboard] .tab-bar {
     display: none;
 }
+/* The keyboard covers the home bar, so the footer drops the room it kept for it. */
+:root[data-keyboard] .shell-footer {
+    padding-bottom: 0;
+}
 
 /* Where the keyboard covers the page (the iPhone before Safari 27.3), the frame takes the visible height, sliding with the keyboard. */
 :root[data-keyboard-fit] .shell-frame {

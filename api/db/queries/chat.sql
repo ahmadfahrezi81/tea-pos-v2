@@ -315,36 +315,77 @@ FROM gone WHERE gone.in_thread AND root.id = gone.thread_root_id;
 -- name: ListChatActivity :many
 -- Activity, as Slack's: every message from someone else across the caller's channels, newest
 -- first, without opening them; a reply to one of theirs is marked. Unread past their read mark.
-SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
-    coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
-    m.edited_at, m.deleted_at, m.created_at,
-    c.id AS channel_id, c.kind AS channel_kind, coalesce(s.name, c.name, '')::text AS channel_name,
-    (CASE WHEN m.in_thread THEN m.thread_root_id END)::uuid AS thread_root,
-    (m.created_at > coalesce(cr.last_read_at, '-infinity'))::bool AS unread,
-    coalesce(rt.author_id = @user_id, false)::bool AS to_me,
-    (position('@' || (SELECT me.full_name FROM users me WHERE me.id = @user_id) IN m.body) > 0
-        OR position('@everyone' IN m.body) > 0)::bool AS mentions_me
-FROM chat_messages m
-JOIN chat_channels c ON c.id = m.channel_id
-LEFT JOIN stores s ON s.id = c.store_id
-LEFT JOIN users u ON u.id = m.author_id
-LEFT JOIN chat_messages rt ON rt.id = m.thread_root_id
-LEFT JOIN chat_reads cr ON cr.channel_id = c.id AND cr.user_id = @user_id
-WHERE c.tenant_id = @tenant_id AND m.deleted_at IS NULL
-  AND m.created_at > coalesce(c.cleared_at, '-infinity')
-  AND (NOT m.in_thread OR EXISTS (SELECT 1 FROM chat_messages pr
-        WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.author_id = @user_id))
-  AND m.author_id IS DISTINCT FROM @user_id
-  AND (CASE c.kind
-    WHEN 'general' THEN true
-    WHEN 'admin' THEN @chat_vip::bool
-    WHEN 'personal' THEN c.user_id = @user_id
-    WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
-    WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
-    ELSE false
-  END OR (@chat_admin::bool AND cr.followed_at IS NOT NULL AND c.kind <> 'personal'))
-  AND (m.created_at, m.id) < (@cursor_at::timestamptz, @cursor_id::uuid)
-ORDER BY m.created_at DESC, m.id DESC
+-- Reactions to the caller's own messages come as one row per message, at the latest one, never
+-- unread. @filter picks one kind (Slack's chips): all, unread, mentions, replies, reactions, system.
+WITH chans AS (
+    SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name, c.cleared_at, cr.last_read_at
+    FROM chat_channels c
+    LEFT JOIN stores s ON s.id = c.store_id
+    LEFT JOIN chat_reads cr ON cr.channel_id = c.id AND cr.user_id = @user_id
+    WHERE c.tenant_id = @tenant_id
+      AND (CASE c.kind
+        WHEN 'general' THEN true
+        WHEN 'admin' THEN @chat_vip::bool
+        WHEN 'personal' THEN c.user_id = @user_id
+        WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
+        WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
+        ELSE false
+      END OR (@chat_admin::bool AND cr.followed_at IS NOT NULL AND c.kind <> 'personal'))
+),
+reacted AS (
+    SELECT r.message_id, max(r.created_at) AS at, array_agg(DISTINCT r.emoji)::text[] AS emojis,
+        array_agg(DISTINCT coalesce(u.full_name, ''))::text[] AS names,
+        (array_agg(coalesce(u.avatar_url, '') ORDER BY r.created_at DESC))[1]::text AS avatar
+    FROM chat_message_reactions r
+    JOIN chat_messages m ON m.id = r.message_id
+    JOIN users u ON u.id = r.user_id
+    WHERE m.author_id = @user_id AND r.user_id <> @user_id AND m.deleted_at IS NULL
+      AND @filter::text IN ('all', 'reactions')
+    GROUP BY r.message_id
+),
+activity AS (
+    SELECT false AS reaction, m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
+        coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
+        m.edited_at, m.deleted_at, m.created_at,
+        ch.id AS channel_id, ch.kind AS channel_kind, ch.name AS channel_name,
+        (CASE WHEN m.in_thread THEN m.thread_root_id END)::uuid AS thread_root,
+        (m.created_at > coalesce(ch.last_read_at, '-infinity'))::bool AS unread,
+        coalesce(rt.author_id = @user_id, false)::bool AS to_me,
+        (position('@' || (SELECT me.full_name FROM users me WHERE me.id = @user_id) IN m.body) > 0
+            OR position('@everyone' IN m.body) > 0)::bool AS mentions_me,
+        NULL::text[] AS reactors, NULL::text[] AS emojis
+    FROM chat_messages m
+    JOIN chans ch ON ch.id = m.channel_id
+    LEFT JOIN users u ON u.id = m.author_id
+    LEFT JOIN chat_messages rt ON rt.id = m.thread_root_id
+    WHERE m.deleted_at IS NULL
+      AND m.created_at > coalesce(ch.cleared_at, '-infinity')
+      AND (NOT m.in_thread OR EXISTS (SELECT 1 FROM chat_messages pr
+            WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.author_id = @user_id))
+      AND m.author_id IS DISTINCT FROM @user_id
+      AND @filter::text <> 'reactions'
+    UNION ALL
+    SELECT true, m.id, m.author_type, m.author_id, '', re.avatar, m.event_type, m.body, m.metadata, m.client_key,
+        m.edited_at, m.deleted_at, re.at,
+        ch.id, ch.kind, ch.name,
+        (CASE WHEN m.in_thread THEN m.thread_root_id END)::uuid,
+        false, false, false, re.names, re.emojis
+    FROM reacted re
+    JOIN chat_messages m ON m.id = re.message_id
+    JOIN chans ch ON ch.id = m.channel_id
+    WHERE m.created_at > coalesce(ch.cleared_at, '-infinity')
+)
+SELECT * FROM activity a
+WHERE (a.created_at, a.id) < (@cursor_at::timestamptz, @cursor_id::uuid)
+  AND (CASE @filter::text
+    WHEN 'unread' THEN a.unread
+    WHEN 'mentions' THEN a.mentions_me
+    WHEN 'replies' THEN a.to_me OR a.thread_root IS NOT NULL
+    WHEN 'reactions' THEN a.reaction
+    WHEN 'system' THEN a.author_id IS NULL AND NOT a.reaction
+    ELSE true
+  END)
+ORDER BY a.created_at DESC, a.id DESC
 LIMIT @lim;
 
 -- name: CountChatActivityUnread :one
@@ -483,6 +524,8 @@ FROM chat_message_photos p
 JOIN chat_messages m ON m.id = p.message_id
 WHERE m.channel_id = @channel_id AND m.deleted_at IS NULL
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = @channel_id), '-infinity')
+  -- A reply in a thread whose first message was deleted is out of sight too.
+  AND NOT (m.in_thread AND EXISTS (SELECT 1 FROM chat_messages r WHERE r.id = m.thread_root_id AND r.deleted_at IS NOT NULL))
 ORDER BY m.created_at DESC, p.position
 LIMIT @lim;
 
@@ -494,6 +537,8 @@ LEFT JOIN users u ON u.id = m.author_id
 WHERE m.channel_id = @channel_id AND m.deleted_at IS NULL AND m.metadata ? 'link'
   AND m.metadata->'link'->>'kind' <> 'whats_new'
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = @channel_id), '-infinity')
+  -- A reply in a thread whose first message was deleted is out of sight too.
+  AND NOT (m.in_thread AND EXISTS (SELECT 1 FROM chat_messages r WHERE r.id = m.thread_root_id AND r.deleted_at IS NOT NULL))
 ORDER BY m.created_at DESC
 LIMIT @lim;
 
@@ -508,3 +553,17 @@ SELECT m.id, m.author_type, coalesce(m.event_type, '')::text AS event_type, m.bo
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
 WHERE m.id = @id AND m.channel_id = @channel_id AND m.deleted_at IS NULL;
+
+-- name: SearchChatMessages :many
+-- A chat's messages holding the words (task 099), newest first: people's own, not in a thread,
+-- not deleted, after a Clear chat. @pattern comes escaped for ILIKE.
+SELECT m.id, coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
+    m.body, m.created_at
+FROM chat_messages m
+JOIN users u ON u.id = m.author_id
+WHERE m.channel_id = @channel_id AND NOT m.in_thread AND m.deleted_at IS NULL AND m.event_type IS NULL
+  AND m.body ILIKE @pattern::text
+  AND (m.created_at, m.id) < (@cursor_at::timestamptz, @cursor_id::uuid)
+  AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = @channel_id), '-infinity')
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT @lim;

@@ -46,16 +46,18 @@ const editWindow = 15 * time.Minute
 // chatPhotoTTL: a signed photo address works this long; the phone keeps it with the page it came in.
 const chatPhotoTTL = 6 * time.Hour
 
-// chatLimit: about 30 messages a minute per person, so a stuck phone or a loop cannot flood a channel.
-var chatLimit = auth.NewLimiter(30, time.Minute)
-
 // typingLimit: a phone says it is typing at most every 3 seconds; more is dropped quietly.
 var typingLimit = auth.NewLimiter(30, time.Minute)
 
 // chatAccess: anyone with a chat level, from either app (RFC: Chat (v2)).
 var chatAccess = auth.App(auth.Chat, auth.Member)
 
+// likeEscaper makes typed words literal in an ILIKE pattern.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
 func registerChat(api huma.API, d Deps) {
+	// About 30 messages a minute per person: a stuck phone cannot flood a channel.
+	chatLimit := auth.NewLimiter(30, time.Minute)
 	registerChatTyping(api, d)
 	registerChatGroups(api, d)
 	registerChatInfo(api, d)
@@ -179,6 +181,38 @@ func registerChat(api huma.API, d Deps) {
 				return nil, err
 			}
 			return out, attachExtras(ctx, d, out.Body.Items, caller.UserID)
+		})
+
+	route(api, op("searchChatMessages", http.MethodGet, "/channels/{id}/search", "A chat's messages holding the words, newest first"), chatAccess,
+		func(ctx context.Context, in *contract.ChatSearchInput) (*contract.ChatSearchOutput, error) {
+			caller, _ := auth.CallerFrom(ctx)
+			ch, err := chatChannel(ctx, d.Queries, caller, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			cursor, err := page.Decode(in.Cursor)
+			if err != nil {
+				return nil, errBadCursor
+			}
+			q := strings.TrimSpace(in.Q)
+			if len([]rune(q)) < 2 {
+				return &contract.ChatSearchOutput{Body: page.Output[contract.ChatSearchHit]{Items: []contract.ChatSearchHit{}}}, nil
+			}
+			rows, err := d.Queries.SearchChatMessages(ctx, store.SearchChatMessagesParams{
+				ChannelID: ch.ID, Pattern: "%" + likeEscaper.Replace(q) + "%",
+				CursorAt: pgtype.Timestamptz{Time: cursor.At, Valid: true}, CursorID: cursor.ID, Lim: int32(in.Limit + 1),
+			})
+			if err != nil {
+				return nil, err
+			}
+			out := &contract.ChatSearchOutput{}
+			out.Body = page.Map(page.Rows(rows, in.Limit, func(r store.SearchChatMessagesRow) page.Cursor {
+				return page.Cursor{At: r.CreatedAt.Time, ID: r.ID}
+			}), func(r store.SearchChatMessagesRow) contract.ChatSearchHit {
+				return contract.ChatSearchHit{ID: r.ID.String(), AuthorName: r.AuthorName, AuthorAvatar: r.AuthorAvatar,
+					Body: r.Body, At: nano(r.CreatedAt)}
+			})
+			return out, nil
 		})
 
 	route(api, op("listChatThread", http.MethodGet, "/channels/{id}/threads/{message}", "A thread: its first message, then its replies, oldest first"), chatAccess,
@@ -402,7 +436,7 @@ func registerChat(api huma.API, d Deps) {
 				return nil, errBadCursor
 			}
 			rows, err := d.Queries.ListChatActivity(ctx, store.ListChatActivityParams{
-				UserID: caller.UserID, TenantID: caller.TenantID, ChatVip: vip, ChatAdmin: admin,
+				UserID: caller.UserID, TenantID: caller.TenantID, ChatVip: vip, ChatAdmin: admin, Filter: in.Filter,
 				CursorAt: pgtype.Timestamptz{Time: cursor.At, Valid: true}, CursorID: cursor.ID, Lim: int32(in.Limit + 1),
 			})
 			if err != nil {
@@ -412,6 +446,10 @@ func registerChat(api huma.API, d Deps) {
 			out.Body.Output = page.Map(page.Rows(rows, in.Limit, func(r store.ListChatActivityRow) page.Cursor {
 				return page.Cursor{At: r.CreatedAt.Time, ID: r.ID}
 			}), func(r store.ListChatActivityRow) contract.ChatActivity {
+				var reacted *contract.ChatActivityReacted
+				if r.Reaction {
+					reacted = &contract.ChatActivityReacted{Names: r.Reactors, Emojis: r.Emojis}
+				}
 				return contract.ChatActivity{
 					ChatMessage: chatMessage(store.ListChatMessagesRow{
 						ID: r.ID, AuthorType: r.AuthorType, AuthorID: r.AuthorID, AuthorName: r.AuthorName,
@@ -421,6 +459,7 @@ func registerChat(api huma.API, d Deps) {
 					ChannelID: r.ChannelID.String(), ChannelKind: r.ChannelKind, ChannelName: r.ChannelName, Unread: r.Unread, ToMe: r.ToMe,
 					ThreadRoot: uuidString(r.ThreadRoot),
 					MentionsMe: r.MentionsMe,
+					Reacted:    reacted,
 				}
 			})
 			// A photo shows as a small preview on its row, not the word Photo.

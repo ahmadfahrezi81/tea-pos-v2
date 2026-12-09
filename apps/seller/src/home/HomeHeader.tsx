@@ -6,7 +6,9 @@ import { EVENT } from "@tea-pos/shell/dayEvents";
 import { PICKER_CARD } from "@tea-pos/ui/PickerButton";
 import { StoreLabel } from "@tea-pos/shell/StoreLabel";
 import { useSlug, useTenant } from "@tea-pos/shell/tenant";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Segmented } from "@tea-pos/ui/form/Segmented";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { Layers, ShoppingCart } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { useDayMilestones, useGate } from "./home";
@@ -28,6 +30,7 @@ export function HomeHeader() {
     const t = useT();
     const locale = useLocale();
     const slug = useSlug();
+    const navigate = useNavigate();
     const store = useTenant()?.store;
     const path = useLocation({ select: (l) => l.pathname });
     const onManage = path.endsWith("/manage");
@@ -61,8 +64,6 @@ export function HomeHeader() {
         if (el) el.scrollTo({ left: progress * BAR - el.offsetWidth / 2 });
     }, [progress]);
 
-    const pill = (on: boolean) =>
-        `px-3.5 py-1 rounded-lg text-center text-lg font-semibold transition-all duration-200 ${on ? "bg-white text-slate-950" : "text-slate-600"}`;
     const greeting = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
     return (
         <div className="space-y-3">
@@ -74,24 +75,22 @@ export function HomeHeader() {
                     />
                 </div>
                 {past && (
-                    <div className="grid grid-cols-2 bg-slate-200 rounded-xl p-1">
-                        <Link
-                            to="/$tenant/pos"
-                            params={{ tenant: slug }}
-                            replace
-                            className={pill(!onManage)}
-                        >
-                            {t("nav.pos")}
-                        </Link>
-                        <Link
-                            to="/$tenant/manage"
-                            params={{ tenant: slug }}
-                            replace
-                            className={pill(onManage)}
-                        >
-                            {t("nav.manage")}
-                        </Link>
-                    </div>
+                    <Segmented
+                        size="lg"
+                        group="home"
+                        value={onManage ? "manage" : "pos"}
+                        onChange={(v) =>
+                            void navigate({
+                                to: v === "manage" ? "/$tenant/manage" : "/$tenant/pos",
+                                params: { tenant: slug },
+                                replace: true,
+                            })
+                        }
+                        choices={[
+                            { value: "pos", label: t("nav.pos"), icon: ShoppingCart },
+                            { value: "manage", label: t("nav.manage"), icon: Layers },
+                        ]}
+                    />
                 )}
             </div>
             {/* The day along its hours: on Manage only (owner: not on the POS), and only past the gate. */}
