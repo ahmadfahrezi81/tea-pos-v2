@@ -62,7 +62,7 @@ func PaidInVIP(ctx context.Context, tx pgx.Tx, queue ThreadQueue, tenant pgtype.
 		if period == nil {
 			return nil
 		}
-		if _, err := Post(ctx, tx, nil, Event{Tenant: tenant, Where: VIP(), Type: PayTotal, Key: key.String, Data: period}); err != nil {
+		if _, err := Post(ctx, tx, nil, Event{Tenant: tenant, Where: VIP(), Type: PayTotal, Key: key.String, Data: period, Everyone: true}); err != nil {
 			return err
 		}
 		root, err = q.ChatEventByKey(ctx, store.ChatEventByKeyParams{ChannelID: ch, EventKey: key})

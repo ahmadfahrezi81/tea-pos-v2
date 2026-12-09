@@ -18,6 +18,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/idem"
@@ -308,10 +309,14 @@ func registerChat(api huma.API, d Deps) {
 				}
 				replyTo = m.ID
 			}
+			everyone, named, err := mentionsOf(ctx, q, caller.TenantID, body)
+			if err != nil {
+				return nil, err
+			}
 			row, err := q.InsertChatMessage(ctx, store.InsertChatMessageParams{
 				TenantID: caller.TenantID, ChannelID: ch.ID, AuthorID: caller.UserID, Body: body,
 				ClientKey: pgtype.Text{String: in.Key, Valid: in.Key != ""}, ReplyTo: replyOrThread(replyTo, thread), Metadata: meta,
-				InThread: thread.Valid,
+				InThread: thread.Valid, Mentioned: named, MentionEveryone: everyone,
 			})
 			if err != nil {
 				return nil, err
@@ -373,7 +378,7 @@ func registerChat(api huma.API, d Deps) {
 			}
 			out := &contract.ChatMessageOutput{Body: contract.ChatMessage{
 				ID: row.ID.String(), AuthorID: caller.UserID.String(), Author: name, Avatar: avatar,
-				Body: body, ClientKey: in.Key, At: nano(row.CreatedAt),
+				Body: body, ClientKey: in.Key, At: nano(row.CreatedAt), Mentions: mentionList(everyone, named),
 			}}
 			if replyTo.Valid && !thread.Valid {
 				// The phone fetches the quote with the page; its own copy already shows it.
@@ -515,15 +520,24 @@ func registerChat(api huma.API, d Deps) {
 			if body == "" {
 				return nil, errBlankMessage
 			}
+			everyone, named, err := mentionsOf(ctx, d.Queries, caller.TenantID, body)
+			if err != nil {
+				return nil, err
+			}
 			if body != m.Body {
-				if err := d.Queries.EditChatMessage(ctx, store.EditChatMessageParams{Body: body, ID: m.ID}); err != nil {
+				if err := d.Queries.EditChatMessage(ctx, store.EditChatMessageParams{
+					Body: body, ID: m.ID, Mentioned: named, MentionEveryone: everyone,
+				}); err != nil {
 					return nil, err
 				}
 				if err := announceMembers(ctx, d.Queries, ch.ID); err != nil {
 					return nil, err
 				}
 			}
-			return &contract.ChatMessageOutput{Body: contract.ChatMessage{ID: m.ID.String(), Body: body, At: nano(m.CreatedAt), EditedAt: time.Now().UTC().Format(time.RFC3339Nano)}}, nil
+			return &contract.ChatMessageOutput{Body: contract.ChatMessage{
+				ID: m.ID.String(), Body: body, At: nano(m.CreatedAt), EditedAt: time.Now().UTC().Format(time.RFC3339Nano),
+				Mentions: mentionList(everyone, named),
+			}}, nil
 		})
 
 	react := func(add bool) func(context.Context, *contract.ChatReactionInput) (*struct{}, error) {
@@ -747,8 +761,45 @@ func announceChat(ctx context.Context, q *store.Queries, kind string, channel pg
 	return nil
 }
 
+// mentionsOf reads who body names among the tenant's chat people, once, as it is saved (task 102).
+func mentionsOf(ctx context.Context, q *store.Queries, tenant pgtype.UUID, body string) (bool, []pgtype.UUID, error) {
+	named := []pgtype.UUID{}
+	if !strings.Contains(body, "@") {
+		return false, named, nil
+	}
+	rows, err := q.ListChatPeople(ctx, tenant)
+	if err != nil {
+		return false, nil, err
+	}
+	people := make([]domain.Person, len(rows))
+	for i, r := range rows {
+		people[i] = domain.Person{ID: r.ID.String(), Name: r.FullName}
+	}
+	everyone, ids := domain.Mentions(body, people)
+	for _, id := range ids {
+		var u pgtype.UUID
+		if u.Scan(id) == nil {
+			named = append(named, u)
+		}
+	}
+	return everyone, named, nil
+}
+
+// mentionList is a message's mentions as the phone reads them: ids, and "everyone".
+func mentionList(everyone bool, named []pgtype.UUID) []string {
+	var out []string
+	if everyone {
+		out = append(out, "everyone")
+	}
+	for _, id := range named {
+		out = append(out, id.String())
+	}
+	return out
+}
+
 func chatMessage(r store.ListChatMessagesRow) contract.ChatMessage {
-	m := contract.ChatMessage{ID: r.ID.String(), Body: r.Body, At: nano(r.CreatedAt), EditedAt: nano(r.EditedAt)}
+	m := contract.ChatMessage{ID: r.ID.String(), Body: r.Body, At: nano(r.CreatedAt), EditedAt: nano(r.EditedAt),
+		Mentions: mentionList(r.MentionEveryone, r.Mentioned)}
 	if r.AuthorID.Valid {
 		m.AuthorID, m.Author, m.Avatar = r.AuthorID.String(), r.AuthorName, r.AuthorAvatar
 	}

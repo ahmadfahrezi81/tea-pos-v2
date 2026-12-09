@@ -85,7 +85,8 @@ SELECT count(*)::int FROM (
     WHERE c.tenant_id = $2 AND m.deleted_at IS NULL
       AND m.created_at > coalesce(c.cleared_at, '-infinity')
       AND (NOT m.in_thread OR EXISTS (SELECT 1 FROM chat_messages pr
-        WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.author_id = $1))
+          WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.deleted_at IS NULL
+            AND (pr.author_id = $1 OR pr.mention_everyone OR $1 = ANY(pr.mentioned))))
       AND m.author_id IS DISTINCT FROM $1
       AND m.created_at > coalesce(cr.last_read_at, '-infinity')
       AND (CASE c.kind
@@ -170,18 +171,26 @@ func (q *Queries) DeleteChatMessage(ctx context.Context, id pgtype.UUID) error {
 }
 
 const editChatMessage = `-- name: EditChatMessage :exec
-UPDATE chat_messages SET body = $1, edited_at = now(), changed_at = now()
-WHERE id = $2 AND deleted_at IS NULL
+UPDATE chat_messages SET body = $1, mentioned = $2::uuid[], mention_everyone = $3,
+    edited_at = now(), changed_at = now()
+WHERE id = $4 AND deleted_at IS NULL
 `
 
 type EditChatMessageParams struct {
-	Body string
-	ID   pgtype.UUID
+	Body            string
+	Mentioned       []pgtype.UUID
+	MentionEveryone bool
+	ID              pgtype.UUID
 }
 
 // Its author's new text; edited_at shows "edited", changed_at brings it to the phones.
 func (q *Queries) EditChatMessage(ctx context.Context, arg EditChatMessageParams) error {
-	_, err := q.db.Exec(ctx, editChatMessage, arg.Body, arg.ID)
+	_, err := q.db.Exec(ctx, editChatMessage,
+		arg.Body,
+		arg.Mentioned,
+		arg.MentionEveryone,
+		arg.ID,
+	)
 	return err
 }
 
@@ -397,21 +406,25 @@ func (q *Queries) GetChatMessage(ctx context.Context, arg GetChatMessageParams) 
 }
 
 const insertChatMessage = `-- name: InsertChatMessage :one
-INSERT INTO chat_messages (tenant_id, channel_id, author_type, author_id, body, client_key, thread_root_id, metadata, in_thread)
-VALUES ($1, $2, 'user', $3, $4, $5, $6::uuid, $7, $8)
+INSERT INTO chat_messages (tenant_id, channel_id, author_type, author_id, body, client_key, thread_root_id, metadata, in_thread,
+    mentioned, mention_everyone)
+VALUES ($1, $2, 'user', $3, $4, $5, $6::uuid, $7, $8,
+    $9::uuid[], $10)
 ON CONFLICT (author_id, client_key) WHERE client_key IS NOT NULL DO UPDATE SET client_key = excluded.client_key
 RETURNING id, created_at
 `
 
 type InsertChatMessageParams struct {
-	TenantID  pgtype.UUID
-	ChannelID pgtype.UUID
-	AuthorID  pgtype.UUID
-	Body      string
-	ClientKey pgtype.Text
-	ReplyTo   pgtype.UUID
-	Metadata  []byte
-	InThread  bool
+	TenantID        pgtype.UUID
+	ChannelID       pgtype.UUID
+	AuthorID        pgtype.UUID
+	Body            string
+	ClientKey       pgtype.Text
+	ReplyTo         pgtype.UUID
+	Metadata        []byte
+	InThread        bool
+	Mentioned       []pgtype.UUID
+	MentionEveryone bool
 }
 
 type InsertChatMessageRow struct {
@@ -431,6 +444,8 @@ func (q *Queries) InsertChatMessage(ctx context.Context, arg InsertChatMessagePa
 		arg.ReplyTo,
 		arg.Metadata,
 		arg.InThread,
+		arg.Mentioned,
+		arg.MentionEveryone,
 	)
 	var i InsertChatMessageRow
 	err := row.Scan(&i.ID, &i.CreatedAt)
@@ -594,8 +609,7 @@ activity AS (
         (CASE WHEN m.in_thread THEN m.thread_root_id END)::uuid AS thread_root,
         (m.created_at > coalesce(ch.last_read_at, '-infinity'))::bool AS unread,
         coalesce(rt.author_id = $5, false)::bool AS to_me,
-        (position('@' || (SELECT me.full_name FROM users me WHERE me.id = $5) IN m.body) > 0
-            OR position('@everyone' IN m.body) > 0)::bool AS mentions_me,
+        (m.mention_everyone OR $5 = ANY(m.mentioned))::bool AS mentions_me,
         NULL::text[] AS reactors, NULL::text[] AS emojis
     FROM chat_messages m
     JOIN chans ch ON ch.id = m.channel_id
@@ -604,7 +618,8 @@ activity AS (
     WHERE m.deleted_at IS NULL
       AND m.created_at > coalesce(ch.cleared_at, '-infinity')
       AND (NOT m.in_thread OR EXISTS (SELECT 1 FROM chat_messages pr
-            WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.author_id = $5))
+            WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.deleted_at IS NULL
+              AND (pr.author_id = $5 OR pr.mention_everyone OR $5 = ANY(pr.mentioned))))
       AND m.author_id IS DISTINCT FROM $5
       AND $3::text <> 'reactions'
     UNION ALL
@@ -669,7 +684,8 @@ type ListChatActivityRow struct {
 }
 
 // Activity, as Slack's: every message from someone else across the caller's channels, newest
-// first, without opening them; a reply to one of theirs is marked. Unread past their read mark.
+// first, without opening them; a reply to one of theirs is marked. A thread reply only from
+// a thread they are in: they wrote in it, or it names them or @everyone (task 102). Unread past their read mark.
 // Reactions to the caller's own messages come as one row per message, at the latest one, never
 // unread. @filter picks one kind (Slack's chips): all, unread, mentions, replies, reactions, system.
 func (q *Queries) ListChatActivity(ctx context.Context, arg ListChatActivityParams) ([]ListChatActivityRow, error) {
@@ -988,7 +1004,7 @@ func (q *Queries) ListChatMembers(ctx context.Context, channelID pgtype.UUID) ([
 const listChatMessages = `-- name: ListChatMessages :many
 SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
-    m.edited_at, m.deleted_at, m.created_at,
+    m.edited_at, m.deleted_at, m.created_at, m.mentioned, m.mention_everyone,
     (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
     coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
     EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
@@ -1018,26 +1034,28 @@ type ListChatMessagesParams struct {
 }
 
 type ListChatMessagesRow struct {
-	ID            pgtype.UUID
-	AuthorType    string
-	AuthorID      pgtype.UUID
-	AuthorName    string
-	AuthorAvatar  string
-	EventType     pgtype.Text
-	Body          string
-	Metadata      []byte
-	ClientKey     pgtype.Text
-	EditedAt      pgtype.Timestamptz
-	DeletedAt     pgtype.Timestamptz
-	CreatedAt     pgtype.Timestamptz
-	ReplyID       pgtype.UUID
-	ReplyAuthor   string
-	ReplyBody     string
-	ReplyDeleted  bool
-	ReplyPhoto    bool
-	ThreadReplies int32
-	ThreadLast    pgtype.Timestamptz
-	ThreadFaces   []byte
+	ID              pgtype.UUID
+	AuthorType      string
+	AuthorID        pgtype.UUID
+	AuthorName      string
+	AuthorAvatar    string
+	EventType       pgtype.Text
+	Body            string
+	Metadata        []byte
+	ClientKey       pgtype.Text
+	EditedAt        pgtype.Timestamptz
+	DeletedAt       pgtype.Timestamptz
+	CreatedAt       pgtype.Timestamptz
+	Mentioned       []pgtype.UUID
+	MentionEveryone bool
+	ReplyID         pgtype.UUID
+	ReplyAuthor     string
+	ReplyBody       string
+	ReplyDeleted    bool
+	ReplyPhoto      bool
+	ThreadReplies   int32
+	ThreadLast      pgtype.Timestamptz
+	ThreadFaces     []byte
 }
 
 // A page of a channel, newest first (page.Input's cursor), with its author.
@@ -1068,6 +1086,8 @@ func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesPara
 			&i.EditedAt,
 			&i.DeletedAt,
 			&i.CreatedAt,
+			&i.Mentioned,
+			&i.MentionEveryone,
 			&i.ReplyID,
 			&i.ReplyAuthor,
 			&i.ReplyBody,
@@ -1090,7 +1110,7 @@ func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesPara
 const listChatMessagesSince = `-- name: ListChatMessagesSince :many
 SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
-    m.edited_at, m.deleted_at, m.created_at,
+    m.edited_at, m.deleted_at, m.created_at, m.mentioned, m.mention_everyone,
     (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
     coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
     EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
@@ -1118,26 +1138,28 @@ type ListChatMessagesSinceParams struct {
 }
 
 type ListChatMessagesSinceRow struct {
-	ID            pgtype.UUID
-	AuthorType    string
-	AuthorID      pgtype.UUID
-	AuthorName    string
-	AuthorAvatar  string
-	EventType     pgtype.Text
-	Body          string
-	Metadata      []byte
-	ClientKey     pgtype.Text
-	EditedAt      pgtype.Timestamptz
-	DeletedAt     pgtype.Timestamptz
-	CreatedAt     pgtype.Timestamptz
-	ReplyID       pgtype.UUID
-	ReplyAuthor   string
-	ReplyBody     string
-	ReplyDeleted  bool
-	ReplyPhoto    bool
-	ThreadReplies int32
-	ThreadLast    pgtype.Timestamptz
-	ThreadFaces   []byte
+	ID              pgtype.UUID
+	AuthorType      string
+	AuthorID        pgtype.UUID
+	AuthorName      string
+	AuthorAvatar    string
+	EventType       pgtype.Text
+	Body            string
+	Metadata        []byte
+	ClientKey       pgtype.Text
+	EditedAt        pgtype.Timestamptz
+	DeletedAt       pgtype.Timestamptz
+	CreatedAt       pgtype.Timestamptz
+	Mentioned       []pgtype.UUID
+	MentionEveryone bool
+	ReplyID         pgtype.UUID
+	ReplyAuthor     string
+	ReplyBody       string
+	ReplyDeleted    bool
+	ReplyPhoto      bool
+	ThreadReplies   int32
+	ThreadLast      pgtype.Timestamptz
+	ThreadFaces     []byte
 }
 
 // What a channel gained after the phone's newest message, oldest first: a live update's fetch.
@@ -1164,6 +1186,8 @@ func (q *Queries) ListChatMessagesSince(ctx context.Context, arg ListChatMessage
 			&i.EditedAt,
 			&i.DeletedAt,
 			&i.CreatedAt,
+			&i.Mentioned,
+			&i.MentionEveryone,
 			&i.ReplyID,
 			&i.ReplyAuthor,
 			&i.ReplyBody,
@@ -1299,7 +1323,7 @@ func (q *Queries) ListChatReactions(ctx context.Context, messageIds []pgtype.UUI
 const listChatThread = `-- name: ListChatThread :many
 SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
-    m.edited_at, m.deleted_at, m.created_at,
+    m.edited_at, m.deleted_at, m.created_at, m.mentioned, m.mention_everyone,
     (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
     coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
     EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
@@ -1326,26 +1350,28 @@ type ListChatThreadParams struct {
 }
 
 type ListChatThreadRow struct {
-	ID            pgtype.UUID
-	AuthorType    string
-	AuthorID      pgtype.UUID
-	AuthorName    string
-	AuthorAvatar  string
-	EventType     pgtype.Text
-	Body          string
-	Metadata      []byte
-	ClientKey     pgtype.Text
-	EditedAt      pgtype.Timestamptz
-	DeletedAt     pgtype.Timestamptz
-	CreatedAt     pgtype.Timestamptz
-	ReplyID       pgtype.UUID
-	ReplyAuthor   string
-	ReplyBody     string
-	ReplyDeleted  bool
-	ReplyPhoto    bool
-	ThreadReplies int32
-	ThreadLast    pgtype.Timestamptz
-	ThreadFaces   []byte
+	ID              pgtype.UUID
+	AuthorType      string
+	AuthorID        pgtype.UUID
+	AuthorName      string
+	AuthorAvatar    string
+	EventType       pgtype.Text
+	Body            string
+	Metadata        []byte
+	ClientKey       pgtype.Text
+	EditedAt        pgtype.Timestamptz
+	DeletedAt       pgtype.Timestamptz
+	CreatedAt       pgtype.Timestamptz
+	Mentioned       []pgtype.UUID
+	MentionEveryone bool
+	ReplyID         pgtype.UUID
+	ReplyAuthor     string
+	ReplyBody       string
+	ReplyDeleted    bool
+	ReplyPhoto      bool
+	ThreadReplies   int32
+	ThreadLast      pgtype.Timestamptz
+	ThreadFaces     []byte
 }
 
 // A thread (task 079): its first message, then every reply in it, oldest first.
@@ -1371,6 +1397,8 @@ func (q *Queries) ListChatThread(ctx context.Context, arg ListChatThreadParams) 
 			&i.EditedAt,
 			&i.DeletedAt,
 			&i.CreatedAt,
+			&i.Mentioned,
+			&i.MentionEveryone,
 			&i.ReplyID,
 			&i.ReplyAuthor,
 			&i.ReplyBody,

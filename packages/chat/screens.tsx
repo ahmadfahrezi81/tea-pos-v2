@@ -21,6 +21,7 @@ import {
     RefreshCw,
     Sparkles,
     Store,
+    Sun,
     Wallet,
     type LucideIcon,
 } from "lucide-react";
@@ -65,7 +66,9 @@ function Frame({
     return (
         <div className="w-full space-y-2">
             <div className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white">
-                <div className="flex items-start gap-2.5 border-b border-slate-100 px-3 py-2.5">
+                <div
+                    className={`flex items-start gap-2.5 px-3 py-2.5 ${children ? "border-b border-slate-100" : ""}`}
+                >
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
                         <Icon size={20} />
                     </span>
@@ -492,13 +495,16 @@ export function RainCard({
     now,
     summary,
     recap,
+    rained,
 }: {
     hours: Hour[];
     /** The hour it was read at (task 085): the hours before it are dimmed. None: the first is now. */
     now?: number;
     summary?: string;
-    /** A day that is over: when it rained, under the title, with a Done badge; no hours. */
+    /** A day that is over: Done, and one row of when it rained (task 102); no hours. */
     recap?: string;
+    /** It rained that day: the row's cloud, else a sun. */
+    rained?: boolean;
 }) {
     const t = useT();
     if (!hours.length && !recap) return null;
@@ -508,13 +514,25 @@ export function RainCard({
                 icon: CloudRain,
                 title: t(summary && !recap ? "chat.weatherToday" : "chat.weather"),
                 // Today's card (task 082): its rain under the title; the date is in its message.
-                line: recap ?? summary ?? t("chat.nextHours"),
+                line: recap ? t("chat.weatherOver") : (summary ?? t("chat.nextHours")),
                 status: recap ? "over" : undefined,
             }}
             open={null}
             openLabel="chat.openDay"
         >
-            {!recap && (
+            {recap ? (
+                // A card from before task 083 kept no rain: its title says it all, no body.
+                recap !== t("chat.weatherOver") && (
+                    <div className="flex items-center gap-2 rounded-xl bg-gray-50 py-2 pr-3 pl-2.5 text-[15px]">
+                        {rained ? (
+                            <CloudRain size={22} className="text-blue-700" />
+                        ) : (
+                            <Sun size={22} className="text-amber-600" />
+                        )}
+                        <span className="font-medium text-gray-700">{recap}</span>
+                    </div>
+                )
+            ) : (
                 <div className="space-y-1">
                     {hours.map((h, i) => {
                         const w = weatherOf(h.code, isNight(h.hour));

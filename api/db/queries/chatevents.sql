@@ -22,8 +22,8 @@ LIMIT 1;
 
 -- name: InsertChatEvent :one
 -- The app's own message; with a key, posted once per channel (no row the second time).
-INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, metadata, event_key)
-VALUES (@tenant_id, @channel_id, 'system', @event_type, @body, @metadata, sqlc.narg(event_key))
+INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, metadata, event_key, mention_everyone)
+VALUES (@tenant_id, @channel_id, 'system', @event_type, @body, @metadata, sqlc.narg(event_key), @mention_everyone)
 ON CONFLICT (channel_id, event_key) WHERE event_key IS NOT NULL DO NOTHING
 RETURNING id, created_at;
 
