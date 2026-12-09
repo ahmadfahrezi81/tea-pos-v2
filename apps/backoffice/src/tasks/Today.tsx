@@ -4,6 +4,7 @@ import { useLocale, useT } from "@tea-pos/i18n/react";
 import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
 import { Fab } from "@tea-pos/shell/Fab";
 import { useSearchParam, useSearchText } from "@tea-pos/shell/searchParam";
+import { useTick } from "@tea-pos/shell/tasks";
 import { useAccess, useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
@@ -18,7 +19,7 @@ import { Check, ChevronRight, LayoutGrid, ListTodo, Repeat, Search, Store } from
 import { useState } from "react";
 
 import { AreaLock } from "../access/AreaGate";
-import { useAllTasks, useDueTasks, useTaskDays, useTick, type DueTask, type Task } from "./tasks";
+import { useAllTasks, useDueTasks, useTaskDays, type DueTask, type Task } from "./tasks";
 
 /** "Every day", "Mon, Thu", or nothing for a one-off. */
 function useRepeatLabel() {
