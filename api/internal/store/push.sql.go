@@ -12,7 +12,7 @@ import (
 )
 
 const chatPushTargets = `-- name: ChatPushTargets :many
-SELECT u.id AS user_id, u.preferred_language, coalesce(u.full_name, '')::text AS full_name, ps.endpoint, ps.p256dh, ps.auth
+SELECT u.id AS user_id, u.preferred_language, ps.endpoint, ps.p256dh, ps.auth
 FROM chat_channels c
 JOIN tenants t ON t.id = c.tenant_id
 JOIN user_tenant_assignments a ON a.tenant_id = c.tenant_id AND a.status = 'active'
@@ -33,7 +33,11 @@ WHERE c.id = $1
   AND u.id IS DISTINCT FROM $2::uuid
   AND coalesce(r.notify_level, 'all') <> 'none'
   AND NOT (coalesce(r.notify_level, 'all') = 'humans' AND $3::bool)
-  AND coalesce(r.last_read_at, '-infinity') < $4::timestamptz
+  AND (CASE WHEN $4::uuid IS NULL THEN coalesce(r.last_read_at, '-infinity') < $5::timestamptz
+    ELSE EXISTS (SELECT 1 FROM chat_messages tm
+      WHERE (tm.id = $4::uuid OR (tm.thread_root_id = $4::uuid AND tm.in_thread)) AND tm.deleted_at IS NULL
+        AND (tm.author_id = a.user_id OR tm.mention_everyone OR a.user_id = ANY(tm.mentioned)))
+  END)
   -- One app per phone (task 068d): with Tea-POS and Tea-Office both subscribed on one phone (the
   -- same user agent), only the app this person used last gets it.
   AND NOT EXISTS (
@@ -49,26 +53,28 @@ type ChatPushTargetsParams struct {
 	ChannelID pgtype.UUID
 	AuthorID  pgtype.UUID
 	System    bool
+	RootID    pgtype.UUID
 	At        pgtype.Timestamptz
 }
 
 type ChatPushTargetsRow struct {
 	UserID            pgtype.UUID
 	PreferredLanguage string
-	FullName          string
 	Endpoint          string
 	P256dh            string
 	Auth              string
 }
 
-// Who a channel's newest message is pushed to: its members but the author, who want it (their
-// level) and have not read it yet, with each of their phones (one app per phone), even with
-// the app open.
+// Who a message is pushed to: the channel's members but the author, who want it (their level),
+// with each of their phones (one app per phone), even with the app open. A message in the chat:
+// those who have not read it yet. A thread reply (@root_id): only those in the thread, who
+// wrote in it or are named in it, @everyone being all of them (task 102).
 func (q *Queries) ChatPushTargets(ctx context.Context, arg ChatPushTargetsParams) ([]ChatPushTargetsRow, error) {
 	rows, err := q.db.Query(ctx, chatPushTargets,
 		arg.ChannelID,
 		arg.AuthorID,
 		arg.System,
+		arg.RootID,
 		arg.At,
 	)
 	if err != nil {
@@ -81,7 +87,6 @@ func (q *Queries) ChatPushTargets(ctx context.Context, arg ChatPushTargetsParams
 		if err := rows.Scan(
 			&i.UserID,
 			&i.PreferredLanguage,
-			&i.FullName,
 			&i.Endpoint,
 			&i.P256dh,
 			&i.Auth,
@@ -101,10 +106,7 @@ SELECT m.id, m.author_type, m.author_id, m.body, m.created_at,
     coalesce(m.event_type, '')::text AS event_type, m.metadata,
     coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
     (SELECT count(*) FROM chat_message_photos p WHERE p.message_id = m.id)::int AS photos,
-    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id,
-    -- Who the thread names, for its pushes (task 102).
-    (SELECT string_agg(tm.body, ' ') FROM chat_messages tm
-     WHERE (tm.id = m.thread_root_id OR (tm.thread_root_id = m.thread_root_id AND tm.in_thread)) AND tm.deleted_at IS NULL)::text AS thread_text
+    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id
 FROM chat_messages m
 JOIN chat_channels c ON c.id = m.channel_id
 JOIN tenants t ON t.id = c.tenant_id
@@ -130,7 +132,6 @@ type ChatThreadMessageRow struct {
 	TenantID     pgtype.UUID
 	ChannelID    pgtype.UUID
 	ThreadRootID pgtype.UUID
-	ThreadText   string
 }
 
 // A thread reply, as its push says it (task 079).
@@ -154,74 +155,8 @@ func (q *Queries) ChatThreadMessage(ctx context.Context, id pgtype.UUID) (ChatTh
 		&i.TenantID,
 		&i.ChannelID,
 		&i.ThreadRootID,
-		&i.ThreadText,
 	)
 	return i, err
-}
-
-const chatThreadPushTargets = `-- name: ChatThreadPushTargets :many
-SELECT u.id AS user_id, u.preferred_language, coalesce(u.full_name, '')::text AS full_name, ps.endpoint, ps.p256dh, ps.auth
-FROM users u
-JOIN push_subscriptions ps ON ps.user_id = u.id
-LEFT JOIN chat_reads r ON r.channel_id = $1 AND r.user_id = u.id
-WHERE u.id IN (
-    SELECT tm.author_id FROM chat_messages tm
-    WHERE (tm.id = $2::uuid OR (tm.thread_root_id = $2::uuid AND tm.in_thread))
-      AND tm.author_id IS NOT NULL AND tm.deleted_at IS NULL
-)
-  AND u.id IS DISTINCT FROM $3::uuid
-  AND coalesce(r.notify_level, 'all') <> 'none'
-  AND NOT EXISTS (
-    SELECT 1 FROM push_subscriptions other
-    WHERE other.user_id = ps.user_id AND other.user_agent = ps.user_agent
-      AND other.app IS NOT NULL AND ps.app IS NOT NULL AND other.app <> ps.app
-      AND (SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = other.app)
-        > coalesce((SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = ps.app), '-infinity')
-  )
-`
-
-type ChatThreadPushTargetsParams struct {
-	ChannelID pgtype.UUID
-	RootID    pgtype.UUID
-	AuthorID  pgtype.UUID
-}
-
-type ChatThreadPushTargetsRow struct {
-	UserID            pgtype.UUID
-	PreferredLanguage string
-	FullName          string
-	Endpoint          string
-	P256dh            string
-	Auth              string
-}
-
-// Who a thread reply is pushed to (task 079): only the thread's people (who wrote its first
-// message, who replied), not its author, who want pushes, each of their phones (one app each).
-func (q *Queries) ChatThreadPushTargets(ctx context.Context, arg ChatThreadPushTargetsParams) ([]ChatThreadPushTargetsRow, error) {
-	rows, err := q.db.Query(ctx, chatThreadPushTargets, arg.ChannelID, arg.RootID, arg.AuthorID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ChatThreadPushTargetsRow
-	for rows.Next() {
-		var i ChatThreadPushTargetsRow
-		if err := rows.Scan(
-			&i.UserID,
-			&i.PreferredLanguage,
-			&i.FullName,
-			&i.Endpoint,
-			&i.P256dh,
-			&i.Auth,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const chatUnreadTotal = `-- name: ChatUnreadTotal :one

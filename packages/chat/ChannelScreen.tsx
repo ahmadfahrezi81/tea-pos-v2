@@ -267,7 +267,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         // In a thread, the first reply always has its own name and photo.
                         grouped={!(root && i === 1) && !hasCard(m) && joins(items[i - 1], m)}
                         myName={myName}
-                        mentionsMe={mentions(m.body, myName)}
+                        mentionsMe={mentions(m, me)}
                         names={channel.members.map((x) => x.name)}
                         onHold={() => {
                             setMenuOf(m);
@@ -666,9 +666,9 @@ const TEXT = "text-[17px] leading-6 text-gray-900 whitespace-pre-wrap break-word
 /** The same person again within this long, the same day: no new name line, as Slack. */
 const JOIN_MS = 5 * 60_000;
 
-/** Whether a message names me (or everyone): its row is tinted, as Slack's. */
-function mentions(body: string, myName: string) {
-    return !!body && ((!!myName && body.includes(`@${myName}`)) || body.includes("@everyone"));
+/** Whether a message names me (or everyone), as the server saved it (task 102): its row is tinted, as Slack's. */
+function mentions(m: ChatMessage, me: string) {
+    return !!m.mentions?.some((x) => x === me || x === "everyone");
 }
 
 /** A message with a card (System's, a shared screen): its name and photo always show (task 080). */

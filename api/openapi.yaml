@@ -193,6 +193,13 @@ components:
         link:
           $ref: "#/components/schemas/ChatLink"
           description: "What it points at: a card that opens it, or a plain chip"
+        mentions:
+          description: "Who it names (task 102): user ids, and \"everyone\""
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         mentionsMe:
           description: "@ the caller's name, or @everyone"
           type: boolean
@@ -656,6 +663,13 @@ components:
         link:
           $ref: "#/components/schemas/ChatLink"
           description: "What it points at: a card that opens it, or a plain chip"
+        mentions:
+          description: "Who it names (task 102): user ids, and \"everyone\""
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         photos:
           items:
             $ref: "#/components/schemas/ChatPhoto"

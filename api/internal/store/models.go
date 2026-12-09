@@ -88,22 +88,24 @@ type ChatChannelMember struct {
 }
 
 type ChatMessage struct {
-	ID           pgtype.UUID
-	TenantID     pgtype.UUID
-	ChannelID    pgtype.UUID
-	ThreadRootID pgtype.UUID
-	AuthorType   string
-	AuthorID     pgtype.UUID
-	EventType    pgtype.Text
-	Body         string
-	Metadata     []byte
-	ClientKey    pgtype.Text
-	EditedAt     pgtype.Timestamptz
-	DeletedAt    pgtype.Timestamptz
-	CreatedAt    pgtype.Timestamptz
-	ChangedAt    pgtype.Timestamptz
-	EventKey     pgtype.Text
-	InThread     bool
+	ID              pgtype.UUID
+	TenantID        pgtype.UUID
+	ChannelID       pgtype.UUID
+	ThreadRootID    pgtype.UUID
+	AuthorType      string
+	AuthorID        pgtype.UUID
+	EventType       pgtype.Text
+	Body            string
+	Metadata        []byte
+	ClientKey       pgtype.Text
+	EditedAt        pgtype.Timestamptz
+	DeletedAt       pgtype.Timestamptz
+	CreatedAt       pgtype.Timestamptz
+	ChangedAt       pgtype.Timestamptz
+	EventKey        pgtype.Text
+	InThread        bool
+	Mentioned       []pgtype.UUID
+	MentionEveryone bool
 }
 
 type ChatMessagePhoto struct {

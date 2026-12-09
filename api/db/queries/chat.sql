@@ -184,7 +184,7 @@ ORDER BY u.full_name;
 -- A page of a channel, newest first (page.Input's cursor), with its author.
 SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
-    m.edited_at, m.deleted_at, m.created_at,
+    m.edited_at, m.deleted_at, m.created_at, m.mentioned, m.mention_everyone,
     (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
     coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
     EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
@@ -210,7 +210,7 @@ LIMIT @lim;
 -- A message changed since then (a reaction, an edit, a delete) comes again.
 SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
-    m.edited_at, m.deleted_at, m.created_at,
+    m.edited_at, m.deleted_at, m.created_at, m.mentioned, m.mention_everyone,
     (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
     coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
     EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
@@ -235,7 +235,7 @@ LIMIT 200;
 -- A thread (task 079): its first message, then every reply in it, oldest first.
 SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
-    m.edited_at, m.deleted_at, m.created_at,
+    m.edited_at, m.deleted_at, m.created_at, m.mentioned, m.mention_everyone,
     (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
     coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
     EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
@@ -258,8 +258,10 @@ LIMIT 500;
 -- name: InsertChatMessage :one
 -- A person's message; a repeat of the same client_key returns the first one, saved once.
 -- thread_root_id is the message it replies to (shown quoted above it); metadata holds a shared screen.
-INSERT INTO chat_messages (tenant_id, channel_id, author_type, author_id, body, client_key, thread_root_id, metadata, in_thread)
-VALUES (@tenant_id, @channel_id, 'user', @author_id, @body, @client_key, sqlc.narg(reply_to)::uuid, @metadata, @in_thread)
+INSERT INTO chat_messages (tenant_id, channel_id, author_type, author_id, body, client_key, thread_root_id, metadata, in_thread,
+    mentioned, mention_everyone)
+VALUES (@tenant_id, @channel_id, 'user', @author_id, @body, @client_key, sqlc.narg(reply_to)::uuid, @metadata, @in_thread,
+    @mentioned::uuid[], @mention_everyone)
 ON CONFLICT (author_id, client_key) WHERE client_key IS NOT NULL DO UPDATE SET client_key = excluded.client_key
 RETURNING id, created_at;
 
@@ -352,8 +354,7 @@ activity AS (
         (CASE WHEN m.in_thread THEN m.thread_root_id END)::uuid AS thread_root,
         (m.created_at > coalesce(ch.last_read_at, '-infinity'))::bool AS unread,
         coalesce(rt.author_id = @user_id, false)::bool AS to_me,
-        (position('@' || (SELECT me.full_name FROM users me WHERE me.id = @user_id) IN m.body) > 0
-            OR position('@everyone' IN m.body) > 0)::bool AS mentions_me,
+        (m.mention_everyone OR @user_id = ANY(m.mentioned))::bool AS mentions_me,
         NULL::text[] AS reactors, NULL::text[] AS emojis
     FROM chat_messages m
     JOIN chans ch ON ch.id = m.channel_id
@@ -363,8 +364,7 @@ activity AS (
       AND m.created_at > coalesce(ch.cleared_at, '-infinity')
       AND (NOT m.in_thread OR EXISTS (SELECT 1 FROM chat_messages pr
             WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.deleted_at IS NULL
-              AND (pr.author_id = @user_id OR position('@everyone' IN pr.body) > 0
-                OR position('@' || (SELECT nullif(me.full_name, '') FROM users me WHERE me.id = @user_id) IN pr.body) > 0)))
+              AND (pr.author_id = @user_id OR pr.mention_everyone OR @user_id = ANY(pr.mentioned))))
       AND m.author_id IS DISTINCT FROM @user_id
       AND @filter::text <> 'reactions'
     UNION ALL
@@ -402,8 +402,7 @@ SELECT count(*)::int FROM (
       AND m.created_at > coalesce(c.cleared_at, '-infinity')
       AND (NOT m.in_thread OR EXISTS (SELECT 1 FROM chat_messages pr
           WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.deleted_at IS NULL
-            AND (pr.author_id = @user_id OR position('@everyone' IN pr.body) > 0
-              OR position('@' || (SELECT nullif(me.full_name, '') FROM users me WHERE me.id = @user_id) IN pr.body) > 0)))
+            AND (pr.author_id = @user_id OR pr.mention_everyone OR @user_id = ANY(pr.mentioned))))
       AND m.author_id IS DISTINCT FROM @user_id
       AND m.created_at > coalesce(cr.last_read_at, '-infinity')
       AND (CASE c.kind
@@ -419,7 +418,8 @@ SELECT count(*)::int FROM (
 
 -- name: EditChatMessage :exec
 -- Its author's new text; edited_at shows "edited", changed_at brings it to the phones.
-UPDATE chat_messages SET body = @body, edited_at = now(), changed_at = now()
+UPDATE chat_messages SET body = @body, mentioned = @mentioned::uuid[], mention_everyone = @mention_everyone,
+    edited_at = now(), changed_at = now()
 WHERE id = @id AND deleted_at IS NULL;
 
 -- name: AddChatReaction :exec

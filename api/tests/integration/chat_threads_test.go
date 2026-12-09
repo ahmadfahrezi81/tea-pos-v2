@@ -91,7 +91,7 @@ func TestChatThreads(t *testing.T) {
 	_ = ch.Scan(general)
 	_ = rid.Scan(root.ID)
 	_ = author.Scan(testkit.AdminA)
-	targets, err := q.ChatThreadPushTargets(context.Background(), store.ChatThreadPushTargetsParams{ChannelID: ch, RootID: rid, AuthorID: author})
+	targets, err := q.ChatPushTargets(context.Background(), store.ChatPushTargetsParams{ChannelID: ch, RootID: rid, AuthorID: author})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,6 +133,19 @@ func TestChatThreads(t *testing.T) {
 	}
 	if n := activityUnread(t, a, testkit.GuestA); n != unread+3 {
 		t.Errorf("Guest A's Activity unread: %d, want %d", n, unread+3)
+	}
+	// Pushes the same: the @everyone thread reaches Guest A and Seller A, not its author.
+	_ = rid.Scan(all.ID)
+	targets, err = q.ChatPushTargets(context.Background(), store.ChatPushTargetsParams{ChannelID: ch, RootID: rid, AuthorID: author})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pushed := map[string]bool{}
+	for _, x := range targets {
+		pushed[x.Endpoint] = true
+	}
+	if len(pushed) != 2 || !pushed["https://push.test/guest"] || !pushed["https://push.test/seller"] {
+		t.Errorf("the @everyone thread pushed to %v", pushed)
 	}
 }
 

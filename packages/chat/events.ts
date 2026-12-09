@@ -24,13 +24,6 @@ export function eventText(
     t: T,
     locale: Locale,
 ): string {
-    // System tags the lines that should reach everyone (task 102): shown as a mention, in the reader's language.
-    const tag = "@everyone ";
-    if (!m.body.startsWith(tag)) return eventLine(m, t, locale);
-    return `@${t("chat.everyone")} ${eventLine({ ...m, body: m.body.slice(tag.length) }, t, locale)}`;
-}
-
-function eventLine(m: { event?: string; data?: Data; body: string }, t: T, locale: Locale): string {
     const d = m.data;
     const fill = (key: MessageKey, vars: Record<string, string>) =>
         Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, v), t(key));

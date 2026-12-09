@@ -103,7 +103,7 @@ func TestChatPayoutPaid(t *testing.T) {
 		t.Errorf("payouts in VIP's chat: %d, want 0 (in the thread)", n)
 	}
 	period := events(all, chatevent.PayTotal)
-	if len(period) != 1 || period[0].Body != "@everyone Pay for 28 Sep–11 Oct: Rp 15.000 for 1 people" {
+	if len(period) != 1 || period[0].Body != "Pay for 28 Sep–11 Oct: Rp 15.000 for 1 people" || !reflect.DeepEqual(period[0].Mentions, []string{"everyone"}) {
 		t.Fatalf("VIP's period: %+v", period)
 	}
 	resp = a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+admin+"/threads/"+period[0].ID, "backoffice", testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice")))
@@ -268,7 +268,7 @@ func TestChatWeather(t *testing.T) {
 		t.Errorf("the card's hours: %s", meta)
 	}
 	// The card is tagged @everyone, kept through its changes, so its lines reach the chat's people (task 102).
-	if n := count(t, pool, `SELECT count(*) FROM chat_messages WHERE event_type = 'weather_day' AND body NOT LIKE '@everyone %'`); n != 0 {
+	if n := count(t, pool, `SELECT count(*) FROM chat_messages WHERE event_type = 'weather_day' AND NOT mention_everyone`); n != 0 {
 		t.Errorf("cards without the tag: %d", n)
 	}
 }

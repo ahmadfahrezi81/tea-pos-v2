@@ -8,11 +8,12 @@ The weather thread's lines notified everyone but never showed in Activity or its
 
 ## The plan
 
-1. `ListChatActivity`, `CountChatActivityUnread` (`api/db/queries/chat.sql`): a thread reply counts for whoever wrote in the thread or is named in it.
-2. Pushes (`threadTargets`, `internal/jobs/chatpush.go`): who wrote in the thread, plus the chat's people the thread names (`thread_text` on `ChatThreadMessage`). The "System's thread goes to the chat" rule (task 081) and `root_system` go.
-3. `chatevent.Event.Everyone`: the weather card and the VIP pay-period card start with `@everyone`; `UpdateChatEvent` keeps it. The phone shows it as a mention in the reader's language (`packages/chat/events.ts`).
-4. Anyone can pick @everyone in the mention list, not only VIPs and admins (owner, 2026-12-09).
-5. Tests: the cards carry the tag; a reply naming someone reaches them; any reply under an @everyone message reaches everyone.
+1. **Mentions saved once** (owner, 2026-12-09): migration `chat_mentions` adds `chat_messages.mentioned uuid[]` and `mention_everyone`, backfilled from the text. Go reads them when a message is saved or edited (`domain.Mentions`: at each @ the longest name wins and must end there, so "@Ahmad Fahrezi" no longer names "Ahmad"). Messages carry `mentions` (ids, "everyone"); the phone's yellow row reads it.
+2. `ListChatActivity`, `CountChatActivityUnread` (`api/db/queries/chat.sql`): a thread reply counts for whoever wrote in the thread or is named in it; Mentions reads the columns.
+3. **One push query:** `ChatPushTargets` with an optional thread (`root_id`): its channel people who wrote in it or are named in it. `ChatThreadPushTargets`, `threadTargets`, the "System's thread goes to the chat" rule (task 081) and `root_system` go. Thread pushes now also need the chat's access and respect "humans only".
+4. `chatevent.Event.Everyone`: the weather card and the VIP pay-period card are saved with `mention_everyone`; their text stays as it was.
+5. Anyone can pick @everyone in the mention list, not only VIPs and admins (owner, 2026-12-09).
+6. Tests: `TestMentions` (unit); the cards carry the tag; a reply naming someone reaches them; any reply under an @everyone message reaches everyone.
 
 ## Done when
 

@@ -69,16 +69,6 @@ type Event struct {
 	Everyone bool
 }
 
-// tag is the @everyone the app writes before a message everyone should follow.
-const tag = "@everyone "
-
-func body(e Event) string {
-	if e.Everyone {
-		return tag + Text(e.Type, e.Data, "en")
-	}
-	return Text(e.Type, e.Data, "en")
-}
-
 // changed is the hub's kind for a channel with something new (handler's chatChanged).
 const changed = "chat"
 
@@ -98,7 +88,8 @@ func Post(ctx context.Context, tx pgx.Tx, queue Queue, e Event) (bool, error) {
 	}
 	row, err := q.InsertChatEvent(ctx, store.InsertChatEventParams{
 		TenantID: e.Tenant, ChannelID: ch, EventType: pgtype.Text{String: e.Type, Valid: true},
-		Body: body(e), Metadata: meta, EventKey: pgtype.Text{String: e.Key, Valid: e.Key != ""},
+		Body: Text(e.Type, e.Data, "en"), Metadata: meta, EventKey: pgtype.Text{String: e.Key, Valid: e.Key != ""},
+		MentionEveryone: e.Everyone,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil

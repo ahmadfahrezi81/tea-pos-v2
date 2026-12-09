@@ -22,8 +22,8 @@ LIMIT 1;
 
 -- name: InsertChatEvent :one
 -- The app's own message; with a key, posted once per channel (no row the second time).
-INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, metadata, event_key)
-VALUES (@tenant_id, @channel_id, 'system', @event_type, @body, @metadata, sqlc.narg(event_key))
+INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, metadata, event_key, mention_everyone)
+VALUES (@tenant_id, @channel_id, 'system', @event_type, @body, @metadata, sqlc.narg(event_key), @mention_everyone)
 ON CONFLICT (channel_id, event_key) WHERE event_key IS NOT NULL DO NOTHING
 RETURNING id, created_at;
 
@@ -64,11 +64,8 @@ SELECT id, metadata FROM chat_messages
 WHERE channel_id = @channel_id AND event_key = @event_key AND deleted_at IS NULL;
 
 -- name: UpdateChatEvent :exec
--- The app's message changed in place (task 081): its numbers and English text, its @everyone
--- kept (task 102); live updates bring it.
-UPDATE chat_messages SET metadata = @metadata, changed_at = now(),
-    body = (CASE WHEN body LIKE '@everyone %' THEN '@everyone ' ELSE '' END) || @body::text
-WHERE id = @id;
+-- The app's message changed in place (task 081): its numbers and English text; live updates bring it.
+UPDATE chat_messages SET metadata = @metadata, body = @body, changed_at = now() WHERE id = @id;
 
 -- name: InsertChatThreadEvent :one
 -- The app's line in one of its message's threads (task 081); its first message changes too.
