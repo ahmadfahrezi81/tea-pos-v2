@@ -1,6 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useT } from "@tea-pos/i18n/react";
-import { CirclePlus, MoreHorizontal, Pencil, Share2, type LucideIcon } from "lucide-react";
+import { CirclePlus, MoreHorizontal, Pencil, Search, Share2, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -43,6 +43,7 @@ const KINDS = {
     add: { icon: CirclePlus, labelKey: "shell.add", writes: true },
     edit: { icon: Pencil, labelKey: "shell.edit", writes: true },
     share: { icon: Share2, labelKey: "shell.share", writes: false },
+    search: { icon: Search, labelKey: "shell.search", writes: false, iconOnly: true },
     // An icon, not a word: a screen's own menu or details (a chat's info).
     more: { icon: MoreHorizontal, labelKey: "shell.moreActions", writes: false, iconOnly: true },
 } satisfies Record<

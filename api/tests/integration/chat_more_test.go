@@ -4,12 +4,14 @@ package integration
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
 )
@@ -133,5 +135,116 @@ func TestChatPushOneAppPerPhone(t *testing.T) {
 	}
 	if len(targets) != 1 || targets[0].Endpoint != "https://push.example/office" {
 		t.Fatalf("targets: %+v", targets)
+	}
+}
+
+// TestChatSearch: a chat's search finds its own messages holding the words, newest first, with %
+// taken literally; deleted ones and other chats stay out; too short a search is refused.
+func TestChatSearch(t *testing.T) {
+	db := testkit.DB(t)
+	giveChat(t, db, testkit.SellerA, "member")
+	a := testkit.NewAPI(t, db, "")
+	general := channelOf(t, a, testkit.SellerA, "seller", "general", "")
+	_, first := post(t, a, testkit.SellerA, "seller", general, "Es batu habis", "search-00000001")
+	post(t, a, testkit.SellerA, "seller", general, "Gelas habis", "search-00000002")
+	_, third := post(t, a, testkit.SellerA, "seller", general, "beli ES BATU 2 kantong, diskon 10%", "search-00000003")
+	_, gone := post(t, a, testkit.SellerA, "seller", general, "es batu lagi", "search-00000004")
+	if _, err := db.Exec(t.Context(), `UPDATE chat_messages SET deleted_at = now() WHERE id = $1`, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	seller := testkit.Session(a.SignIn(t, testkit.SellerA, "seller"))
+	search := func(q string) (int, []contract.ChatSearchHit) {
+		resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+general+"/search?q="+q, "seller", seller)
+		defer resp.Body.Close()
+		var out contract.ChatSearchOutput
+		if resp.StatusCode == http.StatusOK {
+			if err := json.NewDecoder(resp.Body).Decode(&out.Body); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return resp.StatusCode, out.Body.Items
+	}
+	if s, hits := search("es%20batu"); s != 200 || len(hits) != 2 || hits[0].ID != third.ID || hits[1].ID != first.ID || hits[0].AuthorName != "Seller A" {
+		t.Errorf("es batu: %d %+v", s, hits)
+	}
+	if s, hits := search("10%25"); s != 200 || len(hits) != 1 || hits[0].ID != third.ID {
+		t.Errorf("10%%: %d %+v", s, hits)
+	}
+	if s, hits := search("%25%25"); s != 200 || len(hits) != 0 {
+		t.Errorf("%%%% matched: %d %+v", s, hits)
+	}
+	if s, _ := search("e"); s != 400 {
+		t.Errorf("one letter: %d", s)
+	}
+	if s, hits := search("%20e%20"); s != 200 || len(hits) != 0 {
+		t.Errorf("one letter in spaces: %d %+v", s, hits)
+	}
+}
+
+func TestChatActivityFilters(t *testing.T) {
+	db := testkit.DB(t)
+	giveChat(t, db, testkit.SellerA, "member")
+	giveChat(t, db, testkit.GuestA, "member")
+	giveChat(t, db, testkit.AdminA, "admin")
+	a := testkit.NewAPI(t, db, "")
+	general := channelOf(t, a, testkit.SellerA, "seller", "general", "")
+	_, msg := post(t, a, testkit.SellerA, "seller", general, "Gelas habis", "filter-00000001")
+	root := msg.ID
+	_, answer := reply(t, a, testkit.GuestA, "seller", general, "Dikirim jam 9", root, "filter-00000002")
+	_, mention := post(t, a, testkit.GuestA, "seller", general, "@Seller A cek stok", "filter-00000003")
+	if _, err := db.Exec(t.Context(), `INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type)
+		SELECT tenant_id, id, 'system', 'day_opened' FROM chat_channels WHERE id = $1`, general); err != nil {
+		t.Fatal(err)
+	}
+	reactAs := func(user, app, method, emoji string) {
+		resp := a.Send(t, method, "/tenants/tenant-a/chat/channels/"+general+"/messages/"+root+"/reactions/"+url.PathEscape(emoji), app, "", nil, testkit.Session(a.SignIn(t, user, app)))
+		if resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("react %s: %d", emoji, resp.StatusCode)
+		}
+	}
+	reactAs(testkit.GuestA, "seller", http.MethodPut, "👍")
+	reactAs(testkit.AdminA, "backoffice", http.MethodPut, "❤️")
+	reactAs(testkit.SellerA, "seller", http.MethodPut, "✅")
+
+	seller := testkit.Session(a.SignIn(t, testkit.SellerA, "seller"))
+	list := func(filter string) []contract.ChatActivity {
+		resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/activity?filter="+filter, "seller", seller)
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s: %d", filter, resp.StatusCode)
+		}
+		var out contract.ChatActivityOutput
+		if err := json.NewDecoder(resp.Body).Decode(&out.Body); err != nil {
+			t.Fatal(err)
+		}
+		return out.Body.Items
+	}
+	if got := list("all"); len(got) != 4 || got[0].Reacted == nil || got[0].ID != root {
+		t.Fatalf("all: %+v", got)
+	}
+	// One row per message of mine, others' reactions only, never unread.
+	if got := list("reactions"); len(got) != 1 || got[0].Unread || len(got[0].Reacted.Names) != 2 || len(got[0].Reacted.Emojis) != 2 {
+		t.Errorf("reactions: %+v", got)
+	}
+	if got := list("mentions"); len(got) != 1 || got[0].ID != mention.ID {
+		t.Errorf("mentions: %+v", got)
+	}
+	if got := list("replies"); len(got) != 1 || got[0].ID != answer.ID {
+		t.Errorf("replies: %+v", got)
+	}
+	if got := list("system"); len(got) != 1 || got[0].AuthorID != "" {
+		t.Errorf("system: %+v", got)
+	}
+	if got := list("unread"); len(got) != 3 {
+		t.Errorf("unread: %d", len(got))
+	}
+	// Taken back, the row goes.
+	reactAs(testkit.GuestA, "seller", http.MethodDelete, "👍")
+	reactAs(testkit.AdminA, "backoffice", http.MethodDelete, "❤️")
+	if got := list("reactions"); len(got) != 0 {
+		t.Errorf("after taking back: %+v", got)
+	}
+	if resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/activity?filter=nope", "seller", seller); resp.StatusCode != 400 {
+		t.Errorf("bad filter: %d", resp.StatusCode)
 	}
 }

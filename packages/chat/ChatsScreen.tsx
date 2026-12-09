@@ -5,15 +5,14 @@ import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useTurnPushOn } from "@tea-pos/shell/push";
 import { isInstalled, isIPhone, showPermissionHelp } from "@tea-pos/ui/permissions";
 import { useSlug, useTenant } from "@tea-pos/shell/tenant";
-import { useSearchParam, useSearchText } from "@tea-pos/shell/searchParam";
+import { useSearchParam } from "@tea-pos/shell/searchParam";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
-import { Segmented } from "@tea-pos/ui/form/Segmented";
+import { Segmented, slideFrom, useSwitchFrom } from "@tea-pos/ui/form/Segmented";
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
-import { SearchBox } from "@tea-pos/ui/SearchBox";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { useNavigate } from "@tanstack/react-router";
-import { Bell, ChevronDown, Lock, MessagesSquare, Plus, Search } from "lucide-react";
+import { Bell, ChevronDown, Lock, MessageSquareText, MessagesSquare, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { ActivityList, useActivityUnread } from "./ActivityList";
@@ -35,24 +34,19 @@ function Chats() {
     const t = useT();
     const hasChat = !!useTenant()?.tenant.access.chat;
     const [view, setView] = useSearchParam("view");
-    const [search, setSearch] = useSearchText();
     const slug = useSlug();
     const activity = useActivityUnread(hasChat ? slug : "").data ?? 0;
+    const index = view === "activity" ? 1 : 0;
+    const from = useSwitchFrom(index);
     if (!hasChat) return <NoAccess />;
     return (
         <div className="space-y-3">
-            <SearchBox
-                value={search}
-                onChange={setSearch}
-                placeholder={t("chat.search")}
-                clearLabel={t("common.close")}
-            />
             <Segmented
                 size="lg"
                 value={view === "activity" ? "activity" : "messages"}
                 onChange={(v) => setView(v === "activity" ? v : "")}
                 choices={[
-                    { value: "messages", label: t("chat.messages"), icon: MessagesSquare },
+                    { value: "messages", label: t("chat.groups"), icon: MessageSquareText },
                     {
                         value: "activity",
                         icon: Bell,
@@ -63,11 +57,9 @@ function Chats() {
                     },
                 ]}
             />
-            {view === "activity" ? (
-                <ActivityList />
-            ) : (
-                <Channels search={search.trim().toLowerCase()} />
-            )}
+            <div key={index} className={slideFrom(from, index)}>
+                {index === 1 ? <ActivityList /> : <Channels />}
+            </div>
         </div>
     );
 }
@@ -76,7 +68,7 @@ function Chats() {
  * Messages: every channel but Notifications, which belongs to Activity. A chat admin also sees
  * Other channels (RFC screen 1): not theirs, opened to read, followed to be told.
  */
-function Channels({ search }: { search: string }) {
+function Channels() {
     const t = useT();
     const slug = useSlug();
     const admin = useChatAdmin();
@@ -91,9 +83,7 @@ function Channels({ search }: { search: string }) {
                 ))}
             </ListCard>
         );
-    const shown = data.channels
-        .filter((c) => c.kind !== "personal")
-        .filter((c) => !search || channelName(c, t).toLowerCase().includes(search));
+    const shown = data.channels.filter((c) => c.kind !== "personal");
     const mine = shown.filter((c) => c.mine);
     // Other channels: stores' first, then groups, by name.
     const other = shown
@@ -104,11 +94,7 @@ function Channels({ search }: { search: string }) {
                 channelName(a, t).localeCompare(channelName(b, t)),
         );
     if (shown.length === 0 && !admin)
-        return search ? (
-            <EmptyState title={t("chat.noMatch")} icon={Search} className="py-16" />
-        ) : (
-            <EmptyState title={t("chat.noChats")} icon={MessagesSquare} />
-        );
+        return <EmptyState title={t("chat.noChats")} icon={MessagesSquare} />;
     return (
         <>
             {mine.length > 0 && (
@@ -118,7 +104,7 @@ function Channels({ search }: { search: string }) {
                     ))}
                 </ListCard>
             )}
-            {admin && !search && (
+            {admin && (
                 <button
                     type="button"
                     onClick={() => setMaking(true)}
@@ -134,7 +120,7 @@ function Channels({ search }: { search: string }) {
             )}
             {other.length > 0 && (
                 <section className="mt-4 space-y-1.5">
-                    {/* Folded away until asked for (a search shows its matches): every store is here. */}
+                    {/* Folded away until asked for: every store is here. */}
                     <button
                         type="button"
                         onClick={() => setShowOther((o) => !o)}
@@ -145,10 +131,10 @@ function Channels({ search }: { search: string }) {
                         </SectionLabel>
                         <ChevronDown
                             size={18}
-                            className={`text-gray-600 transition-transform ${showOther || search ? "rotate-180" : ""}`}
+                            className={`text-gray-600 transition-transform ${showOther ? "rotate-180" : ""}`}
                         />
                     </button>
-                    {(showOther || search) && (
+                    {showOther && (
                         <ListCard>
                             {other.map((c) => (
                                 <ChannelRow key={c.id} channel={c} />

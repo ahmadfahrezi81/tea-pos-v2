@@ -25,6 +25,12 @@
     --animate-write: write 1s ease-in-out infinite;
     /* A message jumped to (a reply's quote, Activity): it lights up once. */
     --animate-flash: flash 1.2s ease-out both;
+    /* A switch's pill, from where it was (`--switch-from`) to the picked choice. */
+    --animate-switch-pill: switch-pill 280ms var(--ease-drawer);
+    /* What a switch shows, in from the side it was picked on. No forwards fill: a transform left
+       on would trap the fixed sheets inside. 16 px stays inside the page's padding, so no scroll. */
+    --animate-slide-from-right: slide-from-right 240ms var(--ease-drawer) backwards;
+    --animate-slide-from-left: slide-from-left 240ms var(--ease-drawer) backwards;
 
     @keyframes fade-in {
         from {
@@ -89,6 +95,23 @@
         }
         100% {
             background-color: transparent;
+        }
+    }
+    @keyframes switch-pill {
+        from {
+            transform: var(--switch-from);
+        }
+    }
+    @keyframes slide-from-right {
+        from {
+            opacity: 0;
+            transform: translateX(16px);
+        }
+    }
+    @keyframes slide-from-left {
+        from {
+            opacity: 0;
+            transform: translateX(-16px);
         }
     }
     @keyframes write {

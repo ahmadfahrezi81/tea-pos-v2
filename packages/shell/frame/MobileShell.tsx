@@ -18,7 +18,7 @@ import { OfflineBanner } from "./OfflineBanner";
 import "./nav-progress.css";
 import { ComeBackRefresh } from "./refresh/ComeBackRefresh";
 import { refreshGate } from "./refresh/refreshGate";
-import { isSubPage, type Tab } from "./routes";
+import { isSubPage, up, type Tab } from "./routes";
 import { useKeyboardState } from "./screen/keyboard";
 import { useStandaloneViewportHeight } from "./useStandaloneViewportHeight";
 
@@ -481,9 +481,4 @@ export function MobileShell({
             </HeaderSlotContext>
         </FooterSlotContext>
     );
-}
-
-/** A parent relative to the screen (`..` is one level up), as a path with no trailing slash. */
-function up(pathname: string, relative: string): string {
-    return new URL(relative, `https://app${pathname}/`).pathname.replace(/\/$/, "") || "/";
 }

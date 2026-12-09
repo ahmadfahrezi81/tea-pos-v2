@@ -93,7 +93,12 @@ export function ChannelHeader({ channel, me }: { channel: Channel; me: string })
                     </span>
                 </span>
             </HeaderTitle>
-            <HeaderActions actions={[{ kind: "more", to: info }]} />
+            <HeaderActions
+                actions={[
+                    { kind: "search", to: `/${slug}/chats/${channel.id}/search` },
+                    { kind: "more", to: info },
+                ]}
+            />
         </>
     );
 }

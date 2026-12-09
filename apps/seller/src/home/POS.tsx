@@ -4,6 +4,7 @@ import { formatMoney } from "@tea-pos/format";
 import { useT } from "@tea-pos/i18n/react";
 import { FooterSlot } from "@tea-pos/shell/FooterSlotContext";
 import { Picture } from "@tea-pos/ui/Picture";
+import { slideFrom, useSwitchFrom } from "@tea-pos/ui/form/Segmented";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { toast } from "@tea-pos/ui/toast";
 import { useState } from "react";
@@ -17,6 +18,7 @@ import { Gated } from "./StoreGate";
 export function POS() {
     const { data: gate, error } = useGate();
     const me = useMe().data;
+    const from = useSwitchFrom(0, "home");
     if (error && !gate) return <LoadFailed error={error} />;
     if (!gate)
         return (
@@ -30,7 +32,9 @@ export function POS() {
         <div className="flex flex-col gap-3 min-h-full">
             <HomeHeader />
             <Gated gate={gate} mine={mine}>
-                <Menu />
+                <div className={slideFrom(from, 0)}>
+                    <Menu />
+                </div>
             </Gated>
         </div>
     );
