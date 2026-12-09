@@ -21,7 +21,7 @@ REACH = 380
 # And its longest side no more than this: about 62% of the tile.
 LONGEST = 640
 # Which app ships which icon.
-APPS = {"tea-seller": "apps/seller", "tea-office": "apps/backoffice"}
+APPS = {"tea-seller": "apps/seller", "tea-office": "apps/backoffice", "tea-center": "apps/center"}
 
 
 def mask_layers(g):

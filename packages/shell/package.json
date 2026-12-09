@@ -36,6 +36,7 @@
         "./SignInScreen": "./screens/SignInScreen.tsx",
         "./StatusScreen": "./screens/StatusScreen.tsx",
         "./StoreLabel": "./frame/StoreLabel.tsx",
+        "./tasks": "./session/tasks.ts",
         "./tenant": "./session/tenant.tsx",
         "./useApiMutation": "./session/useApiMutation.ts",
         "./WhatsNewScreen": "./screens/WhatsNewScreen.tsx"

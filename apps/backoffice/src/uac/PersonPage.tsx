@@ -47,6 +47,7 @@ import {
 const LEVELS = {
     seller: ["", "member"],
     backoffice: ["", "guest", "admin"],
+    center: ["", "member", "admin"],
     chat: ["", "member", "vip", "admin"],
     tasks: ["", "guest", "admin"],
     finance: ["", "guest", "admin"],
@@ -58,6 +59,13 @@ const CHAT_HINTS: Record<string, MessageKey> = {
     member: "uac.chatMemberHint",
     vip: "uac.chatVipHint",
     admin: "uac.chatAdminHint",
+};
+
+// What a level lets someone do at the Center.
+const CENTER_HINTS: Record<string, MessageKey> = {
+    "": "uac.noneHint",
+    member: "uac.centerMemberHint",
+    admin: "uac.centerAdminHint",
 };
 
 const HINTS: Record<string, MessageKey> = {
@@ -550,7 +558,13 @@ function AppLevels({ change, set, disabled }: Parameters<Fields>[0]) {
                         choices={LEVELS[app].map((level) => ({
                             value: level as string,
                             label: t(`uac.${level || "none"}` as MessageKey),
-                            sublabel: t((app === "chat" ? CHAT_HINTS : HINTS)[level as string]!),
+                            sublabel: t(
+                                (app === "chat"
+                                    ? CHAT_HINTS
+                                    : app === "center"
+                                      ? CENTER_HINTS
+                                      : HINTS)[level as string]!,
+                            ),
                             disabled,
                         }))}
                     />

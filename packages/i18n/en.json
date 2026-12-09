@@ -130,7 +130,9 @@
         "home": "Home",
         "finance": "Finance",
         "supply": "Supply",
-        "tasks": "Tasks"
+        "tasks": "Tasks",
+        "cook": "Cook",
+        "cash": "Cash"
     },
     "shell": {
         "change": "Change",
@@ -176,6 +178,8 @@
         "sellerSub": "Ready to sell? Let's get you in.",
         "backofficeTitle": "Tea-Office",
         "backofficeSub": "Your stores, pay and people, all in one place.",
+        "centerTitle": "Tea-Center",
+        "centerSub": "Cooking, stock and cash, in one place.",
         "by": "by",
         "privacy": "Privacy",
         "terms": "Terms",
@@ -381,5 +385,10 @@
         "openInChromeSub": "Chrome can ask there. Allowing it there allows the app too.",
         "gotIt": "Got it",
         "samsung": "Open Samsung Internet, tap ≡, then Settings → Sites and downloads → Site permissions, and allow {site}."
+    },
+    "cook": {
+        "today": "Today",
+        "nothing": "Nothing for you today",
+        "nothingBody": "Your tasks for the day show here."
     }
 }

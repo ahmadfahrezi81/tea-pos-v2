@@ -191,6 +191,10 @@ SELECT t.id, t.slug, t.name, t.pay_frequency, t.created_at, a.status,
     ), '')::text AS tasks_access,
     coalesce((
         SELECT x.access FROM user_app_access x
+        WHERE x.tenant_id = t.id AND x.user_id = a.user_id AND x.app = 'center'
+    ), '')::text AS center_access,
+    coalesce((
+        SELECT x.access FROM user_app_access x
         WHERE x.tenant_id = t.id AND x.user_id = a.user_id AND x.app = 'finance'
     ), '')::text AS finance_access,
     (a.levels_set OR EXISTS (
@@ -214,6 +218,7 @@ type ListUserTenantsRow struct {
 	BackofficeAccess string
 	ChatAccess       string
 	TasksAccess      string
+	CenterAccess     string
 	FinanceAccess    string
 	HasLevels        bool
 }
@@ -240,6 +245,7 @@ func (q *Queries) ListUserTenants(ctx context.Context, userID pgtype.UUID) ([]Li
 			&i.BackofficeAccess,
 			&i.ChatAccess,
 			&i.TasksAccess,
+			&i.CenterAccess,
 			&i.FinanceAccess,
 			&i.HasLevels,
 		); err != nil {

@@ -9,11 +9,12 @@ import { gzipSync } from "node:zlib";
 
 // KB gzip. 500 for both while v1 runs, so no step stops to trim; brought back down after the
 // migration (backoffice refinement Step 51b, and the seller's).
-const BUDGET_KB = { seller: 500, backoffice: 500 };
-const APPS = process.argv.length > 2 ? process.argv.slice(2) : ["seller", "backoffice"];
+const BUDGET_KB = { seller: 500, backoffice: 500, center: 500 };
+const APPS = process.argv.length > 2 ? process.argv.slice(2) : ["seller", "backoffice", "center"];
 const STAGING = {
     seller: "https://tea-pos-staging.lykostech.app",
     backoffice: "https://tea-office-staging.lykostech.app",
+    center: "https://tea-center-staging.lykostech.app",
 };
 
 /** Staging's size for an app, or null when it cannot be read (not deployed yet, offline). */

@@ -20,7 +20,7 @@ Tasks for everyone, as decided in [RFC: Tasks](https://app.notion.com/p/42795a71
    - `POST /tenants/{t}/tasks/{id}/ticks` (date, store), `DELETE …/ticks/{tick}`: whoever the task is for (it is mine, or a store's I work at), and backoffice admins
 4. **Integration tests** (`tests/integration/tasks_test.go`): due days (daily, weekly, one-off carried), who sees what, who may tick, every store, soft delete
 5. **Backoffice** (`apps/backoffice/src/tasks/`), as the owner shaped it on 2026-12-07:
-   - **Tasks tab: people's tasks only** (office and HQ). Search; a week strip on top (‹ ›, a dot on days with tasks), its month name opens the whole month; the picked day's list below, by time, ticked ones under Done, faded. Only today ticks; other days read only
+   - **Tasks tab: people's tasks only** (office and Center). Search; a week strip on top (‹ ›, a dot on days with tasks), its month name opens the whole month; the picked day's list below, by time, ticked ones under Done, faded. Only today ticks; other days read only
    - The box ticks; the rest of the row opens the task (its page shows today's ticks: who, when). Manage tasks: every person's task, to change
    - **Store routines live in Store settings:** Routine for every store at the top of the list, and Routine on each store's settings; each a list to change, the + starts the form on that store. Every store means open stores only, never demo or closed ones
    - The form: title and details on top; Person or Store pills; a picker sheet (photo, or store icon and DEMO badge behind a switch); repeat (does not repeat, every day, some days), date and time as rows
@@ -45,6 +45,6 @@ Tasks for everyone, as decided in [RFC: Tasks](https://app.notion.com/p/42795a71
 
 ## Not in this task
 
-- HQ's tasks at the top of Cook: with the HQ app
+- The Center's tasks at the top of Cook: with the Tea-Center app
 - Tasks from a list (Claude making many at once): later, its own safe way in
 - Photos on a tick

@@ -12,9 +12,9 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 )
 
-// The apps production serves: the release message waits until both serve the new build
+// The apps production serves: the release message waits until every one serves the new build
 // (task 084: it came a minute before the build could be loaded; the API deploys first).
-var prodApps = []string{"https://tea-pos.lykostech.app", "https://tea-office.lykostech.app"}
+var prodApps = []string{"https://tea-pos.lykostech.app", "https://tea-office.lykostech.app", "https://tea-center.lykostech.app"}
 
 const (
 	// releaseWait: past this, the message is posted anyway (an app that never answers must not

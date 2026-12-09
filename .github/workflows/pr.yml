@@ -82,7 +82,7 @@ jobs:
             - id: bundle
               run: |
                   BUNDLE_REPORT=bundle.md BUNDLE_COMPARE=1 pnpm bundle-size || failed=1
-                  echo "summary=$(awk -F' *\\| *' '/^\| (seller|backoffice) /{printf "%s%s %s", sep, $2, $3; sep=" · "}' bundle.md)" >> "$GITHUB_OUTPUT"
+                  echo "summary=$(awk -F' *\\| *' '/^\| (seller|backoffice|center) /{printf "%s%s %s", sep, $2, $3; sep=" · "}' bundle.md)" >> "$GITHUB_OUTPUT"
                   exit "${failed:-0}"
             - run: pnpm --filter @tea-pos/api generate:check
             - run: pnpm --filter @tea-pos/api-client generate:check

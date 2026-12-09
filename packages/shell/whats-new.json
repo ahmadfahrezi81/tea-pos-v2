@@ -1,5 +1,14 @@
 [
     {
+        "version": "2026.12.8",
+        "date": "2026-12-09",
+        "apps": ["center"],
+        "lines": {
+            "en": ["Tea-Center is here: your tasks for today, and chat."],
+            "id": ["Tea-Center sudah ada: tugasmu hari ini, dan chat."]
+        }
+    },
+    {
         "version": "2026.12.7",
         "date": "2026-12-09",
         "apps": ["backoffice"],

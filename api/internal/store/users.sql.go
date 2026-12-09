@@ -37,7 +37,11 @@ func (q *Queries) CreatePendingUser(ctx context.Context, arg CreatePendingUserPa
 }
 
 const getTestUser = `-- name: GetTestUser :one
-SELECT u.id, u.role, u.status, coalesce(ARRAY(SELECT DISTINCT x.app FROM user_app_access x WHERE x.user_id = u.id AND x.app IN ('seller', 'backoffice')), '{}')::text[] AS apps
+SELECT u.id, u.role, u.status, coalesce(ARRAY(
+        SELECT x.app FROM user_app_access x WHERE x.user_id = u.id AND x.app IN ('seller', 'backoffice', 'center')
+        -- An owner is a Center admin without a row.
+        UNION SELECT 'center' FROM tenants o WHERE o.owner_id = u.id
+    ), '{}')::text[] AS apps
 FROM users u
 WHERE u.email = $1
   AND EXISTS (
@@ -71,7 +75,11 @@ func (q *Queries) GetTestUser(ctx context.Context, email string) (GetTestUserRow
 }
 
 const getUserForSignIn = `-- name: GetUserForSignIn :one
-SELECT u.id, u.role, u.status, coalesce(ARRAY(SELECT DISTINCT x.app FROM user_app_access x WHERE x.user_id = u.id AND x.app IN ('seller', 'backoffice')), '{}')::text[] AS apps
+SELECT u.id, u.role, u.status, coalesce(ARRAY(
+        SELECT x.app FROM user_app_access x WHERE x.user_id = u.id AND x.app IN ('seller', 'backoffice', 'center')
+        -- An owner is a Center admin without a row.
+        UNION SELECT 'center' FROM tenants o WHERE o.owner_id = u.id
+    ), '{}')::text[] AS apps
 FROM users u WHERE u.id = $1
 `
 

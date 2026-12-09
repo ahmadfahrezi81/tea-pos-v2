@@ -2207,6 +2207,9 @@ components:
         backoffice:
           description: guest, admin, or '' for none
           type: string
+        center:
+          description: "member, admin, or '' for none: Tea-Center"
+          type: string
         chat:
           description: "member, admin, or '' for none: shown inside either app"
           type: string

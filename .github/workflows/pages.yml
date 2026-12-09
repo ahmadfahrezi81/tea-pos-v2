@@ -35,6 +35,8 @@ jobs:
                       project: tea-pos
                     - app: backoffice
                       project: tea-office
+                    - app: center
+                      project: tea-center
         env:
             CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
             CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

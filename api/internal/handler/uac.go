@@ -352,7 +352,7 @@ func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p stor
 		}
 	}
 	levels := map[string]string{
-		"seller": c.Access.Seller, "backoffice": c.Access.Backoffice, auth.Chat: c.Access.Chat,
+		"seller": c.Access.Seller, "backoffice": c.Access.Backoffice, auth.Center: c.Access.Center, auth.Chat: c.Access.Chat,
 		"tasks": c.Access.Tasks, "finance": c.Access.Finance,
 	}
 	for app, level := range levels {
@@ -439,6 +439,7 @@ func uacPerson(p store.ListTenantPeopleRow) contract.UacPerson {
 		Active: p.Status == "active", Owner: p.IsOwner,
 		Access: contract.MeAccess{
 			Seller: level("seller", p.SellerAccess), Backoffice: level("backoffice", p.BackofficeAccess),
+			Center:  level(auth.Center, p.CenterAccess),
 			Chat:    string(auth.GrantedLevel(p.Status, p.IsOwner, p.ChatAccess)),
 			Tasks:   string(auth.GrantedLevel(p.Status, p.IsOwner, p.TasksAccess)),
 			Finance: string(auth.GrantedLevel(p.Status, p.IsOwner, p.FinanceAccess)),

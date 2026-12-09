@@ -12,6 +12,8 @@
         "seller:prod": "READ_ONLY=1 infisical run --env=prod --path=/app -- bash scripts/dev.sh seller",
         "backoffice": "infisical run --env=staging --path=/app -- bash scripts/dev.sh backoffice",
         "backoffice:prod": "READ_ONLY=1 infisical run --env=prod --path=/app -- bash scripts/dev.sh backoffice",
+        "center": "infisical run --env=staging --path=/app -- bash scripts/dev.sh center",
+        "center:prod": "READ_ONLY=1 infisical run --env=prod --path=/app -- bash scripts/dev.sh center",
         "lint": "turbo run lint && knip --no-progress",
         "typecheck": "turbo run typecheck",
         "test": "turbo run test",
