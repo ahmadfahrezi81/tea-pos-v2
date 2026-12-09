@@ -12,3 +12,9 @@ UPDATE public.chat_messages m SET
         JOIN public.user_tenant_assignments a ON a.user_id = u.id AND a.tenant_id = m.tenant_id
         WHERE u.full_name <> '' AND position('@' || u.full_name IN m.body) > 0), '{}')
 WHERE position('@' IN m.body) > 0;
+
+-- The weather and pay cards of the last two weeks: their threads keep reaching everyone, as
+-- they did before (task 081's rule, now this tag).
+UPDATE public.chat_messages SET mention_everyone = true
+WHERE author_type = 'system' AND event_type IN ('weather_day', 'pay_total')
+  AND created_at > now() - interval '14 days' AND NOT mention_everyone;
