@@ -117,7 +117,7 @@ func weatherCard(ctx context.Context, tx pgx.Tx, queue ThreadQueue, tenant, stor
 
 	if !found {
 		// Quiet: the morning card pushes nobody; its thread's lines do.
-		if _, err := Post(ctx, tx, nil, Event{Tenant: tenant, Where: Store(storeID), Type: WeatherDay, Data: data, Key: key}); err != nil {
+		if _, err := Post(ctx, tx, nil, Event{Tenant: tenant, Where: Store(storeID), Type: WeatherDay, Data: data, Key: key, Everyone: true}); err != nil {
 			return err
 		}
 		if card, err = q.ChatEventByKey(ctx, store.ChatEventByKeyParams{ChannelID: ch, EventKey: pgtype.Text{String: key, Valid: true}}); err != nil {

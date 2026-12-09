@@ -101,7 +101,10 @@ SELECT m.id, m.author_type, m.author_id, m.body, m.created_at,
     coalesce(m.event_type, '')::text AS event_type, m.metadata,
     coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
     (SELECT count(*) FROM chat_message_photos p WHERE p.message_id = m.id)::int AS photos,
-    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id
+    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id,
+    -- Who the thread names, for its pushes (task 102).
+    (SELECT string_agg(tm.body, ' ') FROM chat_messages tm
+     WHERE (tm.id = m.thread_root_id OR (tm.thread_root_id = m.thread_root_id AND tm.in_thread)) AND tm.deleted_at IS NULL)::text AS thread_text
 FROM chat_messages m
 JOIN chat_channels c ON c.id = m.channel_id
 JOIN tenants t ON t.id = c.tenant_id
@@ -127,6 +130,7 @@ type ChatThreadMessageRow struct {
 	TenantID     pgtype.UUID
 	ChannelID    pgtype.UUID
 	ThreadRootID pgtype.UUID
+	ThreadText   string
 }
 
 // A thread reply, as its push says it (task 079).
@@ -150,6 +154,7 @@ func (q *Queries) ChatThreadMessage(ctx context.Context, id pgtype.UUID) (ChatTh
 		&i.TenantID,
 		&i.ChannelID,
 		&i.ThreadRootID,
+		&i.ThreadText,
 	)
 	return i, err
 }

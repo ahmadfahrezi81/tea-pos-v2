@@ -350,7 +350,6 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 closed={root && items[0]?.deleted ? t("chat.threadClosed") : undefined}
                 editing={editing}
                 onCancelEdit={() => setEditing(null)}
-                canEveryone={!!channel.members.find((x) => x.id === me)?.vip}
                 me={me}
                 onSent={() => {
                     setEditing(null);
@@ -1097,7 +1096,6 @@ function Composer({
     closed,
     editing,
     onCancelEdit,
-    canEveryone,
     me,
     onSent,
     down,
@@ -1114,8 +1112,6 @@ function Composer({
     /** My message being edited: its text in the box, "Editing" over it. */
     editing: ChatMessage | null;
     onCancelEdit: () => void;
-    /** A VIP or an admin may @everyone. */
-    canEveryone: boolean;
     me: string;
     onSent: () => void;
     /** Scrolled up: the arrow back to the newest, with how many came meanwhile. */
@@ -1149,7 +1145,8 @@ function Composer({
             ? []
             : [
                   ...members.filter((x) => x.id !== me),
-                  ...(canEveryone ? [{ name: "everyone", avatar: undefined }] : []),
+                  // Anyone may @everyone (task 102).
+                  { name: "everyone", avatar: undefined },
               ]
                   .filter((x) => x.name.toLowerCase().includes(asked.toLowerCase()))
                   .slice(0, 5);

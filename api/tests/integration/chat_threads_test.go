@@ -11,7 +11,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
@@ -117,34 +116,23 @@ func TestChatThreads(t *testing.T) {
 		t.Errorf("after the delete: changed %v, %+v", after.After(before), got)
 	}
 
-	// Named, or @everyone (System's tag), a reply reaches them anyway, and counts as unread (task 102).
+	// In a thread is also named in it: a reply naming Guest A, or any reply under a first message
+	// tagged @everyone (System's weather and pay cards), reaches them and counts as unread (task 102).
 	_, other := post(t, a, testkit.SellerA, "seller", general, "Es habis", "thread-root-key-4")
+	_, all := post(t, a, testkit.SellerA, "seller", general, "@everyone Stok", "thread-root-key-5")
 	unread := activityUnread(t, a, testkit.GuestA)
 	threadReply(t, a, testkit.AdminA, "backoffice", general, other.ID, "@Guest A cek ya", "thread-reply-key-3")
-	tx, err := pool.Begin(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var tenant, chID, rootID pgtype.UUID
-	_ = tenant.Scan(tenantA)
-	_ = chID.Scan(general)
-	_ = rootID.Scan(other.ID)
-	if err := chatevent.Line(context.Background(), tx, nil, tenant, chID, rootID, chatevent.WeatherLine, map[string]any{"kind": "off"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := tx.Commit(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	named, everyone := false, false
+	threadReply(t, a, testkit.AdminA, "backoffice", general, all.ID, "Sudah dicek", "thread-reply-key-6")
+	threadReply(t, a, testkit.AdminA, "backoffice", general, other.ID, "Oke", "thread-reply-key-7")
+	reached := map[string]bool{}
 	for _, x := range activity(t, a, testkit.GuestA, "backoffice").Body.Items {
-		named = named || x.Body == "@Guest A cek ya"
-		everyone = everyone || x.Event == chatevent.WeatherLine
+		reached[x.Body] = true
 	}
-	if !named || !everyone {
-		t.Errorf("Guest A's Activity: named %v, @everyone %v", named, everyone)
+	if !reached["@Guest A cek ya"] || !reached["Sudah dicek"] || !reached["Oke"] {
+		t.Errorf("Guest A's Activity: %v", reached)
 	}
-	if n := activityUnread(t, a, testkit.GuestA); n != unread+2 {
-		t.Errorf("Guest A's Activity unread: %d, want %d", n, unread+2)
+	if n := activityUnread(t, a, testkit.GuestA); n != unread+3 {
+		t.Errorf("Guest A's Activity unread: %d, want %d", n, unread+3)
 	}
 }
 

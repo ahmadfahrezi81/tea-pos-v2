@@ -499,7 +499,9 @@ func (q *Queries) StoreDayTotals(ctx context.Context, arg StoreDayTotalsParams) 
 }
 
 const updateChatEvent = `-- name: UpdateChatEvent :exec
-UPDATE chat_messages SET metadata = $1, body = $2, changed_at = now() WHERE id = $3
+UPDATE chat_messages SET metadata = $1, changed_at = now(),
+    body = (CASE WHEN body LIKE '@everyone %' THEN '@everyone ' ELSE '' END) || $2::text
+WHERE id = $3
 `
 
 type UpdateChatEventParams struct {
@@ -508,7 +510,8 @@ type UpdateChatEventParams struct {
 	ID       pgtype.UUID
 }
 
-// The app's message changed in place (task 081): its numbers and English text; live updates bring it.
+// The app's message changed in place (task 081): its numbers and English text, its @everyone
+// kept (task 102); live updates bring it.
 func (q *Queries) UpdateChatEvent(ctx context.Context, arg UpdateChatEventParams) error {
 	_, err := q.db.Exec(ctx, updateChatEvent, arg.Metadata, arg.Body, arg.ID)
 	return err

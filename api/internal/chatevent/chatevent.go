@@ -65,6 +65,18 @@ type Event struct {
 	Data   map[string]any
 	// Key: posted once per channel (a day, a payout); "" posts every time.
 	Key string
+	// Everyone tags it @everyone: everyone in the chat is then in its thread (task 102).
+	Everyone bool
+}
+
+// tag is the @everyone the app writes before a message everyone should follow.
+const tag = "@everyone "
+
+func body(e Event) string {
+	if e.Everyone {
+		return tag + Text(e.Type, e.Data, "en")
+	}
+	return Text(e.Type, e.Data, "en")
 }
 
 // changed is the hub's kind for a channel with something new (handler's chatChanged).
@@ -86,7 +98,7 @@ func Post(ctx context.Context, tx pgx.Tx, queue Queue, e Event) (bool, error) {
 	}
 	row, err := q.InsertChatEvent(ctx, store.InsertChatEventParams{
 		TenantID: e.Tenant, ChannelID: ch, EventType: pgtype.Text{String: e.Type, Valid: true},
-		Body: Text(e.Type, e.Data, "en"), Metadata: meta, EventKey: pgtype.Text{String: e.Key, Valid: e.Key != ""},
+		Body: body(e), Metadata: meta, EventKey: pgtype.Text{String: e.Key, Valid: e.Key != ""},
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
@@ -141,8 +153,8 @@ func Update(ctx context.Context, tx pgx.Tx, ch, id pgtype.UUID, event string, da
 	return announce(ctx, q, ch)
 }
 
-// Line posts one of the app's lines in the thread of its message root (task 081), tagged
-// @everyone so it reaches the chat's people, in Activity and by push (task 102).
+// Line posts one of the app's lines in the thread of its message root (task 081); it reaches
+// whoever is in that thread (the root's @everyone: the chat's people).
 func Line(ctx context.Context, tx pgx.Tx, queue ThreadQueue, tenant, ch, root pgtype.UUID, event string, data map[string]any) error {
 	q := store.New(tx)
 	meta, err := json.Marshal(data)
@@ -151,7 +163,7 @@ func Line(ctx context.Context, tx pgx.Tx, queue ThreadQueue, tenant, ch, root pg
 	}
 	id, err := q.InsertChatThreadEvent(ctx, store.InsertChatThreadEventParams{
 		TenantID: tenant, ChannelID: ch, EventType: pgtype.Text{String: event, Valid: true},
-		Body: "@everyone " + Text(event, data, "en"), Metadata: meta, RootID: root,
+		Body: Text(event, data, "en"), Metadata: meta, RootID: root,
 	})
 	if err != nil {
 		return err

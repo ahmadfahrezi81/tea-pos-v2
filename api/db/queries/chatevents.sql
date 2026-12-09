@@ -64,8 +64,11 @@ SELECT id, metadata FROM chat_messages
 WHERE channel_id = @channel_id AND event_key = @event_key AND deleted_at IS NULL;
 
 -- name: UpdateChatEvent :exec
--- The app's message changed in place (task 081): its numbers and English text; live updates bring it.
-UPDATE chat_messages SET metadata = @metadata, body = @body, changed_at = now() WHERE id = @id;
+-- The app's message changed in place (task 081): its numbers and English text, its @everyone
+-- kept (task 102); live updates bring it.
+UPDATE chat_messages SET metadata = @metadata, changed_at = now(),
+    body = (CASE WHEN body LIKE '@everyone %' THEN '@everyone ' ELSE '' END) || @body::text
+WHERE id = @id;
 
 -- name: InsertChatThreadEvent :one
 -- The app's line in one of its message's threads (task 081); its first message changes too.
