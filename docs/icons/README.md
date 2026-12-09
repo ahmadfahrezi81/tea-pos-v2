@@ -2,11 +2,11 @@
 
 Every app in the suite has an icon from the same family, so they read as one set on a phone. Designed with the owner on 2026-11-15 (task 063).
 
-| App                   | Glyph                                                               | Colour (top → bottom)        |
-| --------------------- | ------------------------------------------------------------------- | ---------------------------- |
-| Tea-Seller            | a tea leaf, its vein cut out, a short stem                          | blue `#2E6CFF` → `#1354F0`   |
-| Tea-Office            | one building: a tower with a lower wing, windows and a door cut out | orange `#FF5A1A` → `#EC4500` |
-| (example) a later app | a delivery truck                                                    | green `#14B04D` → `#029A3B`  |
+| App        | Glyph                                                                  | Colour (top → bottom)        |
+| ---------- | ---------------------------------------------------------------------- | ---------------------------- |
+| Tea-Seller | a tea leaf, its vein cut out, a short stem                             | blue `#2E6CFF` → `#1354F0`   |
+| Tea-Office | one building: a tower with a lower wing, windows and a door cut out    | orange `#FF5A1A` → `#EC4500` |
+| Tea-Center | a hub: a round centre with a hole, six spokes to six hexagons (stores) | green `#15944A` → `#0B7D3B`  |
 
 ## The rules
 
