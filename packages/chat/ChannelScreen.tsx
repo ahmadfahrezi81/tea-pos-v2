@@ -10,7 +10,6 @@ import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
-import { ImagePreview } from "@tea-pos/ui/ImagePreview";
 import { cameraCameBackEmpty, openCamera } from "@tea-pos/ui/permissions";
 import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
 import { Sheet } from "@tea-pos/ui/Sheet";
@@ -54,6 +53,7 @@ import { FailedMenu, MessageMenu, useHold } from "./menu";
 import { ForwardCard } from "./forward";
 import ShareSheet from "./ShareSheet";
 import { withMentions } from "./mentions";
+import { PhotoGrid, Photos } from "./photos";
 import { Reactions, toggleReaction } from "./reactions";
 import { patchMessage, useChannel, useReplies, useThread, type ChatMessage } from "./queries";
 import {
@@ -874,8 +874,13 @@ function Message({
                 onTap={onThread}
                 big={root}
             >
-                <p className={TEXT}>{eventText(m, t, locale)}</p>
-                {m.link && hasScreen(m.link) && (
+                <p className={TEXT}>
+                    {/* System's @everyone (task 102), lit as a person's mention of everyone. */}
+                    {m.mentions?.includes("everyone") && <>{withMentions("@everyone", [])} </>}
+                    {eventText(m, t, locale)}
+                </p>
+                {/* Everyone paid: a plain line, its period's card is the thread's first message. */}
+                {m.link && hasScreen(m.link) && m.event !== "pay_all_paid" && (
                     <div className="mt-1.5">
                         <ScreenCard link={m.link} />
                     </div>
@@ -888,13 +893,9 @@ function Message({
                             summary={
                                 m.event === "weather_day" ? weatherSummary(m.data, t) : undefined
                             }
-                            recap={
-                                // A card of a day that is over: no hours, when it rained.
-                                m.event === "weather_day" && (weather?.date ?? "") < localDate()
-                                    ? weatherRecap(m.data, t)
-                                    : undefined
-                            }
-                            rained={Array.isArray(m.data?.rained) && m.data.rained.length > 0}
+                            // A card of a day that is over: no hours, when it rained.
+                            over={m.event === "weather_day" && (weather?.date ?? "") < localDate()}
+                            recap={weatherRecap(m.data, t)}
                         />
                     </div>
                 )}
@@ -1470,84 +1471,6 @@ function Composer({
                 </div>
             </div>
         </FooterSlot>
-    );
-}
-
-/** A message's photos: previews only, the space kept before they load; a tap opens the full one. */
-/**
- * Photos as attachments under the text (task 079), as Slack: one full width up to a set height;
- * two or more under "2 attachments", side by side in a row that scrolls.
- */
-function PhotoGrid({
-    photos,
-    onOpen,
-}: {
-    photos: { src: string; width: number; height: number }[];
-    onOpen?: (i: number) => void;
-}) {
-    const t = useT();
-    const one = photos.length === 1;
-    const tile = (p: (typeof photos)[number], i: number) => (
-        <button
-            key={i}
-            type="button"
-            onClick={(e) => {
-                e.stopPropagation();
-                onOpen?.(i);
-            }}
-            className={`overflow-hidden rounded-xl border border-slate-200 bg-slate-100 ${one ? "block w-full" : "h-44 w-36 shrink-0"}`}
-        >
-            <img
-                src={p.src || undefined}
-                width={p.width || undefined}
-                height={p.height || undefined}
-                loading="lazy"
-                decoding="async"
-                alt=""
-                className={`block w-full object-cover ${one ? "max-h-72" : "h-full"}`}
-                style={one && p.width ? { aspectRatio: `${p.width} / ${p.height}` } : undefined}
-            />
-        </button>
-    );
-    if (one) return tile(photos[0]!, 0);
-    return (
-        <div>
-            <p className="text-[14px] text-gray-600">
-                {t("chat.attachments").replace("{n}", String(photos.length))}
-            </p>
-            <div className="-mr-4 mt-1 flex gap-2 overflow-x-auto pr-4 pb-1">
-                {photos.map(tile)}
-            </div>
-        </div>
-    );
-}
-
-function Photos({
-    photos,
-}: {
-    photos: { url: string; previewUrl: string; width: number; height: number }[];
-}) {
-    const t = useT();
-    const [open, setOpen] = useState<string | null>(null);
-    return (
-        <>
-            <PhotoGrid
-                photos={photos.map((p) => ({
-                    src: p.previewUrl,
-                    width: p.width,
-                    height: p.height,
-                }))}
-                onOpen={(i) => photos[i]?.url && setOpen(photos[i]!.url)}
-            />
-            {open && (
-                <ImagePreview
-                    open
-                    onClose={() => setOpen(null)}
-                    src={open}
-                    title={t("chat.photo")}
-                />
-            )}
-        </>
     );
 }
 
