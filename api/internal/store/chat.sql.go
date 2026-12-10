@@ -367,7 +367,8 @@ func (q *Queries) GetChatChannel(ctx context.Context, arg GetChatChannelParams) 
 }
 
 const getChatMessage = `-- name: GetChatMessage :one
-SELECT m.id, m.channel_id, m.author_id, m.author_type, m.deleted_at, m.created_at, m.body, m.in_thread
+SELECT m.id, m.channel_id, m.author_id, m.author_type, m.deleted_at, m.created_at, m.body, m.in_thread,
+    m.mentioned, m.mention_everyone
 FROM chat_messages m
 WHERE m.id = $1 AND m.channel_id = $2
 `
@@ -378,14 +379,16 @@ type GetChatMessageParams struct {
 }
 
 type GetChatMessageRow struct {
-	ID         pgtype.UUID
-	ChannelID  pgtype.UUID
-	AuthorID   pgtype.UUID
-	AuthorType string
-	DeletedAt  pgtype.Timestamptz
-	CreatedAt  pgtype.Timestamptz
-	Body       string
-	InThread   bool
+	ID              pgtype.UUID
+	ChannelID       pgtype.UUID
+	AuthorID        pgtype.UUID
+	AuthorType      string
+	DeletedAt       pgtype.Timestamptz
+	CreatedAt       pgtype.Timestamptz
+	Body            string
+	InThread        bool
+	Mentioned       []pgtype.UUID
+	MentionEveryone bool
 }
 
 // One message of a channel: what a reply quotes, or what is deleted.
@@ -401,6 +404,8 @@ func (q *Queries) GetChatMessage(ctx context.Context, arg GetChatMessageParams) 
 		&i.CreatedAt,
 		&i.Body,
 		&i.InThread,
+		&i.Mentioned,
+		&i.MentionEveryone,
 	)
 	return i, err
 }

@@ -218,7 +218,8 @@ function useChange(
             ? hours.data?.hours.reduce((sum, h) => sum + h.sales * share(h.hour), 0)
             : hours.data?.sales
         : range.totals?.sales;
-    if (was === undefined || hours.isPlaceholderData || range.stale) return null;
+    // Only the query in use: the other is off, and keeps the last data it had as placeholder.
+    if (was === undefined || (single ? hours.isPlaceholderData : range.stale)) return null;
     const name = (o: Intl.DateTimeFormatOptions, d: string) =>
         new Intl.DateTimeFormat(locale, { ...o, timeZone: "UTC" }).format(
             new Date(`${d}T00:00:00Z`),

@@ -114,7 +114,7 @@ func TestChatPayoutPaid(t *testing.T) {
 	if l := th.Body.Items[1]; l.Event != chatevent.PayoutPaid || l.Body != "Admin A paid Seller A Rp 15.000 for 28 Sep–11 Oct" || l.Link == nil || l.Link.Kind != chatevent.LinkPayout {
 		t.Errorf("the payout's line: %+v", l)
 	}
-	if l := th.Body.Items[2]; l.Event != chatevent.PayAllPaid || l.Body != "Everyone is paid for 28 Sep–11 Oct: Rp 15.000" {
+	if l := th.Body.Items[2]; l.Event != chatevent.PayAllPaid || l.Body != "Everyone is paid for 28 Sep–11 Oct: Rp 15.000 🎉\nThank you all for this week, see you next week!" {
 		t.Errorf("the last line: %+v", l)
 	}
 	for _, c := range chatChannels(t, a, testkit.GuestA, "backoffice") {
@@ -261,9 +261,9 @@ func TestChatWeather(t *testing.T) {
 		Now    int                  `json:"now"`
 		Rained [][2]int             `json:"rained"`
 	}
-	// The hours from three before now to three after; it rained 10:00-12:00 (95%, then 85%);
+	// Seven hours: the one just gone, now and five ahead; it rained 10:00-12:00 (95%, then 85%);
 	// 8:00 was forecast once, never rain.
-	if err := json.Unmarshal(meta, &card); err != nil || len(card.Hours) != 7 || card.Hours[0].Hour != 12 || card.Now != 15 ||
+	if err := json.Unmarshal(meta, &card); err != nil || len(card.Hours) != 7 || card.Hours[0].Hour != 14 || card.Now != 15 ||
 		!reflect.DeepEqual(card.Rained, [][2]int{{10, 12}}) {
 		t.Errorf("the card's hours: %s", meta)
 	}

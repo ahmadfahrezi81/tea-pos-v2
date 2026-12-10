@@ -8,7 +8,6 @@ import { toast } from "@tea-pos/ui/toast";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Sheet } from "@tea-pos/ui/Sheet";
-import { ImagePreview } from "@tea-pos/ui/ImagePreview";
 import { isNight, weatherOf } from "@tea-pos/ui/weather";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -30,6 +29,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { period } from "./events";
 import type { ChatLink } from "./links";
 import { linkTo } from "./links";
+import { Photos } from "./photos";
 import { refreshThreads } from "./queries";
 
 // A shared screen in chat is the screen itself, in short (task 078, owner: "a copy of the real
@@ -47,17 +47,14 @@ function Frame({
     children,
     open,
     openLabel,
-    extra,
-    attachment,
+    below,
 }: {
     head: Head;
     children: ReactNode;
     open: (() => void) | null;
     openLabel: MessageKey;
-    /** Under the Open button: What's new's Update the app (task 084). */
-    extra?: ReactNode;
-    /** Under the card, as a photo under a message: a payslip's receipt (task 084). */
-    attachment?: ReactNode;
+    /** Under the Open button: What's new's Update the app, a payslip's receipt (task 084). */
+    below?: ReactNode;
 }) {
     const t = useT();
     const queryClient = useQueryClient();
@@ -95,7 +92,6 @@ function Frame({
                 </div>
                 {children && <div className="space-y-3 p-3">{children}</div>}
             </div>
-            {attachment}
             {open && (
                 <button
                     type="button"
@@ -108,7 +104,7 @@ function Frame({
                     {t(openLabel)}
                 </button>
             )}
-            {extra}
+            {below}
             <Sheet open={menu} onClose={() => setMenu(false)} title={head.title}>
                 <div className="chat space-y-3 pb-2">
                     <p className="text-[15px] text-gray-600">{head.line}</p>
@@ -283,14 +279,18 @@ function DayScreen({ d }: { d: NonNullable<ChatLink["day"]> }) {
 /** A pay period, as the Pay tab at that week. */
 function PeriodScreen({ p }: { p: NonNullable<ChatLink["period"]> }) {
     const t = useT();
+    // Everyone paid: no "To pay Rp 0", the paid total alone (owner, 2026-12-10).
+    const done = p.toPay === 0 && p.toReview === 0 && p.paid > 0;
     return (
         <>
-            <div className="grid grid-cols-2 gap-1.5">
-                <Tile
-                    label={t("chat.toPay")}
-                    value={formatMoney(p.toPay)}
-                    tone="bg-amber-50 text-amber-900"
-                />
+            <div className={`grid gap-1.5 ${done ? "grid-cols-1" : "grid-cols-2"}`}>
+                {!done && (
+                    <Tile
+                        label={t("chat.toPay")}
+                        value={formatMoney(p.toPay)}
+                        tone="bg-amber-50 text-amber-900"
+                    />
+                )}
                 <Tile
                     label={t("chat.paidTotal")}
                     value={formatMoney(p.paid)}
@@ -342,37 +342,6 @@ function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
                         .replace("{name}", s.paidBy || "—")}
                 </p>
             )}
-        </>
-    );
-}
-
-/** A payslip's transfer receipt under its card, as a photo in chat: tap for the whole of it. */
-function Receipt({ src, person }: { src: string; person: string }) {
-    const t = useT();
-    const [open, setOpen] = useState(false);
-    return (
-        <>
-            <button
-                type="button"
-                onClick={(e) => {
-                    e.stopPropagation();
-                    setOpen(true);
-                }}
-                className="block overflow-hidden rounded-xl border border-slate-200 active:opacity-80"
-            >
-                <img
-                    src={src}
-                    alt={t("chat.receipt")}
-                    loading="lazy"
-                    className="max-h-40 object-cover"
-                />
-            </button>
-            <ImagePreview
-                open={open}
-                onClose={() => setOpen(false)}
-                src={src}
-                title={`${t("chat.receipt")} · ${person}`}
-            />
         </>
     );
 }
@@ -471,10 +440,22 @@ export function ScreenCard({ link }: { link: ChatLink }) {
             head={head}
             open={open}
             openLabel={OPEN[link.kind] ?? "chat.openDay"}
-            extra={link.kind === "whats_new" ? <UpdateButton version={link.id} /> : undefined}
-            attachment={
-                link.payslip?.receipt ? (
-                    <Receipt src={link.payslip.receipt} person={link.payslip.person} />
+            below={
+                link.kind === "whats_new" ? (
+                    <UpdateButton version={link.id} />
+                ) : link.payslip?.receipt ? (
+                    <Photos
+                        photos={[
+                            {
+                                url: link.payslip.receipt,
+                                previewUrl: link.payslip.receipt,
+                                width: 0,
+                                height: 0,
+                            },
+                        ]}
+                        title={`${t("chat.receipt")} · ${link.payslip.person}`}
+                        square
+                    />
                 ) : undefined
             }
         >
@@ -494,42 +475,41 @@ export function RainCard({
     hours,
     now,
     summary,
+    over,
     recap,
-    rained,
 }: {
     hours: Hour[];
     /** The hour it was read at (task 085): the hours before it are dimmed. None: the first is now. */
     now?: number;
     summary?: string;
     /** A day that is over: Done, and one row of when it rained (task 102); no hours. */
-    recap?: string;
-    /** It rained that day: the row's cloud, else a sun. */
-    rained?: boolean;
+    over?: boolean;
+    recap?: { text: string; rained: boolean };
 }) {
     const t = useT();
-    if (!hours.length && !recap) return null;
+    if (!hours.length && !over) return null;
     return (
         <Frame
             head={{
                 icon: CloudRain,
-                title: t(summary && !recap ? "chat.weatherToday" : "chat.weather"),
+                title: t(summary && !over ? "chat.weatherToday" : "chat.weather"),
                 // Today's card (task 082): its rain under the title; the date is in its message.
-                line: recap ? t("chat.weatherOver") : (summary ?? t("chat.nextHours")),
-                status: recap ? "over" : undefined,
+                line: over ? t("chat.weatherOver") : (summary ?? t("chat.nextHours")),
+                status: over ? "over" : undefined,
             }}
             open={null}
             openLabel="chat.openDay"
         >
-            {recap ? (
+            {over ? (
                 // A card from before task 083 kept no rain: its title says it all, no body.
-                recap !== t("chat.weatherOver") && (
+                recap && (
                     <div className="flex items-center gap-2 rounded-xl bg-gray-50 py-2 pr-3 pl-2.5 text-[15px]">
-                        {rained ? (
+                        {recap.rained ? (
                             <CloudRain size={22} className="text-blue-700" />
                         ) : (
                             <Sun size={22} className="text-amber-600" />
                         )}
-                        <span className="font-medium text-gray-700">{recap}</span>
+                        <span className="font-medium text-gray-700">{recap.text}</span>
                     </div>
                 )
             ) : (

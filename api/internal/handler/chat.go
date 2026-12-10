@@ -309,10 +309,11 @@ func registerChat(api huma.API, d Deps) {
 				}
 				replyTo = m.ID
 			}
-			everyone, named, err := mentionsOf(ctx, q, caller.TenantID, body)
+			members, err := q.ListChatMembers(ctx, ch.ID)
 			if err != nil {
 				return nil, err
 			}
+			everyone, named := mentionsIn(body, members)
 			row, err := q.InsertChatMessage(ctx, store.InsertChatMessageParams{
 				TenantID: caller.TenantID, ChannelID: ch.ID, AuthorID: caller.UserID, Body: body,
 				ClientKey: pgtype.Text{String: in.Key, Valid: in.Key != ""}, ReplyTo: replyOrThread(replyTo, thread), Metadata: meta,
@@ -349,10 +350,6 @@ func registerChat(api huma.API, d Deps) {
 				if _, err := q.MarkChatRead(ctx, store.MarkChatReadParams{UserID: caller.UserID, ChannelID: ch.ID, At: row.CreatedAt}); err != nil {
 					return nil, err
 				}
-			}
-			members, err := q.ListChatMembers(ctx, ch.ID)
-			if err != nil {
-				return nil, err
 			}
 			ids := make([]pgtype.UUID, len(members))
 			var name, avatar string
@@ -520,17 +517,19 @@ func registerChat(api huma.API, d Deps) {
 			if body == "" {
 				return nil, errBlankMessage
 			}
-			everyone, named, err := mentionsOf(ctx, d.Queries, caller.TenantID, body)
-			if err != nil {
-				return nil, err
-			}
+			everyone, named := m.MentionEveryone, m.Mentioned
 			if body != m.Body {
+				members, err := d.Queries.ListChatMembers(ctx, ch.ID)
+				if err != nil {
+					return nil, err
+				}
+				everyone, named = mentionsIn(body, members)
 				if err := d.Queries.EditChatMessage(ctx, store.EditChatMessageParams{
 					Body: body, ID: m.ID, Mentioned: named, MentionEveryone: everyone,
 				}); err != nil {
 					return nil, err
 				}
-				if err := announceMembers(ctx, d.Queries, ch.ID); err != nil {
+				if err := announceChat(ctx, d.Queries, chatChanged, ch.ID, memberIDs(members)); err != nil {
 					return nil, err
 				}
 			}
@@ -744,11 +743,7 @@ func announceMembers(ctx context.Context, q *store.Queries, channel pgtype.UUID)
 	if err != nil {
 		return err
 	}
-	ids := make([]pgtype.UUID, len(members))
-	for i, x := range members {
-		ids[i] = x.ID
-	}
-	return announceChat(ctx, q, chatChanged, channel, ids)
+	return announceChat(ctx, q, chatChanged, channel, memberIDs(members))
 }
 
 func announceChat(ctx context.Context, q *store.Queries, kind string, channel pgtype.UUID, users []pgtype.UUID) error {
@@ -761,28 +756,30 @@ func announceChat(ctx context.Context, q *store.Queries, kind string, channel pg
 	return nil
 }
 
-// mentionsOf reads who body names among the tenant's chat people, once, as it is saved (task 102).
-func mentionsOf(ctx context.Context, q *store.Queries, tenant pgtype.UUID, body string) (bool, []pgtype.UUID, error) {
+// mentionsIn reads who body names among the channel's people, once, as it is saved (task 102):
+// the box offers only them, and nobody else would see it.
+func mentionsIn(body string, members []store.ListChatMembersRow) (bool, []pgtype.UUID) {
 	named := []pgtype.UUID{}
 	if !strings.Contains(body, "@") {
-		return false, named, nil
+		return false, named
 	}
-	rows, err := q.ListChatPeople(ctx, tenant)
-	if err != nil {
-		return false, nil, err
+	names := make([]string, len(members))
+	for i, x := range members {
+		names[i] = x.FullName
 	}
-	people := make([]domain.Person, len(rows))
-	for i, r := range rows {
-		people[i] = domain.Person{ID: r.ID.String(), Name: r.FullName}
+	everyone, idx := domain.Mentions(body, names)
+	for _, i := range idx {
+		named = append(named, members[i].ID)
 	}
-	everyone, ids := domain.Mentions(body, people)
-	for _, id := range ids {
-		var u pgtype.UUID
-		if u.Scan(id) == nil {
-			named = append(named, u)
-		}
+	return everyone, named
+}
+
+func memberIDs(members []store.ListChatMembersRow) []pgtype.UUID {
+	ids := make([]pgtype.UUID, len(members))
+	for i, x := range members {
+		ids[i] = x.ID
 	}
-	return everyone, named, nil
+	return ids
 }
 
 // mentionList is a message's mentions as the phone reads them: ids, and "everyone".

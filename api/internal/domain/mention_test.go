@@ -6,25 +6,25 @@ import (
 )
 
 func TestMentions(t *testing.T) {
-	people := []Person{{"1", "Ahmad"}, {"2", "Ahmad Fahrezi"}, {"3", "Sari"}, {"4", "Sari"}}
+	names := []string{"Ahmad", "Ahmad Fahrezi", "Sari", "Sari"}
 	for _, c := range []struct {
 		body     string
 		everyone bool
-		ids      []string
+		named    []int
 	}{
-		{"@Ahmad Fahrezi cek", false, []string{"2"}},
-		{"@Ahmad cek", false, []string{"1"}},
-		{"@Ahmad, @Ahmad Fahrezi", false, []string{"1", "2"}},
-		{"@Sari ya", false, []string{"3", "4"}},
+		{"@Ahmad Fahrezi cek", false, []int{1}},
+		{"@Ahmad cek", false, []int{0}},
+		{"@Ahmad, @Ahmad Fahrezi", false, []int{0, 1}},
+		{"@Sari ya", false, []int{2, 3}},
 		{"@Sarinah", false, nil},
 		{"@everyone hujan", true, nil},
 		{"@everyones", false, nil},
 		{"no one", false, nil},
 		{"a@", false, nil},
 	} {
-		everyone, ids := Mentions(c.body, people)
-		if everyone != c.everyone || !reflect.DeepEqual(ids, c.ids) {
-			t.Errorf("%q: %v %v, want %v %v", c.body, everyone, ids, c.everyone, c.ids)
+		everyone, named := Mentions(c.body, names)
+		if everyone != c.everyone || !reflect.DeepEqual(named, c.named) {
+			t.Errorf("%q: %v %v, want %v %v", c.body, everyone, named, c.everyone, c.named)
 		}
 	}
 }

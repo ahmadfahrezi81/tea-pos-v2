@@ -6,32 +6,30 @@ import (
 	"unicode/utf8"
 )
 
-// Person is someone a message may name: their id and full name.
-type Person struct {
-	ID   string
-	Name string
-}
-
-// Mentions reads who body names (task 102): @everyone, and each "@Full Name" of people. At each
-// @ the longest name wins and must end there, so "@Ahmad Fahrezi" does not name "Ahmad" too;
-// people sharing that name are all named.
-func Mentions(body string, people []Person) (everyone bool, ids []string) {
-	seen := map[string]bool{}
+// Mentions reads who body names (task 102): @everyone, and the indexes of names written as
+// "@Full Name". At each @ the longest name wins and must end there, so "@Ahmad Fahrezi" does not
+// name "Ahmad" too; everyone sharing that name is named.
+func Mentions(body string, names []string) (everyone bool, named []int) {
+	seen := map[int]bool{}
 	for i := strings.IndexByte(body, '@'); i >= 0; {
 		rest := body[i+1:]
 		if ends(rest, "everyone") {
 			everyone = true
 		} else {
-			best := ""
-			for _, p := range people {
-				if len(p.Name) > len(best) && ends(rest, p.Name) {
-					best = p.Name
+			var best []int
+			for j, name := range names {
+				switch {
+				case !ends(rest, name):
+				case len(best) == 0 || len(name) > len(names[best[0]]):
+					best = []int{j}
+				case len(name) == len(names[best[0]]):
+					best = append(best, j)
 				}
 			}
-			for _, p := range people {
-				if best != "" && p.Name == best && !seen[p.ID] {
-					seen[p.ID] = true
-					ids = append(ids, p.ID)
+			for _, j := range best {
+				if !seen[j] {
+					seen[j] = true
+					named = append(named, j)
 				}
 			}
 		}
@@ -41,7 +39,7 @@ func Mentions(body string, people []Person) (everyone bool, ids []string) {
 		}
 		i += 1 + next
 	}
-	return everyone, ids
+	return everyone, named
 }
 
 // ends: s starts with name, and no letter or digit follows it.
