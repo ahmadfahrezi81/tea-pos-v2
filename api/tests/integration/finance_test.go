@@ -93,9 +93,18 @@ func TestFinance(t *testing.T) {
 		storeACentral, tenantA, testkit.SellerA, today); err != nil {
 		t.Fatal(err)
 	}
+	// Pay is its approved commissions and claims; the stored total_pay stays 0, as v1 leaves it.
 	if _, err := pool.Exec(t.Context(), `
-		INSERT INTO payroll_payouts (tenant_id, user_id, status, total_pay, start_date, end_date, paid_at)
-		VALUES ($1, $2, 'paid', 300000, $3, $3, now())`, tenantA, testkit.SellerA, today); err != nil {
+		WITH o AS (
+			INSERT INTO payroll_payouts (tenant_id, user_id, status, start_date, end_date, paid_at)
+			VALUES ($1, $2, 'paid', $3, $3, now()) RETURNING id),
+		c AS (
+			INSERT INTO payroll_commissions (tenant_id, store_id, user_id, daily_summary_id, date, total_cups, rate_per_cup, total_commission, status, payout_id)
+			SELECT $1, $4, $2, d.id, $3, 250, 1000, 250000, 'approved', o.id
+			FROM o, store_daily_summaries d WHERE d.store_id = $4 AND d.date = $3)
+		INSERT INTO payroll_claims (tenant_id, user_id, amount, date, status, payout_id)
+		SELECT $1, $2, a, $3, s, o.id FROM o, (VALUES (50000, 'approved'), (9000, 'pending')) AS x(a, s)`,
+		tenantA, testkit.SellerA, today, storeACentral); err != nil {
 		t.Fatal(err)
 	}
 
@@ -148,6 +157,9 @@ func TestFinance(t *testing.T) {
 		kinds[l.Kind]++
 		if l.Kind == "day" && (l.Amount != 1000000 || l.Label != "A Central") {
 			t.Errorf("day line: %+v", l)
+		}
+		if l.Kind == "payout" && l.Amount != 300000 {
+			t.Errorf("payout line: %+v", l)
 		}
 	}
 	if kinds["day"] != 1 || kinds["payout"] != 1 || kinds["spending"] != 2 || kinds["move"] != 1 || kinds["check"] != 3 {

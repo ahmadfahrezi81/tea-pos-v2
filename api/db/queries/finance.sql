@@ -90,7 +90,7 @@ JOIN store_daily_summaries d ON d.id = x.daily_summary_id
 WHERE x.tenant_id = @tenant_id AND d.tenant_id = @tenant_id AND d.date BETWEEN @from_day AND @to_day
 GROUP BY 1
 UNION ALL
-SELECT date_trunc('month', o.paid_at AT TIME ZONE 'Asia/Jakarta')::date, 'pay', sum(round(o.total_pay))::bigint
+SELECT date_trunc('month', o.paid_at AT TIME ZONE 'Asia/Jakarta')::date, 'pay', sum(payout_pay(o.id))::bigint
 FROM payroll_payouts o
 WHERE o.tenant_id = @tenant_id AND o.status = 'paid'
     AND o.paid_at >= (sqlc.arg(from_day)::date)::timestamp AT TIME ZONE 'Asia/Jakarta'
@@ -116,7 +116,7 @@ SELECT * FROM (
         AND d.closed_at IS NOT NULL AND d.actual_cash IS NOT NULL
     UNION ALL
     SELECT 'payout', o.id, (o.paid_at AT TIME ZONE 'Asia/Jakarta')::date, o.paid_at,
-        round(o.total_pay)::bigint, 'pay', coalesce(u.full_name, '')::text, coalesce(o.notes, '')::text, o.user_id, o.start_date
+        payout_pay(o.id), 'pay', coalesce(u.full_name, '')::text, coalesce(o.notes, '')::text, o.user_id, o.start_date
     FROM payroll_payouts o
     LEFT JOIN users u ON u.id = o.user_id
     WHERE o.tenant_id = @tenant_id AND o.status = 'paid'

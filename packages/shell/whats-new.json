@@ -1,5 +1,16 @@
 [
     {
+        "version": "2026.12.10",
+        "date": "2026-12-10",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": ["Pay in Finance now shows its real amount and counts as money out."],
+            "id": [
+                "Gaji di Keuangan sekarang menunjukkan jumlah aslinya dan dihitung sebagai uang keluar."
+            ]
+        }
+    },
+    {
         "version": "2026.12.9",
         "date": "2026-12-10",
         "apps": ["seller", "backoffice", "center"],
