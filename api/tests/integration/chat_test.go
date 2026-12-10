@@ -352,9 +352,10 @@ func TestChatPushQueuedOncePerBurst(t *testing.T) {
 		t.Fatal(err)
 	}
 	post(t, a, testkit.SellerA, "seller", general, "three", "key-00000003")
+	// River stamps the job with Go's clock: a second's grace for a database clock a little behind.
 	var available int
 	if err := db.QueryRow(context.Background(),
-		`SELECT count(*) FROM river.river_job WHERE kind = 'chat_push' AND state = 'available' AND scheduled_at <= now()`).Scan(&available); err != nil {
+		`SELECT count(*) FROM river.river_job WHERE kind = 'chat_push' AND state = 'available' AND scheduled_at <= now() + interval '1 second'`).Scan(&available); err != nil {
 		t.Fatal(err)
 	}
 	if available != 1 {

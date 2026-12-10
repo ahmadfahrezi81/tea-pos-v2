@@ -11,8 +11,8 @@ PG=/opt/homebrew/opt/postgresql@17/bin
 DIR="${LOCAL_DB_DIR:-$HOME/.tea-pos/local-db}"
 mkdir -p "$(dirname "$DIR")"
 PORT=5433
-GO_PORT=${GO_PORT:-8090}
-HUB_PORT=${HUB_PORT:-8091}
+GO_PORT=8090
+HUB_PORT=8091
 URL="postgres://postgres@localhost:$PORT/postgres?sslmode=disable"
 LOG="$DIR.log.d"
 mkdir -p "$LOG"

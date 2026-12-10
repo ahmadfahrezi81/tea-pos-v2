@@ -116,8 +116,8 @@ func (w *ChatPushWorker) pushNewest(ctx context.Context, channel pgtype.UUID, ch
 	return true, nil
 }
 
-// ChatThreadPushArgs pushes a thread reply to the thread's people only (task 079): who wrote its
-// first message and who replied, never the whole chat.
+// ChatThreadPushArgs pushes a thread reply to whoever is in the thread: wrote in it, or is named
+// in it, @everyone being the whole chat (task 102).
 type ChatThreadPushArgs struct {
 	MessageID string `json:"message_id" river:"unique"`
 }

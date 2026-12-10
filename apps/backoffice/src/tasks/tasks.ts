@@ -10,17 +10,6 @@ export type TaskChange = components["schemas"]["TaskChange"];
 
 const LIVE = { live: ["task"] } as const;
 
-/** A day's tasks (today when left out), everyone's: the backoffice watches them all. */
-export function useDueTasks(date?: string) {
-    const tenant = useSlug();
-    return $api.useQuery(
-        "get",
-        "/tenants/{tenant}/tasks",
-        { params: { path: { tenant }, query: { view: "everyone", date } } },
-        { enabled: !!tenant, staleTime: STALE.QUICK, meta: LIVE },
-    );
-}
-
 /** The calendar's days from `from` to `to`: people's tasks due and done on each. */
 export function useTaskDays(from: string, to: string) {
     const tenant = useSlug();

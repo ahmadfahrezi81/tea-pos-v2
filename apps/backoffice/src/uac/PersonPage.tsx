@@ -75,6 +75,12 @@ const HINTS: Record<string, MessageKey> = {
     admin: "uac.adminHint",
 };
 
+// Apps whose levels mean something of their own; the rest share HINTS.
+const HINTS_BY_APP: Record<string, Record<string, MessageKey>> = {
+    chat: CHAT_HINTS,
+    center: CENTER_HINTS,
+};
+
 type Part = "details" | "apps" | "stores" | "groups" | "commission" | "claims";
 
 /** A person, everything at a glance: each row opens its own page, whose save asks first. */
@@ -558,13 +564,7 @@ function AppLevels({ change, set, disabled }: Parameters<Fields>[0]) {
                         choices={LEVELS[app].map((level) => ({
                             value: level as string,
                             label: t(`uac.${level || "none"}` as MessageKey),
-                            sublabel: t(
-                                (app === "chat"
-                                    ? CHAT_HINTS
-                                    : app === "center"
-                                      ? CENTER_HINTS
-                                      : HINTS)[level as string]!,
-                            ),
+                            sublabel: t((HINTS_BY_APP[app] ?? HINTS)[level as string]!),
                             disabled,
                         }))}
                     />

@@ -299,7 +299,8 @@ ORDER BY message_id, position;
 
 -- name: GetChatMessage :one
 -- One message of a channel: what a reply quotes, or what is deleted.
-SELECT m.id, m.channel_id, m.author_id, m.author_type, m.deleted_at, m.created_at, m.body, m.in_thread
+SELECT m.id, m.channel_id, m.author_id, m.author_type, m.deleted_at, m.created_at, m.body, m.in_thread,
+    m.mentioned, m.mention_everyone
 FROM chat_messages m
 WHERE m.id = @id AND m.channel_id = @channel_id;
 

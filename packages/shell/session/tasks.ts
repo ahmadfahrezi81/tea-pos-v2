@@ -7,13 +7,13 @@ import { useApiMutation } from "./useApiMutation";
 
 type DueTask = components["schemas"]["DueTask"];
 
-/** My tasks for a day (today when left out): what every app shows its own people. */
-export function useMyTasks(date?: string) {
+/** A day's tasks (today when left out): mine, or everyone's (the backoffice watches them all). */
+export function useDueTasks(date?: string, view?: "everyone") {
     const tenant = useSlug();
     return $api.useQuery(
         "get",
         "/tenants/{tenant}/tasks",
-        { params: { path: { tenant }, query: { date } } },
+        { params: { path: { tenant }, query: { view, date } } },
         { enabled: !!tenant, staleTime: STALE.QUICK, meta: { live: ["task"] } },
     );
 }
@@ -28,7 +28,7 @@ export function useRefetchTasks() {
 }
 
 /** Ticks or unticks a row of today's list; the row changes at once, the server confirms. */
-export function useTick() {
+function useTick() {
     const tenant = useSlug();
     const queryClient = useQueryClient();
     const refetch = useRefetchTasks();
@@ -74,4 +74,13 @@ export function useTick() {
             onSettled: refetch,
         },
     );
+}
+
+/** Ticks a row, or unticks it; a tick still on its way has no id to undo yet. */
+export function useToggleTask() {
+    const tick = useTick();
+    return (task: DueTask) => {
+        if (task.tick && !task.tick.id) return;
+        tick.mutate({ task, done: !task.tick });
+    };
 }

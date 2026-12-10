@@ -4,7 +4,7 @@ import { useLocale, useT } from "@tea-pos/i18n/react";
 import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
 import { Fab } from "@tea-pos/shell/Fab";
 import { useSearchParam, useSearchText } from "@tea-pos/shell/searchParam";
-import { useTick } from "@tea-pos/shell/tasks";
+import { useDueTasks, useToggleTask } from "@tea-pos/shell/tasks";
 import { useAccess, useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
@@ -19,7 +19,7 @@ import { Check, ChevronRight, LayoutGrid, ListTodo, Repeat, Search, Store } from
 import { useState } from "react";
 
 import { AreaLock } from "../access/AreaGate";
-import { useAllTasks, useDueTasks, useTaskDays, type DueTask, type Task } from "./tasks";
+import { useAllTasks, useTaskDays, type DueTask, type Task } from "./tasks";
 
 /** "Every day", "Mon, Thu", or nothing for a one-off. */
 function useRepeatLabel() {
@@ -78,7 +78,7 @@ function TaskRow({ task, date }: { task: DueTask; date: string }) {
     const navigate = useNavigate();
     const { canWrite } = useAccess("tasks");
     const repeat = useRepeatLabel()(task);
-    const tick = useTick();
+    const toggle = useToggleTask();
     const done = !!task.tick;
     // Only today's list ticks; another day's shows what happened, or what is coming.
     const canTick = date === localDate();
@@ -89,15 +89,13 @@ function TaskRow({ task, date }: { task: DueTask; date: string }) {
             ? t("tasks.since").replace("{date}", formatDate(task.startsOn, locale))
             : "",
     ].filter(Boolean);
-    // A tick still on its way has no id to undo yet.
-    const toggle = () => (done && !task.tick?.id ? undefined : tick.mutate({ task, done: !done }));
     return (
         <div className="flex w-full items-stretch">
             <button
                 type="button"
                 aria-pressed={done}
                 aria-label={task.title}
-                onClick={toggle}
+                onClick={() => toggle(task)}
                 disabled={!canTick}
                 className="flex shrink-0 items-start py-3.5 pr-3 pl-4 active:bg-slate-100 disabled:active:bg-transparent"
             >
@@ -113,7 +111,7 @@ function TaskRow({ task, date }: { task: DueTask; date: string }) {
                     canWrite
                         ? () => void navigate({ to: `/${slug}/tasks/${task.id}/edit` })
                         : canTick
-                          ? toggle
+                          ? () => toggle(task)
                           : undefined
                 }
                 className="flex min-w-0 flex-1 items-center gap-2 py-3.5 pr-4 text-left active:bg-slate-100"
@@ -206,7 +204,7 @@ export function TasksTab() {
 function DayList({ date, q, show }: { date: string; q: string; show: (x: DueTask) => boolean }) {
     const t = useT();
     const locale = useLocale();
-    const { data } = useDueTasks(date);
+    const { data } = useDueTasks(date, "everyone");
     if (!data || data.date !== date) return <Skeleton className="h-48 rounded-2xl" />;
     const tasks = data.tasks.filter((x) => show(x) && matches(q, x.title, x.assigneeName));
     const title =

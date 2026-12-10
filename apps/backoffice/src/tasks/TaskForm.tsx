@@ -1,4 +1,5 @@
 import { formatDate, formatTime, localDate } from "@tea-pos/format";
+import { useDueTasks } from "@tea-pos/shell/tasks";
 import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { ConfirmSheet, FormFooter } from "@tea-pos/shell/FormFooter";
@@ -35,14 +36,7 @@ import { useRef, useState } from "react";
 
 import { useUac } from "../uac/uac";
 import { DAYS } from "./Today";
-import {
-    useAllTasks,
-    useDeleteTask,
-    useDueTasks,
-    useSaveTask,
-    type Task,
-    type TaskChange,
-} from "./tasks";
+import { useAllTasks, useDeleteTask, useSaveTask, type Task, type TaskChange } from "./tasks";
 
 type Form = {
     title: string;
@@ -384,7 +378,7 @@ export function TaskAdd() {
 function TodayTicks({ id }: { id: string }) {
     const t = useT();
     const locale = useLocale();
-    const due = useDueTasks().data?.tasks.filter((x) => x.id === id) ?? [];
+    const due = useDueTasks(undefined, "everyone").data?.tasks.filter((x) => x.id === id) ?? [];
     if (due.length === 0) return null;
     return (
         <div className="space-y-1.5">
