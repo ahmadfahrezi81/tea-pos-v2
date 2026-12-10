@@ -11,10 +11,13 @@ export function PhotoGrid({
     photos,
     onOpen,
     square,
+    label,
 }: {
     photos: { src: string; width: number; height: number }[];
     onOpen?: (i: number) => void;
     square?: boolean;
+    /** What a screen reader says for each tile. */
+    label?: string;
 }) {
     const t = useT();
     const one = photos.length === 1 && !square;
@@ -22,6 +25,7 @@ export function PhotoGrid({
         <button
             key={i}
             type="button"
+            aria-label={label}
             onClick={(e) => {
                 e.stopPropagation();
                 onOpen?.(i);
@@ -78,6 +82,7 @@ export function Photos({
                 }))}
                 onOpen={(i) => photos[i]?.url && setOpen(photos[i]!.url)}
                 square={square}
+                label={title}
             />
             {open && (
                 <ImagePreview
