@@ -115,6 +115,7 @@
         "empty": "Belum ada yang baru."
     },
     "nav": {
+        "payToApprove": "{n} perlu disetujui",
         "pos": "POS",
         "manage": "Kelola",
         "orders": "Pesanan",

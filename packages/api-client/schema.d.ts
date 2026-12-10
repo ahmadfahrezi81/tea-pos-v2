@@ -967,6 +967,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/pay/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many commissions and claims wait to be approved */
+        get: operations["countPayPending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/pay/period": {
         parameters: {
             query?: never;
@@ -2871,6 +2888,13 @@ export interface components {
             items: components["schemas"]["Order"][];
             next?: string;
         };
+        PayPendingOutputBody: {
+            /**
+             * Format: int64
+             * @description Commissions and claims still to approve
+             */
+            count: number;
+        };
         PayPeriod: {
             /**
              * Format: int64
@@ -3038,6 +3062,11 @@ export interface components {
              * @description Of the period's first commission; 0 without any
              */
             ratePerCup: number;
+            /**
+             * Format: int64
+             * @description Rupiah really sent, once paid; none for payouts paid before it was kept
+             */
+            sent?: number;
             /** Format: date */
             start: string;
             /** @enum {string} */
@@ -3313,6 +3342,11 @@ export interface components {
             notes?: string;
             /** @description The transfer screenshot's address from POST /files (purpose payroll_proof); needed to pay */
             paymentProofUrl?: string;
+            /**
+             * Format: int64
+             * @description Paying: Rupiah really sent, often rounded up; left out: the total
+             */
+            sent?: number;
             /**
              * @description skipped: nothing owed, no transfer
              * @enum {string}
@@ -5965,6 +5999,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    countPayPending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayPendingOutputBody"];
+                };
             };
             /** @description Error */
             default: {

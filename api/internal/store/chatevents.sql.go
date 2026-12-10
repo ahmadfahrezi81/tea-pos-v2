@@ -389,11 +389,10 @@ func (q *Queries) ListPayTenants(ctx context.Context) ([]ListPayTenantsRow, erro
 }
 
 const payoutTotal = `-- name: PayoutTotal :one
-SELECT (COALESCE((SELECT sum(pc.total_commission) FROM payroll_commissions pc WHERE pc.payout_id = $1::uuid AND pc.status = 'approved'), 0)
-    + COALESCE((SELECT sum(cl.amount) FROM payroll_claims cl WHERE cl.payout_id = $1::uuid AND cl.status = 'approved'), 0))::bigint AS total
+SELECT payout_pay($1::uuid)::bigint AS total
 `
 
-// What a payout paid: its approved commissions and claims.
+// What a payout paid: what was sent, else its approved commissions and claims.
 func (q *Queries) PayoutTotal(ctx context.Context, payoutID pgtype.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, payoutTotal, payoutID)
 	var total int64

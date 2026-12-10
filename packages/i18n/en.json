@@ -115,6 +115,7 @@
         "empty": "Nothing new yet."
     },
     "nav": {
+        "payToApprove": "{n} to approve",
         "pos": "POS",
         "manage": "Manage",
         "orders": "Orders",

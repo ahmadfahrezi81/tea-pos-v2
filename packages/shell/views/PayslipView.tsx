@@ -121,6 +121,9 @@ export function PayslipView({
                     </div>
                     {detail(t("pay.paidOn"), slip.paidAt ? day(localDate(slip.paidAt)) : "—")}
                     {detail(t("pay.paidBy"), slip.paidBy || "—")}
+                    {!!slip.sent &&
+                        slip.sent !== slip.total &&
+                        detail(t("pay.amountSent"), formatMoney(slip.sent))}
                     {(slip.paymentProofUrl || slip.notes) && (
                         <div className="pt-2.5 border-t border-gray-100 space-y-3">
                             {slip.paymentProofUrl && (

@@ -6,6 +6,7 @@ import { FormFooter } from "@tea-pos/shell/FormFooter";
 import { Callout } from "@tea-pos/ui/Callout";
 import { CopyButton } from "@tea-pos/ui/CopyButton";
 import { Field } from "@tea-pos/ui/form/Field";
+import { NumberInput } from "@tea-pos/ui/form/NumberInput";
 import { Textarea } from "@tea-pos/ui/form/Textarea";
 import { PhotoInput } from "@tea-pos/ui/PhotoInput";
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
@@ -51,12 +52,19 @@ export function PayConfirm({ id }: { id: string }) {
     const { data: staff } = usePayStaff();
     const [proof, setProof] = useState<string | null>(null);
     const [notes, setNotes] = useState("");
+    // undefined: not touched, so the total; null: emptied while typing.
+    const [sent, setSent] = useState<number | null>();
     // Our own settle in flight: the guard below must not read it as a stale tab.
     const [settlingHere, setSettlingHere] = useState(false);
     const settle = usePayWrite(
         (
             tenant: string,
-            body: { status: "paid" | "skipped"; paymentProofUrl?: string; notes?: string },
+            body: {
+                status: "paid" | "skipped";
+                paymentProofUrl?: string;
+                notes?: string;
+                sent?: number;
+            },
             key: string,
         ) =>
             api
@@ -104,6 +112,8 @@ export function PayConfirm({ id }: { id: string }) {
     const left = daysLeft(slip.end, localDate());
     const locked = left > 0;
     const name = person?.name ?? slip.name;
+    // What really goes out: the total unless changed (often rounded up).
+    const amount = sent === undefined ? slip.total : sent;
     const row = (label: string, value: ReactNode) => (
         <div className="flex justify-between items-center">
             <span className="text-gray-900">{label}</span>
@@ -158,6 +168,15 @@ export function PayConfirm({ id }: { id: string }) {
             </div>
 
             {!isSkip && (
+                <div className="bg-white rounded-xl p-4 space-y-2">
+                    <Field label={t("pay.amountSent")} required>
+                        <NumberInput value={amount} onChange={setSent} currency />
+                    </Field>
+                    <p className="text-sm text-gray-900">{t("pay.sentHint")}</p>
+                </div>
+            )}
+
+            {!isSkip && (
                 <div className="bg-white rounded-xl p-4">
                     <Field label={t("pay.transferScreenshot")} required>
                         <PhotoInput
@@ -210,14 +229,14 @@ export function PayConfirm({ id }: { id: string }) {
                         : t(isSkip ? "pay.markSkipped" : "pay.confirmPayment")
                 }
                 busyLabel={t(isSkip ? "pay.closing" : "pay.confirming")}
-                disabled={locked || (!isSkip && !proof)}
+                disabled={locked || (!isSkip && (!proof || !amount))}
                 tone={isSkip ? "gray" : "green"}
                 emoji={isSkip ? "receipt" : "moneyWithWings"}
                 confirmTitle={t(isSkip ? "pay.confirmSkip" : "pay.confirmPay")}
                 confirmMessage={
                     isSkip
                         ? t("pay.confirmSkipSub").replace("{name}", name)
-                        : `${formatMoney(slip.total)} → ${name}`
+                        : `${formatMoney(amount ?? 0)} → ${name}`
                 }
                 note={{
                     title: t("pay.recordsTitle"),
@@ -230,6 +249,7 @@ export function PayConfirm({ id }: { id: string }) {
                             status: isSkip ? "skipped" : "paid",
                             ...(proof ? { paymentProofUrl: proof } : {}),
                             ...(notes.trim() ? { notes: notes.trim() } : {}),
+                            ...(isSkip || !amount ? {} : { sent: amount }),
                         });
                     } catch (err) {
                         setSettlingHere(false);

@@ -377,16 +377,18 @@ WHERE author_type = 'system' AND event_type IN ('weather_day', 'pay_total')
   AND created_at > now() - interval '14 days' AND NOT mention_everyone;
 
 -- 20261210095112_finance_pay.sql
--- Finance read payroll_payouts.total_pay, which nothing writes (0 everywhere). A payout's pay is its
--- approved commissions plus approved claims, summed live as v1 and v2's pay screens do (task 104).
+-- Finance read payroll_payouts.total_pay, which nothing wrote (0 everywhere). From now on paying a payout keeps
+-- what was really sent there (often rounded up); before that, a payout's pay is its approved commissions plus
+-- approved claims, as v1 and v2's pay screens sum them (task 104). v1 never reads total_pay.
 CREATE FUNCTION public.payout_pay(payout_id uuid) RETURNS bigint
     LANGUAGE sql STABLE
     AS $$
-    SELECT round(
+    SELECT CASE WHEN o.total_pay > 0 THEN round(o.total_pay)::bigint ELSE round(
         coalesce((SELECT sum(c.total_commission) FROM public.payroll_commissions c
-            WHERE c.payout_id = payout_pay.payout_id AND c.status = 'approved'), 0)
+            WHERE c.payout_id = o.id AND c.status = 'approved'), 0)
         + coalesce((SELECT sum(l.amount) FROM public.payroll_claims l
-            WHERE l.payout_id = payout_pay.payout_id AND l.status = 'approved'), 0))::bigint
+            WHERE l.payout_id = o.id AND l.status = 'approved'), 0))::bigint END
+    FROM public.payroll_payouts o WHERE o.id = payout_pay.payout_id
 $$;
 
 CREATE OR REPLACE VIEW public.finance_lines WITH (security_invoker = true) AS

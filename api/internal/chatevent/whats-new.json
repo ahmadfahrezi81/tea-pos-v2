@@ -4,9 +4,15 @@
         "date": "2026-12-10",
         "apps": ["backoffice"],
         "lines": {
-            "en": ["Pay in Finance now shows its real amount and counts as money out."],
+            "en": [
+                "Pay in Finance now shows its real amount and counts as money out.",
+                "When paying someone, you can change the amount sent, like rounding it up.",
+                "The Pay button on Home shows how many things wait for your approval."
+            ],
             "id": [
-                "Gaji di Keuangan sekarang menunjukkan jumlah aslinya dan dihitung sebagai uang keluar."
+                "Gaji di Keuangan sekarang menunjukkan jumlah aslinya dan dihitung sebagai uang keluar.",
+                "Saat membayar, kamu bisa mengubah jumlah yang dikirim, misalnya dibulatkan.",
+                "Tombol Gaji di Beranda menunjukkan berapa yang menunggu persetujuanmu."
             ]
         }
     },

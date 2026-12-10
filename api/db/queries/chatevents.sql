@@ -47,9 +47,8 @@ SELECT id, pay_frequency FROM tenants;
 SELECT DISTINCT tenant_id FROM chat_channels WHERE kind = 'general';
 
 -- name: PayoutTotal :one
--- What a payout paid: its approved commissions and claims.
-SELECT (COALESCE((SELECT sum(pc.total_commission) FROM payroll_commissions pc WHERE pc.payout_id = @payout_id::uuid AND pc.status = 'approved'), 0)
-    + COALESCE((SELECT sum(cl.amount) FROM payroll_claims cl WHERE cl.payout_id = @payout_id::uuid AND cl.status = 'approved'), 0))::bigint AS total;
+-- What a payout paid: what was sent, else its approved commissions and claims.
+SELECT payout_pay(@payout_id::uuid)::bigint AS total;
 
 -- name: ActiveStoresForWeather :many
 -- Every active store, with its place, for today's weather card (task 081).

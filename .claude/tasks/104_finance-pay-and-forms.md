@@ -13,7 +13,9 @@ Finance shows every payout as Rp 0, so pay never counts as money out. Fix that f
 1. Migration `supabase migration new finance_pay`: `public.payout_pay(payout_id uuid) RETURNS bigint`, the approved commissions plus approved claims, rounded; `finance_lines` replaced to use it. Nothing written to v1's tables
 2. `api/db/queries/finance.sql`: `FinanceMonthOut` and `ListFinanceLines` use `payout_pay(o.id)`
 3. Integration test: a paid payout with an approved commission and claim shows their sum in the lines, the month's Out and the bank's balance
-4. What's new: "Pay now shows its real amount in Finance, and counts as money out."
+4. **Amount sent** (the owner, 2026-12-10: "we always round it up"): paying asks how much was really sent, the total filled in; `POST …/settle` takes `sent` and keeps it in `total_pay` (v1 never reads it). `payout_pay` prefers it; payouts paid before keep the worked-out total. The payslip shows Amount sent when it differs
+5. **Pay's count on Home** (the owner, 2026-12-10): the Pay chip shows, top right, how many commissions and claims wait for approval (`GET /pay/pending`), for admins only; nothing posted to chat
+6. What's new: real pay in Finance; the amount sent can be changed; Pay's count on Home
 
 ## Part 2: pockets and forms (sketches first)
 

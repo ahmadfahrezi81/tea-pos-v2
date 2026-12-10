@@ -2612,6 +2612,16 @@ components:
       required:
         - items
       type: object
+    PayPendingOutputBody:
+      additionalProperties: false
+      properties:
+        count:
+          description: Commissions and claims still to approve
+          format: int64
+          type: integer
+      required:
+        - count
+      type: object
     PayPeriod:
       additionalProperties: false
       properties:
@@ -2881,6 +2891,10 @@ components:
           type: integer
         ratePerCup:
           description: Of the period's first commission; 0 without any
+          format: int64
+          type: integer
+        sent:
+          description: Rupiah really sent, once paid; none for payouts paid before it was kept
           format: int64
           type: integer
         start:
@@ -3486,6 +3500,11 @@ components:
           description: The transfer screenshot's address from POST /files (purpose payroll_proof); needed to pay
           maxLength: 1000
           type: string
+        sent:
+          description: "Paying: Rupiah really sent, often rounded up; left out: the total"
+          format: int64
+          minimum: 0
+          type: integer
         status:
           description: "skipped: nothing owed, no transfer"
           enum:
@@ -6842,6 +6861,36 @@ paths:
         level: admin
         tenant: true
         idempotent: true
+        signedIn: true
+  /tenants/{tenant}/pay/pending:
+    get:
+      operationId: countPayPending
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayPendingOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: How many commissions and claims wait to be approved
+      tags:
+        - pay
+      x-access:
+        app: backoffice
+        level: guest
+        tenant: true
         signedIn: true
   /tenants/{tenant}/pay/period:
     get:

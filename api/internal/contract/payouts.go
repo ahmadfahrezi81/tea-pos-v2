@@ -34,6 +34,7 @@ type Payslip struct {
 	PaymentProofURL string              `json:"paymentProofUrl,omitempty" doc:"A signed address, for a few minutes"`
 	Notes           string              `json:"notes,omitempty" doc:"For the staff member"`
 	PaidBy          string              `json:"paidBy,omitempty"`
+	Sent            int64               `json:"sent,omitempty" doc:"Rupiah really sent, once paid; none for payouts paid before it was kept"`
 	RatePerCup      int64               `json:"ratePerCup" doc:"Of the period's first commission; 0 without any"`
 	Commissions     []PayslipCommission `json:"commissionRows" nullable:"false"`
 	Claims          []PayslipClaim      `json:"claimRows" nullable:"false"`
@@ -92,5 +93,6 @@ type SettlePayoutInput struct {
 		Status          string `json:"status" enum:"paid,skipped" doc:"skipped: nothing owed, no transfer"`
 		PaymentProofURL string `json:"paymentProofUrl,omitempty" maxLength:"1000" doc:"The transfer screenshot's address from POST /files (purpose payroll_proof); needed to pay"`
 		Notes           string `json:"notes,omitempty" maxLength:"500" doc:"For the staff member, on their payslip; cannot be changed after"`
+		Sent            int64  `json:"sent,omitempty" minimum:"0" doc:"Paying: Rupiah really sent, often rounded up; left out: the total"`
 	}
 }
