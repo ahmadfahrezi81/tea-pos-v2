@@ -1,5 +1,22 @@
 [
     {
+        "version": "2026.12.9",
+        "date": "2026-12-10",
+        "apps": ["seller", "backoffice", "center"],
+        "lines": {
+            "en": [
+                "Today's weather card now shows more of the hours ahead.",
+                "Weather and pay cards for everyone now show the @everyone tag.",
+                "A payslip's receipt now shows as a small photo under its card."
+            ],
+            "id": [
+                "Kartu cuaca hari ini sekarang menunjukkan lebih banyak jam ke depan.",
+                "Kartu cuaca dan gaji untuk semua orang sekarang menunjukkan tanda @everyone.",
+                "Bukti transfer slip gaji sekarang muncul sebagai foto kecil di bawah kartunya."
+            ]
+        }
+    },
+    {
         "version": "2026.12.8",
         "date": "2026-12-09",
         "apps": ["center"],
