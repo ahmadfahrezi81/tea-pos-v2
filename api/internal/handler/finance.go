@@ -304,16 +304,20 @@ func financeTotals(ctx context.Context, q *store.Queries, tenant pgtype.UUID) ([
 	for i := range ats {
 		ats[i] = pgtype.Timestamptz{Time: today.AddDate(0, 0, i-29), Valid: true}
 	}
-	ats[30].Time = now
+	// Now: a day ahead, so a line the database stamped a moment after Go's clock is still in it.
+	ats[30].Time = now.AddDate(0, 0, 1)
 	rows, err := q.FinanceTotalsAt(ctx, store.FinanceTotalsAtParams{TenantID: tenant, Ats: ats, Since: ats[0]})
 	if err != nil {
 		return nil, err
 	}
 	out := []contract.FinanceTotal{}
-	for _, r := range rows {
+	for i, r := range rows {
 		if r.Ok {
 			// A day's end is the next day's first moment.
 			day := r.At.Time.In(domain.WIB).Add(-time.Nanosecond).Format(time.DateOnly)
+			if i == len(rows)-1 {
+				day = today.Format(time.DateOnly)
+			}
 			out = append(out, contract.FinanceTotal{Date: day, Total: r.Total})
 		}
 	}
