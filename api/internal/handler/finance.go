@@ -25,7 +25,7 @@ import (
 var (
 	errPlaceNotFound = httpx.NotFound("place_not_found", "No such place")
 	errEntryNotFound = httpx.NotFound("entry_not_found", "No such spending or move")
-	errBadEntry      = httpx.New(http.StatusBadRequest, "bad_entry", "Spending needs a type and a place; a move needs two different places and no type")
+	errBadEntry      = httpx.New(http.StatusBadRequest, "bad_entry", "Spending needs a type and a place; a move needs two different places and no type; money in needs a place and owner or other")
 	errBadMonth      = httpx.New(http.StatusBadRequest, "bad_month", "A month is YYYY-MM")
 	errReasonNeeded  = httpx.New(http.StatusBadRequest, "reason_needed", "Say why it changed")
 	errTooMuch       = httpx.New(http.StatusBadRequest, "too_much_explained", "The explanations add up to more than the gap")
@@ -52,7 +52,7 @@ func registerFinance(api huma.API, d Deps) {
 			if out.Body.Places, err = financePlaces(ctx, d.Queries, caller.TenantID); err != nil {
 				return nil, err
 			}
-			if len(out.Body.Places) < 2 {
+			if len(out.Body.Places) < 3 {
 				if err := d.Queries.EnsureFinancePlaces(ctx, caller.TenantID); err != nil {
 					return nil, err
 				}
@@ -99,7 +99,7 @@ func registerFinance(api huma.API, d Deps) {
 			for i, r := range rows {
 				out.Body.Lines[i] = contract.FinanceLine{
 					Kind: r.Kind, ID: r.ID.String(), Date: r.OnDate.Time.Format(time.DateOnly), At: r.At.Time.Format(time.RFC3339),
-					Amount: r.Amount, Type: r.Type, Label: r.Label, Note: r.Note, RefID: uuidString(r.RefID),
+					Amount: r.Amount, Type: r.Type, Label: r.Label, Note: r.Note, RefID: uuidString(r.RefID), ToID: uuidString(r.ToID),
 				}
 				if r.RefDate.Valid {
 					out.Body.Lines[i].RefDate = r.RefDate.Time.Format(time.DateOnly)
@@ -108,7 +108,7 @@ func registerFinance(api huma.API, d Deps) {
 			return out, nil
 		})
 
-	route(api, op("renameFinancePlace", http.MethodPut, "/places/{id}", "Rename the cash or the bank"), admin.Repeatable(),
+	route(api, op("renameFinancePlace", http.MethodPut, "/places/{id}", "Rename a pocket"), admin.Repeatable(),
 		func(ctx context.Context, in *contract.RenameFinancePlaceInput) (*contract.FinancePlacesOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			id, err := uuid(in.ID, errPlaceNotFound)
@@ -149,20 +149,16 @@ func registerFinance(api huma.API, d Deps) {
 				if err != nil {
 					return nil, err
 				}
-				expected := p.Expected
-				if !p.CheckedAt.Valid {
-					// A place's first count is where it starts: no gap.
-					expected = c.Counted
-				}
 				explained := int64(0)
 				for _, x := range c.Explained {
 					explained += x.Amount
 				}
-				if explained > max(0, expected-c.Counted) {
+				// A pocket's first count sets where it starts: its gap is not missing money, nothing to explain.
+				if explained > max(0, p.Expected-c.Counted) || (!p.CheckedAt.Valid && explained > 0) {
 					return nil, errTooMuch
 				}
 				check, err := q.CreateFinanceCheck(ctx, store.CreateFinanceCheckParams{
-					TenantID: caller.TenantID, PlaceID: id, Counted: c.Counted, Expected: expected, CreatedBy: caller.UserID,
+					TenantID: caller.TenantID, PlaceID: id, Counted: c.Counted, Expected: p.Expected, CreatedBy: caller.UserID,
 				})
 				if err != nil {
 					return nil, err
@@ -292,10 +288,9 @@ func financePlaces(ctx context.Context, q *store.Queries, tenant pgtype.UUID) ([
 	}
 	out := make([]contract.FinancePlace, len(rows))
 	for i, r := range rows {
-		out[i] = contract.FinancePlace{ID: r.ID.String(), Name: r.Name, Kind: r.Kind}
+		out[i] = contract.FinancePlace{ID: r.ID.String(), Name: r.Name, Kind: r.Kind, Balance: r.Balance}
 		if r.CheckedAt.Valid {
-			b := r.Balance
-			out[i].CheckedAt, out[i].Balance = r.CheckedAt.Time.Format(time.RFC3339), &b
+			out[i].CheckedAt = r.CheckedAt.Time.Format(time.RFC3339)
 		}
 	}
 	return out, nil
@@ -356,7 +351,7 @@ func financeMonths(ctx context.Context, q *store.Queries, tenant pgtype.UUID, fi
 	return months, nil
 }
 
-// checkEntry checks what the contract cannot: spending or a move, the places and store the tenant's.
+// checkEntry checks what the contract cannot: spending, a move or money in; the places and store the tenant's.
 func checkEntry(ctx context.Context, q *store.Queries, tenant pgtype.UUID, c contract.FinanceEntryChange) (store.CreateFinanceEntryParams, error) {
 	p := store.CreateFinanceEntryParams{TenantID: tenant, Amount: c.Amount, Note: strings.TrimSpace(c.Note), Type: text(c.Type), PhotoPath: text(c.Photo)}
 	day, err := time.Parse(time.DateOnly, c.Date)
@@ -364,8 +359,10 @@ func checkEntry(ctx context.Context, q *store.Queries, tenant pgtype.UUID, c con
 		return p, errBadEntry
 	}
 	p.OnDate = date(day)
-	if p.FromPlace, err = uuid(c.From, errBadEntry); err != nil {
-		return p, err
+	if c.From != "" {
+		if p.FromPlace, err = uuid(c.From, errBadEntry); err != nil {
+			return p, err
+		}
 	}
 	if c.To != "" {
 		if p.ToPlace, err = uuid(c.To, errBadEntry); err != nil {
@@ -377,8 +374,10 @@ func checkEntry(ctx context.Context, q *store.Queries, tenant pgtype.UUID, c con
 			return p, err
 		}
 	}
-	// Spending: a type and no place to go to. A move: a different place, and no type.
-	if p.ToPlace.Valid == p.Type.Valid || p.ToPlace == p.FromPlace {
+	spending := p.FromPlace.Valid && !p.ToPlace.Valid && p.Type.Valid
+	move := p.FromPlace.Valid && p.ToPlace.Valid && !p.Type.Valid && p.ToPlace != p.FromPlace
+	in := !p.FromPlace.Valid && p.ToPlace.Valid && (c.Type == "owner" || c.Type == "other")
+	if !spending && !move && !in {
 		return p, errBadEntry
 	}
 	ok, err := q.FinanceTargetsOK(ctx, store.FinanceTargetsOKParams{TenantID: tenant, FromPlace: p.FromPlace, ToPlace: p.ToPlace, StoreID: p.StoreID})
@@ -401,7 +400,7 @@ func financeEntry(ctx context.Context, d Deps, q *store.Queries, caller auth.Cal
 	}
 	e := contract.FinanceEntry{
 		FinanceEntryChange: contract.FinanceEntryChange{
-			Date: r.OnDate.Time.Format(time.DateOnly), Amount: r.Amount, From: r.FromPlace.String(), To: uuidString(r.ToPlace),
+			Date: r.OnDate.Time.Format(time.DateOnly), Amount: r.Amount, From: uuidString(r.FromPlace), To: uuidString(r.ToPlace),
 			Type: r.Type.String, StoreID: uuidString(r.StoreID), Note: r.Note, Photo: r.PhotoPath.String,
 		},
 		ID: r.ID.String(), FromCheck: r.CheckID.Valid, CreatedBy: r.CreatedByName, CreatedAt: r.CreatedAt.Time.Format(time.RFC3339),

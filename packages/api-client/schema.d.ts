@@ -682,7 +682,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Rename the cash or the bank */
+        /** Rename a pocket */
         put: operations["renameFinancePlace"];
         post?: never;
         delete?: never;
@@ -2496,9 +2496,9 @@ export interface components {
             date: string;
             /**
              * Format: uuid
-             * @description The place it left
+             * @description The place it left; none: money in from outside
              */
-            from: string;
+            from?: string;
             /** @description Typed to explain a balance check's gap */
             fromCheck: boolean;
             /** Format: uuid */
@@ -2514,11 +2514,11 @@ export interface components {
             storeId?: string;
             /**
              * Format: uuid
-             * @description A move: the place it went to
+             * @description A move or money in: the place it went to
              */
             to?: string;
             /**
-             * @description Spending only
+             * @description Spending's type; money in: where from (owner or other)
              * @enum {string}
              */
             type?: "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
@@ -2533,9 +2533,9 @@ export interface components {
             date: string;
             /**
              * Format: uuid
-             * @description The place it left
+             * @description The place it left; none: money in from outside
              */
-            from: string;
+            from?: string;
             note?: string;
             /** @description The receipt's address, from POST /files (purpose reimbursement) */
             photo?: string;
@@ -2545,11 +2545,11 @@ export interface components {
             storeId?: string;
             /**
              * Format: uuid
-             * @description A move: the place it went to
+             * @description A move or money in: the place it went to
              */
             to?: string;
             /**
-             * @description Spending only
+             * @description Spending's type; money in: where from (owner or other)
              * @enum {string}
              */
             type?: "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
@@ -2564,7 +2564,7 @@ export interface components {
         FinanceLine: {
             /**
              * Format: int64
-             * @description Rupiah. day: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there)
+             * @description Rupiah. day and in: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there), or for an opening what was counted
              */
             amount: number;
             /** Format: date-time */
@@ -2577,7 +2577,7 @@ export interface components {
              */
             id: string;
             /** @enum {string} */
-            kind: "day" | "payout" | "spending" | "move" | "check";
+            kind: "day" | "payout" | "spending" | "move" | "in" | "check";
             /** @description day: the store; payout: the person; spending: the store, if any */
             label?: string;
             note?: string;
@@ -2588,10 +2588,15 @@ export interface components {
             refDate?: string;
             /**
              * Format: uuid
-             * @description day: the store; payout: the person; spending and move: the place it left; check: the place counted
+             * @description day: the store; payout: the person; spending and move: the place it left; in: the place it went to; check: the place counted
              */
             refId?: string;
-            /** @description Spending's type; pay for a payout */
+            /**
+             * Format: uuid
+             * @description move: the place it went to
+             */
+            toId?: string;
+            /** @description Spending's type; in: where from (owner, other); pay for a payout; opening for a pocket's first count */
             type?: string;
         };
         FinanceLinesOutputBody: {
@@ -2642,26 +2647,26 @@ export interface components {
         };
         FinanceOutputBody: {
             month: components["schemas"]["FinanceMonth"];
-            /** @description The cash, then the bank; made the first time */
+            /** @description The cash, the bank, then savings; made the first time */
             places: components["schemas"]["FinancePlace"][];
-            /** @description The total money at the end of each of the last 30 days and now, oldest first; none before every counted place's first check */
+            /** @description The total money at the end of each of the last 30 days and now, oldest first; none before every pocket's start */
             totals: components["schemas"]["FinanceTotal"][];
         };
         FinancePlace: {
             /**
              * Format: int64
-             * @description Rupiah: the last count plus every line since; none before the first check
+             * @description Rupiah: the last count plus every line since; before the first count, from 0 at its start (may be below 0)
              */
-            balance?: number;
+            balance: number;
             /**
              * Format: date-time
-             * @description Its last balance check; none: count it to start
+             * @description Its last balance check; none: never counted
              */
             checkedAt?: string;
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "cash" | "bank";
+            kind: "cash" | "bank" | "savings";
             /** @description Its own name, like BCA; none: the app's word */
             name?: string;
         };

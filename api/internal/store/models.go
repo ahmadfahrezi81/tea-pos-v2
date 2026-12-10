@@ -182,6 +182,7 @@ type FinancePlace struct {
 	Kind      string
 	CreatedAt pgtype.Timestamptz
 	DeletedAt pgtype.Timestamptz
+	StartsAt  pgtype.Timestamptz
 }
 
 type IdempotencyKey struct {

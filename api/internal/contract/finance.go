@@ -1,12 +1,12 @@
 package contract
 
-// FinancePlace is where money sits: the cash in hand (closed days come in here) or the bank (pay leaves it).
+// FinancePlace is a pocket: the cash in hand (closed days come in here), the bank (pay leaves it) or savings.
 type FinancePlace struct {
 	ID        string `json:"id" format:"uuid"`
 	Name      string `json:"name,omitempty" doc:"Its own name, like BCA; none: the app's word"`
-	Kind      string `json:"kind" enum:"cash,bank"`
-	CheckedAt string `json:"checkedAt,omitempty" format:"date-time" doc:"Its last balance check; none: count it to start"`
-	Balance   *int64 `json:"balance,omitempty" doc:"Rupiah: the last count plus every line since; none before the first check"`
+	Kind      string `json:"kind" enum:"cash,bank,savings"`
+	CheckedAt string `json:"checkedAt,omitempty" format:"date-time" doc:"Its last balance check; none: never counted"`
+	Balance   int64  `json:"balance" doc:"Rupiah: the last count plus every line since; before the first count, from 0 at its start (may be below 0)"`
 }
 
 type FinanceInput struct {
@@ -31,9 +31,9 @@ type FinanceOut struct {
 
 type FinanceOutput struct {
 	Body struct {
-		Places []FinancePlace `json:"places" nullable:"false" doc:"The cash, then the bank; made the first time"`
+		Places []FinancePlace `json:"places" nullable:"false" doc:"The cash, the bank, then savings; made the first time"`
 		Month  FinanceMonth   `json:"month"`
-		Totals []FinanceTotal `json:"totals" nullable:"false" doc:"The total money at the end of each of the last 30 days and now, oldest first; none before every counted place's first check"`
+		Totals []FinanceTotal `json:"totals" nullable:"false" doc:"The total money at the end of each of the last 30 days and now, oldest first; none before every pocket's start"`
 	}
 }
 
@@ -48,17 +48,18 @@ type FinanceMonthsOutput struct {
 	}
 }
 
-// FinanceLine is one line of a month: money in from a day, a payout, spending, a move, or a check's gap.
+// FinanceLine is one line of a month: money in from a day or from outside, a payout, spending, a move, or a check.
 type FinanceLine struct {
-	Kind    string `json:"kind" enum:"day,payout,spending,move,check"`
+	Kind    string `json:"kind" enum:"day,payout,spending,move,in,check"`
 	ID      string `json:"id" format:"uuid" doc:"The day, payout, entry or check"`
 	Date    string `json:"date" format:"date"`
 	At      string `json:"at" format:"date-time"`
-	Amount  int64  `json:"amount" doc:"Rupiah. day: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there)"`
-	Type    string `json:"type,omitempty" doc:"Spending's type; pay for a payout"`
+	Amount  int64  `json:"amount" doc:"Rupiah. day and in: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there), or for an opening what was counted"`
+	Type    string `json:"type,omitempty" doc:"Spending's type; in: where from (owner, other); pay for a payout; opening for a pocket's first count"`
 	Label   string `json:"label,omitempty" doc:"day: the store; payout: the person; spending: the store, if any"`
 	Note    string `json:"note,omitempty"`
-	RefID   string `json:"refId,omitempty" format:"uuid" doc:"day: the store; payout: the person; spending and move: the place it left; check: the place counted"`
+	RefID   string `json:"refId,omitempty" format:"uuid" doc:"day: the store; payout: the person; spending and move: the place it left; in: the place it went to; check: the place counted"`
+	ToID    string `json:"toId,omitempty" format:"uuid" doc:"move: the place it went to"`
 	RefDate string `json:"refDate,omitempty" format:"date" doc:"payout: its period's first day"`
 }
 
@@ -82,13 +83,13 @@ type FinancePlacesOutput struct {
 	}
 }
 
-// FinanceEntryChange is spending (a type, no to) or a move (to, no type).
+// FinanceEntryChange is spending (from, a type), a move (from and to, no type) or money in (to, owner or other).
 type FinanceEntryChange struct {
 	Date    string `json:"date" format:"date"`
 	Amount  int64  `json:"amount" minimum:"1" doc:"Rupiah"`
-	From    string `json:"from" format:"uuid" doc:"The place it left"`
-	To      string `json:"to,omitempty" format:"uuid" doc:"A move: the place it went to"`
-	Type    string `json:"type,omitempty" enum:"supply,rent,utilities,equipment,transport,owner,other" doc:"Spending only"`
+	From    string `json:"from,omitempty" format:"uuid" doc:"The place it left; none: money in from outside"`
+	To      string `json:"to,omitempty" format:"uuid" doc:"A move or money in: the place it went to"`
+	Type    string `json:"type,omitempty" enum:"supply,rent,utilities,equipment,transport,owner,other" doc:"Spending's type; money in: where from (owner or other)"`
 	StoreID string `json:"storeId,omitempty" format:"uuid"`
 	Note    string `json:"note,omitempty" maxLength:"500"`
 	Photo   string `json:"photo,omitempty" doc:"The receipt's address, from POST /files (purpose reimbursement)"`

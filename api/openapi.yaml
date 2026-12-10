@@ -1826,7 +1826,7 @@ components:
           format: date
           type: string
         from:
-          description: The place it left
+          description: "The place it left; none: money in from outside"
           format: uuid
           type: string
         fromCheck:
@@ -1852,11 +1852,11 @@ components:
           format: uuid
           type: string
         to:
-          description: "A move: the place it went to"
+          description: "A move or money in: the place it went to"
           format: uuid
           type: string
         type:
-          description: Spending only
+          description: "Spending's type; money in: where from (owner or other)"
           enum:
             - supply
             - rent
@@ -1873,7 +1873,6 @@ components:
         - createdAt
         - date
         - amount
-        - from
       type: object
     FinanceEntryChange:
       additionalProperties: false
@@ -1887,7 +1886,7 @@ components:
           format: date
           type: string
         from:
-          description: The place it left
+          description: "The place it left; none: money in from outside"
           format: uuid
           type: string
         note:
@@ -1904,11 +1903,11 @@ components:
           format: uuid
           type: string
         to:
-          description: "A move: the place it went to"
+          description: "A move or money in: the place it went to"
           format: uuid
           type: string
         type:
-          description: Spending only
+          description: "Spending's type; money in: where from (owner or other)"
           enum:
             - supply
             - rent
@@ -1921,7 +1920,6 @@ components:
       required:
         - date
         - amount
-        - from
       type: object
     FinanceExplanation:
       additionalProperties: false
@@ -1951,7 +1949,7 @@ components:
       additionalProperties: false
       properties:
         amount:
-          description: "Rupiah. day: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there)"
+          description: "Rupiah. day and in: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there), or for an opening what was counted"
           format: int64
           type: integer
         at:
@@ -1970,6 +1968,7 @@ components:
             - payout
             - spending
             - move
+            - in
             - check
           type: string
         label:
@@ -1982,11 +1981,15 @@ components:
           format: date
           type: string
         refId:
-          description: "day: the store; payout: the person; spending and move: the place it left; check: the place counted"
+          description: "day: the store; payout: the person; spending and move: the place it left; in: the place it went to; check: the place counted"
+          format: uuid
+          type: string
+        toId:
+          description: "move: the place it went to"
           format: uuid
           type: string
         type:
-          description: Spending's type; pay for a payout
+          description: "Spending's type; in: where from (owner, other); pay for a payout; opening for a pocket's first count"
           type: string
       required:
         - kind
@@ -2083,12 +2086,12 @@ components:
         month:
           $ref: "#/components/schemas/FinanceMonth"
         places:
-          description: The cash, then the bank; made the first time
+          description: The cash, the bank, then savings; made the first time
           items:
             $ref: "#/components/schemas/FinancePlace"
           type: array
         totals:
-          description: The total money at the end of each of the last 30 days and now, oldest first; none before every counted place's first check
+          description: The total money at the end of each of the last 30 days and now, oldest first; none before every pocket's start
           items:
             $ref: "#/components/schemas/FinanceTotal"
           type: array
@@ -2101,11 +2104,11 @@ components:
       additionalProperties: false
       properties:
         balance:
-          description: "Rupiah: the last count plus every line since; none before the first check"
+          description: "Rupiah: the last count plus every line since; before the first count, from 0 at its start (may be below 0)"
           format: int64
           type: integer
         checkedAt:
-          description: "Its last balance check; none: count it to start"
+          description: "Its last balance check; none: never counted"
           format: date-time
           type: string
         id:
@@ -2115,6 +2118,7 @@ components:
           enum:
             - cash
             - bank
+            - savings
           type: string
         name:
           description: "Its own name, like BCA; none: the app's word"
@@ -2122,6 +2126,7 @@ components:
       required:
         - id
         - kind
+        - balance
       type: object
     FinancePlacesOutputBody:
       additionalProperties: false
@@ -6057,7 +6062,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Error
-      summary: Rename the cash or the bank
+      summary: Rename a pocket
       tags:
         - finance
       x-access:
