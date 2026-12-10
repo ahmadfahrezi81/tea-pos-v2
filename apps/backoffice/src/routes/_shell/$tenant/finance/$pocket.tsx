@@ -6,8 +6,8 @@ import { Pocket } from "../../../../finance/Pocket";
 export const Route = createFileRoute("/_shell/$tenant/finance/$pocket")({
     params: {
         parse: ({ pocket }) => {
-            if (pocket !== "cash" && pocket !== "bank") throw notFound();
-            return { pocket: pocket as "cash" | "bank" };
+            if (pocket !== "cash" && pocket !== "bank" && pocket !== "savings") throw notFound();
+            return { pocket: pocket as "cash" | "bank" | "savings" };
         },
         stringify: ({ pocket }) => ({ pocket }),
     },

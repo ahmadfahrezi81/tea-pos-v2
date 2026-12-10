@@ -14,6 +14,7 @@ import { ChoiceList } from "@tea-pos/ui/ChoiceList";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { Field } from "@tea-pos/ui/form/Field";
 import { TextInput } from "@tea-pos/ui/form/TextInput";
+import { TimeInput } from "@tea-pos/ui/form/TimeInput";
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
 import { Panel } from "@tea-pos/ui/Panel";
 import { Sheet } from "@tea-pos/ui/Sheet";
@@ -245,10 +246,20 @@ function Fields({
             </div>
             <div className="grid grid-cols-2 gap-3">
                 <Field label={t("storeSettings.opens")} required>
-                    <TextInput type="time" value={form.openTime} onChange={field("openTime")} />
+                    <TimeInput
+                        value={form.openTime}
+                        onChange={field("openTime")}
+                        text={form.openTime || "—"}
+                        title={t("storeSettings.opens")}
+                    />
                 </Field>
                 <Field label={t("storeSettings.closes")} required>
-                    <TextInput type="time" value={form.closeTime} onChange={field("closeTime")} />
+                    <TimeInput
+                        value={form.closeTime}
+                        onChange={field("closeTime")}
+                        text={form.closeTime || "—"}
+                        title={t("storeSettings.closes")}
+                    />
                 </Field>
             </div>
             <Field label={t("storeSettings.status")} required>

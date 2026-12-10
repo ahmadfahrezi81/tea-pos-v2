@@ -17,6 +17,7 @@ export function NumberInput({
     unit,
     prefix,
     raw = false,
+    bare = false,
 }: {
     value: number | null;
     onChange: (value: number | null) => void;
@@ -26,6 +27,8 @@ export function NumberInput({
     prefix?: string;
     /** No grouping: for counts that are not amounts. */
     raw?: boolean;
+    /** No box, larger: the first line of a form card, as a task's title. */
+    bare?: boolean;
 }) {
     const [text, setText] = useState(show(value, raw));
     const [last, setLast] = useState(value);
@@ -43,7 +46,13 @@ export function NumberInput({
         onChange(num);
     };
     return (
-        <label className="group flex items-center gap-2 p-4 px-3 border-2 border-gray-100 rounded-2xl bg-gray-50 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20">
+        <label
+            className={
+                bare
+                    ? "group flex items-center gap-2 py-1"
+                    : "group flex items-center gap-2 p-4 px-3 border-2 border-gray-100 rounded-2xl bg-gray-50 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20"
+            }
+        >
             <div className="flex items-center gap-2 min-w-0 flex-1">
                 {(currency || prefix) && (
                     <span className="text-2xl font-bold text-gray-400 shrink-0">

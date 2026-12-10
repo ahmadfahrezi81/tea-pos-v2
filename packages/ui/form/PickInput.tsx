@@ -1,10 +1,11 @@
-import { ChevronDown, ChevronRight, Search, type LucideIcon } from "lucide-react";
+import { Search, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { RadioMark } from "../controls/ChoiceList";
 import { SearchBox } from "../controls/SearchBox";
 import { EmptyState } from "../feedback/EmptyState";
 import { Sheet } from "../layout/Sheet";
+import { PickRow } from "./PickRow";
 
 export type PickOption = {
     value: string;
@@ -13,7 +14,18 @@ export type PickOption = {
     leading?: ReactNode;
     /** After the name: a Demo badge. */
     badge?: ReactNode;
+    /** In the sheet, at the far end: a pocket's balance. */
+    detail?: string;
 };
+
+/** An icon in a tinted box, before a name in a picker's rows. */
+export function IconBox({ icon: Icon }: { icon: LucideIcon }) {
+    return (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand/10">
+            <Icon size={20} className="text-brand" />
+        </span>
+    );
+}
 
 /**
  * A select that opens a sheet of big rows, each with its photo or icon: what the phone's own
@@ -47,26 +59,16 @@ export function PickInput({
     const shown = needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options;
     return (
         <>
-            <button
-                type="button"
+            {/* Once picked, its own photo or icon stands in for the row's. */}
+            <PickRow
+                icon={RowIcon}
+                leading={picked?.leading}
+                muted={!picked}
                 onClick={() => setOpen(true)}
-                className={`flex w-full items-center gap-3 text-left text-base active:bg-gray-50 ${RowIcon ? "min-h-14 py-2" : "rounded-xl border border-gray-200 bg-white p-3"}`}
             >
-                {/* Once picked, its own photo or icon stands in for the row's. */}
-                {RowIcon && !picked?.leading && (
-                    <RowIcon size={22} className="shrink-0 text-gray-700" />
-                )}
-                {picked?.leading}
-                <span className={`min-w-0 truncate ${picked ? "text-gray-900" : "text-gray-600"}`}>
-                    {picked?.label ?? placeholder}
-                </span>
+                <span className="min-w-0 truncate">{picked?.label ?? placeholder}</span>
                 {picked?.badge}
-                {RowIcon ? (
-                    <ChevronRight size={20} className="ml-auto shrink-0 text-gray-600" />
-                ) : (
-                    <ChevronDown size={20} className="ml-auto shrink-0 text-gray-600" />
-                )}
-            </button>
+            </PickRow>
             <Sheet
                 open={open}
                 onClose={() => {
@@ -105,7 +107,12 @@ export function PickInput({
                                         {o.label}
                                     </span>
                                     {o.badge}
-                                    <span className="ml-auto">
+                                    <span className="ml-auto flex shrink-0 items-center gap-3">
+                                        {o.detail && (
+                                            <span className="text-[15px] font-semibold text-gray-900">
+                                                {o.detail}
+                                            </span>
+                                        )}
                                         <RadioMark on={o.value === value} />
                                     </span>
                                 </button>

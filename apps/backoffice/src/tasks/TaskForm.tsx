@@ -1,4 +1,4 @@
-import { formatDate, formatTime, localDate } from "@tea-pos/format";
+import { addDays, formatDate, formatTime, localDate } from "@tea-pos/format";
 import { useDueTasks } from "@tea-pos/shell/tasks";
 import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
@@ -9,8 +9,10 @@ import { useTenant } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Badge } from "@tea-pos/ui/Badge";
 import { Callout } from "@tea-pos/ui/Callout";
-import { PickInput, type PickOption } from "@tea-pos/ui/form/PickInput";
+import { DateInput } from "@tea-pos/ui/form/DateInput";
+import { IconBox, PickInput, type PickOption } from "@tea-pos/ui/form/PickInput";
 import { Switch } from "@tea-pos/ui/form/Switch";
+import { TimeInput } from "@tea-pos/ui/form/TimeInput";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
@@ -20,7 +22,6 @@ import {
     CalendarDays,
     Circle,
     CircleCheck,
-    ChevronRight,
     Clock,
     LayoutGrid,
     ListTodo,
@@ -29,10 +30,8 @@ import {
     Trash2,
     User,
     Users,
-    X,
-    type LucideIcon,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { useUac } from "../uac/uac";
 import { DAYS } from "./Today";
@@ -84,15 +83,6 @@ function toChange(f: Form): TaskChange | null {
     };
 }
 
-/** A store's icon, or another row's, in the same tinted box. */
-function IconBox({ icon: Icon }: { icon: LucideIcon }) {
-    return (
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand/10">
-            <Icon size={20} className="text-brand" />
-        </span>
-    );
-}
-
 function Fields({ form, set }: { form: Form; set: (f: Form) => void }) {
     const t = useT();
     const locale = useLocale();
@@ -116,6 +106,7 @@ function Fields({ form, set }: { form: Form; set: (f: Form) => void }) {
     const pill = (on: boolean) =>
         `flex items-center gap-2 rounded-full px-4 py-2.5 text-[16px] font-semibold ${on ? "bg-brand text-white" : "bg-slate-100 text-gray-900"}`;
     const date = formatDate(form.startsOn, locale);
+    const today = localDate();
     return (
         <div className="divide-y-2 divide-slate-100 rounded-2xl bg-white px-4">
             <div className="py-3">
@@ -246,94 +237,30 @@ function Fields({ form, set }: { form: Form; set: (f: Form) => void }) {
                         })}
                     </div>
                 )}
-                <NativeRow
-                    icon={CalendarDays}
-                    type="date"
+                <DateInput
+                    rowIcon={CalendarDays}
+                    title={t("tasks.pickDate")}
                     value={form.startsOn}
-                    onChange={(v) => v && field("startsOn")(v)}
+                    onChange={field("startsOn")}
                     text={
                         form.repeat === "none" ? date : t("tasks.fromDate").replace("{date}", date)
                     }
+                    quick={[
+                        { label: t("store.today"), value: today },
+                        { label: t("tasks.tomorrow"), value: addDays(today, 1) },
+                    ]}
+                    locale={locale}
                 />
-                <NativeRow
-                    icon={Clock}
-                    type="time"
+                <TimeInput
+                    rowIcon={Clock}
+                    title={t("tasks.pickTime")}
                     value={form.at}
                     onChange={field("at")}
                     text={form.at || t("tasks.addTime")}
-                    muted={!form.at}
                     onClear={form.at ? () => field("at")("") : undefined}
                     clearLabel={t("tasks.removeTime")}
                 />
             </div>
-        </div>
-    );
-}
-
-/**
- * A row that opens the phone's own date or time picker: the input lies over the row, unseen,
- * so a tap anywhere on it opens the picker.
- */
-function NativeRow({
-    icon: Icon,
-    type,
-    value,
-    onChange,
-    text,
-    muted = false,
-    onClear,
-    clearLabel,
-}: {
-    icon: LucideIcon;
-    type: "date" | "time";
-    value: string;
-    onChange: (v: string) => void;
-    text: string;
-    muted?: boolean;
-    onClear?: () => void;
-    clearLabel?: string;
-}) {
-    const input = useRef<HTMLInputElement>(null);
-    // The whole row opens the picker; a see-through input only does where its own icon is.
-    const open = () => {
-        try {
-            input.current?.showPicker();
-        } catch {
-            input.current?.focus();
-        }
-    };
-    return (
-        <div className="relative flex min-h-14 items-center">
-            <button
-                type="button"
-                onClick={open}
-                className="flex min-h-14 flex-1 items-center gap-3 py-2 text-left active:bg-gray-50"
-            >
-                <Icon size={22} className="shrink-0 text-gray-700" />
-                <span className={`text-base ${muted ? "text-gray-600" : "text-gray-900"}`}>
-                    {text}
-                </span>
-                {!onClear && <ChevronRight size={20} className="ml-auto shrink-0 text-gray-600" />}
-            </button>
-            <input
-                ref={input}
-                type={type}
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                tabIndex={-1}
-                aria-hidden
-                className="pointer-events-none absolute bottom-0 left-8 size-px opacity-0"
-            />
-            {onClear && (
-                <button
-                    type="button"
-                    onClick={onClear}
-                    aria-label={clearLabel}
-                    className="flex size-9 shrink-0 items-center justify-center rounded-full text-gray-700 active:bg-gray-100"
-                >
-                    <X size={20} />
-                </button>
-            )}
         </div>
     );
 }

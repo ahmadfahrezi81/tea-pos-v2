@@ -6,5 +6,5 @@ import { NewEntry } from "../../../../finance/EntryForm";
 export const Route = createFileRoute("/_shell/$tenant/finance/spending")({
     loader: () => loadArea("finance"),
     staticData: { shell: { titleKey: "finance.newSpending", parent: ".." } },
-    component: () => <NewEntry move={false} />,
+    component: () => <NewEntry mode="spending" />,
 });

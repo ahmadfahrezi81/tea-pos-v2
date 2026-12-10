@@ -13,6 +13,7 @@ import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+    ArrowDownLeft,
     ArrowLeftRight,
     ListChecks,
     Receipt,
@@ -23,6 +24,7 @@ import {
 import { useState } from "react";
 
 import {
+    SOURCES,
     touches,
     TYPE_WORD,
     useFinance,
@@ -33,7 +35,7 @@ import {
     type FinancePlace,
 } from "./finance";
 
-const KINDS: FinanceLine["kind"][] = ["day", "payout", "spending", "move", "check"];
+const KINDS: FinanceLine["kind"][] = ["day", "payout", "spending", "move", "in", "check"];
 
 /** A line's title and the line under it, in words. */
 function useLineText(places: FinancePlace[]) {
@@ -42,6 +44,7 @@ function useLineText(places: FinancePlace[]) {
     const place = (kind: FinancePlace["kind"]) => placeName(places.find((p) => p.kind === kind));
     return (l: FinanceLine): [string, string] => {
         const from = placeName(places.find((p) => p.id === l.refId));
+        const to = placeName(places.find((p) => p.id === l.toId));
         switch (l.kind) {
             case "day":
                 return [
@@ -54,14 +57,27 @@ function useLineText(places: FinancePlace[]) {
                     t("finance.paidFrom").replace("{place}", place("bank")),
                 ];
             case "check":
-                return [t("finance.lineCheck").replace("{place}", from), ""];
+                return [
+                    t(l.type === "opening" ? "finance.lineOpening" : "finance.lineCheck").replace(
+                        "{place}",
+                        from,
+                    ),
+                    "",
+                ];
             case "move":
                 return [
-                    t("finance.lineMove")
-                        .replace("{from}", from)
-                        .replace("{to}", placeName(places.find((p) => p.id !== l.refId))),
+                    t("finance.lineMove").replace("{from}", from).replace("{to}", to),
                     l.note ?? "",
                 ];
+            case "in": {
+                const source = SOURCES.find((x) => x === l.type) ?? "other";
+                return [
+                    t("finance.lineIn").replace("{source}", t(`finance.sources.${source}`)),
+                    [t("finance.intoPlace").replace("{place}", from), l.note]
+                        .filter(Boolean)
+                        .join(" · "),
+                ];
+            }
             default:
                 return [
                     t(TYPE_WORD[(l.type || "other") as keyof typeof TYPE_WORD]),
@@ -192,7 +208,7 @@ export function HistoryPage() {
                             value={pocket}
                             onChange={(v) => setSearchParams({ pocket: v })}
                             choices={[
-                                { value: "", label: t("finance.bothPockets") },
+                                { value: "", label: t("finance.allPockets") },
                                 ...places.map((p) => ({
                                     value: p.kind,
                                     label: placeName(p),
@@ -256,6 +272,7 @@ const KIND_ICON: Record<FinanceLine["kind"], LucideIcon> = {
     payout: UserRound,
     spending: Receipt,
     move: ArrowLeftRight,
+    in: ArrowDownLeft,
     check: ListChecks,
 };
 
@@ -277,7 +294,7 @@ function LineRow({
             ? `/${slug}/store/${l.refId}/analytics/days/${l.id}`
             : l.kind === "payout" && l.refId && l.refDate
               ? `/${slug}/pay/${l.refDate}/${l.refId}`
-              : canWrite && (l.kind === "spending" || l.kind === "move")
+              : canWrite && (l.kind === "spending" || l.kind === "move" || l.kind === "in")
                 ? `/${slug}/finance/entries/${l.id}`
                 : undefined;
     const Icon = KIND_ICON[l.kind];
@@ -312,6 +329,10 @@ function LineRow({
 function Amount({ line: l }: { line: FinanceLine }) {
     const t = useT();
     if (l.kind === "check") {
+        if (l.type === "opening")
+            return (
+                <span className="text-[16px] font-bold text-gray-900">{formatMoney(l.amount)}</span>
+            );
         if (l.amount === 0)
             return (
                 <span className="text-[15px] font-semibold text-gray-900">
@@ -328,7 +349,7 @@ function Amount({ line: l }: { line: FinanceLine }) {
             </span>
         );
     }
-    if (l.kind === "day")
+    if (l.kind === "day" || l.kind === "in")
         return (
             <span className="text-[16px] font-bold text-green-700">+{formatMoney(l.amount)}</span>
         );

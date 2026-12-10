@@ -2,9 +2,24 @@ import { formatCalendarDay, formatMoney, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeftRight, Landmark, ListChecks, Receipt, Wallet } from "lucide-react";
+import {
+    ArrowLeftRight,
+    Ellipsis,
+    Truck,
+    House,
+    Landmark,
+    Lightbulb,
+    ListChecks,
+    Package,
+    PiggyBank,
+    Receipt,
+    UserRound,
+    Wallet,
+    Wrench,
+    type LucideIcon,
+} from "lucide-react";
 
-import { usePlaceName, type FinancePlace } from "./finance";
+import { usePlaceName, type FinancePlace, type SpendingType } from "./finance";
 
 /** "Checked today", "Checked 7 Dec", or nothing before the first count. */
 function useChecked(place: FinancePlace) {
@@ -17,15 +32,29 @@ function useChecked(place: FinancePlace) {
         : t("finance.checkedOn").replace("{date}", formatCalendarDay(day, locale, "dayMonth"));
 }
 
-const POCKET_COLOR = { cash: "bg-emerald-700", bank: "bg-sky-800" } as const;
+const POCKET_COLOR = {
+    cash: "bg-emerald-700",
+    bank: "bg-sky-800",
+    savings: "bg-violet-800",
+} as const;
+export const POCKET_ICON = { cash: Wallet, bank: Landmark, savings: PiggyBank } as const;
+
+export const TYPE_ICON: Record<SpendingType, LucideIcon> = {
+    supply: Package,
+    rent: House,
+    utilities: Lightbulb,
+    equipment: Wrench,
+    transport: Truck,
+    owner: UserRound,
+    other: Ellipsis,
+};
 
 /** A pocket in its own colour: a tile opening its page, or `big` on top of that page. */
 export function PocketCard({ place, big }: { place: FinancePlace; big?: boolean }) {
-    const t = useT();
     const slug = useSlug();
     const name = usePlaceName()(place);
     const checked = useChecked(place);
-    const Icon = place.kind === "cash" ? Wallet : Landmark;
+    const Icon = POCKET_ICON[place.kind];
     const body = (
         <>
             <span
@@ -37,7 +66,7 @@ export function PocketCard({ place, big }: { place: FinancePlace; big?: boolean 
             <span
                 className={`block truncate font-bold tracking-tight ${big ? "text-[28px] leading-tight" : "text-[16px]"}`}
             >
-                {place.balance === undefined ? t("finance.notCounted") : formatMoney(place.balance)}
+                {formatMoney(place.balance)}
             </span>
             {checked && (
                 <span
@@ -49,13 +78,14 @@ export function PocketCard({ place, big }: { place: FinancePlace; big?: boolean 
         </>
     );
     const box = `block min-w-0 text-white ${POCKET_COLOR[place.kind]}`;
+    // A tile is one of a row that scrolls sideways: a bit under half the width, so the next one peeks in.
     return big ? (
         <div className={`${box} space-y-1 rounded-3xl p-5`}>{body}</div>
     ) : (
         <Link
             to="/$tenant/finance/$pocket"
             params={{ tenant: slug, pocket: place.kind }}
-            className={`${box} space-y-0.5 rounded-2xl p-3 active:opacity-90`}
+            className={`${box} w-[44%] shrink-0 snap-start space-y-0.5 rounded-2xl p-3 active:opacity-90`}
         >
             {body}
         </Link>

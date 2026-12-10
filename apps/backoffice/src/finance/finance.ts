@@ -44,7 +44,15 @@ export const TYPE_WORD = {
 export const PLACE_WORD = {
     cash: "finance.cash",
     bank: "finance.bank",
+    savings: "finance.savings",
 } as const satisfies Record<FinancePlace["kind"], MessageKey>;
+
+/** Where money in comes from. */
+export const SOURCES = ["owner", "other"] as const satisfies readonly SpendingType[];
+
+/** A pocket from the address (`?pocket=bank`), else the cash. */
+export const pocketKind = (p: string): FinancePlace["kind"] =>
+    p === "bank" || p === "savings" ? p : "cash";
 
 /** A place's own name (BCA), else the app's word for it. */
 export function usePlaceName() {
@@ -118,7 +126,7 @@ function useRefetchFinance() {
         });
 }
 
-/** Adds spending or a move, or changes one with `id` (a reason in the body). */
+/** Adds spending, a move or money in, or changes one with `id` (a reason in the body). */
 export function useSaveEntry(id?: string) {
     const tenant = useSlug();
     const refetch = useRefetchFinance();
@@ -174,7 +182,7 @@ export function useSaveCheck() {
     );
 }
 
-/** Renames the cash or the bank; an empty name goes back to the app's word. */
+/** Renames a pocket; an empty name goes back to the app's word. */
 export function useRenamePlace(id: string) {
     const tenant = useSlug();
     const refetch = useRefetchFinance();
@@ -191,9 +199,9 @@ export function useRenamePlace(id: string) {
     );
 }
 
-/** Whether a line touched this pocket: a day fills the cash, pay leaves the bank, a move touches both. */
+/** Whether a line touched this pocket: a day fills the cash, pay leaves the bank, a move touches both ends. */
 export function touches(l: FinanceLine, p: FinancePlace) {
     if (l.kind === "day") return p.kind === "cash";
     if (l.kind === "payout") return p.kind === "bank";
-    return l.kind === "move" || l.refId === p.id;
+    return l.refId === p.id || l.toId === p.id;
 }

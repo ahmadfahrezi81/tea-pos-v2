@@ -42,9 +42,8 @@ export function FinanceTab() {
 function Money({ places, totals }: { places: FinancePlace[]; totals: FinanceTotal[] }) {
     const t = useT();
     const locale = useLocale();
-    const counted = places.filter((p) => p.balance !== undefined);
     const was = totals.length > 1 ? totals[0] : undefined;
-    const total = counted.length > 0 ? counted.reduce((n, p) => n + (p.balance ?? 0), 0) : null;
+    const total = places.reduce((n, p) => n + p.balance, 0);
     const day = (date: string) => formatCalendarDay(date, locale, "dayMonth");
     return (
         <>
@@ -52,14 +51,12 @@ function Money({ places, totals }: { places: FinancePlace[]; totals: FinanceTota
                 <div className="min-w-0 space-y-1">
                     <p className="text-xs font-semibold text-gray-900">{t("finance.total")}</p>
                     <p className="truncate text-[22px] leading-tight font-bold tracking-tight text-gray-900">
-                        {total === null ? t("finance.notCounted") : formatMoney(total)}
+                        {formatMoney(total)}
                     </p>
-                    {total !== null && (
-                        <Change
-                            pct={pctChange(total, was?.total)}
-                            against={was ? t("finance.vsDay").replace("{date}", day(was.date)) : ""}
-                        />
-                    )}
+                    <Change
+                        pct={pctChange(total, was?.total)}
+                        against={was ? t("finance.vsDay").replace("{date}", day(was.date)) : ""}
+                    />
                 </div>
                 {totals.length > 1 && (
                     <Sparkline
@@ -72,7 +69,8 @@ function Money({ places, totals }: { places: FinancePlace[]; totals: FinanceTota
                     />
                 )}
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            {/* Wider than the phone: the pockets scroll sideways, edge to edge. */}
+            <div className="-mx-4 flex snap-x gap-2 overflow-x-auto scroll-px-4 px-4 no-scrollbar">
                 {places.map((p) => (
                     <PocketCard key={p.id} place={p} />
                 ))}
@@ -146,9 +144,10 @@ function FinanceSkeleton() {
     return (
         <div className="space-y-3">
             <Skeleton className="h-24 rounded-3xl" />
-            <div className="grid grid-cols-2 gap-2">
-                <Skeleton className="h-28 rounded-3xl" />
-                <Skeleton className="h-28 rounded-3xl" />
+            <div className="flex gap-2 overflow-hidden">
+                <Skeleton className="h-24 w-[44%] shrink-0 rounded-2xl" />
+                <Skeleton className="h-24 w-[44%] shrink-0 rounded-2xl" />
+                <Skeleton className="h-24 w-[44%] shrink-0 rounded-2xl" />
             </div>
             <Skeleton className="h-20 rounded-3xl" />
             <Skeleton className="h-48 rounded-3xl" />
