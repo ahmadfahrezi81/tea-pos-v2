@@ -9,6 +9,8 @@ export function TextInput({
     type = "text",
     className = "text-base font-medium",
     inputMode,
+    autoFocus,
+    maxLength,
 }: {
     value: string;
     onChange: (value: string) => void;
@@ -17,12 +19,16 @@ export function TextInput({
     className?: string;
     /** "numeric" for digit strings that are not amounts (account numbers keep their zeros). */
     inputMode?: "text" | "numeric" | "tel" | "decimal" | "email" | "search" | "url";
+    autoFocus?: boolean;
+    maxLength?: number;
 }) {
     return (
         <label className="group flex items-center gap-2 p-4 px-3 border-2 border-gray-100 rounded-2xl bg-gray-50 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20">
             <input
                 type={type}
                 inputMode={inputMode}
+                autoFocus={autoFocus}
+                maxLength={maxLength}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 placeholder={placeholder}
