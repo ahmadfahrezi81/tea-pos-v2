@@ -22,9 +22,9 @@ WHERE s.store_id = @store_id AND s.tenant_id = @tenant_id AND s.status = 'active
 -- A day's orders so far, in case any came in before it opened: created_at holds UTC without a zone.
 SELECT COALESCE(sum(o.total_amount), 0)::int AS sales, count(*)::int AS orders,
     COALESCE((SELECT sum(i.quantity) FROM store_order_items i JOIN store_orders x ON x.id = i.order_id
-        WHERE x.store_id = @store_id AND x.tenant_id = @tenant_id AND x.created_at >= @day_start AND x.created_at < @day_end), 0)::int AS cups
+        WHERE x.store_id = @store_id AND x.tenant_id = @tenant_id AND x.created_at >= @day_start AND x.created_at < @day_end AND x.deleted_at IS NULL), 0)::int AS cups
 FROM store_orders o
-WHERE o.store_id = @store_id AND o.tenant_id = @tenant_id AND o.created_at >= @day_start AND o.created_at < @day_end;
+WHERE o.store_id = @store_id AND o.tenant_id = @tenant_id AND o.created_at >= @day_start AND o.created_at < @day_end AND o.deleted_at IS NULL;
 
 -- name: CreateStoreDay :one
 INSERT INTO store_daily_summaries (store_id, tenant_id, opened_by, date, opening_balance, opening_cash_breakdown,
@@ -65,7 +65,7 @@ VALUES (@order_id, @product_id, @quantity, @unit_price, @total_price, @tenant_id
 -- One person's cups on a day, for the gate's "taken by" card.
 SELECT COALESCE(SUM(i.quantity), 0)::bigint FROM store_orders o
 JOIN store_order_items i ON i.order_id = o.id
-WHERE o.daily_summary_id = @day_id AND o.tenant_id = @tenant_id AND o.user_id = @user_id;
+WHERE o.daily_summary_id = @day_id AND o.tenant_id = @tenant_id AND o.user_id = @user_id AND o.deleted_at IS NULL;
 
 -- name: AddOrderToDay :exec
 -- In the database, not read and written back, so two phones never lose a sale.
@@ -109,11 +109,11 @@ RETURNING id;
 -- name: DayFinalTotals :one
 -- The final totals are counted from the rows, not trusted from the running ones.
 SELECT
-    (SELECT COALESCE(sum(total_amount), 0)::int FROM store_orders o WHERE o.daily_summary_id = @id AND o.tenant_id = @tenant_id) AS sales,
-    (SELECT count(*)::int FROM store_orders o WHERE o.daily_summary_id = @id AND o.tenant_id = @tenant_id) AS orders,
+    (SELECT COALESCE(sum(total_amount), 0)::int FROM store_orders o WHERE o.daily_summary_id = @id AND o.tenant_id = @tenant_id AND o.deleted_at IS NULL) AS sales,
+    (SELECT count(*)::int FROM store_orders o WHERE o.daily_summary_id = @id AND o.tenant_id = @tenant_id AND o.deleted_at IS NULL) AS orders,
     (SELECT COALESCE(sum(i.quantity), 0)::int FROM store_order_items i JOIN store_orders o ON o.id = i.order_id
-        WHERE o.daily_summary_id = @id AND o.tenant_id = @tenant_id) AS cups,
-    (SELECT COALESCE(sum(e.amount), 0)::int FROM store_expenses e WHERE e.daily_summary_id = @id AND e.tenant_id = @tenant_id) AS expenses;
+        WHERE o.daily_summary_id = @id AND o.tenant_id = @tenant_id AND o.deleted_at IS NULL) AS cups,
+    (SELECT COALESCE(sum(e.amount), 0)::int FROM store_expenses e WHERE e.daily_summary_id = @id AND e.tenant_id = @tenant_id AND e.deleted_at IS NULL) AS expenses;
 
 -- name: CloseStoreDay :exec
 UPDATE store_daily_summaries SET
@@ -138,6 +138,7 @@ WITH people AS (
     JOIN store_orders o ON o.user_id = s.user_id AND o.store_id = s.store_id AND o.tenant_id = s.tenant_id
         AND o.created_at >= s.started_at AT TIME ZONE 'UTC'
         AND o.created_at < COALESCE(s.ended_at, now()) AT TIME ZONE 'UTC'
+        AND o.deleted_at IS NULL
     LEFT JOIN store_order_items i ON i.order_id = o.id
     WHERE s.daily_summary_id = @day_id AND s.tenant_id = @tenant_id
     GROUP BY s.user_id

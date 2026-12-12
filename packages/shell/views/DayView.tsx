@@ -1,13 +1,14 @@
 import { $api, type components } from "@tea-pos/api-client";
 import { STALE } from "@tea-pos/api-client/query";
-import { formatCalendarDay, formatDateTime, formatMoney } from "@tea-pos/format";
+import { formatCalendarDay, formatDateTime, formatMoney, localDate } from "@tea-pos/format";
 import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { Badge } from "@tea-pos/ui/Badge";
 import { ImagePreview } from "@tea-pos/ui/ImagePreview";
 import { Picture } from "@tea-pos/ui/Picture";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
-import { ImageOff } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ChevronRight, ImageOff, Pencil, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { DayPeople } from "./DayActivity";
@@ -25,7 +26,7 @@ const CLOSING = [
 ] as const;
 
 /** A day from the address: the screen both apps open from their day's menu. */
-export function DayDetail({ id }: { id: string }) {
+export function DayDetail({ id, fix }: { id: string; fix?: string }) {
     const t = useT();
     const tenant = useSlug();
     const { data: day, error } = $api.useQuery(
@@ -48,24 +49,28 @@ export function DayDetail({ id }: { id: string }) {
                 ))}
             </div>
         );
-    return <DayView day={day} />;
+    return <DayView day={day} fix={fix} />;
 }
 
 /**
  * One store's day, as the old seller app's Details: cash (its expenses inside), who worked, notes,
  * photos, products. Both apps show it, and closing a day too: `counting` (the cash count) goes
- * first, `children` at the foot, the rest the same everywhere.
+ * first, `children` at the foot, the rest the same everywhere. `fix`, the day's address for an
+ * admin: a pencil on the opening balance and the counted cash, each expense opens, + Expense (task 106).
  */
 export function DayView({
     day,
     counting,
+    fix: address,
     children,
 }: {
     day: components["schemas"]["DayDetail"];
     counting?: ReactNode;
+    fix?: string;
     children?: ReactNode;
 }) {
     const t = useT();
+    const fix = address && day.date >= fixFrom() ? address : undefined;
     const locale = useLocale();
     const row = (label: string, value: string) => (
         <div className="flex justify-between gap-3">
@@ -106,6 +111,7 @@ export function DayView({
                     label={t("analytics.openingBalance")}
                     value={formatMoney(day.openingBalance)}
                     tone="bg-blue-100 text-blue-900"
+                    edit={fix && `${fix}/opening`}
                 />
                 <div className="grid grid-cols-4 gap-2">
                     <Tile
@@ -138,15 +144,43 @@ export function DayView({
                 >
                     {day.expenseItems.length > 0 && (
                         <div className="mt-1.5 rounded-lg bg-white/50 px-2 py-1.5 space-y-0.5">
-                            {day.expenseItems.map((e) => (
-                                <div key={e.id} className="flex justify-between gap-3 text-sm">
-                                    <span className="text-red-800 truncate">{e.type}</span>
-                                    <span className="font-semibold text-red-800 shrink-0">
-                                        {formatMoney(e.amount)}
-                                    </span>
-                                </div>
-                            ))}
+                            {day.expenseItems.map((e) => {
+                                const line = (
+                                    <>
+                                        <span className="text-red-800 truncate flex-1">
+                                            {e.type}
+                                        </span>
+                                        <span className="font-semibold text-red-800 shrink-0">
+                                            {formatMoney(e.amount)}
+                                        </span>
+                                    </>
+                                );
+                                return fix ? (
+                                    <Link
+                                        key={e.id}
+                                        to={`${fix}/expense` as never}
+                                        search={{ id: e.id } as never}
+                                        className="flex items-center gap-3 text-sm min-h-10 active:opacity-60"
+                                    >
+                                        {line}
+                                        <ChevronRight size={16} className="text-red-800 shrink-0" />
+                                    </Link>
+                                ) : (
+                                    <div key={e.id} className="flex justify-between gap-3 text-sm">
+                                        {line}
+                                    </div>
+                                );
+                            })}
                         </div>
+                    )}
+                    {fix && (
+                        <Link
+                            to={`${fix}/expense` as never}
+                            className="mt-1.5 flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-white/60 text-sm font-semibold text-red-900 active:opacity-60"
+                        >
+                            <Plus size={16} strokeWidth={2.5} />
+                            {t("fix.addExpense")}
+                        </Link>
                     )}
                 </Tile>
                 <hr className="border-gray-200 my-2" />
@@ -160,6 +194,7 @@ export function DayView({
                         label={t("analytics.actualCash")}
                         value={day.actualCash === null ? "—" : formatMoney(day.actualCash)}
                         tone="bg-amber-100 text-amber-900"
+                        edit={fix && day.closedAt ? `${fix}/counted` : undefined}
                     />
                 </div>
                 {day.variance !== null && (
@@ -237,24 +272,48 @@ export function DayView({
     );
 }
 
+/** The first day a fix reaches: 3 months back, as Go's fixMonths. */
+function fixFrom() {
+    const d = new Date();
+    d.setMonth(d.getMonth() - 3);
+    return localDate(d);
+}
+
 function Tile({
     label,
     value,
     tone,
     className = "",
+    edit,
     children,
 }: {
     label: string;
     value: string;
     tone: string;
     className?: string;
+    /** Where its pencil goes: the page that fixes it. */
+    edit?: string | false;
     children?: ReactNode;
 }) {
+    const t = useT();
     const [bg, text] = tone.split(" ");
     return (
         <div className={`${bg} p-2 rounded-lg ${className}`}>
-            <p className="text-xs font-semibold text-gray-700">{label}</p>
-            <p className={`text-xl font-bold ${text}`}>{value}</p>
+            <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                    <p className="text-xs font-semibold text-gray-700">{label}</p>
+                    <p className={`text-xl font-bold ${text}`}>{value}</p>
+                </div>
+                {edit && (
+                    <Link
+                        to={edit}
+                        aria-label={`${t("fix.edit")}: ${label}`}
+                        className={`flex size-10 shrink-0 items-center justify-center rounded-lg bg-white/60 active:opacity-60 ${text}`}
+                    >
+                        <Pencil size={18} strokeWidth={2.5} />
+                    </Link>
+                )}
+            </div>
             {children}
         </div>
     );

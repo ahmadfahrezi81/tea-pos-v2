@@ -1,7 +1,7 @@
 import { SalesCard } from "@tea-pos/shell/SalesCard";
 import { addDays, formatDate, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
-import { useFirstMonth, useSlug } from "@tea-pos/shell/tenant";
+import { useAccess, useFirstMonth, useSlug } from "@tea-pos/shell/tenant";
 import { AreaChart } from "@tea-pos/ui/AreaChart";
 import { DateInput } from "@tea-pos/ui/form/DateInput";
 import { LoadMore } from "@tea-pos/ui/LoadMore";
@@ -65,6 +65,8 @@ export function StoreOrders() {
     const hours = useSalesHours(single ? from : "");
     const orders = useRangeOrders(from, to);
     const list = orders.data ?? [];
+    const { level, owner } = useAccess();
+    const fix = owner || level === "admin" ? `/${slug}/store/${storeId}/orders` : undefined;
 
     return (
         <div className="flex flex-col gap-3">
@@ -114,6 +116,7 @@ export function StoreOrders() {
                             key={order.id}
                             order={order}
                             number={(totals?.orders ?? list.length) - i}
+                            fix={fix}
                         />
                     ))}
                     <LoadMore

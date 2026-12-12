@@ -197,10 +197,10 @@ SELECT d.id, d.store_id, st.name AS store_name, d.date, (d.closed_at IS NOT NULL
     coalesce(op.full_name, '')::text AS opened_by, (d.created_at AT TIME ZONE 'UTC')::timestamptz AS opened_at,
     d.opening_balance::bigint AS opening, COALESCE(d.actual_cash, 0)::bigint AS counted,
     COALESCE((SELECT sum(i.quantity) FROM store_orders o JOIN store_order_items i ON i.order_id = o.id
-        WHERE o.daily_summary_id = d.id), 0)::bigint AS cups,
-    COALESCE((SELECT count(*) FROM store_orders o WHERE o.daily_summary_id = d.id), 0)::bigint AS orders,
-    COALESCE((SELECT sum(o.total_amount) FROM store_orders o WHERE o.daily_summary_id = d.id), 0)::bigint AS sales,
-    COALESCE((SELECT sum(e.amount) FROM store_expenses e WHERE e.daily_summary_id = d.id), 0)::bigint AS expenses
+        WHERE o.daily_summary_id = d.id AND o.deleted_at IS NULL), 0)::bigint AS cups,
+    COALESCE((SELECT count(*) FROM store_orders o WHERE o.daily_summary_id = d.id AND o.deleted_at IS NULL), 0)::bigint AS orders,
+    COALESCE((SELECT sum(o.total_amount) FROM store_orders o WHERE o.daily_summary_id = d.id AND o.deleted_at IS NULL), 0)::bigint AS sales,
+    COALESCE((SELECT sum(e.amount) FROM store_expenses e WHERE e.daily_summary_id = d.id AND e.deleted_at IS NULL), 0)::bigint AS expenses
 FROM store_daily_summaries d
 JOIN stores st ON st.id = d.store_id
 LEFT JOIN users op ON op.id = d.opened_by
@@ -449,8 +449,8 @@ func (q *Queries) RainHours(ctx context.Context, arg RainHoursParams) ([]RainHou
 const storeDayTotals = `-- name: StoreDayTotals :many
 SELECT d.id, d.tenant_id, d.store_id, d.date,
     COALESCE((SELECT sum(i.quantity) FROM store_orders o JOIN store_order_items i ON i.order_id = o.id
-        WHERE o.daily_summary_id = d.id), 0)::bigint AS cups,
-    COALESCE((SELECT sum(o.total_amount) FROM store_orders o WHERE o.daily_summary_id = d.id), 0)::bigint AS sales
+        WHERE o.daily_summary_id = d.id AND o.deleted_at IS NULL), 0)::bigint AS cups,
+    COALESCE((SELECT sum(o.total_amount) FROM store_orders o WHERE o.daily_summary_id = d.id AND o.deleted_at IS NULL), 0)::bigint AS sales
 FROM store_daily_summaries d
 WHERE d.date BETWEEN $1::date AND $2::date
 ORDER BY d.store_id, d.date

@@ -5,8 +5,9 @@ import { Avatar } from "@tea-pos/ui/Avatar";
 import { Badge } from "@tea-pos/ui/Badge";
 import { CopyButton } from "@tea-pos/ui/CopyButton";
 import { ICON } from "@tea-pos/ui/icon";
-import { Sheet } from "@tea-pos/ui/Sheet";
-import { MoreVertical } from "lucide-react";
+import { Sheet, SheetMenu } from "@tea-pos/ui/Sheet";
+import { useNavigate } from "@tanstack/react-router";
+import { MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 type Order = components["schemas"]["Order"];
@@ -15,7 +16,16 @@ type Order = components["schemas"]["Order"];
  * One order with its items, in both apps, read like a receipt: which order, what was in it, what it
  * came to: when and where, then who. ⋮ opens its ID. `number` counts against the whole list, newest highest.
  */
-export function OrderCard({ order, number }: { order: Order; number: number }) {
+export function OrderCard({
+    order,
+    number,
+    fix,
+}: {
+    order: Order;
+    number: number;
+    /** The orders' address, for an admin: Edit and Delete in ⋮ (task 106). */
+    fix?: string;
+}) {
     const t = useT();
     const locale = useLocale();
     const [menu, setMenu] = useState(false);
@@ -78,25 +88,58 @@ export function OrderCard({ order, number }: { order: Order; number: number }) {
                 <span className="text-green-600">{formatMoney(order.total)}</span>
             </div>
 
-            <OrderMenu order={order} title={title} open={menu} onClose={() => setMenu(false)} />
+            <OrderMenu
+                order={order}
+                title={title}
+                fix={fix}
+                open={menu}
+                onClose={() => setMenu(false)}
+            />
         </div>
     );
 }
 
-/** An order's ID to copy; edit and delete come with corrections. */
+/** An order's ID to copy and, for an admin, Edit and Delete. */
 function OrderMenu({
     order,
     title,
+    fix,
     open,
     onClose,
 }: {
     order: Order;
     title: string;
+    fix?: string;
     open: boolean;
     onClose: () => void;
 }) {
+    const t = useT();
+    const navigate = useNavigate();
     return (
         <Sheet open={open} onClose={onClose} title={title}>
+            {fix && (
+                <SheetMenu
+                    rows={[
+                        {
+                            icon: Pencil,
+                            label: t("fix.editOrder"),
+                            onClick: () => {
+                                onClose();
+                                void navigate({ to: `${fix}/${order.id}/edit` });
+                            },
+                        },
+                        {
+                            icon: Trash2,
+                            label: t("fix.deleteOrder"),
+                            danger: true,
+                            onClick: () => {
+                                onClose();
+                                void navigate({ to: `${fix}/${order.id}/delete` });
+                            },
+                        },
+                    ]}
+                />
+            )}
             <div className="flex items-center justify-between gap-3 py-3.5">
                 <span className="text-gray-700">ID</span>
                 <CopyButton

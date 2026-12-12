@@ -1,5 +1,20 @@
 [
     {
+        "version": "2026.12.11",
+        "date": "2026-12-13",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "You can now fix a store's day: its opening balance, counted cash and expenses.",
+                "You can now edit or delete an order from its ⋮ menu; the day's totals and unpaid commission follow."
+            ],
+            "id": [
+                "Kamu sekarang bisa memperbaiki hari toko: saldo awal, kas dihitung dan pengeluaran.",
+                "Kamu sekarang bisa mengubah atau menghapus pesanan dari menu ⋮; total hari dan komisi yang belum dibayar ikut berubah."
+            ]
+        }
+    },
+    {
         "version": "2026.12.10",
         "date": "2026-12-10",
         "apps": ["backoffice"],

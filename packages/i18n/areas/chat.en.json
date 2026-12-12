@@ -202,6 +202,23 @@
         "noRainToday": "No rain this day",
         "rainedAt": "Rained {hours}",
         "updateApp": "Update the app",
-        "weatherDone": "Done"
+        "weatherDone": "Done",
+        "evFixed": "{by} fixed {day}: {what}",
+        "evFixOpening": "opening balance {before} → {after}",
+        "evFixCounted": "counted cash {before} → {after}",
+        "evFixExpenseAdded": "added expense {type} {after}",
+        "evFixExpenseChanged": "expense {type} {before} → {after}",
+        "evFixExpenseRemoved": "removed expense {type} {before}",
+        "evFixOrderChanged": "order at {at} {before} → {after}",
+        "evFixOrderDeleted": "deleted the order at {at} {before}",
+        "fixReason": {
+            "wrong_amount": "Typed the wrong amount",
+            "counted_wrong": "Counted wrong",
+            "forgot": "Forgot to add it",
+            "twice": "Rung up twice",
+            "wrong_items": "Wrong items",
+            "cancelled": "Customer cancelled",
+            "test": "Test"
+        }
     }
 }

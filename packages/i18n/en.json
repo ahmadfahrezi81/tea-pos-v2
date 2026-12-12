@@ -133,7 +133,12 @@
         "supply": "Supply",
         "tasks": "Tasks",
         "cook": "Cook",
-        "cash": "Cash"
+        "cash": "Cash",
+        "fixOpening": "Opening balance",
+        "fixCounted": "Counted cash",
+        "fixExpense": "Expense",
+        "editOrder": "Edit order",
+        "deleteOrder": "Delete order"
     },
     "shell": {
         "change": "Change",
@@ -286,7 +291,13 @@
         "entry_not_found": "That spending is no longer here.",
         "bad_entry": "Spending needs how much, what for and where from. Moving money needs two different places.",
         "bad_month": "That month is not valid.",
-        "too_much_explained": "The explanations add up to more than what is missing."
+        "too_much_explained": "The explanations add up to more than what is missing.",
+        "day_too_old": "Only days of the last 3 months can be fixed",
+        "day_not_closed": "Counted cash can be fixed once the day is closed",
+        "note_needed": "Say in a few words what happened",
+        "order_not_found": "That order was not found, or was deleted already",
+        "expense_not_found": "That expense was not found, or was removed already",
+        "product_not_sold": "That product is no longer sold"
     },
     "store": {
         "week": "Week",

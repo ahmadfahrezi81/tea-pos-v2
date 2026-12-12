@@ -89,7 +89,7 @@ ORDER BY 1;
 SELECT date_trunc('month', d.date)::date AS month, 'store'::text AS type, sum(x.amount)::bigint AS amount
 FROM store_expenses x
 JOIN store_daily_summaries d ON d.id = x.daily_summary_id
-WHERE x.tenant_id = @tenant_id AND d.tenant_id = @tenant_id AND d.date BETWEEN @from_day AND @to_day
+WHERE x.tenant_id = @tenant_id AND d.tenant_id = @tenant_id AND d.date BETWEEN @from_day AND @to_day AND x.deleted_at IS NULL
 GROUP BY 1
 UNION ALL
 SELECT date_trunc('month', o.paid_at AT TIME ZONE 'Asia/Jakarta')::date, 'pay', sum(payout_pay(o.id))::bigint

@@ -29,6 +29,7 @@ var dayEvents = []string{
 	"summary_photo_uploaded", "summary_photo_deleted", "summary_photo_updated",
 	"expense_created", "expense_updated", "expense_deleted",
 	"session_transferred", "session_ended", "supply_request_created", "incident_report_created",
+	"actual_cash_updated", "order_updated", "order_deleted",
 }
 
 func registerDays(api huma.API, d Deps) {

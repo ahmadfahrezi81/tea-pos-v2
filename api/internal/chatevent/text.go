@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 )
 
 // Text is an event in lang ("en" or "id"): the body kept for old builds, and the push. The
@@ -56,15 +58,7 @@ func Text(event string, d map[string]any, lang string) string {
 			return pick("Today's weather", "Cuaca hari ini")
 		}
 		_, week := day.ISOWeek()
-		names := [...]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
-		if !en {
-			names = [...]string{"Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"}
-		}
-		month := day.Format("Jan")
-		if !en {
-			month = monthsID[day.Month()-1]
-		}
-		return fmt.Sprintf("%s %d %s · %s %d", names[day.Weekday()], day.Day(), month, "Week", week)
+		return fmt.Sprintf("%s · %s %d", dayName(day, lang), "Week", week)
 	case WeatherLine:
 		switch str(d["kind"]) {
 		case LineComing:
@@ -101,6 +95,8 @@ func Text(event string, d map[string]any, lang string) string {
 			"Semua sudah dibayar untuk %s: %s 🎉\nTerima kasih untuk minggu ini, sampai jumpa minggu depan!"), period, Money(num(d["total"])))
 	case Release:
 		return pick("What's new in ", "Yang baru di ") + str(d["version"])
+	case DayFixed:
+		return dayFixed(d, lang)
 	}
 	return ""
 }
@@ -182,4 +178,76 @@ func num(v any) float64 {
 func str(v any) string {
 	s, _ := v.(string)
 	return s
+}
+
+// dayName is "Sun 7 Dec", or "Min 7 Des".
+func dayName(day time.Time, lang string) string {
+	names := [...]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
+	month := day.Format("Jan")
+	if lang != "en" {
+		names = [...]string{"Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"}
+		month = monthsID[day.Month()-1]
+	}
+	return fmt.Sprintf("%s %d %s", names[day.Weekday()], day.Day(), month)
+}
+
+// Why a day was fixed, as the backoffice's list says it.
+var fixReasons = map[string][2]string{
+	"wrong_amount":  {"Typed the wrong amount", "Salah ketik jumlah"},
+	"counted_wrong": {"Counted wrong", "Salah hitung"},
+	"forgot":        {"Forgot to add it", "Lupa dicatat"},
+	"twice":         {"Rung up twice", "Tercatat dua kali"},
+	"wrong_items":   {"Wrong items", "Item salah"},
+	"cancelled":     {"Customer cancelled", "Pelanggan batal"},
+	"test":          {"Test", "Tes"},
+}
+
+// dayFixed is "Owner fixed Sun 7 Dec: counted cash Rp 1.200.000 → Rp 1.240.000 · Counted wrong".
+func dayFixed(d map[string]any, lang string) string {
+	en := lang == "en"
+	pick := func(e, i string) string {
+		if en {
+			return e
+		}
+		return i
+	}
+	before, after := Money(num(d["before"])), Money(num(d["after"]))
+	var what string
+	switch str(d["kind"]) {
+	case "opening":
+		what = pick("opening balance ", "saldo awal ") + before + " → " + after
+	case "counted":
+		what = pick("counted cash ", "kas dihitung ") + before + " → " + after
+	case "expense_added":
+		what = pick("added expense ", "menambah pengeluaran ") + str(d["type"]) + " " + after
+	case "expense_changed":
+		what = pick("expense ", "pengeluaran ") + str(d["type"]) + " " + before + " → " + after
+	case "expense_removed":
+		what = pick("removed expense ", "menghapus pengeluaran ") + str(d["type"]) + " " + before
+	case "order_changed":
+		what = pick("order at ", "pesanan jam ") + orderClock(d["at"]) + " " + before + " → " + after
+	case "order_deleted":
+		what = pick("deleted the order at ", "menghapus pesanan jam ") + orderClock(d["at"]) + " " + before
+	}
+	s := str(d["by"]) + pick(" fixed ", " memperbaiki ")
+	if day, err := time.Parse(time.DateOnly, str(d["date"])); err == nil {
+		s += dayName(day, lang)
+	}
+	s += ": " + what
+	if r, ok := fixReasons[str(d["reason"])]; ok {
+		s += " · " + pick(r[0], r[1])
+	}
+	if n := str(d["note"]); n != "" {
+		s += " · " + n
+	}
+	return s
+}
+
+// orderClock is an order's time in the stores' zone, 14:05.
+func orderClock(v any) string {
+	t, err := time.Parse(time.RFC3339, str(v))
+	if err != nil {
+		return ""
+	}
+	return t.In(domain.WIB).Format("15:04")
 }
