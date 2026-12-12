@@ -47,8 +47,9 @@ export function MobileHeader({
         </>
     );
     return (
+        // Sticky and opaque: iOS 27 paints the status bar this colour instead of blurring the page under it.
         <header
-            className={`shrink-0 px-4 pb-[17px] pt-[calc(0.75rem_+_env(safe-area-inset-top))] ${white ? "border-b border-slate-200 bg-white" : "bg-slate-100"}`}
+            className={`sticky top-0 z-10 shrink-0 px-4 pb-[17px] pt-[calc(0.75rem_+_env(safe-area-inset-top))] ${white ? "border-b border-slate-200 bg-white" : "bg-slate-100"}`}
         >
             {isSubPage ? (
                 <div className="flex items-center gap-2">

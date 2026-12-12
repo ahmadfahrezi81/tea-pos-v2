@@ -11,13 +11,12 @@ import { DateInput } from "@tea-pos/ui/form/DateInput";
 import { NumberInput } from "@tea-pos/ui/form/NumberInput";
 import { PickInput, PickOptionButton } from "@tea-pos/ui/form/PickInput";
 import { PickRow } from "@tea-pos/ui/form/PickRow";
-import { TextInput } from "@tea-pos/ui/form/TextInput";
 import { PhotoInput } from "@tea-pos/ui/PhotoInput";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useRouter } from "@tanstack/react-router";
-import { ArrowDownToLine, CalendarDays, Camera, Store, Tag, Wallet } from "lucide-react";
+import { ArrowDownToLine, CalendarDays, Camera, Pencil, Store, Tag, Wallet } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import {
@@ -172,7 +171,7 @@ export function EntryFields({
     const ready =
         !!form.amount &&
         (mode === "spending"
-            ? !!form.from && !!form.type
+            ? !!form.from && !!form.type && (form.type !== "other" || !!form.title.trim())
             : mode === "move"
               ? !!form.from && !!form.to && form.from !== form.to
               : !!form.to && !!form.type);
@@ -387,8 +386,9 @@ export function EntryFields({
 }
 
 /**
- * What for, as a picker of its own: the business costs (Something else takes its own name), then apart
- * For ourselves. An old line keeps its old type on top.
+ * What for, as a picker of its own: the business costs, then apart For ourselves. The sheet only picks;
+ * Something else asks its name in a row under it, on the page (typing in a sheet lags). An old line
+ * keeps its old type on top.
  */
 function WhatFor({
     type,
@@ -401,74 +401,53 @@ function WhatFor({
 }) {
     const t = useT();
     const [open, setOpen] = useState(false);
-    const [typing, setTyping] = useState<string | null>(null);
+    // Only a fresh pick opens the keyboard, not an old line opened to change.
+    const [picked, setPicked] = useState(false);
     const option = (x: SpendingType) => ({
         value: x,
-        label: t(TYPE_WORD[x]),
+        label: t(x === "other" ? "finance.somethingElse" : TYPE_WORD[x]),
         icon: TYPE_ICON[x],
         tone: x === OURS ? "bg-violet-100 text-violet-700" : undefined,
     });
     const old = type && type !== OURS && !SPENDING_TYPES.includes(type) ? [type] : [];
-    const close = () => {
-        setOpen(false);
-        setTyping(null);
-    };
     const pick = (x: SpendingType) => {
-        onChange(x, "");
-        close();
+        onChange(x, x === "other" ? title : "");
+        setPicked(true);
+        setOpen(false);
     };
     const Icon = type ? TYPE_ICON[type] : Tag;
     return (
         <>
             <PickRow icon={Icon} muted={!type} onClick={() => setOpen(true)}>
                 <span className="min-w-0 truncate">
-                    {type === "other" && title
-                        ? title
-                        : type
-                          ? t(TYPE_WORD[type])
-                          : t("finance.whatFor")}
+                    {type ? option(type).label : t("finance.whatFor")}
                 </span>
             </PickRow>
-            <Sheet open={open} onClose={close} title={t("finance.pickType")}>
+            {type === "other" && (
+                <label className="flex min-h-14 items-center gap-3 py-2">
+                    <Pencil size={22} className="shrink-0 text-gray-700" />
+                    <input
+                        value={title}
+                        onChange={(e) => onChange("other", e.target.value)}
+                        placeholder={t("finance.ownName")}
+                        maxLength={60}
+                        autoFocus={picked}
+                        enterKeyHint="done"
+                        className="min-w-0 flex-1 bg-transparent text-base text-gray-900 placeholder:text-gray-600 focus:outline-none"
+                    />
+                </label>
+            )}
+            <Sheet open={open} onClose={() => setOpen(false)} title={t("finance.pickType")}>
                 <div className="space-y-4">
                     <div>
-                        {[...old, ...SPENDING_TYPES.filter((x) => x !== "other")].map((x) => (
+                        {[...old, ...SPENDING_TYPES].map((x) => (
                             <PickOptionButton
                                 key={x}
                                 option={option(x)}
-                                on={type === x && typing === null}
+                                on={type === x}
                                 onClick={() => pick(x)}
                             />
                         ))}
-                        <PickOptionButton
-                            option={{ ...option("other"), label: t("finance.somethingElse") }}
-                            on={type === "other" || typing !== null}
-                            onClick={() => setTyping(type === "other" ? title : "")}
-                        />
-                        {typing !== null && (
-                            <div className="flex gap-2 pt-3">
-                                <div className="min-w-0 flex-1">
-                                    <TextInput
-                                        value={typing}
-                                        onChange={setTyping}
-                                        placeholder={t("finance.ownName")}
-                                        maxLength={60}
-                                        autoFocus
-                                    />
-                                </div>
-                                <button
-                                    type="button"
-                                    disabled={!typing.trim()}
-                                    onClick={() => {
-                                        onChange("other", typing.trim());
-                                        close();
-                                    }}
-                                    className="shrink-0 rounded-xl bg-brand px-4 text-[16px] font-semibold text-white disabled:opacity-50"
-                                >
-                                    {t("finance.done")}
-                                </button>
-                            </div>
-                        )}
                     </div>
                     <div className="space-y-1">
                         <SectionLabel inset={false}>{t("finance.notACost")}</SectionLabel>
