@@ -31,7 +31,7 @@ export function Home() {
                         {path === "pay" && pending > 0 && (
                             <span
                                 aria-label={t("nav.payToApprove").replace("{n}", String(pending))}
-                                className="ml-0.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-red-600 px-1.5 text-[13px] font-bold text-white"
+                                className="ml-0.5 flex h-5 min-w-5 items-center justify-center rounded-md bg-red-600 px-1.5 text-xs font-bold text-white"
                             >
                                 {pending > 99 ? "99+" : pending}
                             </span>
