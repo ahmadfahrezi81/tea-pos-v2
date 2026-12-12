@@ -17,20 +17,21 @@ export function Home() {
     return (
         <div className="space-y-3">
             {/* Wider than the phone: it scrolls sideways, edge to edge. */}
-            <div className="-mx-4 -mt-2 flex gap-2 overflow-x-auto px-4 pt-2 pb-1 no-scrollbar">
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar">
                 {AREAS.map(({ path, labelKey, icon: Icon }) => (
                     <Link
                         key={path}
                         to={`/$tenant/${path}`}
                         params={{ tenant: slug }}
-                        className="relative flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[15px] font-semibold text-gray-900 active:bg-slate-100"
+                        className="flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[15px] font-semibold text-gray-900 active:bg-slate-100"
                     >
                         <Icon size={18} strokeWidth={2.25} className="text-brand" />
                         {t(labelKey)}
+                        {/* Inside the chip: the row scrolls sideways and cuts off anything sticking out. */}
                         {path === "pay" && pending > 0 && (
                             <span
                                 aria-label={t("nav.payToApprove").replace("{n}", String(pending))}
-                                className="absolute -top-2 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white"
+                                className="ml-0.5 flex h-5 min-w-5 items-center justify-center rounded-md bg-red-600 px-1.5 text-xs font-bold text-white"
                             >
                                 {pending > 99 ? "99+" : pending}
                             </span>
