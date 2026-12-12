@@ -49,6 +49,8 @@ Built as:
 - **One shared piece each** (the owner's ask): the header ⋯ with Remove and its confirm sheet is `RemoveMenu` (`@tea-pos/shell/RemoveMenu`: Tasks, a store, a finance line); Camera / Gallery rows are `SheetChoice` and a sheet's menu rows `SheetMenu` (`@tea-pos/ui/Sheet`: chat, the receipt photo, Remove)
 - **From the review:** a line that explains a balance check stays spending from that check's pocket, within its gap; one pocket counted twice in one go is refused; Savings starts with the first pockets (December 2026), so earlier months still add up; an app from before still sending a reason is not refused
 - **Open question:** times (store hours, a task's time) are picked in half hours now; is that enough, or do 07:15 and 09:45 need to be possible?
+- **On staging (2026-12-12):** Something else is picked in the sheet, which closes; its name is a row under What for, typed on the page (typing inside a sheet lags). The header stays put and opaque, so iOS 27 paints the status bar its colour instead of blurring the page under it
+- **Later, same rule:** renaming a pocket, a chat group's name and description, and Share's note still type inside a sheet
 - **Left for staging:** New task, store hours, the orders chart, Pay confirm, the payslip, Home's Pay count; the receipt's camera and gallery on a phone
 
 ## Done when
