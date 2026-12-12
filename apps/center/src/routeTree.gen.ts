@@ -26,9 +26,12 @@ import { Route as ShellTenantAccountLanguageRouteImport } from './routes/_shell/
 import { Route as ShellTenantAccountPermissionsRouteImport } from './routes/_shell/$tenant/account/permissions'
 import { Route as ShellTenantChatsIndexRouteImport } from './routes/_shell/$tenant/chats/index'
 import { Route as ShellTenantChatsChannelIdRouteImport } from './routes/_shell/$tenant/chats/$channelId'
+import { Route as ShellTenantChatsNewGroupRouteImport } from './routes/_shell/$tenant/chats/new-group'
 import { Route as ShellTenantHelpIndexRouteImport } from './routes/_shell/$tenant/help/index'
 import { Route as ShellTenantChatsChannelIdInfoRouteImport } from './routes/_shell/$tenant/chats/$channelId_.info'
+import { Route as ShellTenantChatsChannelIdNameRouteImport } from './routes/_shell/$tenant/chats/$channelId_.name'
 import { Route as ShellTenantChatsChannelIdSearchRouteImport } from './routes/_shell/$tenant/chats/$channelId_.search'
+import { Route as ShellTenantChatsChannelIdShareRouteImport } from './routes/_shell/$tenant/chats/$channelId_.share'
 import { Route as ShellTenantHelpPageTopicRouteImport } from './routes/_shell/$tenant/help/$page/$topic'
 import { Route as ShellTenantChatsChannelIdInfoMembersRouteImport } from './routes/_shell/$tenant/chats/$channelId_.info_.members'
 import { Route as ShellTenantChatsChannelIdInfoPhotosRouteImport } from './routes/_shell/$tenant/chats/$channelId_.info_.photos'
@@ -123,6 +126,12 @@ const ShellTenantChatsChannelIdRoute =
     path: '/chats/$channelId',
     getParentRoute: () => ShellTenantRoute,
   } as any)
+const ShellTenantChatsNewGroupRoute =
+  ShellTenantChatsNewGroupRouteImport.update({
+    id: '/chats/new-group',
+    path: '/chats/new-group',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
 const ShellTenantHelpIndexRoute = ShellTenantHelpIndexRouteImport.update({
   id: '/help/',
   path: '/help/',
@@ -134,10 +143,22 @@ const ShellTenantChatsChannelIdInfoRoute =
     path: '/chats/$channelId/info',
     getParentRoute: () => ShellTenantRoute,
   } as any)
+const ShellTenantChatsChannelIdNameRoute =
+  ShellTenantChatsChannelIdNameRouteImport.update({
+    id: '/chats/$channelId_/name',
+    path: '/chats/$channelId/name',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
 const ShellTenantChatsChannelIdSearchRoute =
   ShellTenantChatsChannelIdSearchRouteImport.update({
     id: '/chats/$channelId_/search',
     path: '/chats/$channelId/search',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
+const ShellTenantChatsChannelIdShareRoute =
+  ShellTenantChatsChannelIdShareRouteImport.update({
+    id: '/chats/$channelId_/share',
+    path: '/chats/$channelId/share',
     getParentRoute: () => ShellTenantRoute,
   } as any)
 const ShellTenantHelpPageTopicRoute =
@@ -186,11 +207,14 @@ export interface FileRoutesByFullPath {
   '/$tenant/account/language': typeof ShellTenantAccountLanguageRoute
   '/$tenant/account/permissions': typeof ShellTenantAccountPermissionsRoute
   '/$tenant/chats/$channelId': typeof ShellTenantChatsChannelIdRoute
+  '/$tenant/chats/new-group': typeof ShellTenantChatsNewGroupRoute
   '/$tenant/account/': typeof ShellTenantAccountIndexRoute
   '/$tenant/chats/': typeof ShellTenantChatsIndexRoute
   '/$tenant/help/': typeof ShellTenantHelpIndexRoute
   '/$tenant/chats/$channelId/info': typeof ShellTenantChatsChannelIdInfoRoute
+  '/$tenant/chats/$channelId/name': typeof ShellTenantChatsChannelIdNameRoute
   '/$tenant/chats/$channelId/search': typeof ShellTenantChatsChannelIdSearchRoute
+  '/$tenant/chats/$channelId/share': typeof ShellTenantChatsChannelIdShareRoute
   '/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/$tenant/chats/$channelId/info/members': typeof ShellTenantChatsChannelIdInfoMembersRoute
   '/$tenant/chats/$channelId/info/photos': typeof ShellTenantChatsChannelIdInfoPhotosRoute
@@ -211,11 +235,14 @@ export interface FileRoutesByTo {
   '/$tenant/account/language': typeof ShellTenantAccountLanguageRoute
   '/$tenant/account/permissions': typeof ShellTenantAccountPermissionsRoute
   '/$tenant/chats/$channelId': typeof ShellTenantChatsChannelIdRoute
+  '/$tenant/chats/new-group': typeof ShellTenantChatsNewGroupRoute
   '/$tenant/account': typeof ShellTenantAccountIndexRoute
   '/$tenant/chats': typeof ShellTenantChatsIndexRoute
   '/$tenant/help': typeof ShellTenantHelpIndexRoute
   '/$tenant/chats/$channelId/info': typeof ShellTenantChatsChannelIdInfoRoute
+  '/$tenant/chats/$channelId/name': typeof ShellTenantChatsChannelIdNameRoute
   '/$tenant/chats/$channelId/search': typeof ShellTenantChatsChannelIdSearchRoute
+  '/$tenant/chats/$channelId/share': typeof ShellTenantChatsChannelIdShareRoute
   '/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/$tenant/chats/$channelId/info/members': typeof ShellTenantChatsChannelIdInfoMembersRoute
   '/$tenant/chats/$channelId/info/photos': typeof ShellTenantChatsChannelIdInfoPhotosRoute
@@ -239,11 +266,14 @@ export interface FileRoutesById {
   '/_shell/$tenant/account/language': typeof ShellTenantAccountLanguageRoute
   '/_shell/$tenant/account/permissions': typeof ShellTenantAccountPermissionsRoute
   '/_shell/$tenant/chats/$channelId': typeof ShellTenantChatsChannelIdRoute
+  '/_shell/$tenant/chats/new-group': typeof ShellTenantChatsNewGroupRoute
   '/_shell/$tenant/account/': typeof ShellTenantAccountIndexRoute
   '/_shell/$tenant/chats/': typeof ShellTenantChatsIndexRoute
   '/_shell/$tenant/help/': typeof ShellTenantHelpIndexRoute
   '/_shell/$tenant/chats/$channelId_/info': typeof ShellTenantChatsChannelIdInfoRoute
+  '/_shell/$tenant/chats/$channelId_/name': typeof ShellTenantChatsChannelIdNameRoute
   '/_shell/$tenant/chats/$channelId_/search': typeof ShellTenantChatsChannelIdSearchRoute
+  '/_shell/$tenant/chats/$channelId_/share': typeof ShellTenantChatsChannelIdShareRoute
   '/_shell/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/_shell/$tenant/chats/$channelId_/info_/members': typeof ShellTenantChatsChannelIdInfoMembersRoute
   '/_shell/$tenant/chats/$channelId_/info_/photos': typeof ShellTenantChatsChannelIdInfoPhotosRoute
@@ -267,11 +297,14 @@ export interface FileRouteTypes {
     | '/$tenant/account/language'
     | '/$tenant/account/permissions'
     | '/$tenant/chats/$channelId'
+    | '/$tenant/chats/new-group'
     | '/$tenant/account/'
     | '/$tenant/chats/'
     | '/$tenant/help/'
     | '/$tenant/chats/$channelId/info'
+    | '/$tenant/chats/$channelId/name'
     | '/$tenant/chats/$channelId/search'
+    | '/$tenant/chats/$channelId/share'
     | '/$tenant/help/$page/$topic'
     | '/$tenant/chats/$channelId/info/members'
     | '/$tenant/chats/$channelId/info/photos'
@@ -292,11 +325,14 @@ export interface FileRouteTypes {
     | '/$tenant/account/language'
     | '/$tenant/account/permissions'
     | '/$tenant/chats/$channelId'
+    | '/$tenant/chats/new-group'
     | '/$tenant/account'
     | '/$tenant/chats'
     | '/$tenant/help'
     | '/$tenant/chats/$channelId/info'
+    | '/$tenant/chats/$channelId/name'
     | '/$tenant/chats/$channelId/search'
+    | '/$tenant/chats/$channelId/share'
     | '/$tenant/help/$page/$topic'
     | '/$tenant/chats/$channelId/info/members'
     | '/$tenant/chats/$channelId/info/photos'
@@ -319,11 +355,14 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/account/language'
     | '/_shell/$tenant/account/permissions'
     | '/_shell/$tenant/chats/$channelId'
+    | '/_shell/$tenant/chats/new-group'
     | '/_shell/$tenant/account/'
     | '/_shell/$tenant/chats/'
     | '/_shell/$tenant/help/'
     | '/_shell/$tenant/chats/$channelId_/info'
+    | '/_shell/$tenant/chats/$channelId_/name'
     | '/_shell/$tenant/chats/$channelId_/search'
+    | '/_shell/$tenant/chats/$channelId_/share'
     | '/_shell/$tenant/help/$page/$topic'
     | '/_shell/$tenant/chats/$channelId_/info_/members'
     | '/_shell/$tenant/chats/$channelId_/info_/photos'
@@ -457,6 +496,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellTenantChatsChannelIdRouteImport
       parentRoute: typeof ShellTenantRoute
     }
+    '/_shell/$tenant/chats/new-group': {
+      id: '/_shell/$tenant/chats/new-group'
+      path: '/chats/new-group'
+      fullPath: '/$tenant/chats/new-group'
+      preLoaderRoute: typeof ShellTenantChatsNewGroupRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
     '/_shell/$tenant/help/': {
       id: '/_shell/$tenant/help/'
       path: '/help'
@@ -471,11 +517,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellTenantChatsChannelIdInfoRouteImport
       parentRoute: typeof ShellTenantRoute
     }
+    '/_shell/$tenant/chats/$channelId_/name': {
+      id: '/_shell/$tenant/chats/$channelId_/name'
+      path: '/chats/$channelId/name'
+      fullPath: '/$tenant/chats/$channelId/name'
+      preLoaderRoute: typeof ShellTenantChatsChannelIdNameRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
     '/_shell/$tenant/chats/$channelId_/search': {
       id: '/_shell/$tenant/chats/$channelId_/search'
       path: '/chats/$channelId/search'
       fullPath: '/$tenant/chats/$channelId/search'
       preLoaderRoute: typeof ShellTenantChatsChannelIdSearchRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
+    '/_shell/$tenant/chats/$channelId_/share': {
+      id: '/_shell/$tenant/chats/$channelId_/share'
+      path: '/chats/$channelId/share'
+      fullPath: '/$tenant/chats/$channelId/share'
+      preLoaderRoute: typeof ShellTenantChatsChannelIdShareRouteImport
       parentRoute: typeof ShellTenantRoute
     }
     '/_shell/$tenant/help/$page/$topic': {
@@ -528,11 +588,14 @@ interface ShellTenantRouteChildren {
   ShellTenantAccountLanguageRoute: typeof ShellTenantAccountLanguageRoute
   ShellTenantAccountPermissionsRoute: typeof ShellTenantAccountPermissionsRoute
   ShellTenantChatsChannelIdRoute: typeof ShellTenantChatsChannelIdRoute
+  ShellTenantChatsNewGroupRoute: typeof ShellTenantChatsNewGroupRoute
   ShellTenantAccountIndexRoute: typeof ShellTenantAccountIndexRoute
   ShellTenantChatsIndexRoute: typeof ShellTenantChatsIndexRoute
   ShellTenantHelpIndexRoute: typeof ShellTenantHelpIndexRoute
   ShellTenantChatsChannelIdInfoRoute: typeof ShellTenantChatsChannelIdInfoRoute
+  ShellTenantChatsChannelIdNameRoute: typeof ShellTenantChatsChannelIdNameRoute
   ShellTenantChatsChannelIdSearchRoute: typeof ShellTenantChatsChannelIdSearchRoute
+  ShellTenantChatsChannelIdShareRoute: typeof ShellTenantChatsChannelIdShareRoute
   ShellTenantHelpPageTopicRoute: typeof ShellTenantHelpPageTopicRoute
   ShellTenantChatsChannelIdInfoMembersRoute: typeof ShellTenantChatsChannelIdInfoMembersRoute
   ShellTenantChatsChannelIdInfoPhotosRoute: typeof ShellTenantChatsChannelIdInfoPhotosRoute
@@ -552,11 +615,14 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantAccountLanguageRoute: ShellTenantAccountLanguageRoute,
   ShellTenantAccountPermissionsRoute: ShellTenantAccountPermissionsRoute,
   ShellTenantChatsChannelIdRoute: ShellTenantChatsChannelIdRoute,
+  ShellTenantChatsNewGroupRoute: ShellTenantChatsNewGroupRoute,
   ShellTenantAccountIndexRoute: ShellTenantAccountIndexRoute,
   ShellTenantChatsIndexRoute: ShellTenantChatsIndexRoute,
   ShellTenantHelpIndexRoute: ShellTenantHelpIndexRoute,
   ShellTenantChatsChannelIdInfoRoute: ShellTenantChatsChannelIdInfoRoute,
+  ShellTenantChatsChannelIdNameRoute: ShellTenantChatsChannelIdNameRoute,
   ShellTenantChatsChannelIdSearchRoute: ShellTenantChatsChannelIdSearchRoute,
+  ShellTenantChatsChannelIdShareRoute: ShellTenantChatsChannelIdShareRoute,
   ShellTenantHelpPageTopicRoute: ShellTenantHelpPageTopicRoute,
   ShellTenantChatsChannelIdInfoMembersRoute:
     ShellTenantChatsChannelIdInfoMembersRoute,

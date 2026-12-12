@@ -118,6 +118,8 @@
         "cups": "{n} cups",
         "people": "{n} orang",
         "shareTo": "Bagikan ke chat",
+        "shareToName": "Bagikan ke {name}",
+        "forwardToName": "Teruskan ke {name}",
         "shareMessage": "Tambah pesan (opsional)",
         "sharedTo": "Dibagikan ke {name}",
         "open": "Buka",
