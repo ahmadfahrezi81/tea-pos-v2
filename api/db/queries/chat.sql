@@ -573,3 +573,24 @@ WHERE m.channel_id = @channel_id AND NOT m.in_thread AND m.deleted_at IS NULL AN
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = @channel_id), '-infinity')
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT @lim;
+
+-- name: MarkChatThreadRead :one
+-- Moves how far someone has read a thread (task 105), only ever forward; returns where it was before.
+WITH before AS (
+    SELECT last_read_at FROM chat_thread_reads WHERE user_id = @user_id AND root_id = @root_id
+)
+INSERT INTO chat_thread_reads (user_id, root_id, last_read_at)
+VALUES (@user_id, @root_id, @at)
+ON CONFLICT (root_id, user_id) DO UPDATE
+SET last_read_at = GREATEST(chat_thread_reads.last_read_at, excluded.last_read_at), updated_at = now()
+RETURNING (SELECT coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz))::timestamptz AS was;
+
+-- name: ThreadAuthorsBetween :many
+-- Whose replies someone has just read in a thread: the people whose Seen by changed.
+SELECT DISTINCT author_id::uuid FROM chat_messages
+WHERE thread_root_id = @root_id AND in_thread AND author_id IS NOT NULL AND author_id <> @reader_id
+  AND created_at > @after::timestamptz AND created_at <= @until::timestamptz;
+
+-- name: ListChatThreadReads :many
+-- How far each person has read a thread, for its replies' Seen by.
+SELECT user_id, last_read_at FROM chat_thread_reads WHERE root_id = @root_id;

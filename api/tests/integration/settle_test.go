@@ -25,7 +25,8 @@ func TestSettlePayout(t *testing.T) {
 	exec(`INSERT INTO payroll_payouts (id, tenant_id, user_id, start_date, end_date) VALUES
 		('00000000-0000-0000-9b01-00000000000a', $1, $2, '2026-09-28', '2026-10-11'),
 		('00000000-0000-0000-9b02-00000000000a', $1, $3, '2026-09-28', '2026-10-11'),
-		('00000000-0000-0000-9b03-00000000000a', $1, $2, '2026-10-12', $4)`,
+		('00000000-0000-0000-9b03-00000000000a', $1, $2, '2026-10-12', $4),
+		('00000000-0000-0000-9b04-00000000000a', $1, $3, '2026-09-14', '2026-09-27')`,
 		tenantA, testkit.SellerA, "00000000-0000-0000-0004-00000000000a", future)
 	exec(`INSERT INTO payroll_claims (tenant_id, user_id, amount, date, status, payout_id) VALUES
 		($1, $2, 15000, '2026-10-01', 'approved', '00000000-0000-0000-9b01-00000000000a'),
@@ -56,17 +57,26 @@ func TestSettlePayout(t *testing.T) {
 		t.Fatalf("pay: %d", s)
 	}
 	var status, notes, by string
-	if err := pool.QueryRow(ctx, `SELECT status, notes, paid_by::text FROM payroll_payouts WHERE id = '00000000-0000-0000-9b01-00000000000a'`).Scan(&status, &notes, &by); err != nil {
+	var sent int64
+	if err := pool.QueryRow(ctx, `SELECT status, notes, paid_by::text, total_pay::bigint FROM payroll_payouts WHERE id = '00000000-0000-0000-9b01-00000000000a'`).Scan(&status, &notes, &by, &sent); err != nil {
 		t.Fatal(err)
 	}
-	if status != "paid" || notes != "Thanks!" || by != testkit.AdminA {
-		t.Errorf("paid payout: %s %q %s", status, notes, by)
+	// Nothing typed: what was sent is the total.
+	if status != "paid" || notes != "Thanks!" || by != testkit.AdminA || sent != 15000 {
+		t.Errorf("paid payout: %s %q %s %d", status, notes, by, sent)
+	}
+	// Rounded up: kept, and Finance and the chat card read it.
+	if s := settle("00000000-0000-0000-9b04-00000000000a", `{"status":"paid",`+proof+`,"sent":20000}`); s != 204 {
+		t.Fatalf("pay rounded up: %d", s)
+	}
+	if n := count(t, pool, `SELECT payout_pay('00000000-0000-0000-9b04-00000000000a')`); n != 20000 {
+		t.Errorf("sent: %d", n)
 	}
 	// Settling again (another key, a stale tab) is refused: who paid it and the proof stay.
 	if s := settle("00000000-0000-0000-9b01-00000000000a", `{"status":"skipped"}`); s != http.StatusUnprocessableEntity {
 		t.Errorf("settled twice: %d", s)
 	}
-	if n := count(t, pool, `SELECT count(*) FROM tenant_activity_logs WHERE type = 'payroll_payout_updated'`); n != 1 {
+	if n := count(t, pool, `SELECT count(*) FROM tenant_activity_logs WHERE type = 'payroll_payout_updated'`); n != 2 {
 		t.Errorf("activity: %d", n)
 	}
 }

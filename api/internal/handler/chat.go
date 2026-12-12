@@ -231,7 +231,17 @@ func registerChat(api huma.API, d Deps) {
 			if err != nil {
 				return nil, err
 			}
+			reads, err := d.Queries.ListChatThreadReads(ctx, root.ID)
+			if err != nil {
+				return nil, err
+			}
 			out := &contract.ChatThreadOutput{}
+			out.Body.Reads = make([]contract.ChatThreadRead, 0, len(reads))
+			for _, r := range reads {
+				if at := readAt(r.LastReadAt); at != "" {
+					out.Body.Reads = append(out.Body.Reads, contract.ChatThreadRead{UserID: r.UserID.String(), At: at})
+				}
+			}
 			out.Body.Items = make([]contract.ChatMessage, len(rows))
 			for i, r := range rows {
 				out.Body.Items[i] = chatMessage(store.ListChatMessagesRow(r))
@@ -346,10 +356,12 @@ func registerChat(api huma.API, d Deps) {
 				}
 			}
 			// The author has read their own message (a thread reply leaves the chat's mark alone).
-			if !thread.Valid {
-				if _, err := q.MarkChatRead(ctx, store.MarkChatReadParams{UserID: caller.UserID, ChannelID: ch.ID, At: row.CreatedAt}); err != nil {
+			if thread.Valid {
+				if _, err := q.MarkChatThreadRead(ctx, store.MarkChatThreadReadParams{UserID: caller.UserID, RootID: thread, At: row.CreatedAt}); err != nil {
 					return nil, err
 				}
+			} else if _, err := q.MarkChatRead(ctx, store.MarkChatReadParams{UserID: caller.UserID, ChannelID: ch.ID, At: row.CreatedAt}); err != nil {
+				return nil, err
 			}
 			ids := make([]pgtype.UUID, len(members))
 			var name, avatar string
@@ -597,6 +609,9 @@ func registerChat(api huma.API, d Deps) {
 				at = now
 			}
 			until := pgtype.Timestamptz{Time: at, Valid: true}
+			if in.Body.Thread != "" {
+				return nil, readThread(ctx, d.Queries, caller, ch.ID, in.Body.Thread, until)
+			}
 			was, err := d.Queries.MarkChatRead(ctx, store.MarkChatReadParams{UserID: caller.UserID, ChannelID: ch.ID, At: until})
 			if err != nil {
 				return nil, err
@@ -617,6 +632,31 @@ func registerChat(api huma.API, d Deps) {
 			// The reader's other phones: their count goes down too.
 			return nil, announceChat(ctx, d.Queries, chatChanged, ch.ID, []pgtype.UUID{caller.UserID})
 		})
+}
+
+// readThread moves the caller's mark in one thread; its repliers' Seen by changes.
+func readThread(ctx context.Context, q *store.Queries, caller auth.Caller, channel pgtype.UUID, id string, until pgtype.Timestamptz) error {
+	root, err := chatMessageIn(ctx, q, channel, id)
+	if err != nil {
+		return err
+	}
+	if root.InThread {
+		return errMessageNotFound
+	}
+	was, err := q.MarkChatThreadRead(ctx, store.MarkChatThreadReadParams{UserID: caller.UserID, RootID: root.ID, At: until})
+	if err != nil {
+		return err
+	}
+	if was.InfinityModifier == pgtype.Finite && !until.Time.After(was.Time) {
+		return nil
+	}
+	authors, err := q.ThreadAuthorsBetween(ctx, store.ThreadAuthorsBetweenParams{
+		RootID: root.ID, ReaderID: caller.UserID, After: was, Until: until,
+	})
+	if err != nil {
+		return err
+	}
+	return announceChat(ctx, q, chatRead, channel, authors)
 }
 
 // registerChatTyping: "Budi is typing", passed to the channel's other members through the hub,

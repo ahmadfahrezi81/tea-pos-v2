@@ -2,14 +2,13 @@ import { $api, api } from "@tea-pos/api-client";
 import { useMe } from "@tea-pos/api-client/me";
 import { STALE } from "@tea-pos/api-client/query";
 import { useLocale, useT } from "@tea-pos/i18n/react";
+import { FormFooter } from "@tea-pos/shell/FormFooter";
 import { useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
-import { ActionButton } from "@tea-pos/ui/ActionButton";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { TextInput } from "@tea-pos/ui/form/TextInput";
 import { SearchBox } from "@tea-pos/ui/SearchBox";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
-import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -173,8 +172,8 @@ export function PeoplePicker({
     );
 }
 
-/** A new group: its name, its people (me ticked to start), then into it. */
-export function NewGroupSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** A new group on its own page: its name, its people (me ticked to start), then into it. */
+export function NewGroupScreen() {
     const t = useT();
     const slug = useSlug();
     const navigate = useNavigate();
@@ -183,25 +182,23 @@ export function NewGroupSheet({ open, onClose }: { open: boolean; onClose: () =>
     const [name, setName] = useState("");
     const [picked, setPicked] = useState<string[]>(me ? [me] : []);
     return (
-        <Sheet open={open} onClose={onClose} title={t("chat.newGroup")}>
-            <div className="chat space-y-4 pb-2">
-                <TextInput value={name} onChange={setName} placeholder={t("chat.groupName")} />
-                <PeoplePicker picked={picked} onChange={setPicked} />
-                <ActionButton
-                    disabled={!name.trim()}
-                    action={async () => {
-                        const out = await create.mutateAsync({
-                            name: name.trim(),
-                            members: picked,
-                        });
-                        onClose();
-                        if (out) void navigate({ to: `/${slug}/chats/${out.id}` });
-                    }}
-                    className="w-full rounded-xl bg-brand py-3 text-[16px] font-semibold text-white disabled:opacity-40"
-                >
-                    {t("chat.createGroup")}
-                </ActionButton>
-            </div>
-        </Sheet>
+        <div className="chat space-y-4 pb-6">
+            <TextInput
+                value={name}
+                onChange={setName}
+                placeholder={t("chat.groupName")}
+                maxLength={60}
+                autoFocus
+            />
+            <PeoplePicker picked={picked} onChange={setPicked} />
+            <FormFooter
+                label={t("chat.createGroup")}
+                disabled={!name.trim()}
+                onSubmit={async () => {
+                    const out = await create.mutateAsync({ name: name.trim(), members: picked });
+                    if (out) void navigate({ to: `/${slug}/chats/${out.id}`, replace: true });
+                }}
+            />
+        </div>
     );
 }

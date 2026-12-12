@@ -4,6 +4,12 @@ type TenantInput struct {
 	Tenant string `path:"tenant"`
 }
 
+type PayPendingOutput struct {
+	Body struct {
+		Count int `json:"count" doc:"Commissions and claims still to approve"`
+	}
+}
+
 type PayPeriodOutput struct {
 	Body PayPeriod
 }

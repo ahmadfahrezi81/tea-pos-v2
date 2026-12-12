@@ -1,23 +1,28 @@
 import { uploadPhoto } from "@tea-pos/api-client/files";
-import { formatDateTime, localDate } from "@tea-pos/format";
+import { addDays, formatDate, formatDateTime, formatMoney, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { FormFooter } from "@tea-pos/shell/FormFooter";
+import { RemoveMenu } from "@tea-pos/shell/RemoveMenu";
+import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
 import { useSearchParam } from "@tea-pos/shell/searchParam";
-import { useSlug, useTenant } from "@tea-pos/shell/tenant";
-import { ActionButton } from "@tea-pos/ui/ActionButton";
-import { Field } from "@tea-pos/ui/form/Field";
+import { useFirstMonth, useSlug, useTenant } from "@tea-pos/shell/tenant";
+import { DateInput } from "@tea-pos/ui/form/DateInput";
 import { NumberInput } from "@tea-pos/ui/form/NumberInput";
-import { SelectInput } from "@tea-pos/ui/form/SelectInput";
-import { Textarea } from "@tea-pos/ui/form/Textarea";
+import { PickInput, PickOptionButton } from "@tea-pos/ui/form/PickInput";
+import { PickRow } from "@tea-pos/ui/form/PickRow";
 import { PhotoInput } from "@tea-pos/ui/PhotoInput";
+import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useRouter } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
-import { useState } from "react";
+import { ArrowDownToLine, CalendarDays, Camera, Pencil, Store, Tag, Wallet } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import {
+    OURS,
+    pocketKind,
+    SOURCES,
     SPENDING_TYPES,
     TYPE_WORD,
     useDeleteEntry,
@@ -30,203 +35,271 @@ import {
     type FinancePlace,
     type SpendingType,
 } from "./finance";
+import { POCKET_ICON, POCKET_TONE, TYPE_ICON } from "./Pockets";
+
+/** Spending leaves a pocket; a move goes from one to another; money in comes from outside. */
+export type EntryMode = "spending" | "move" | "in";
 
 type Form = {
     amount: number | null;
     type: SpendingType | "";
+    /** Other's own name. */
+    title: string;
     from: string;
+    to: string;
     storeId: string;
     date: string;
     note: string;
     photo?: string;
 };
 
-const pill = (on: boolean) =>
-    `rounded-xl px-3 py-3 text-[16px] font-semibold text-left ${on ? "bg-brand text-white" : "bg-slate-100 text-gray-900"}`;
-
-function Pills<T extends string>({
-    choices,
-    value,
-    onChange,
-}: {
-    choices: { value: T; label: string }[];
-    value: string;
-    onChange: (v: T) => void;
-}) {
-    return (
-        <div className="grid grid-cols-2 gap-2">
-            {choices.map((c) => (
-                <button
-                    key={c.value}
-                    type="button"
-                    aria-pressed={value === c.value}
-                    onClick={() => onChange(c.value)}
-                    className={pill(value === c.value)}
-                >
-                    {c.label}
-                </button>
-            ))}
-        </div>
-    );
-}
-
-/** New spending (`move` false) or money moved between places. */
-export function NewEntry({ move }: { move: boolean }) {
+/** A new entry, starting from the pocket in the address (`?pocket=bank`), else the cash. */
+export function NewEntry({ mode }: { mode: EntryMode }) {
     const places = useFinance().data?.places;
     const [pocket] = useSearchParam("pocket");
     if (!places) return <Skeleton className="h-96 rounded-2xl" />;
-    // Opened from a pocket: it starts from there.
-    const start = places.find((p) => p.kind === (pocket === "bank" ? "bank" : "cash"));
-    return (
-        <EntryFields
-            move={move}
-            places={places}
-            initial={{
-                amount: null,
-                type: "",
-                from: start?.id ?? "",
-                storeId: "",
-                date: localDate(),
-                note: "",
-            }}
-        />
-    );
+    const start = places.find((p) => p.kind === pocketKind(pocket)) ?? places[0];
+    return <EntryFields mode={mode} places={places} initial={blank(mode, places, start)} />;
 }
 
-/** A typed spending or move, to change (with a reason) or remove. */
+/** An empty form; a move goes to the next pocket, money in from the owner. */
+export function blank(mode: EntryMode, places: FinancePlace[], start?: FinancePlace): Form {
+    const next = places.find((p) => p.id !== start?.id);
+    return {
+        amount: null,
+        type: mode === "in" ? "owner" : "",
+        title: "",
+        from: mode === "in" ? "" : (start?.id ?? ""),
+        to: mode === "move" ? (next?.id ?? "") : mode === "in" ? (start?.id ?? "") : "",
+        storeId: "",
+        date: localDate(),
+        note: "",
+    };
+}
+
+/** A typed entry, to change or remove. */
 export function EditEntry({ id }: { id: string }) {
+    const t = useT();
     const places = useFinance().data?.places;
     const { data: entry, error } = useFinanceEntry(id);
     if (error && !entry) return <LoadFailed error={error} />;
     if (!places || !entry) return <Skeleton className="h-96 rounded-2xl" />;
+    const mode = !entry.from ? "in" : entry.to ? "move" : "spending";
     return (
-        <EntryFields
-            move={!!entry.to}
-            places={places}
-            entry={entry}
-            initial={{
-                amount: entry.amount,
-                type: entry.type ?? "",
-                from: entry.from,
-                storeId: entry.storeId ?? "",
-                date: entry.date,
-                note: entry.note ?? "",
-                photo: entry.photo,
-            }}
-        />
+        <>
+            <HeaderTitle>{t(`finance.kinds.${mode}`)}</HeaderTitle>
+            <EntryFields
+                mode={mode}
+                places={places}
+                entry={entry}
+                initial={{
+                    amount: entry.amount,
+                    type: entry.type ?? "",
+                    title: entry.title ?? "",
+                    from: entry.from ?? "",
+                    to: entry.to ?? "",
+                    storeId: entry.storeId ?? "",
+                    date: entry.date,
+                    note: entry.note ?? "",
+                    photo: entry.photo,
+                }}
+            />
+        </>
     );
 }
 
-function EntryFields({
-    move,
+/**
+ * One white card of rows, as New task: the amount large with its note under it, then each choice a row
+ * opening its own sheet. `fixed`: money in from the balance check, whose rows (`head`) pick the pocket.
+ */
+export function EntryFields({
+    mode,
     places,
     initial,
     entry,
+    fixed = false,
+    saveLabel,
+    head,
+    onAmount,
 }: {
-    move: boolean;
+    mode: EntryMode;
     places: FinancePlace[];
     initial: Form;
     entry?: FinanceEntry;
+    fixed?: boolean;
+    saveLabel?: string;
+    /** The first rows of the card. */
+    head?: ReactNode;
+    onAmount?: (amount: number | null) => void;
 }) {
     const id = entry?.id;
     const t = useT();
     const locale = useLocale();
     const slug = useSlug();
     const router = useRouter();
+    const firstMonth = useFirstMonth();
     const stores = (useTenant()?.tenant.stores ?? []).filter((s) => s.status === "active");
     const save = useSaveEntry(id);
     const [form, setForm] = useState(initial);
-    const [reason, setReason] = useState("");
+    // The pocket picked above can change under a fixed form.
+    if (fixed && form.to !== initial.to) setForm({ ...form, to: initial.to });
     const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm({ ...form, [k]: v });
     const placeName = usePlaceName();
-    const placeChoices = places.map((p) => ({ value: p.id, label: placeName(p) }));
-    const other = (from: string) => places.find((p) => p.id !== from);
-    const ready = !!form.amount && !!form.from && (move || !!form.type) && (!id || !!reason.trim());
+    const pockets = (except?: string) =>
+        places
+            .filter((p) => p.id !== except)
+            .map((p) => ({
+                value: p.id,
+                label: placeName(p),
+                icon: POCKET_ICON[p.kind],
+                tone: POCKET_TONE[p.kind],
+                detail: formatMoney(p.balance),
+            }));
+    const today = localDate();
+    const yesterday = addDays(today, -1);
+    // At most three months back: this month and the two before.
+    const [year, month] = today.split("-").map(Number);
+    const back = new Date(Date.UTC(year!, month! - 3, 1)).toISOString().slice(0, 7);
+    // An older line keeps its own month open, to be changed at all.
+    const earliest = entry && entry.date.slice(0, 7) < back ? entry.date.slice(0, 7) : back;
+    const dayText =
+        form.date === today
+            ? t("store.today")
+            : form.date === yesterday
+              ? t("store.yesterday")
+              : formatDate(form.date, locale);
+    const ready =
+        !!form.amount &&
+        (mode === "spending"
+            ? !!form.from && !!form.type && (form.type !== "other" || !!form.title.trim())
+            : mode === "move"
+              ? !!form.from && !!form.to && form.from !== form.to
+              : !!form.to && !!form.type);
+    // While changing the amount, and after: what it was.
+    const was =
+        id && form.amount !== initial.amount ? initial.amount : (entry?.amountBefore ?? null);
     const body = (): FinanceEntryChange => ({
         date: form.date,
         amount: form.amount ?? 0,
-        from: form.from,
-        to: move ? other(form.from)?.id : undefined,
-        type: move || !form.type ? undefined : form.type,
-        storeId: move ? undefined : form.storeId || undefined,
+        from: mode === "in" ? undefined : form.from,
+        to: mode === "spending" ? undefined : form.to,
+        type: mode === "move" || !form.type ? undefined : form.type,
+        title:
+            mode === "spending" && form.type === "other"
+                ? form.title.trim() || undefined
+                : undefined,
+        storeId: mode === "spending" ? form.storeId || undefined : undefined,
         note: form.note.trim() || undefined,
-        photo: form.photo,
-        reason: id ? reason.trim() : undefined,
+        photo: mode === "spending" ? form.photo : undefined,
     });
     return (
         <div className="space-y-3">
-            <div className="space-y-4 rounded-2xl bg-white p-4">
-                <Field label={t("finance.howMuch")} required>
-                    <NumberInput value={form.amount} onChange={(v) => set("amount", v)} currency />
-                </Field>
-                {!move && (
-                    <Field label={t("finance.whatFor")} required>
-                        <Pills
-                            choices={SPENDING_TYPES.map((x) => ({
-                                value: x,
-                                label: t(TYPE_WORD[x]),
-                            }))}
-                            value={form.type}
-                            onChange={(v) => set("type", v)}
-                        />
-                    </Field>
-                )}
-                {move ? (
-                    <Field label={t("finance.whichWay")} required>
-                        <Pills
-                            choices={placeChoices.map((p) => ({
-                                value: p.value,
-                                label: t("finance.lineMove")
-                                    .replace("{from}", p.label)
-                                    .replace("{to}", placeName(other(p.value))),
-                            }))}
-                            value={form.from}
-                            onChange={(v) => set("from", v)}
-                        />
-                    </Field>
-                ) : (
-                    <Field label={t("finance.from")} required>
-                        <Pills
-                            choices={placeChoices}
-                            value={form.from}
-                            onChange={(v) => set("from", v)}
-                        />
-                    </Field>
-                )}
-                {!move && stores.length > 0 && (
-                    <Field label={t("finance.store")}>
-                        <SelectInput
-                            options={[
-                                { value: "", label: t("finance.noStore") },
-                                ...stores.map((s) => ({ value: s.id, label: s.name })),
-                            ]}
-                            value={form.storeId}
-                            onChange={(v) => set("storeId", v)}
-                        />
-                    </Field>
-                )}
-                <Field label={t("finance.date")} required>
-                    <input
-                        type="date"
-                        value={form.date}
-                        max={localDate()}
-                        onChange={(e) => e.target.value && set("date", e.target.value)}
-                        className="w-full rounded-xl border border-gray-200 bg-white p-3 text-base text-gray-900"
+            <div className="divide-y-2 divide-slate-100 rounded-2xl bg-white px-4">
+                <div className="py-3">
+                    <NumberInput
+                        bare
+                        currency
+                        label={t("finance.howMuch")}
+                        value={form.amount}
+                        onChange={(v) => {
+                            set("amount", v);
+                            onAmount?.(v);
+                        }}
                     />
-                </Field>
-                <Field label={t("finance.note")}>
-                    <Textarea
+                    {!!was && (
+                        <p className="text-[15px] text-gray-700">
+                            {t("finance.was")}{" "}
+                            <span className="line-through">{formatMoney(was)}</span>
+                        </p>
+                    )}
+                    <textarea
                         value={form.note}
-                        onChange={(v) => set("note", v)}
+                        onChange={(e) => set("note", e.target.value)}
                         placeholder={t("finance.notePlaceholder")}
-                        rows={2}
                         maxLength={500}
+                        rows={2}
+                        aria-label={t("finance.note")}
+                        className="w-full resize-none py-1 text-[16px] text-gray-900 placeholder:text-gray-600 focus:outline-none"
                     />
-                </Field>
-                {!move && (
-                    <Field label={t("finance.receipt")}>
+                </div>
+                <div className="py-1">
+                    {head}
+                    {mode === "spending" && (
+                        <WhatFor
+                            type={form.type}
+                            title={form.title}
+                            onChange={(type, title) => setForm({ ...form, type, title })}
+                        />
+                    )}
+                    {mode !== "in" && (
+                        <PickInput
+                            rowIcon={Wallet}
+                            title={t("finance.pickPocket")}
+                            label={t("finance.from")}
+                            placeholder={t("finance.pickPocket")}
+                            value={form.from}
+                            onChange={(v) =>
+                                setForm({
+                                    ...form,
+                                    from: v,
+                                    // A move never goes to where it left.
+                                    to:
+                                        mode === "move" && v === form.to
+                                            ? (places.find((p) => p.id !== v)?.id ?? "")
+                                            : form.to,
+                                })
+                            }
+                            options={pockets()}
+                        />
+                    )}
+                    {(mode === "move" || (mode === "in" && !fixed)) && (
+                        <PickInput
+                            rowIcon={ArrowDownToLine}
+                            title={t("finance.pickPocket")}
+                            label={t(mode === "move" ? "finance.to" : "finance.into")}
+                            placeholder={t("finance.pickPocket")}
+                            value={form.to}
+                            onChange={(v) => set("to", v)}
+                            options={pockets(mode === "move" ? form.from : undefined)}
+                        />
+                    )}
+                    {mode === "in" && (
+                        <PickInput
+                            rowIcon={Wallet}
+                            title={t("finance.pickSource")}
+                            label={t("finance.from")}
+                            placeholder={t("finance.pickSource")}
+                            value={form.type}
+                            onChange={(v) => set("type", v as SpendingType)}
+                            options={SOURCES.map((x) => ({
+                                value: x,
+                                label: t(`finance.sources.${x}`),
+                                icon: TYPE_ICON[x],
+                            }))}
+                        />
+                    )}
+                    <DateInput
+                        rowIcon={CalendarDays}
+                        title={t("finance.pickDate")}
+                        value={form.date}
+                        onChange={(v) => set("date", v)}
+                        text={dayText}
+                        quick={[
+                            { label: t("store.today"), value: today },
+                            { label: t("store.yesterday"), value: yesterday },
+                        ]}
+                        max={today}
+                        firstMonth={earliest > firstMonth ? earliest : firstMonth}
+                        locale={locale}
+                    />
+                    {mode === "spending" && (
                         <PhotoInput
-                            screenshot
+                            row={Camera}
+                            choose={{
+                                title: t("finance.receipt"),
+                                camera: t("finance.takePhoto"),
+                                gallery: t("finance.fromGallery"),
+                            }}
                             preview={entry?.photoUrl}
                             upload={async (photo, onProgress) => {
                                 const { url } = await uploadPhoto(
@@ -242,21 +315,26 @@ function EntryFields({
                             removeLabel={t("common.remove")}
                             title={t("finance.receipt")}
                         >
-                            {t("finance.tapToAdd")}
+                            {t("finance.receipt")}
                         </PhotoInput>
-                    </Field>
-                )}
-                {id && (
-                    <Field label={t("finance.reason")} required>
-                        <Textarea
-                            value={reason}
-                            onChange={setReason}
-                            placeholder={t("finance.reasonPlaceholder")}
-                            rows={2}
-                            maxLength={200}
+                    )}
+                    {mode === "spending" && stores.length > 0 && (
+                        <PickInput
+                            rowIcon={Store}
+                            title={t("finance.pickStore")}
+                            placeholder={t("finance.storeOptional")}
+                            value={form.storeId}
+                            onChange={(v) => set("storeId", v)}
+                            onClear={() => set("storeId", "")}
+                            clearLabel={t("common.remove")}
+                            options={stores.map((s) => ({
+                                value: s.id,
+                                label: s.name,
+                                icon: Store,
+                            }))}
                         />
-                    </Field>
-                )}
+                    )}
+                </div>
             </div>
             {entry && (
                 <div className="space-y-1 px-1 text-sm text-gray-700">
@@ -265,18 +343,37 @@ function EntryFields({
                         {t("finance.createdBy").replace("{name}", entry.createdBy)} ·{" "}
                         {formatDateTime(entry.createdAt, locale)}
                     </p>
-                    {entry.changedBy && (
+                    {entry.changedBy && entry.changedAt && (
                         <p>
-                            {t("finance.changedBy")
-                                .replace("{name}", entry.changedBy)
-                                .replace("{reason}", entry.changeReason ?? "")}
+                            {t("finance.changedBy").replace("{name}", entry.changedBy)} ·{" "}
+                            {formatDateTime(entry.changedAt, locale)}
+                            {entry.changeReason && `: ${entry.changeReason}`}
                         </p>
                     )}
                 </div>
             )}
-            {id && <RemoveEntry id={id} />}
+            {id && entry && (
+                <RemoveEntry
+                    id={id}
+                    name={[
+                        mode === "move"
+                            ? t("finance.kinds.move")
+                            : mode === "in"
+                              ? t("finance.lineIn").replace(
+                                    "{source}",
+                                    t(
+                                        `finance.sources.${entry.type === "owner" ? "owner" : "other"}`,
+                                    ),
+                                )
+                              : entry.title || (entry.type ? t(TYPE_WORD[entry.type]) : ""),
+                        formatMoney(entry.amount),
+                    ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                />
+            )}
             <FormFooter
-                label={t("common.save")}
+                label={saveLabel ?? t("common.save")}
                 busyLabel={t("finance.saving")}
                 disabled={!ready}
                 onSubmit={async () => {
@@ -288,45 +385,100 @@ function EntryFields({
     );
 }
 
-function RemoveEntry({ id }: { id: string }) {
+/**
+ * What for, as a picker of its own: the business costs, then apart For ourselves. The sheet only picks;
+ * Something else asks its name in a row under it, on the page (typing in a sheet lags). An old line
+ * keeps its old type on top.
+ */
+function WhatFor({
+    type,
+    title,
+    onChange,
+}: {
+    type: SpendingType | "";
+    title: string;
+    onChange: (type: SpendingType | "", title: string) => void;
+}) {
     const t = useT();
-    const router = useRouter();
-    const remove = useDeleteEntry(id);
     const [open, setOpen] = useState(false);
-    const [reason, setReason] = useState("");
+    // Only a fresh pick opens the keyboard, not an old line opened to change.
+    const [picked, setPicked] = useState(false);
+    const option = (x: SpendingType) => ({
+        value: x,
+        label: t(x === "other" ? "finance.somethingElse" : TYPE_WORD[x]),
+        icon: TYPE_ICON[x],
+        tone: x === OURS ? "bg-violet-100 text-violet-700" : undefined,
+    });
+    const old = type && type !== OURS && !SPENDING_TYPES.includes(type) ? [type] : [];
+    const pick = (x: SpendingType) => {
+        onChange(x, x === "other" ? title : "");
+        setPicked(true);
+        setOpen(false);
+    };
+    const Icon = type ? TYPE_ICON[type] : Tag;
     return (
         <>
-            <button
-                type="button"
-                onClick={() => setOpen(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-4 text-[16px] font-semibold text-red-600 active:bg-red-50"
-            >
-                <Trash2 size={20} />
-                {t("common.remove")}
-            </button>
-            <Sheet open={open} onClose={() => setOpen(false)} title={t("finance.removeTitle")}>
-                <div className="space-y-3">
-                    <p className="text-[16px] text-gray-900">{t("finance.removeBody")}</p>
-                    <Textarea
-                        value={reason}
-                        onChange={setReason}
-                        placeholder={t("finance.removeReason")}
-                        rows={2}
-                        maxLength={200}
+            <PickRow icon={Icon} muted={!type} onClick={() => setOpen(true)}>
+                <span className="min-w-0 truncate">
+                    {type ? option(type).label : t("finance.whatFor")}
+                </span>
+            </PickRow>
+            {type === "other" && (
+                <label className="flex min-h-14 items-center gap-3 py-2">
+                    <Pencil size={22} className="shrink-0 text-gray-700" />
+                    <input
+                        value={title}
+                        onChange={(e) => onChange("other", e.target.value)}
+                        placeholder={t("finance.ownName")}
+                        maxLength={60}
+                        autoFocus={picked}
+                        enterKeyHint="done"
+                        className="min-w-0 flex-1 bg-transparent text-base text-gray-900 placeholder:text-gray-600 focus:outline-none"
                     />
-                    <ActionButton
-                        disabled={!reason.trim()}
-                        action={async () => {
-                            await remove.mutateAsync({ reason: reason.trim() });
-                            setOpen(false);
-                            router.history.back();
-                        }}
-                        className="flex w-full items-center justify-center rounded-xl bg-red-600 py-4 text-base font-semibold text-white disabled:opacity-50"
-                    >
-                        {t("common.remove")}
-                    </ActionButton>
+                </label>
+            )}
+            <Sheet open={open} onClose={() => setOpen(false)} title={t("finance.pickType")}>
+                <div className="space-y-4">
+                    <div>
+                        {[...old, ...SPENDING_TYPES].map((x) => (
+                            <PickOptionButton
+                                key={x}
+                                option={option(x)}
+                                on={type === x}
+                                onClick={() => pick(x)}
+                            />
+                        ))}
+                    </div>
+                    <div className="space-y-1">
+                        <SectionLabel inset={false}>{t("finance.notACost")}</SectionLabel>
+                        <PickOptionButton
+                            option={option(OURS)}
+                            on={type === OURS}
+                            onClick={() => pick(OURS)}
+                        />
+                    </div>
                 </div>
             </Sheet>
         </>
+    );
+}
+
+/** The menu is named after the line (Supply · Rp 340.000). */
+function RemoveEntry({ id, name }: { id: string; name: string }) {
+    const t = useT();
+    const router = useRouter();
+    const remove = useDeleteEntry(id);
+    return (
+        <RemoveMenu
+            title={name}
+            label={t("common.remove")}
+            confirmTitle={t("finance.removeTitle")}
+            confirmMessage={t("finance.removeBody")}
+            emoji="receipt"
+            onConfirm={async () => {
+                await remove.mutateAsync({});
+                router.history.back();
+            }}
+        />
     );
 }

@@ -49,6 +49,9 @@
         "notDone": "Not done yet",
         "nothingOnDay": "No tasks on this day",
         "routine": "Routine",
-        "everyRoutine": "Routine for every store"
+        "everyRoutine": "Routine for every store",
+        "pickDate": "Pick a day",
+        "pickTime": "Pick a time",
+        "tomorrow": "Tomorrow"
     }
 }

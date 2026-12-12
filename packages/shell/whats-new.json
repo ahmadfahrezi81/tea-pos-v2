@@ -1,5 +1,26 @@
 [
     {
+        "version": "2026.12.10",
+        "date": "2026-12-10",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "Pay in Finance now shows its real amount, and you can change the amount sent when paying.",
+                "The Pay button on Home shows how many things wait for your approval.",
+                "Finance has a Savings pocket, and Balance check can set a pocket's balance or add money from outside.",
+                "Forms are simpler: names and messages are typed on the page, not in a pop-up.",
+                "Hold a reply in a thread to see who has seen it."
+            ],
+            "id": [
+                "Gaji di Keuangan sekarang menunjukkan jumlah aslinya, dan jumlah yang dikirim bisa diubah saat membayar.",
+                "Tombol Gaji di Beranda menunjukkan berapa yang menunggu persetujuanmu.",
+                "Keuangan punya kantong Tabungan, dan Cek saldo bisa mengatur saldo kantong atau menambah uang dari luar.",
+                "Form lebih sederhana: nama dan pesan diketik di halaman, bukan di jendela kecil.",
+                "Tahan balasan di utas untuk melihat siapa yang sudah membacanya."
+            ]
+        }
+    },
+    {
         "version": "2026.12.9",
         "date": "2026-12-10",
         "apps": ["seller", "backoffice", "center"],

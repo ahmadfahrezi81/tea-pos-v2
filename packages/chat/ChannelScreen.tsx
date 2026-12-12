@@ -12,7 +12,7 @@ import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { cameraCameBackEmpty, openCamera } from "@tea-pos/ui/permissions";
 import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
-import { Sheet } from "@tea-pos/ui/Sheet";
+import { Sheet, SheetChoice } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -137,6 +137,8 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     // nothing in the chat itself is unread (a later mark would pass over those).
     const caughtUp = !channel?.lastAt || myRead >= channel.lastAt;
     useMarkRead(slug, channelId, !root || caughtUp ? items.at(-1)?.at : undefined);
+    // The thread's own mark, for its replies' Seen by.
+    useMarkRead(slug, channelId, root ? items.at(-1)?.at : undefined, root);
     // Their message came: they have stopped typing.
     const newest = items.at(-1);
     useEffect(() => {
@@ -391,9 +393,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     }
                     // In a thread, Reply is its box; in the chat, it opens the message's thread.
                     onReply={() => (root ? focusBox() : openThread(menuOf))}
-                    onSeen={
-                        root && menuOf.id !== items[0]?.id ? undefined : () => setSeenOf(menuOf)
-                    }
+                    onSeen={() => setSeenOf(menuOf)}
                     onForward={menuOf.deleted ? undefined : () => setForwardOf(menuOf)}
                     onClose={() => {
                         setMenuOf(null);
@@ -413,7 +413,14 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 <SeenBy
                     message={seenOf}
                     // Everyone but its author, me too: on someone else's message I am one who saw it.
-                    members={channel.members.filter((m) => m.id !== seenOf.authorId)}
+                    // A thread's reply goes by the thread's own marks (task 105).
+                    members={channel.members
+                        .filter((m) => m.id !== seenOf.authorId)
+                        .map((m) =>
+                            root && seenOf.id !== items[0]?.id
+                                ? { ...m, readAt: replies.data?.reads?.[m.id] }
+                                : m,
+                        )}
                     me={me}
                     onClose={() => setSeenOf(null)}
                 />
@@ -1449,20 +1456,18 @@ function Composer({
                                             [camera, Camera, "chat.camera"],
                                             [gallery, ImageIcon, "chat.gallery"],
                                         ] as const
-                                    ).map(([input, Icon, key]) => (
-                                        <button
+                                    ).map(([input, icon, key]) => (
+                                        <SheetChoice
                                             key={key}
+                                            icon={icon}
+                                            label={t(key)}
                                             onClick={() => {
                                                 setAdding(false);
                                                 // The camera checks its permission first; the gallery needs none.
                                                 if (input === camera) openCamera(input.current);
                                                 else input.current?.click();
                                             }}
-                                            className="flex w-full items-center gap-3 rounded-2xl bg-slate-100 px-4 py-3.5 text-left text-[16px] font-medium text-gray-900 active:opacity-70"
-                                        >
-                                            <Icon size={22} className="text-brand" />
-                                            {t(key)}
-                                        </button>
+                                        />
                                     ))}
                                 </div>
                             </Sheet>
@@ -1549,8 +1554,11 @@ function Typing({ channelId, members }: { channelId: string; members: Member[] }
     );
 }
 
-/** Says how far this phone has read: at most every few seconds, and once more on leaving. */
-function useMarkRead(tenant: string, channel: string, newest?: string) {
+/**
+ * Says how far this phone has read (a chat, or with `thread` its replies): at most every few
+ * seconds, and once more on leaving.
+ */
+function useMarkRead(tenant: string, channel: string, newest?: string, thread?: string) {
     const sentUpTo = useRef("");
     const want = useRef("");
     useEffect(() => {
@@ -1560,7 +1568,7 @@ function useMarkRead(tenant: string, channel: string, newest?: string) {
             void api
                 .POST("/tenants/{tenant}/chat/channels/{id}/read", {
                     params: { path: { tenant, id: channel } },
-                    body: { at: want.current },
+                    body: { at: want.current, thread },
                 })
                 .catch(() => {});
         };
@@ -1571,7 +1579,7 @@ function useMarkRead(tenant: string, channel: string, newest?: string) {
             clearInterval(timer);
             flush();
         };
-    }, [tenant, channel]);
+    }, [tenant, channel, thread]);
     useEffect(() => {
         if (!newest || document.visibilityState !== "visible") return;
         const first = want.current === "";
@@ -1582,9 +1590,9 @@ function useMarkRead(tenant: string, channel: string, newest?: string) {
             void api
                 .POST("/tenants/{tenant}/chat/channels/{id}/read", {
                     params: { path: { tenant, id: channel } },
-                    body: { at: newest },
+                    body: { at: newest, thread },
                 })
                 .catch(() => {});
         }
-    }, [tenant, channel, newest]);
+    }, [tenant, channel, newest, thread]);
 }

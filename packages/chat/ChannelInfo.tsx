@@ -5,19 +5,19 @@ import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { ConfirmSheet } from "@tea-pos/shell/FormFooter";
 import { HeaderActions, HeaderTitle } from "@tea-pos/shell/HeaderActions";
+import { NameForm } from "@tea-pos/shell/NameForm";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
 import { ActionButton } from "@tea-pos/ui/ActionButton";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Badge } from "@tea-pos/ui/Badge";
-import { TextInput } from "@tea-pos/ui/form/TextInput";
 import { ImagePreview } from "@tea-pos/ui/ImagePreview";
 import { SearchBox } from "@tea-pos/ui/SearchBox";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
     Archive,
     ArchiveRestore,
@@ -309,6 +309,28 @@ export function ChannelMembers({ channelId }: { channelId: string }) {
     );
 }
 
+/** A group's name, typed on its own page. */
+export function ChannelName({ channelId }: { channelId: string }) {
+    const t = useT();
+    const slug = useSlug();
+    const router = useRouter();
+    const { data: channel } = useChannel(slug, channelId);
+    const update = useUpdateGroup(channelId);
+    if (!channel) return <Skeleton className="h-16 rounded-2xl" />;
+    return (
+        <div className="chat">
+            <NameForm
+                initial={channel.name ?? ""}
+                placeholder={t("chat.groupName")}
+                onSave={async (name) => {
+                    await update.mutateAsync({ name });
+                    router.history.back();
+                }}
+            />
+        </div>
+    );
+}
+
 function Section({
     title,
     more,
@@ -371,12 +393,13 @@ function InfoActions({ channel }: { channel: Channel }) {
     const t = useT();
     const admin = useChatAdmin();
     const { owner } = useAccess();
-    const [view, setView] = useState<"menu" | "rename" | "members" | "clear">("menu");
+    const [view, setView] = useState<"menu" | "members" | "clear">("menu");
+    const navigate = useNavigate();
+    const slug = useSlug();
     const update = useUpdateGroup(channel.id);
     const setMembers = useSetGroupMembers(channel.id);
     const follow = useFollow(channel.id);
     const clear = useClearChat(channel.id);
-    const [name, setName] = useState(channel.name ?? "");
     const [picked, setPicked] = useState<string[] | null>(null);
     const group = admin && channel.kind === "group";
     const close = () => setView("menu");
@@ -387,7 +410,7 @@ function InfoActions({ channel }: { channel: Channel }) {
                   {
                       icon: Pencil,
                       label: "chat.rename" as MessageKey,
-                      onClick: () => setView("rename"),
+                      onClick: () => void navigate({ to: `/${slug}/chats/${channel.id}/name` }),
                   },
                   {
                       icon: UserPlus,
@@ -442,23 +465,6 @@ function InfoActions({ channel }: { channel: Channel }) {
                 onError={back}
                 onCancel={back}
             />
-        );
-    if (view === "rename")
-        return (
-            <Sheet open onClose={close} onBack={back} title={t("chat.rename")}>
-                <div className="chat space-y-4 pb-2">
-                    <TextInput value={name} onChange={setName} placeholder={t("chat.groupName")} />
-                    <SaveButton
-                        disabled={!name.trim() || name.trim() === channel.name}
-                        action={async () => {
-                            await update.mutateAsync({ name: name.trim() });
-                            close();
-                        }}
-                    >
-                        {t("chat.save")}
-                    </SaveButton>
-                </div>
-            </Sheet>
         );
     if (view === "members")
         return (

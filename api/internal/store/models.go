@@ -133,6 +133,13 @@ type ChatRead struct {
 	FollowedAt  pgtype.Timestamptz
 }
 
+type ChatThreadRead struct {
+	UserID     pgtype.UUID
+	RootID     pgtype.UUID
+	LastReadAt pgtype.Timestamptz
+	UpdatedAt  pgtype.Timestamptz
+}
+
 type FinanceCheck struct {
 	ID        pgtype.UUID
 	TenantID  pgtype.UUID
@@ -162,6 +169,8 @@ type FinanceEntry struct {
 	ChangeReason  pgtype.Text
 	DeletedAt     pgtype.Timestamptz
 	DeletedReason pgtype.Text
+	Title         pgtype.Text
+	AmountBefore  pgtype.Int8
 }
 
 type FinanceLine struct {
@@ -182,6 +191,7 @@ type FinancePlace struct {
 	Kind      string
 	CreatedAt pgtype.Timestamptz
 	DeletedAt pgtype.Timestamptz
+	StartsAt  pgtype.Timestamptz
 }
 
 type IdempotencyKey struct {

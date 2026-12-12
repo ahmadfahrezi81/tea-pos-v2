@@ -145,6 +145,8 @@
         "alreadySub": "Nothing left to confirm here. The payslip has the details.",
         "viewPayslip": "View payslip",
         "amountOwed": "Amount owed",
+        "amountSent": "Amount sent",
+        "sentHint": "Sent a different amount, like rounded up? Change it here.",
         "amountToPay": "Amount to Pay",
         "skipNote": "Nothing was approved for this period, so no transfer is made. Closing it locks its commissions and claims the same way paying would.",
         "accountNo": "Account No.",

@@ -7,7 +7,9 @@
         "./ChannelScreen": "./ChannelScreen.tsx",
         "./ChannelInfoScreen": "./ChannelInfo.tsx",
         "./ChannelSearchScreen": "./ChannelSearch.tsx",
-        "./ShareAction": "./ShareAction.tsx"
+        "./ShareAction": "./ShareAction.tsx",
+        "./ShareScreen": "./ShareScreen.tsx",
+        "./NewGroupScreen": "./groups.tsx"
     },
     "scripts": {
         "lint": "eslint .",

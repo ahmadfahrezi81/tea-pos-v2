@@ -118,6 +118,8 @@
         "cups": "{n} cups",
         "people": "{n} people",
         "shareTo": "Share to a chat",
+        "shareToName": "Share to {name}",
+        "forwardToName": "Forward to {name}",
         "shareMessage": "Add a message (optional)",
         "sharedTo": "Shared to {name}",
         "open": "Open",

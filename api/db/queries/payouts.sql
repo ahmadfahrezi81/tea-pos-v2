@@ -32,7 +32,7 @@ ORDER BY p.start_date DESC, u.full_name;
 
 -- name: GetPayout :one
 SELECT p.id, p.user_id, p.status, p.start_date, p.end_date, p.paid_at, p.payment_proof_url, p.notes,
-    u.full_name, u.avatar_url, payer.full_name AS paid_by
+    round(p.total_pay)::bigint AS sent, u.full_name, u.avatar_url, payer.full_name AS paid_by
 FROM payroll_payouts p
 JOIN users u ON u.id = p.user_id
 LEFT JOIN users payer ON payer.id = p.paid_by
@@ -86,6 +86,11 @@ WHERE tenant_id = @tenant_id AND user_id = @user_id AND date = @date AND status 
 INSERT INTO tenant_activity_logs (tenant_id, user_id, store_id, type, ref_id, ref_table, metadata)
 VALUES (@tenant_id, @user_id, sqlc.narg(store_id), @type, sqlc.narg(ref_id), sqlc.narg(ref_table), @metadata);
 
+-- name: CountPayPending :one
+-- Every commission and claim still to approve, for the Pay chip's count on Home.
+SELECT ((SELECT count(*) FROM payroll_commissions pc WHERE pc.tenant_id = @tenant_id AND pc.status = 'pending' AND pc.payout_id IS NOT NULL)
+    + (SELECT count(*) FROM payroll_claims cl WHERE cl.tenant_id = @tenant_id AND cl.status = 'pending' AND cl.payout_id IS NOT NULL))::int;
+
 -- name: CountPayoutPending :one
 SELECT ((SELECT count(*) FROM payroll_commissions pc WHERE pc.payout_id = @id::uuid AND pc.tenant_id = @tenant_id::uuid AND pc.status = 'pending')
     + (SELECT count(*) FROM payroll_claims cl WHERE cl.payout_id = @id::uuid AND cl.tenant_id = @tenant_id::uuid AND cl.status = 'pending'))::int;
@@ -93,7 +98,9 @@ SELECT ((SELECT count(*) FROM payroll_commissions pc WHERE pc.payout_id = @id::u
 -- name: SettlePayout :execrows
 -- Only a payout still pending: settling twice would rewrite who paid it, when, and the proof.
 -- paid_at and paid_by are written for a skip too: who closed the period, and when.
+-- total_pay holds what was really sent (task 104); v1 never reads it.
 UPDATE payroll_payouts SET status = @status, paid_at = now(), paid_by = @paid_by,
+    total_pay = COALESCE(sqlc.narg(sent)::bigint, total_pay),
     payment_proof_url = COALESCE(sqlc.narg(payment_proof_url), payment_proof_url),
     notes = COALESCE(sqlc.narg(notes), notes)
 WHERE id = @id AND tenant_id = @tenant_id AND status = 'pending';

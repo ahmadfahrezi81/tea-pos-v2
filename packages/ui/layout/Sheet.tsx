@@ -1,4 +1,4 @@
-import { ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Drawer, DrawerHandle } from "./Drawer";
@@ -62,5 +62,59 @@ export function Sheet({
                 {children}
             </div>
         </Drawer>
+    );
+}
+
+/** One choice in a sheet, as chat's Camera / Gallery. */
+export function SheetChoice({
+    icon: Icon,
+    label,
+    onClick,
+}: {
+    icon: LucideIcon;
+    label: string;
+    onClick: () => void;
+}) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className="flex w-full items-center gap-3 rounded-2xl bg-slate-100 px-4 py-3.5 text-left text-[16px] font-medium text-gray-900 active:opacity-70"
+        >
+            <Icon size={22} className="text-brand" />
+            {label}
+        </button>
+    );
+}
+
+type MenuRow = {
+    icon: LucideIcon;
+    label: string;
+    onClick: () => void;
+    danger?: boolean;
+    accent?: boolean;
+};
+
+/** A sheet's menu: grey rows in one group, a red one for Delete (chat's message menu, Remove). */
+export function SheetMenu({ rows }: { rows: (MenuRow | false | null | undefined)[] }) {
+    return (
+        <div className="overflow-hidden rounded-2xl bg-slate-100">
+            {rows
+                .filter((r): r is MenuRow => !!r)
+                .map(({ icon: Icon, label, onClick, danger, accent }) => (
+                    <button
+                        key={label}
+                        type="button"
+                        onClick={onClick}
+                        className={`flex w-full items-center gap-3 border-b border-white px-4 py-3.5 text-left text-[16px] font-medium last:border-b-0 active:bg-slate-200 ${danger ? "text-red-600" : "text-gray-900"}`}
+                    >
+                        <Icon
+                            size={20}
+                            className={danger ? "" : accent ? "text-brand" : "text-gray-800"}
+                        />
+                        {label}
+                    </button>
+                ))}
+        </div>
     );
 }

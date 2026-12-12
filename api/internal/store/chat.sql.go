@@ -1423,6 +1423,36 @@ func (q *Queries) ListChatThread(ctx context.Context, arg ListChatThreadParams) 
 	return items, nil
 }
 
+const listChatThreadReads = `-- name: ListChatThreadReads :many
+SELECT user_id, last_read_at FROM chat_thread_reads WHERE root_id = $1
+`
+
+type ListChatThreadReadsRow struct {
+	UserID     pgtype.UUID
+	LastReadAt pgtype.Timestamptz
+}
+
+// How far each person has read a thread, for its replies' Seen by.
+func (q *Queries) ListChatThreadReads(ctx context.Context, rootID pgtype.UUID) ([]ListChatThreadReadsRow, error) {
+	rows, err := q.db.Query(ctx, listChatThreadReads, rootID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListChatThreadReadsRow
+	for rows.Next() {
+		var i ListChatThreadReadsRow
+		if err := rows.Scan(&i.UserID, &i.LastReadAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserChatGroups = `-- name: ListUserChatGroups :many
 SELECT c.id, coalesce(c.name, '')::text AS name, (c.archived_at IS NOT NULL)::bool AS archived,
     EXISTS (SELECT 1 FROM chat_channel_members g WHERE g.channel_id = c.id AND g.user_id = $1)::bool AS member
@@ -1489,6 +1519,31 @@ type MarkChatReadParams struct {
 // Moves how far someone has read, only ever forward; returns where it was before.
 func (q *Queries) MarkChatRead(ctx context.Context, arg MarkChatReadParams) (pgtype.Timestamptz, error) {
 	row := q.db.QueryRow(ctx, markChatRead, arg.UserID, arg.ChannelID, arg.At)
+	var was pgtype.Timestamptz
+	err := row.Scan(&was)
+	return was, err
+}
+
+const markChatThreadRead = `-- name: MarkChatThreadRead :one
+WITH before AS (
+    SELECT last_read_at FROM chat_thread_reads WHERE user_id = $1 AND root_id = $2
+)
+INSERT INTO chat_thread_reads (user_id, root_id, last_read_at)
+VALUES ($1, $2, $3)
+ON CONFLICT (root_id, user_id) DO UPDATE
+SET last_read_at = GREATEST(chat_thread_reads.last_read_at, excluded.last_read_at), updated_at = now()
+RETURNING (SELECT coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz))::timestamptz AS was
+`
+
+type MarkChatThreadReadParams struct {
+	UserID pgtype.UUID
+	RootID pgtype.UUID
+	At     pgtype.Timestamptz
+}
+
+// Moves how far someone has read a thread (task 105), only ever forward; returns where it was before.
+func (q *Queries) MarkChatThreadRead(ctx context.Context, arg MarkChatThreadReadParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, markChatThreadRead, arg.UserID, arg.RootID, arg.At)
 	var was pgtype.Timestamptz
 	err := row.Scan(&was)
 	return was, err
@@ -1670,6 +1725,45 @@ func (q *Queries) SetUserChatGroups(ctx context.Context, arg SetUserChatGroupsPa
 		arg.ChannelIds,
 	)
 	return err
+}
+
+const threadAuthorsBetween = `-- name: ThreadAuthorsBetween :many
+SELECT DISTINCT author_id::uuid FROM chat_messages
+WHERE thread_root_id = $1 AND in_thread AND author_id IS NOT NULL AND author_id <> $2
+  AND created_at > $3::timestamptz AND created_at <= $4::timestamptz
+`
+
+type ThreadAuthorsBetweenParams struct {
+	RootID   pgtype.UUID
+	ReaderID pgtype.UUID
+	After    pgtype.Timestamptz
+	Until    pgtype.Timestamptz
+}
+
+// Whose replies someone has just read in a thread: the people whose Seen by changed.
+func (q *Queries) ThreadAuthorsBetween(ctx context.Context, arg ThreadAuthorsBetweenParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, threadAuthorsBetween,
+		arg.RootID,
+		arg.ReaderID,
+		arg.After,
+		arg.Until,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var author_id pgtype.UUID
+		if err := rows.Scan(&author_id); err != nil {
+			return nil, err
+		}
+		items = append(items, author_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const touchChatMessage = `-- name: TouchChatMessage :exec

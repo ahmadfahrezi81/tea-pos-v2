@@ -49,6 +49,9 @@
         "notDone": "Belum selesai",
         "nothingOnDay": "Tidak ada tugas di hari ini",
         "routine": "Rutinitas",
-        "everyRoutine": "Rutinitas semua toko"
+        "everyRoutine": "Rutinitas semua toko",
+        "pickDate": "Pilih hari",
+        "pickTime": "Pilih jam",
+        "tomorrow": "Besok"
     }
 }
