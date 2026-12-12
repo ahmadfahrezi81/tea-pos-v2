@@ -2773,16 +2773,12 @@ export interface components {
             total: number;
         };
         Fix: {
-            note?: string;
-            /** @enum {string} */
-            reason: "wrong_amount" | "counted_wrong" | "forgot" | "twice" | "wrong_items" | "cancelled" | "test" | "other";
+            note: string;
         };
         FixDayExpenseInputBody: {
             /** Format: int32 */
             amount: number;
-            note?: string;
-            /** @enum {string} */
-            reason: "wrong_amount" | "counted_wrong" | "forgot" | "twice" | "wrong_items" | "cancelled" | "test" | "other";
+            note: string;
             type: string;
         };
         FixDayInputBody: {
@@ -2790,23 +2786,17 @@ export interface components {
             amount: number;
             /** @enum {string} */
             field: "opening" | "counted";
-            note?: string;
-            /** @enum {string} */
-            reason: "wrong_amount" | "counted_wrong" | "forgot" | "twice" | "wrong_items" | "cancelled" | "test" | "other";
+            note: string;
         };
         FixExpenseInputBody: {
             /** Format: int32 */
             amount: number;
-            note?: string;
-            /** @enum {string} */
-            reason: "wrong_amount" | "counted_wrong" | "forgot" | "twice" | "wrong_items" | "cancelled" | "test" | "other";
+            note: string;
             type: string;
         };
         FixOrderInputBody: {
             items: components["schemas"]["FixOrderItem"][];
-            note?: string;
-            /** @enum {string} */
-            reason: "wrong_amount" | "counted_wrong" | "forgot" | "twice" | "wrong_items" | "cancelled" | "test" | "other";
+            note: string;
         };
         FixOrderItem: {
             /** Format: uuid */

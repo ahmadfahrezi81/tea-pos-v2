@@ -1,32 +1,20 @@
 import { $api, api, type components } from "@tea-pos/api-client";
 import { localDate } from "@tea-pos/format";
-import type { MessageKey } from "@tea-pos/i18n";
 import { useT } from "@tea-pos/i18n/react";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
-
-import { useDay } from "../sales";
 import { toast } from "@tea-pos/ui/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 
-export type Fix = components["schemas"]["Fix"];
-export type Reason = Fix["reason"];
+import { useDay } from "../sales";
+
+type Fix = components["schemas"]["Fix"];
 export type OrderFix = components["schemas"]["OrderFixOutputBody"];
 type Done = components["schemas"]["FixOutputBody"];
 
-/** The reasons each fix offers, most likely first. */
-export const REASONS = {
-    cash: ["counted_wrong", "wrong_amount", "test", "other"],
-    expense: ["wrong_amount", "forgot", "test", "other"],
-    order: ["twice", "wrong_items", "cancelled", "test", "other"],
-} satisfies Record<string, Reason[]>;
-
-export const reasonWord = (r: Reason) => `fix.reason.${r}` as MessageKey;
-
-/** A fix is ready once a reason is picked, and Something else has its note. */
-export const fixReady = (fix: { reason?: Reason; note: string }) =>
-    !!fix.reason && (fix.reason !== "other" || !!fix.note.trim());
+/** A fix is ready once what happened is typed. */
+export const fixReady = (note: string) => !!note.trim();
 
 /**
  * One fix's save: every screen showing the day, its orders or the pay refetches, the page closes,

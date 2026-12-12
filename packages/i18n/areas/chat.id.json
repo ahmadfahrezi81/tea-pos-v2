@@ -210,15 +210,6 @@
         "evFixExpenseChanged": "pengeluaran {type} {before} → {after}",
         "evFixExpenseRemoved": "menghapus pengeluaran {type} {before}",
         "evFixOrderChanged": "pesanan jam {at} {before} → {after}",
-        "evFixOrderDeleted": "menghapus pesanan jam {at} {before}",
-        "fixReason": {
-            "wrong_amount": "Salah ketik jumlah",
-            "counted_wrong": "Salah hitung",
-            "forgot": "Lupa dicatat",
-            "twice": "Tercatat dua kali",
-            "wrong_items": "Item salah",
-            "cancelled": "Pelanggan batal",
-            "test": "Tes"
-        }
+        "evFixOrderDeleted": "menghapus pesanan jam {at} {before}"
     }
 }

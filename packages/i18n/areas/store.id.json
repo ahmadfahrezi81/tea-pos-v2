@@ -144,20 +144,8 @@
         "details": "Detail"
     },
     "fix": {
-        "why": "Alasan",
-        "pickWhy": "Pilih alasan",
-        "reason": {
-            "wrong_amount": "Salah ketik jumlah",
-            "counted_wrong": "Salah hitung",
-            "forgot": "Lupa dicatat",
-            "twice": "Tercatat dua kali",
-            "wrong_items": "Item salah",
-            "cancelled": "Pelanggan batal",
-            "test": "Tes",
-            "other": "Lainnya"
-        },
         "note": "Apa yang terjadi",
-        "notePlaceholder": "Beberapa kata",
+        "notePlaceholder": "mis. Tercatat dua kali",
         "was": "Sebelumnya {amount}",
         "save": "Simpan perbaikan",
         "saving": "Menyimpan…",
@@ -170,8 +158,6 @@
         "ice": "Es",
         "electricity": "Listrik",
         "otherType": "Lainnya",
-        "change": "Ubah",
-        "remove": "Hapus",
         "removeExpense": "Hapus pengeluaran",
         "removing": "Menghapus…",
         "removeBody": "Pengeluaran ini dikeluarkan dari hari dan totalnya. Datanya tetap disimpan, ditandai terhapus.",
@@ -189,6 +175,7 @@
         "editDay": "Ubah hari",
         "cash": "Kas",
         "expenses": "Pengeluaran",
-        "addExpenseRow": "Tambah pengeluaran"
+        "addExpenseRow": "Tambah pengeluaran",
+        "removeTitle": "Hapus pengeluaran ini?"
     }
 }

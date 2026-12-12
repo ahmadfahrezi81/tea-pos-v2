@@ -144,20 +144,8 @@
         "details": "Details"
     },
     "fix": {
-        "why": "Why",
-        "pickWhy": "Pick why",
-        "reason": {
-            "wrong_amount": "Typed the wrong amount",
-            "counted_wrong": "Counted wrong",
-            "forgot": "Forgot to add it",
-            "twice": "Rung up twice",
-            "wrong_items": "Wrong items",
-            "cancelled": "Customer cancelled",
-            "test": "Test",
-            "other": "Something else"
-        },
         "note": "What happened",
-        "notePlaceholder": "A few words",
+        "notePlaceholder": "e.g. Entered twice",
         "was": "Was {amount}",
         "save": "Save fix",
         "saving": "Saving…",
@@ -170,8 +158,6 @@
         "ice": "Ice",
         "electricity": "Electricity",
         "otherType": "Something else",
-        "change": "Change",
-        "remove": "Remove",
         "removeExpense": "Remove expense",
         "removing": "Removing…",
         "removeBody": "The expense is taken off the day and its totals. It is kept, marked deleted.",
@@ -189,6 +175,7 @@
         "editDay": "Edit day",
         "cash": "Cash",
         "expenses": "Expenses",
-        "addExpenseRow": "Add expense"
+        "addExpenseRow": "Add expense",
+        "removeTitle": "Remove this expense?"
     }
 }

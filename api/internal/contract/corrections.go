@@ -1,9 +1,8 @@
 package contract
 
-// Why something on a day was fixed (task 106), picked from a list; "other" needs a note.
+// What happened, typed by whoever fixes something on a day (task 106).
 type Fix struct {
-	Reason string `json:"reason" enum:"wrong_amount,counted_wrong,forgot,twice,wrong_items,cancelled,test,other"`
-	Note   string `json:"note,omitempty" required:"false" maxLength:"200"`
+	Note string `json:"note" minLength:"1" maxLength:"200"`
 }
 
 type FixDayInput struct {

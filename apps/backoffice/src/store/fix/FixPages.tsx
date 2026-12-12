@@ -1,21 +1,19 @@
 import { formatMoney, formatTime } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { FormFooter } from "@tea-pos/shell/FormFooter";
+import { RemoveMenu } from "@tea-pos/shell/RemoveMenu";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
 import { ListCard, ListRow } from "@tea-pos/ui/ListRow";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { PickInput } from "@tea-pos/ui/form/PickInput";
 import { NumberInput } from "@tea-pos/ui/form/NumberInput";
-import { Segmented } from "@tea-pos/ui/form/Segmented";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronRight, CircleHelp, Minus, Plus, Tag } from "lucide-react";
+import { ChevronRight, Minus, Plus, Tag } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import {
     fixReady,
-    REASONS,
-    reasonWord,
     useAddExpense,
     useFixDay,
     useFixExpense,
@@ -24,48 +22,26 @@ import {
     useRemoveExpense,
     useRemoveOrder,
     type OrderFix,
-    type Reason,
 } from "./fix";
 import { useDay } from "../sales";
 
-type FixState = { reason?: Reason; note: string };
-
-/** Why, picked in a sheet, and what happened, typed on the page: every fix ends with these two rows. */
-function WhyRows({
-    reasons,
-    fix,
-    onChange,
-}: {
-    reasons: Reason[];
-    fix: FixState;
-    onChange: (fix: FixState) => void;
-}) {
+/** What happened, typed: every fix ends with it, and the day's activity and chat show it. */
+function NoteRow({ note, onChange }: { note: string; onChange: (note: string) => void }) {
     const t = useT();
     return (
-        <>
-            <PickInput
-                rowIcon={CircleHelp}
-                label={t("fix.why")}
-                title={t("fix.pickWhy")}
-                placeholder={t("fix.pickWhy")}
-                value={fix.reason ?? ""}
-                onChange={(v) => onChange({ ...fix, reason: v as Reason })}
-                options={reasons.map((r) => ({ value: r, label: t(reasonWord(r)) }))}
-            />
+        <label className="block py-3">
+            <span className="block text-[15px] font-medium text-gray-700">{t("fix.note")}</span>
             <textarea
-                value={fix.note}
-                onChange={(e) => onChange({ ...fix, note: e.target.value })}
-                placeholder={`${t("fix.note")}: ${t("fix.notePlaceholder")}`}
+                value={note}
+                onChange={(e) => onChange(e.target.value)}
+                placeholder={t("fix.notePlaceholder")}
                 maxLength={200}
                 rows={2}
-                aria-label={t("fix.note")}
-                className="w-full resize-none py-3 text-[16px] text-gray-900 placeholder:text-gray-600 focus:outline-none"
+                className="w-full resize-none pt-1 text-[16px] text-gray-900 placeholder:text-gray-600 focus:outline-none"
             />
-        </>
+        </label>
     );
 }
-
-const body = (fix: FixState) => ({ reason: fix.reason!, note: fix.note.trim() || undefined });
 
 function Card({ children }: { children: ReactNode }) {
     return <div className="divide-y-2 divide-slate-100 rounded-2xl bg-white px-4">{children}</div>;
@@ -157,7 +133,7 @@ function CashForm({
     const t = useT();
     const save = useFixDay(dayId);
     const [amount, setAmount] = useState<number | null>(was);
-    const [fix, setFix] = useState<FixState>({ note: "" });
+    const [note, setNote] = useState("");
     return (
         <>
             <Card>
@@ -173,15 +149,13 @@ function CashForm({
                         {t("fix.was").replace("{amount}", formatMoney(was))}
                     </p>
                 </div>
-                <div className="py-1">
-                    <WhyRows reasons={REASONS.cash} fix={fix} onChange={setFix} />
-                </div>
+                <NoteRow note={note} onChange={setNote} />
             </Card>
             <FormFooter
                 label={t("fix.save")}
                 busyLabel={t("fix.saving")}
-                disabled={amount === null || amount === was || !fixReady(fix)}
-                onSubmit={() => save.mutateAsync({ field, amount: amount ?? 0, ...body(fix) })}
+                disabled={amount === null || amount === was || !fixReady(note)}
+                onSubmit={() => save.mutateAsync({ field, amount: amount ?? 0, note })}
             />
         </>
     );
@@ -212,108 +186,83 @@ function ExpenseForm({
     const add = useAddExpense(dayId);
     const change = useFixExpense(id);
     const remove = useRemoveExpense(id);
-    const [mode, setMode] = useState<"change" | "remove">("change");
     const [amount, setAmount] = useState<number | null>(expense?.amount ?? null);
     const known = TYPES.find((x) => x === expense?.type);
     const [kind, setKind] = useState<string>(expense ? (known ?? OTHER) : "");
     const [name, setName] = useState(expense && !known ? expense.type : "");
-    const [fix, setFix] = useState<FixState>({ note: "" });
+    const [note, setNote] = useState("");
+    const [why, setWhy] = useState("");
     const type = kind === OTHER ? name.trim() : kind;
-    const removing = mode === "remove";
     const same = !!expense && amount === expense.amount && type === expense.type;
     return (
-        <div className="space-y-3">
+        <>
             {expense && (
-                <Segmented
-                    value={mode}
-                    onChange={setMode}
-                    choices={[
-                        { value: "change", label: t("fix.change") },
-                        { value: "remove", label: t("fix.remove") },
-                    ]}
-                />
-            )}
-            <Card>
-                {removing && expense ? (
-                    <div className="flex min-h-14 items-center justify-between gap-3 py-3">
-                        <span className="text-base text-gray-900">{expense.type}</span>
-                        <span className="text-[16px] font-bold text-gray-900">
-                            {formatMoney(expense.amount)}
-                        </span>
-                    </div>
-                ) : (
-                    <>
-                        <div className="space-y-0.5 py-3">
-                            <NumberInput
-                                bare
-                                currency
-                                label={t("fix.addExpense")}
-                                value={amount}
-                                onChange={setAmount}
-                            />
-                            {expense && (
-                                <p className="text-[15px] text-gray-700">
-                                    {t("fix.was").replace("{amount}", formatMoney(expense.amount))}
-                                </p>
-                            )}
-                        </div>
-                        <div className="py-1">
-                            <PickInput
-                                rowIcon={Tag}
-                                label={t("fix.type")}
-                                title={t("fix.pickType")}
-                                placeholder={t("fix.pickType")}
-                                value={kind}
-                                onChange={setKind}
-                                options={[
-                                    { value: "Ice", label: t("fix.ice") },
-                                    { value: "Electricity", label: t("fix.electricity") },
-                                    { value: OTHER, label: t("fix.otherType") },
-                                ]}
-                            />
-                            {kind === OTHER && (
-                                <input
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    placeholder={t("fix.typeName")}
-                                    aria-label={t("fix.typeName")}
-                                    maxLength={100}
-                                    className="w-full py-3 text-[16px] text-gray-900 placeholder:text-gray-600 focus:outline-none"
-                                />
-                            )}
-                        </div>
-                    </>
-                )}
-                <div className="py-1">
-                    <WhyRows reasons={REASONS.expense} fix={fix} onChange={setFix} />
-                </div>
-            </Card>
-            {removing ? (
-                <FormFooter
-                    tone="red"
-                    emoji="moneyWithWings"
+                <RemoveMenu
+                    title={`${expense.type} · ${formatMoney(expense.amount)}`}
                     label={t("fix.removeExpense")}
                     busyLabel={t("fix.removing")}
-                    disabled={!fixReady(fix)}
-                    confirmTitle={t("fix.removeExpense")}
+                    confirmTitle={t("fix.removeTitle")}
                     confirmMessage={t("fix.removeBody")}
-                    onSubmit={() => remove.mutateAsync(body(fix))}
-                />
-            ) : (
-                <FormFooter
-                    label={t("fix.save")}
-                    busyLabel={t("fix.saving")}
-                    disabled={!amount || !type || same || !fixReady(fix)}
-                    onSubmit={() =>
-                        (expense ? change : add).mutateAsync({
-                            type,
-                            amount: amount ?? 0,
-                            ...body(fix),
-                        })
-                    }
-                />
+                    emoji="moneyWithWings"
+                    disabled={!fixReady(why)}
+                    onConfirm={() => remove.mutateAsync({ note: why })}
+                >
+                    <div className="rounded-xl bg-slate-100 px-4">
+                        <NoteRow note={why} onChange={setWhy} />
+                    </div>
+                </RemoveMenu>
             )}
-        </div>
+            <Card>
+                <div className="space-y-0.5 py-3">
+                    <NumberInput
+                        bare
+                        currency
+                        label={t("fix.addExpense")}
+                        value={amount}
+                        onChange={setAmount}
+                    />
+                    {expense && (
+                        <p className="text-[15px] text-gray-700">
+                            {t("fix.was").replace("{amount}", formatMoney(expense.amount))}
+                        </p>
+                    )}
+                </div>
+                <div className="py-1">
+                    <PickInput
+                        rowIcon={Tag}
+                        label={t("fix.type")}
+                        title={t("fix.pickType")}
+                        placeholder={t("fix.pickType")}
+                        value={kind}
+                        onChange={setKind}
+                        options={[
+                            { value: "Ice", label: t("fix.ice") },
+                            { value: "Electricity", label: t("fix.electricity") },
+                            { value: OTHER, label: t("fix.otherType") },
+                        ]}
+                    />
+                    {kind === OTHER && (
+                        <input
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder={t("fix.typeName")}
+                            aria-label={t("fix.typeName")}
+                            maxLength={100}
+                            className="w-full py-3 text-[16px] text-gray-900 placeholder:text-gray-600 focus:outline-none"
+                        />
+                    )}
+                </div>
+                <NoteRow note={note} onChange={setNote} />
+            </Card>
+            <FormFooter
+                label={t("fix.save")}
+                busyLabel={t("fix.saving")}
+                disabled={!amount || !type || same || !fixReady(note)}
+                onSubmit={() =>
+                    (expense ? change : add).mutateAsync({ type, amount: amount ?? 0, note })
+                }
+            />
+        </>
     );
 }
 
@@ -338,7 +287,7 @@ function OrderForm({ order }: { order: OrderFix }) {
     const locale = useLocale();
     const save = useFixOrder(order.id);
     const [lines, setLines] = useState(order.items);
-    const [fix, setFix] = useState<FixState>({ note: "" });
+    const [note, setNote] = useState("");
     const total = lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
     const set = (productId: string, quantity: number) =>
         setLines((ls) =>
@@ -426,18 +375,16 @@ function OrderForm({ order }: { order: OrderFix }) {
                         )}
                     </span>
                 </div>
-                <div className="py-1">
-                    <WhyRows reasons={REASONS.order} fix={fix} onChange={setFix} />
-                </div>
+                <NoteRow note={note} onChange={setNote} />
             </Card>
             <FormFooter
                 label={t("fix.save")}
                 busyLabel={t("fix.saving")}
-                disabled={lines.length === 0 || same || !fixReady(fix)}
+                disabled={lines.length === 0 || same || !fixReady(note)}
                 onSubmit={() =>
                     save.mutateAsync({
                         items: lines.map((l) => ({ productId: l.productId, quantity: l.quantity })),
-                        ...body(fix),
+                        note,
                     })
                 }
             />
@@ -451,7 +398,7 @@ export function OrderDelete({ orderId }: { orderId: string }) {
     const locale = useLocale();
     const { error, order } = useOrder(orderId);
     const remove = useRemoveOrder(orderId);
-    const [fix, setFix] = useState<FixState>({ note: "" });
+    const [note, setNote] = useState("");
     if (error) return error;
     if (!order) return <Skeleton className="h-64 rounded-2xl" />;
     return (
@@ -479,9 +426,7 @@ export function OrderDelete({ orderId }: { orderId: string }) {
                         <span>{formatMoney(order.total)}</span>
                     </div>
                 </div>
-                <div className="py-1">
-                    <WhyRows reasons={REASONS.order} fix={fix} onChange={setFix} />
-                </div>
+                <NoteRow note={note} onChange={setNote} />
             </Card>
             <p className="px-1 pt-3 text-[15px] text-gray-700">{t("fix.deleteBody")}</p>
             <FormFooter
@@ -489,10 +434,10 @@ export function OrderDelete({ orderId }: { orderId: string }) {
                 emoji="receipt"
                 label={t("fix.deleteOrder")}
                 busyLabel={t("fix.deleting")}
-                disabled={!fixReady(fix)}
+                disabled={!fixReady(note)}
                 confirmTitle={t("fix.deleteOrder")}
                 confirmMessage={t("fix.deleteBody")}
-                onSubmit={() => remove.mutateAsync(body(fix))}
+                onSubmit={() => remove.mutateAsync({ note })}
             />
         </>
     );

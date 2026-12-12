@@ -96,22 +96,22 @@ func TestCorrections(t *testing.T) {
 	check("closed", 25000, 2, 5, 2000, 33000, 33000, 0, 2500)
 
 	fixDay := "/tenants/tenant-a/days/" + g.DayID
-	if s, _ := send("seller", http.MethodPatch, fixDay, `{"field":"counted","amount":1,"reason":"counted_wrong"}`); s != 403 {
+	if s, _ := send("seller", http.MethodPatch, fixDay, `{"field":"counted","amount":1,"note":"counted wrong"}`); s != 403 {
 		t.Errorf("a seller fixing: %d", s)
 	}
-	if s, b := send("admin", http.MethodPatch, fixDay, `{"field":"counted","amount":1,"reason":"other"}`); s != 400 {
-		t.Errorf("something else without a note: %d %s", s, b)
+	if s, b := send("admin", http.MethodPatch, fixDay, `{"field":"counted","amount":1,"note":"  "}`); s != 400 {
+		t.Errorf("a blank note: %d %s", s, b)
 	}
-	must("admin", http.MethodPatch, fixDay, `{"field":"counted","amount":32000,"reason":"counted_wrong"}`)
+	must("admin", http.MethodPatch, fixDay, `{"field":"counted","amount":32000,"note":"counted wrong"}`)
 	check("counted", 25000, 2, 5, 2000, 33000, 32000, -1000, 2500)
 
-	must("admin", http.MethodDelete, "/tenants/tenant-a/orders/"+second, `{"reason":"twice"}`)
+	must("admin", http.MethodDelete, "/tenants/tenant-a/orders/"+second, `{"note":"twice"}`)
 	check("an order deleted", 15000, 1, 3, 2000, 23000, 32000, 9000, 1500)
 	var kept bool
 	if err := pool.QueryRow(ctx, `SELECT deleted_at IS NOT NULL AND deleted_by = $2 FROM store_orders WHERE id = $1`, second, testkit.AdminA).Scan(&kept); err != nil || !kept {
 		t.Errorf("the deleted order is kept, marked: %v %v", kept, err)
 	}
-	if s, _ := send("admin", http.MethodDelete, "/tenants/tenant-a/orders/"+second, `{"reason":"twice"}`); s != 404 {
+	if s, _ := send("admin", http.MethodDelete, "/tenants/tenant-a/orders/"+second, `{"note":"twice"}`); s != 404 {
 		t.Errorf("deleting it again: %d", s)
 	}
 	today := time.Now().In(domain.WIB).Format(time.DateOnly)
@@ -130,23 +130,23 @@ func TestCorrections(t *testing.T) {
 	}
 	// The kept tea keeps the price it was sold at, the new cake takes today's.
 	exec(`UPDATE tenant_products SET price = 6000 WHERE id = $1`, tea)
-	must("admin", http.MethodPut, "/tenants/tenant-a/orders/"+first, fmt.Sprintf(`{"items":[{"productId":%q,"quantity":4},{"productId":%q,"quantity":1}],"reason":"wrong_items"}`, tea, cake))
+	must("admin", http.MethodPut, "/tenants/tenant-a/orders/"+first, fmt.Sprintf(`{"items":[{"productId":%q,"quantity":4},{"productId":%q,"quantity":1}],"note":"wrong items"}`, tea, cake))
 	check("an order changed", 28000, 1, 5, 2000, 36000, 32000, -4000, 2500)
 
 	var expense string
 	if err := pool.QueryRow(ctx, `SELECT id::text FROM store_expenses WHERE daily_summary_id = $1`, g.DayID).Scan(&expense); err != nil {
 		t.Fatal(err)
 	}
-	must("admin", http.MethodPatch, "/tenants/tenant-a/expenses/"+expense, `{"type":"Ice","amount":3000,"reason":"wrong_amount"}`)
-	must("admin", http.MethodDelete, "/tenants/tenant-a/expenses/"+expense, `{"reason":"other","note":"Paid from home"}`)
-	must("admin", http.MethodPost, fixDay+"/expenses", `{"type":"Gas","amount":1000,"reason":"forgot"}`)
-	must("admin", http.MethodPatch, fixDay, `{"field":"opening","amount":20000,"reason":"counted_wrong"}`)
+	must("admin", http.MethodPatch, "/tenants/tenant-a/expenses/"+expense, `{"type":"Ice","amount":3000,"note":"wrong amount"}`)
+	must("admin", http.MethodDelete, "/tenants/tenant-a/expenses/"+expense, `{"note":"Paid from home"}`)
+	must("admin", http.MethodPost, fixDay+"/expenses", `{"type":"Gas","amount":1000,"note":"forgot"}`)
+	must("admin", http.MethodPatch, fixDay, `{"field":"opening","amount":20000,"note":"counted wrong"}`)
 	check("expenses and opening", 28000, 1, 5, 1000, 47000, 32000, -15000, 2500)
 
 	// Once the pay is sent, the commission stays as paid.
 	exec(`UPDATE payroll_payouts SET status = 'paid' WHERE user_id = $1 AND tenant_id = $2`, testkit.SellerA, tenantA)
 	var out contract.FixOutput
-	_ = json.Unmarshal(must("admin", http.MethodPut, "/tenants/tenant-a/orders/"+first, fmt.Sprintf(`{"items":[{"productId":%q,"quantity":1}],"reason":"wrong_items"}`, tea)), &out.Body)
+	_ = json.Unmarshal(must("admin", http.MethodPut, "/tenants/tenant-a/orders/"+first, fmt.Sprintf(`{"items":[{"productId":%q,"quantity":1}],"note":"wrong items"}`, tea)), &out.Body)
 	if !out.Body.PaySent {
 		t.Error("the answer says the pay was sent")
 	}
@@ -155,7 +155,7 @@ func TestCorrections(t *testing.T) {
 	var logged, said int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM tenant_activity_logs WHERE daily_summary_id = $1
 		AND type IN ('actual_cash_updated', 'expense_created', 'order_deleted', 'order_updated', 'expense_updated', 'expense_deleted', 'opening_balance_updated')
-		AND metadata ? 'reason'`, g.DayID).Scan(&logged); err != nil || logged != 8 {
+		AND metadata ? 'note'`, g.DayID).Scan(&logged); err != nil || logged != 8 {
 		t.Errorf("fixes logged: %d %v", logged, err)
 	}
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id
@@ -164,7 +164,7 @@ func TestCorrections(t *testing.T) {
 	}
 
 	exec(`UPDATE store_daily_summaries SET date = date - interval '4 months' WHERE id = $1`, g.DayID)
-	if s, _ := send("admin", http.MethodPatch, fixDay, `{"field":"opening","amount":1,"reason":"test"}`); s != 422 {
+	if s, _ := send("admin", http.MethodPatch, fixDay, `{"field":"opening","amount":1,"note":"test"}`); s != 422 {
 		t.Errorf("a day too old: %d", s)
 	}
 }

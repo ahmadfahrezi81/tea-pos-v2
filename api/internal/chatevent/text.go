@@ -195,18 +195,7 @@ func dayName(day time.Time, lang string) string {
 	return fmt.Sprintf("%s %d %s", names[day.Weekday()], day.Day(), month)
 }
 
-// Why a day was fixed, as the backoffice's list says it.
-var fixReasons = map[string][2]string{
-	"wrong_amount":  {"Typed the wrong amount", "Salah ketik jumlah"},
-	"counted_wrong": {"Counted wrong", "Salah hitung"},
-	"forgot":        {"Forgot to add it", "Lupa dicatat"},
-	"twice":         {"Rung up twice", "Tercatat dua kali"},
-	"wrong_items":   {"Wrong items", "Item salah"},
-	"cancelled":     {"Customer cancelled", "Pelanggan batal"},
-	"test":          {"Test", "Tes"},
-}
-
-// dayFixed is "Owner fixed Sun 7 Dec: counted cash Rp 1.200.000 → Rp 1.240.000 · Counted wrong".
+// dayFixed is "Owner fixed Sun 7 Dec: counted cash Rp 1.200.000 → Rp 1.240.000 · Counted twice".
 func dayFixed(d map[string]any, lang string) string {
 	pick := picker(lang)
 	before, after := Money(num(d["before"])), Money(num(d["after"]))
@@ -232,9 +221,6 @@ func dayFixed(d map[string]any, lang string) string {
 		s += dayName(day, lang)
 	}
 	s += ": " + what
-	if r, ok := fixReasons[str(d["reason"])]; ok {
-		s += " · " + pick(r[0], r[1])
-	}
 	if n := str(d["note"]); n != "" {
 		s += " · " + n
 	}
