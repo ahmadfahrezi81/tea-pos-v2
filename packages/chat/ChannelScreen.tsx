@@ -12,7 +12,7 @@ import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { cameraCameBackEmpty, openCamera } from "@tea-pos/ui/permissions";
 import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
-import { Sheet } from "@tea-pos/ui/Sheet";
+import { Sheet, SheetChoice } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -1449,20 +1449,18 @@ function Composer({
                                             [camera, Camera, "chat.camera"],
                                             [gallery, ImageIcon, "chat.gallery"],
                                         ] as const
-                                    ).map(([input, Icon, key]) => (
-                                        <button
+                                    ).map(([input, icon, key]) => (
+                                        <SheetChoice
                                             key={key}
+                                            icon={icon}
+                                            label={t(key)}
                                             onClick={() => {
                                                 setAdding(false);
                                                 // The camera checks its permission first; the gallery needs none.
                                                 if (input === camera) openCamera(input.current);
                                                 else input.current?.click();
                                             }}
-                                            className="flex w-full items-center gap-3 rounded-2xl bg-slate-100 px-4 py-3.5 text-left text-[16px] font-medium text-gray-900 active:opacity-70"
-                                        >
-                                            <Icon size={22} className="text-brand" />
-                                            {t(key)}
-                                        </button>
+                                        />
                                     ))}
                                 </div>
                             </Sheet>

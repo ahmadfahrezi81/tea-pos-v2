@@ -85,10 +85,10 @@ export function Segmented<T extends string>({
                         className={
                             lg
                                 ? `relative flex flex-1 items-center justify-center gap-2 rounded-lg px-3.5 py-1.5 text-lg font-semibold transition-colors duration-200 disabled:opacity-40 ${on ? "text-slate-950" : "text-slate-600"}`
-                                : "relative flex-1 rounded-lg py-2 text-sm font-semibold text-gray-900 disabled:opacity-40"
+                                : "relative flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold text-gray-900 disabled:opacity-40"
                         }
                     >
-                        {c.icon && <c.icon size={20} strokeWidth={2.25} />}
+                        {c.icon && <c.icon size={lg ? 20 : 16} strokeWidth={2.25} />}
                         {c.label}
                     </button>
                 );

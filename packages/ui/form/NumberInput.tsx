@@ -18,6 +18,7 @@ export function NumberInput({
     prefix,
     raw = false,
     bare = false,
+    label,
 }: {
     value: number | null;
     onChange: (value: number | null) => void;
@@ -27,8 +28,10 @@ export function NumberInput({
     prefix?: string;
     /** No grouping: for counts that are not amounts. */
     raw?: boolean;
-    /** No box, larger: the first line of a form card, as a task's title. */
+    /** No box: the first line of a form card, as a task's title. */
     bare?: boolean;
+    /** What a reader hears, when no visible label names it. */
+    label?: string;
 }) {
     const [text, setText] = useState(show(value, raw));
     const [last, setLast] = useState(value);
@@ -55,7 +58,7 @@ export function NumberInput({
         >
             <div className="flex items-center gap-2 min-w-0 flex-1">
                 {(currency || prefix) && (
-                    <span className="text-2xl font-bold text-gray-400 shrink-0">
+                    <span className="text-2xl font-bold text-gray-600 shrink-0">
                         {prefix ?? "Rp"}
                     </span>
                 )}
@@ -63,19 +66,20 @@ export function NumberInput({
                 <input
                     type="text"
                     inputMode="numeric"
+                    aria-label={label}
                     value={text}
                     onChange={(e) => change(e.target.value)}
                     placeholder={placeholder}
                     size={Math.max((text || placeholder).length, 1)}
                     className="text-2xl font-bold text-gray-900 border-none outline-none bg-transparent max-w-full min-w-0 field-sizing-content"
                 />
-                {unit && <span className="text-2xl font-bold text-gray-400 shrink-0">{unit}</span>}
+                {unit && <span className="text-2xl font-bold text-gray-600 shrink-0">{unit}</span>}
             </div>
-            {text !== "" && (
+            {text !== "" && !bare && (
                 <Pencil
                     size={ICON}
                     strokeWidth={2.5}
-                    className="text-gray-400 shrink-0 group-focus-within:hidden"
+                    className="text-gray-600 shrink-0 group-focus-within:hidden"
                 />
             )}
         </label>

@@ -7,7 +7,7 @@ import { APP_TAG } from "@tea-pos/api-client/status";
 import { toast } from "@tea-pos/ui/toast";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
-import { Sheet } from "@tea-pos/ui/Sheet";
+import { Sheet, SheetMenu } from "@tea-pos/ui/Sheet";
 import { isNight, weatherOf } from "@tea-pos/ui/weather";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -108,32 +108,26 @@ function Frame({
             <Sheet open={menu} onClose={() => setMenu(false)} title={head.title}>
                 <div className="chat space-y-3 pb-2">
                     <p className="text-[15px] text-gray-600">{head.line}</p>
-                    <div className="overflow-hidden rounded-2xl bg-slate-100">
-                        <button
-                            type="button"
-                            onClick={() => {
-                                refreshThreads(queryClient);
-                                setMenu(false);
-                            }}
-                            className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-[16px] font-medium text-gray-900 active:opacity-70"
-                        >
-                            <RefreshCw size={20} className="text-gray-700" />
-                            {t("chat.refresh")}
-                        </button>
-                        {open && (
-                            <button
-                                type="button"
-                                onClick={() => {
+                    <SheetMenu
+                        rows={[
+                            {
+                                icon: RefreshCw,
+                                label: t("chat.refresh"),
+                                onClick: () => {
+                                    refreshThreads(queryClient);
+                                    setMenu(false);
+                                },
+                            },
+                            open && {
+                                icon: ExternalLink,
+                                label: t(openLabel),
+                                onClick: () => {
                                     setMenu(false);
                                     open();
-                                }}
-                                className="flex w-full items-center gap-3 border-t border-white px-4 py-3.5 text-left text-[16px] font-medium text-gray-900 active:opacity-70"
-                            >
-                                <ExternalLink size={20} className="text-gray-700" />
-                                {t(openLabel)}
-                            </button>
-                        )}
-                    </div>
+                                },
+                            },
+                        ]}
+                    />
                 </div>
             </Sheet>
         </div>

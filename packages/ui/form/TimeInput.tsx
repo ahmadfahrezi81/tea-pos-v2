@@ -47,16 +47,23 @@ export function TimeInput({
                 <span className="truncate">{text}</span>
             </PickRow>
             <Sheet open={open} onClose={() => setOpen(false)} title={title}>
-                <div className="grid max-h-[50vh] grid-cols-4 gap-2 overflow-y-auto pb-2">
+                <div
+                    // Opens at the time picked, else the morning, not at midnight.
+                    ref={(el) => {
+                        const b = el?.querySelector<HTMLElement>("[data-start]");
+                        // After the sheet's first layout, or its height is not known yet.
+                        if (el && b)
+                            requestAnimationFrame(() => {
+                                el.scrollTop = b.offsetTop - el.clientHeight / 2;
+                            });
+                    }}
+                    className="relative grid max-h-[50vh] grid-cols-4 gap-2 overflow-y-auto pb-2"
+                >
                     {times.map((x) => (
                         <button
                             key={x}
                             type="button"
-                            ref={
-                                x === start
-                                    ? (el) => el?.scrollIntoView({ block: "center" })
-                                    : undefined
-                            }
+                            data-start={x === start || undefined}
                             onClick={() => {
                                 onChange(x);
                                 setOpen(false);

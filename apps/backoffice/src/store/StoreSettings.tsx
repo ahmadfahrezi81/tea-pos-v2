@@ -2,9 +2,10 @@ import { $api, api, type components } from "@tea-pos/api-client";
 import { STALE } from "@tea-pos/api-client/query";
 import type { MessageKey } from "@tea-pos/i18n";
 import { useT } from "@tea-pos/i18n/react";
-import { ConfirmSheet, FormFooter } from "@tea-pos/shell/FormFooter";
+import { FormFooter } from "@tea-pos/shell/FormFooter";
 import { Fab } from "@tea-pos/shell/Fab";
-import { HeaderActions, HeaderTitle } from "@tea-pos/shell/HeaderActions";
+import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
+import { RemoveMenu } from "@tea-pos/shell/RemoveMenu";
 import { useListFilter } from "@tea-pos/shell/ListFilter";
 import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
@@ -17,11 +18,10 @@ import { TextInput } from "@tea-pos/ui/form/TextInput";
 import { TimeInput } from "@tea-pos/ui/form/TimeInput";
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
 import { Panel } from "@tea-pos/ui/Panel";
-import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { ListChecks, Pencil, Trash2 } from "lucide-react";
+import { ListChecks, Pencil } from "lucide-react";
 import { useState } from "react";
 
 type Store = components["schemas"]["StoreSettings"];
@@ -287,8 +287,6 @@ export function StoreSettingsEdit({ storeId }: { storeId: string }) {
     const { canWrite } = useAccess();
     const { data } = useStore(storeId);
     const [form, setForm] = useState<(Form & { id: string }) | null>(null);
-    const [deleting, setDeleting] = useState(false);
-    const [menu, setMenu] = useState(false);
     // Soft (task 084): hidden everywhere, its history kept; inactive in v1.
     const remove = useApiMutation<unknown, object>(async (_, headers) => {
         const res = await api.DELETE(onePath, { params: { path: { tenant, storeId } }, headers });
@@ -317,40 +315,19 @@ export function StoreSettingsEdit({ storeId }: { storeId: string }) {
         <div className="space-y-4">
             <HeaderTitle>{data.name}</HeaderTitle>
             <Fields form={form} set={(f) => setForm({ ...f, id: data.id })} disabled={!canWrite} />
-            {/* Delete in the header's ⋯, as chat's menu: the page keeps only the form and Save (task 085). */}
             {canWrite && (
-                <HeaderActions actions={[{ kind: "more", onClick: () => setMenu(true) }]} />
-            )}
-            <Sheet open={menu} onClose={() => setMenu(false)} title={data.name}>
-                <div className="overflow-hidden rounded-2xl bg-slate-100 pb-0">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setMenu(false);
-                            setDeleting(true);
-                        }}
-                        className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-[16px] font-medium text-red-600 active:bg-slate-200"
-                    >
-                        <Trash2 size={20} />
-                        {t("storeSettings.delete")}
-                    </button>
-                </div>
-                <div className="h-3" />
-            </Sheet>
-            {deleting && (
-                <ConfirmSheet
-                    title={t("storeSettings.deleteConfirm").replace("{name}", data.name)}
-                    message={t("storeSettings.deleteBody")}
-                    emoji="convenienceStore"
-                    tone="red"
+                <RemoveMenu
+                    title={data.name}
                     label={t("storeSettings.delete")}
                     busyLabel={t("storeSettings.deleting")}
+                    confirmTitle={t("storeSettings.deleteConfirm").replace("{name}", data.name)}
+                    confirmMessage={t("storeSettings.deleteBody")}
+                    emoji="convenienceStore"
                     onConfirm={async () => {
                         await remove.mutateAsync({});
                         refetch();
                         router.history.back();
                     }}
-                    onCancel={() => setDeleting(false)}
                 />
             )}
             {canWrite && (

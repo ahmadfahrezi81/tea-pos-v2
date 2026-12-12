@@ -2,18 +2,17 @@ import { addDays, formatDate, formatTime, localDate } from "@tea-pos/format";
 import { useDueTasks } from "@tea-pos/shell/tasks";
 import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
-import { ConfirmSheet, FormFooter } from "@tea-pos/shell/FormFooter";
-import { HeaderActions } from "@tea-pos/shell/HeaderActions";
+import { FormFooter } from "@tea-pos/shell/FormFooter";
+import { RemoveMenu } from "@tea-pos/shell/RemoveMenu";
 import { useSearchParam } from "@tea-pos/shell/searchParam";
 import { useTenant } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Badge } from "@tea-pos/ui/Badge";
 import { Callout } from "@tea-pos/ui/Callout";
 import { DateInput } from "@tea-pos/ui/form/DateInput";
-import { IconBox, PickInput, type PickOption } from "@tea-pos/ui/form/PickInput";
+import { PickInput, type PickOption } from "@tea-pos/ui/form/PickInput";
 import { Switch } from "@tea-pos/ui/form/Switch";
 import { TimeInput } from "@tea-pos/ui/form/TimeInput";
-import { Sheet } from "@tea-pos/ui/Sheet";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
@@ -27,7 +26,6 @@ import {
     ListTodo,
     Repeat,
     Store,
-    Trash2,
     User,
     Users,
 } from "lucide-react";
@@ -100,7 +98,7 @@ function Fields({ form, set }: { form: Form; set: (f: Form) => void }) {
     const storeOptions: PickOption[] = stores.map((s) => ({
         value: s.id,
         label: s.name,
-        leading: <IconBox icon={Store} />,
+        icon: Store,
         badge: s.status === "fake" && <Badge tone="amber">{t("shell.demo")}</Badge>,
     }));
     const pill = (on: boolean) =>
@@ -173,7 +171,7 @@ function Fields({ form, set }: { form: Form; set: (f: Form) => void }) {
                                 {
                                     value: EVERY,
                                     label: t("tasks.everyStore"),
-                                    leading: <IconBox icon={LayoutGrid} />,
+                                    icon: LayoutGrid,
                                 },
                                 ...storeOptions,
                             ]}
@@ -343,8 +341,6 @@ export function TaskEdit({ id }: { id: string }) {
     const { data } = useAllTasks();
     const task = data?.tasks.find((x) => x.id === id);
     const [form, setForm] = useState<(Form & { id: string }) | null>(null);
-    const [menu, setMenu] = useState(false);
-    const [deleting, setDeleting] = useState(false);
     const save = useSaveTask(id);
     const remove = useDeleteTask(id);
     // Seeded during render once the task arrives, so the form never paints empty first.
@@ -354,40 +350,20 @@ export function TaskEdit({ id }: { id: string }) {
     const change = toChange(form);
     return (
         <div className="space-y-4">
-            <HeaderActions actions={[{ kind: "more", onClick: () => setMenu(true) }]} />
+            <RemoveMenu
+                title={task.title}
+                label={t("tasks.delete")}
+                busyLabel={t("tasks.deleting")}
+                confirmTitle={t("tasks.deleteConfirm").replace("{title}", task.title)}
+                confirmMessage={t("tasks.deleteBody")}
+                emoji="alarmClock"
+                onConfirm={async () => {
+                    await remove.mutateAsync({});
+                    router.history.back();
+                }}
+            />
             <Fields form={form} set={(f) => setForm({ ...f, id })} />
             <TodayTicks id={id} />
-            <Sheet open={menu} onClose={() => setMenu(false)} title={task.title}>
-                <div className="overflow-hidden rounded-2xl bg-slate-100">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setMenu(false);
-                            setDeleting(true);
-                        }}
-                        className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-[16px] font-medium text-red-600 active:bg-slate-200"
-                    >
-                        <Trash2 size={20} />
-                        {t("tasks.delete")}
-                    </button>
-                </div>
-                <div className="h-3" />
-            </Sheet>
-            {deleting && (
-                <ConfirmSheet
-                    title={t("tasks.deleteConfirm").replace("{title}", task.title)}
-                    message={t("tasks.deleteBody")}
-                    emoji="alarmClock"
-                    tone="red"
-                    label={t("tasks.delete")}
-                    busyLabel={t("tasks.deleting")}
-                    onConfirm={async () => {
-                        await remove.mutateAsync({});
-                        router.history.back();
-                    }}
-                    onCancel={() => setDeleting(false)}
-                />
-            )}
             <FormFooter
                 label={t("tasks.save")}
                 busyLabel={t("tasks.saving")}
