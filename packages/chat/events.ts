@@ -138,14 +138,12 @@ export function eventText(
                 type: str(d?.type),
                 at: d?.at ? formatTime(str(d.at), locale) : "",
             });
-            const reason = str(d?.reason);
             return [
                 fill("chat.evFixed", {
                     by: str(d?.by),
                     day: formatCalendarDay(str(d?.date), locale, "short"),
                     what,
                 }),
-                reason && reason !== "other" ? t(`chat.fixReason.${reason}` as MessageKey) : "",
                 str(d?.note),
             ]
                 .filter(Boolean)

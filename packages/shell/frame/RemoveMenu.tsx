@@ -1,7 +1,7 @@
 import { Sheet, SheetMenu } from "@tea-pos/ui/Sheet";
 import type { EmojiName } from "@tea-pos/ui/Emoji";
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ConfirmSheet } from "./FormFooter";
 import { HeaderActions } from "./HeaderActions";
@@ -18,6 +18,8 @@ export function RemoveMenu({
     confirmMessage,
     emoji,
     onConfirm,
+    disabled,
+    children,
 }: {
     title: string;
     label: string;
@@ -26,6 +28,9 @@ export function RemoveMenu({
     confirmMessage: string;
     emoji: EmojiName;
     onConfirm: () => Promise<unknown>;
+    /** Passed to the confirm sheet: what it asks for before removing. */
+    disabled?: boolean;
+    children?: ReactNode;
 }) {
     const [menu, setMenu] = useState(false);
     const [confirming, setConfirming] = useState(false);
@@ -58,7 +63,10 @@ export function RemoveMenu({
                 busyLabel={busyLabel}
                 onConfirm={onConfirm}
                 onCancel={() => setConfirming(false)}
-            />
+                disabled={disabled}
+            >
+                {children}
+            </ConfirmSheet>
         </>
     );
 }

@@ -2201,20 +2201,10 @@ components:
       properties:
         note:
           maxLength: 200
-          type: string
-        reason:
-          enum:
-            - wrong_amount
-            - counted_wrong
-            - forgot
-            - twice
-            - wrong_items
-            - cancelled
-            - test
-            - other
+          minLength: 1
           type: string
       required:
-        - reason
+        - note
       type: object
     FixDayExpenseInputBody:
       additionalProperties: false
@@ -2226,17 +2216,7 @@ components:
           type: integer
         note:
           maxLength: 200
-          type: string
-        reason:
-          enum:
-            - wrong_amount
-            - counted_wrong
-            - forgot
-            - twice
-            - wrong_items
-            - cancelled
-            - test
-            - other
+          minLength: 1
           type: string
         type:
           maxLength: 100
@@ -2245,7 +2225,7 @@ components:
       required:
         - type
         - amount
-        - reason
+        - note
       type: object
     FixDayInputBody:
       additionalProperties: false
@@ -2262,22 +2242,12 @@ components:
           type: string
         note:
           maxLength: 200
-          type: string
-        reason:
-          enum:
-            - wrong_amount
-            - counted_wrong
-            - forgot
-            - twice
-            - wrong_items
-            - cancelled
-            - test
-            - other
+          minLength: 1
           type: string
       required:
         - field
         - amount
-        - reason
+        - note
       type: object
     FixExpenseInputBody:
       additionalProperties: false
@@ -2289,17 +2259,7 @@ components:
           type: integer
         note:
           maxLength: 200
-          type: string
-        reason:
-          enum:
-            - wrong_amount
-            - counted_wrong
-            - forgot
-            - twice
-            - wrong_items
-            - cancelled
-            - test
-            - other
+          minLength: 1
           type: string
         type:
           maxLength: 100
@@ -2308,7 +2268,7 @@ components:
       required:
         - type
         - amount
-        - reason
+        - note
       type: object
     FixOrderInputBody:
       additionalProperties: false
@@ -2321,21 +2281,11 @@ components:
           type: array
         note:
           maxLength: 200
-          type: string
-        reason:
-          enum:
-            - wrong_amount
-            - counted_wrong
-            - forgot
-            - twice
-            - wrong_items
-            - cancelled
-            - test
-            - other
+          minLength: 1
           type: string
       required:
         - items
-        - reason
+        - note
       type: object
     FixOrderItem:
       additionalProperties: false

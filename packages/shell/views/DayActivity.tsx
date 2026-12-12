@@ -131,7 +131,7 @@ function EventCard({ event, last }: { event: Event; last: boolean }) {
     const Icon = look?.icon;
     const label = t(`store.event.${event.type}` as MessageKey);
     const pairs: [string, string, string][] = [];
-    // A fix from the backoffice (task 106): what it was, what it is, and why.
+    // A fix from the backoffice (task 106): what it was, what it is, and what happened.
     const before = m.before as number | { total?: number; amount?: number } | undefined;
     const was = typeof before === "number" ? before : (before?.total ?? before?.amount);
     const after = m.after as { total?: number } | undefined;
@@ -139,10 +139,7 @@ function EventCard({ event, last }: { event: Event; last: boolean }) {
         typeof was === "number" && typeof now === "number"
             ? `${formatMoney(was)} → ${formatMoney(now)}`
             : null;
-    const reason = str(m, "reason");
-    const why = [reason ? t(`fix.reason.${reason}` as MessageKey) : "", str(m, "note") ?? ""]
-        .filter(Boolean)
-        .join(" · ");
+    const why = str(m, "note") ?? "";
     const counted = fixed(num(m, "actual_cash"));
     if (counted) pairs.push([t("analytics.actualCash"), counted, "text-amber-700"]);
     const order = event.type === "order_updated" ? fixed(after?.total) : null;

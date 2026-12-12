@@ -267,7 +267,7 @@ type fixing struct {
 }
 
 func startFix(ctx context.Context, d Deps, id pgtype.UUID, fix contract.Fix) (*fixing, error) {
-	if fix.Reason == "other" && strings.TrimSpace(fix.Note) == "" {
+	if strings.TrimSpace(fix.Note) == "" {
 		return nil, errNoteNeeded
 	}
 	caller, _ := auth.CallerFrom(ctx)
@@ -362,7 +362,7 @@ func (f *fixing) finish(logType string, ref pgtype.UUID, refTable string, meta, 
 	if err != nil {
 		return nil, err
 	}
-	meta["reason"], meta["note"] = f.fix.Reason, f.fix.Note
+	meta["note"] = strings.TrimSpace(f.fix.Note)
 	if err := logStoreActivity(ctx, q, f.caller, f.day.StoreID, day, logType, ref, refTable, meta); err != nil {
 		return nil, err
 	}
@@ -371,7 +371,7 @@ func (f *fixing) finish(logType string, ref pgtype.UUID, refTable string, meta, 
 		if err != nil {
 			return nil, err
 		}
-		line["date"], line["by"], line["reason"], line["note"] = f.day.Date.Time.Format(time.DateOnly), by, f.fix.Reason, f.fix.Note
+		line["date"], line["by"], line["note"] = f.day.Date.Time.Format(time.DateOnly), by, strings.TrimSpace(f.fix.Note)
 		line["link"] = chatevent.Link{Kind: chatevent.LinkDay, ID: day.String()}
 		if _, err := chatevent.Post(ctx, tx, jobs.ChatPushQueue(f.d.Jobs), chatevent.Event{
 			Tenant: tenant, Where: chatevent.Store(f.day.StoreID), Type: chatevent.DayFixed, Data: line,

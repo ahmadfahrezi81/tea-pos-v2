@@ -1,6 +1,6 @@
 # Task 106 — Correct a day and edit an order
 
-**Status: built 2026-12-12; PR into staging opened 2026-12-12.**
+**Status: done 2026-12-12, PR #244; the owner's feedback round on staging the same day is built on `fix/correct-a-day-feedback`.**
 
 ## The goal
 
@@ -33,6 +33,13 @@ Backoffice admins fix a store's day after the fact: opening balance, counted cas
 
 - Taking a line out of an order erases that line (`store_order_items` has `quantity > 0`, so it cannot be kept at 0); the day's log keeps the order as it was, before and after.
 - The order's log is `tenant_activity_logs`, not a new table: v1 lists only the types it knows, so the new ones stay out of its screens.
+
+## Owner's feedback, 2026-12-12 (staging)
+
+- **No reason list:** every fix asks only "What happened", typed and required. A list to pick from and then a note anyway was one step too many. Go drops `reason`; the activity and chat show the note.
+- **Edit expense like a Finance line:** no Change / Remove switch. The page changes it; the header's ⋯ has Remove expense, and its confirm sheet asks "What happened" before the red Remove.
+- **Edit day from the ⋯:** the day's header ⋯ holds Share and Edit day (a page listing the cash and the expenses), not pencils on the tiles.
+- **Copy order ID on top** of the order menu, in the same rows as Edit and Delete.
 
 ## Done when
 
