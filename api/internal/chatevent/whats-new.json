@@ -1,5 +1,26 @@
 [
     {
+        "version": "2026.12.10",
+        "date": "2026-12-10",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "Pay in Finance now shows its real amount, and you can change the amount sent when paying.",
+                "The Pay button on Home shows how many things wait for your approval.",
+                "Finance has a Savings pocket, and every pocket starts at Rp 0 until you count it.",
+                "Balance check can now set a pocket's balance, or add money that came from outside.",
+                "Spending and task forms are simpler, and a changed spending shows its old amount."
+            ],
+            "id": [
+                "Gaji di Keuangan sekarang menunjukkan jumlah aslinya, dan jumlah yang dikirim bisa diubah saat membayar.",
+                "Tombol Gaji di Beranda menunjukkan berapa yang menunggu persetujuanmu.",
+                "Keuangan punya kantong Tabungan, dan setiap kantong mulai dari Rp 0 sampai kamu menghitungnya.",
+                "Cek saldo sekarang bisa mengatur saldo kantong, atau menambah uang yang datang dari luar.",
+                "Form pengeluaran dan tugas lebih sederhana, dan pengeluaran yang diubah menunjukkan jumlah sebelumnya."
+            ]
+        }
+    },
+    {
         "version": "2026.12.9",
         "date": "2026-12-10",
         "apps": ["seller", "backoffice", "center"],

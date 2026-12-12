@@ -15,8 +15,8 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
 )
 
-// TestFinance: a closed day, its expense and a paid payout land by themselves; spending and moves are
-// typed; a balance check starts a place, and later shows the gap nobody explained.
+// TestFinance: a closed day, its expense and a paid payout land by themselves; spending, moves and money
+// in are typed; a pocket counts from 0 until a balance check sets it, and later checks show the gap nobody explained.
 func TestFinance(t *testing.T) {
 	pool := testkit.DB(t)
 	a := testkit.NewAPI(t, pool, "")
@@ -54,10 +54,7 @@ func TestFinance(t *testing.T) {
 		t.Helper()
 		for _, p := range f.Body.Places {
 			if p.ID == id {
-				if p.Balance == nil {
-					t.Fatalf("%s has no balance", p.Name)
-				}
-				return *p.Balance
+				return p.Balance
 			}
 		}
 		t.Fatalf("no place %s", id)
@@ -65,15 +62,24 @@ func TestFinance(t *testing.T) {
 	}
 	today := time.Now().In(domain.WIB).Format(time.DateOnly)
 
-	// The cash and the bank are made the first time, once.
+	// The cash, the bank and savings are made the first time, once, each from 0.
 	get()
 	first := get().Body.Places
-	if len(first) != 2 || first[0].Kind != "cash" || first[1].Kind != "bank" || first[0].Name != "" {
+	if len(first) != 3 || first[0].Kind != "cash" || first[1].Kind != "bank" || first[2].Kind != "savings" || first[0].Name != "" {
 		t.Fatalf("places: %+v", first)
 	}
-	cash, bank := first[0].ID, first[1].ID
-	if first[0].Balance != nil {
-		t.Error("a place never counted has a balance")
+	cash, bank, savings := first[0].ID, first[1].ID, first[2].ID
+	if first[0].Balance != 0 || first[0].CheckedAt != "" {
+		t.Errorf("a pocket never counted: %+v", first[0])
+	}
+	// Their start is now, so the chart has only now.
+	if _, err := pool.Exec(t.Context(), `UPDATE finance_places SET starts_at = now() - interval '1 second'`); err != nil {
+		t.Fatal(err)
+	}
+	// Money in from outside fills a pocket before any count; it is not sales, nor out.
+	must(http.MethodPost, "/entries", `{"date":"`+today+`","amount":1000000,"to":"`+savings+`","type":"owner"}`, nil)
+	if b := balance(get(), savings); b != 1000000 {
+		t.Errorf("savings after money in: %d", b)
 	}
 	var places contract.FinancePlacesOutput
 	must(http.MethodPut, "/places/"+bank, `{"name":" BCA "}`, &places.Body)
@@ -93,9 +99,18 @@ func TestFinance(t *testing.T) {
 		storeACentral, tenantA, testkit.SellerA, today); err != nil {
 		t.Fatal(err)
 	}
+	// Pay is its approved commissions and claims; the stored total_pay stays 0, as v1 leaves it.
 	if _, err := pool.Exec(t.Context(), `
-		INSERT INTO payroll_payouts (tenant_id, user_id, status, total_pay, start_date, end_date, paid_at)
-		VALUES ($1, $2, 'paid', 300000, $3, $3, now())`, tenantA, testkit.SellerA, today); err != nil {
+		WITH o AS (
+			INSERT INTO payroll_payouts (tenant_id, user_id, status, start_date, end_date, paid_at)
+			VALUES ($1, $2, 'paid', $3, $3, now()) RETURNING id),
+		c AS (
+			INSERT INTO payroll_commissions (tenant_id, store_id, user_id, daily_summary_id, date, total_cups, rate_per_cup, total_commission, status, payout_id)
+			SELECT $1, $4, $2, d.id, $3, 250, 1000, 250000, 'approved', o.id
+			FROM o, store_daily_summaries d WHERE d.store_id = $4 AND d.date = $3)
+		INSERT INTO payroll_claims (tenant_id, user_id, amount, date, status, payout_id)
+		SELECT $1, $2, a, $3, s, o.id FROM o, (VALUES (50000, 'approved'), (9000, 'pending')) AS x(a, s)`,
+		tenantA, testkit.SellerA, today, storeACentral); err != nil {
 		t.Fatal(err)
 	}
 
@@ -119,7 +134,7 @@ func TestFinance(t *testing.T) {
 	for _, o := range m.Out {
 		out[o.Type] = o.Amount
 	}
-	if m.In != 1000000 || out["pay"] != 300000 || out["rent"] != 200000 || out["store"] != 50000 || m.OutTotal != 550000 || m.NotRecorded != 0 || m.Left != 450000 {
+	if m.In != 1000000 || out["pay"] != 300000 || out["rent"] != 200000 || out["store"] != 50000 || m.OutTotal != 550000 || m.NotRecorded != 0 || m.Left != 450000 || m.Ours != 0 {
 		t.Errorf("month: %+v", m)
 	}
 
@@ -136,8 +151,26 @@ func TestFinance(t *testing.T) {
 	if f.Body.Month.NotRecorded != 40000 || f.Body.Month.Left != 450000-60000-40000 {
 		t.Errorf("month after the check: %+v", f.Body.Month)
 	}
+	// What explains a check stays spending from its pocket, within the gap (100000).
+	var explain string
+	if err := pool.QueryRow(t.Context(), `SELECT id FROM finance_entries WHERE check_id IS NOT NULL`).Scan(&explain); err != nil {
+		t.Fatal(err)
+	}
+	for body, code := range map[string]string{
+		`{"date":"` + today + `","amount":100001,"from":"` + cash + `","type":"utilities"}`: "too_much_explained",
+		`{"date":"` + today + `","amount":60000,"from":"` + bank + `","type":"utilities"}`:  "bad_entry",
+		`{"date":"` + today + `","amount":60000,"to":"` + cash + `","type":"owner"}`:        "bad_entry",
+	} {
+		if s, c := send(admin, http.MethodPut, "/entries/"+explain, body, nil); s != 400 || c != code {
+			t.Errorf("explanation changed to %s: %d %s", body, s, c)
+		}
+	}
+	// One place counted twice in one go is refused.
+	if s, c := send(admin, http.MethodPost, "/checks", `{"places":[{"placeId":"`+bank+`","counted":1},{"placeId":"`+bank+`","counted":2}]}`, nil); s != 400 || c != "bad_entry" {
+		t.Errorf("a place twice: %d %s", s, c)
+	}
 	// The chart: nothing before the first counts (today), then now is both places together.
-	if tt := f.Body.Totals; len(tt) != 1 || tt[0].Date != today || tt[0].Total != balance(f, cash)+balance(f, bank) {
+	if tt := f.Body.Totals; len(tt) != 1 || tt[0].Date != today || tt[0].Total != balance(f, cash)+balance(f, bank)+balance(f, savings) {
 		t.Errorf("totals: %+v", tt)
 	}
 
@@ -149,21 +182,33 @@ func TestFinance(t *testing.T) {
 		if l.Kind == "day" && (l.Amount != 1000000 || l.Label != "A Central") {
 			t.Errorf("day line: %+v", l)
 		}
+		if l.Kind == "payout" && l.Amount != 300000 {
+			t.Errorf("payout line: %+v", l)
+		}
 	}
-	if kinds["day"] != 1 || kinds["payout"] != 1 || kinds["spending"] != 2 || kinds["move"] != 1 || kinds["check"] != 3 {
+	if kinds["day"] != 1 || kinds["payout"] != 1 || kinds["spending"] != 2 || kinds["move"] != 1 || kinds["in"] != 1 || kinds["check"] != 3 {
 		t.Errorf("lines: %v", kinds)
 	}
 
-	// Changing needs a reason; removing too, and it is gone from the month.
-	change := `{"date":"` + today + `","amount":250000,"from":"` + bank + `","type":"rent"`
-	if s, c := send(admin, http.MethodPut, "/entries/"+rent.ID, change+`}`, nil); s != 400 || c != "reason_needed" {
-		t.Errorf("a change without a reason: %d %s", s, c)
-	}
-	must(http.MethodPut, "/entries/"+rent.ID, change+`,"reason":"wrong amount"}`, &rent)
-	if rent.Amount != 250000 || rent.ChangeReason != "wrong amount" || rent.ChangedBy == "" {
+	// A change keeps the old amount beside it, and the line says it was edited; removing takes it out of the month.
+	was := rent.Amount
+	change := `{"date":"` + today + `","amount":250000,"from":"` + bank + `","type":"rent"}`
+	must(http.MethodPut, "/entries/"+rent.ID, change, &rent)
+	if rent.Amount != 250000 || rent.AmountBefore != was || rent.ChangedBy == "" {
 		t.Errorf("changed: %+v", rent)
 	}
-	must(http.MethodDelete, "/entries/"+rent.ID, `{"reason":"typed twice"}`, nil)
+	var again contract.FinanceEntry
+	must(http.MethodPut, "/entries/"+rent.ID, change, &again)
+	if again.AmountBefore != was {
+		t.Errorf("the same amount again kept %d, want %d", again.AmountBefore, was)
+	}
+	must(http.MethodGet, "/lines", "", &lines.Body)
+	for _, l := range lines.Body.Lines {
+		if l.ID == rent.ID && (!l.Edited || l.Was != was) {
+			t.Errorf("edited line: %+v", l)
+		}
+	}
+	must(http.MethodDelete, "/entries/"+rent.ID, "", nil)
 	if s, _ := send(admin, http.MethodGet, "/entries/"+rent.ID, "", nil); s != 404 {
 		t.Errorf("a removed entry: %d", s)
 	}
@@ -178,9 +223,36 @@ func TestFinance(t *testing.T) {
 		`{"date":"` + today + `","amount":1000,"from":"` + bank + `","to":"` + bank + `"}`,
 		`{"date":"` + today + `","amount":1000,"from":"` + cash + `","to":"` + bank + `","type":"rent"}`,
 		`{"date":"` + today + `","amount":1000,"from":"00000000-0000-0000-0000-000000000001","type":"rent"}`,
+		`{"date":"` + today + `","amount":1000,"to":"` + savings + `","type":"rent"}`,
+		`{"date":"` + today + `","amount":1000}`,
 	} {
 		if s, c := send(admin, http.MethodPost, "/entries", bad, nil); s != 400 || c != "bad_entry" {
 			t.Errorf("%s: %d %s", bad, s, c)
+		}
+	}
+
+	// For ourselves (owner) is not a cost: apart from Out and Left, still out of the pocket. Other keeps its own name.
+	before := get()
+	must(http.MethodPost, "/entries", `{"date":"`+today+`","amount":70000,"from":"`+bank+`","type":"owner","title":"ignored"}`, nil)
+	var gas contract.FinanceEntry
+	must(http.MethodPost, "/entries", `{"date":"`+today+`","amount":30000,"from":"`+bank+`","type":"other","title":" Gas "}`, &gas)
+	after := get()
+	if after.Body.Month.Ours != before.Body.Month.Ours+70000 || after.Body.Month.OutTotal != before.Body.Month.OutTotal+30000 ||
+		after.Body.Month.Left != before.Body.Month.Left-30000 || balance(after, bank) != balance(before, bank)-100000 {
+		t.Errorf("ours and other: %+v, then %+v", before.Body.Month, after.Body.Month)
+	}
+	for _, o := range after.Body.Month.Out {
+		if o.Type == "owner" {
+			t.Errorf("owner counted as a cost: %+v", o)
+		}
+	}
+	if gas.Title != "Gas" {
+		t.Errorf("other's name: %+v", gas)
+	}
+	must(http.MethodGet, "/lines", "", &lines.Body)
+	for _, l := range lines.Body.Lines {
+		if l.Kind == "spending" && l.Type == "owner" && l.Title != "" || l.ID == gas.ID && l.Title != "Gas" {
+			t.Errorf("line's name: %+v", l)
 		}
 	}
 

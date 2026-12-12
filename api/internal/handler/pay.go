@@ -31,6 +31,15 @@ func registerPay(api huma.API, d Deps) {
 		return huma.Operation{OperationID: id, Method: method, Path: "/tenants/{tenant}/pay" + path, Summary: summary, Tags: []string{"pay"}}
 	}
 
+	route(api, op("countPayPending", http.MethodGet, "/pending", "How many commissions and claims wait to be approved"), payAccess,
+		func(ctx context.Context, _ *contract.TenantInput) (*contract.PayPendingOutput, error) {
+			caller, _ := auth.CallerFrom(ctx)
+			n, err := d.Queries.CountPayPending(ctx, caller.TenantID)
+			out := &contract.PayPendingOutput{}
+			out.Body.Count = int(n)
+			return out, err
+		})
+
 	route(api, op("getPayPeriod", http.MethodGet, "/period", "The current pay period and what it owes the selling staff"), payAccess,
 		func(ctx context.Context, _ *contract.TenantInput) (*contract.PayPeriodOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)

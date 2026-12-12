@@ -36,6 +36,16 @@ export function usePayPeriodAt(start: string) {
     );
 }
 
+/** How many commissions and claims wait to be approved: the Pay chip's count. A closed day adds some. */
+export function usePayPending(enabled: boolean) {
+    const tenant = useSlug();
+    return $api.useQuery("get", "/tenants/{tenant}/pay/pending", path(tenant), {
+        enabled: enabled && !!tenant,
+        staleTime: STALE.QUICK,
+        meta: { live: ["day"] },
+    });
+}
+
 export function usePayStaff() {
     const tenant = useSlug();
     return $api.useQuery("get", "/tenants/{tenant}/pay/staff", path(tenant), {

@@ -162,6 +162,8 @@ type FinanceEntry struct {
 	ChangeReason  pgtype.Text
 	DeletedAt     pgtype.Timestamptz
 	DeletedReason pgtype.Text
+	Title         pgtype.Text
+	AmountBefore  pgtype.Int8
 }
 
 type FinanceLine struct {
@@ -182,6 +184,7 @@ type FinancePlace struct {
 	Kind      string
 	CreatedAt pgtype.Timestamptz
 	DeletedAt pgtype.Timestamptz
+	StartsAt  pgtype.Timestamptz
 }
 
 type IdempotencyKey struct {

@@ -11,6 +11,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countPayPending = `-- name: CountPayPending :one
+SELECT ((SELECT count(*) FROM payroll_commissions pc WHERE pc.tenant_id = $1 AND pc.status = 'pending' AND pc.payout_id IS NOT NULL)
+    + (SELECT count(*) FROM payroll_claims cl WHERE cl.tenant_id = $1 AND cl.status = 'pending' AND cl.payout_id IS NOT NULL))::int
+`
+
+// Every commission and claim still to approve, for the Pay chip's count on Home.
+func (q *Queries) CountPayPending(ctx context.Context, tenantID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countPayPending, tenantID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countPayoutPending = `-- name: CountPayoutPending :one
 SELECT ((SELECT count(*) FROM payroll_commissions pc WHERE pc.payout_id = $1::uuid AND pc.tenant_id = $2::uuid AND pc.status = 'pending')
     + (SELECT count(*) FROM payroll_claims cl WHERE cl.payout_id = $1::uuid AND cl.tenant_id = $2::uuid AND cl.status = 'pending'))::int
@@ -73,7 +86,7 @@ func (q *Queries) GetCommissionRef(ctx context.Context, arg GetCommissionRefPara
 
 const getPayout = `-- name: GetPayout :one
 SELECT p.id, p.user_id, p.status, p.start_date, p.end_date, p.paid_at, p.payment_proof_url, p.notes,
-    u.full_name, u.avatar_url, payer.full_name AS paid_by
+    round(p.total_pay)::bigint AS sent, u.full_name, u.avatar_url, payer.full_name AS paid_by
 FROM payroll_payouts p
 JOIN users u ON u.id = p.user_id
 LEFT JOIN users payer ON payer.id = p.paid_by
@@ -94,6 +107,7 @@ type GetPayoutRow struct {
 	PaidAt          pgtype.Timestamptz
 	PaymentProofUrl pgtype.Text
 	Notes           pgtype.Text
+	Sent            int64
 	FullName        string
 	AvatarUrl       pgtype.Text
 	PaidBy          pgtype.Text
@@ -111,6 +125,7 @@ func (q *Queries) GetPayout(ctx context.Context, arg GetPayoutParams) (GetPayout
 		&i.PaidAt,
 		&i.PaymentProofUrl,
 		&i.Notes,
+		&i.Sent,
 		&i.FullName,
 		&i.AvatarUrl,
 		&i.PaidBy,
@@ -463,14 +478,16 @@ func (q *Queries) SetCommissionStatus(ctx context.Context, arg SetCommissionStat
 
 const settlePayout = `-- name: SettlePayout :execrows
 UPDATE payroll_payouts SET status = $1, paid_at = now(), paid_by = $2,
-    payment_proof_url = COALESCE($3, payment_proof_url),
-    notes = COALESCE($4, notes)
-WHERE id = $5 AND tenant_id = $6 AND status = 'pending'
+    total_pay = COALESCE($3::bigint, total_pay),
+    payment_proof_url = COALESCE($4, payment_proof_url),
+    notes = COALESCE($5, notes)
+WHERE id = $6 AND tenant_id = $7 AND status = 'pending'
 `
 
 type SettlePayoutParams struct {
 	Status          string
 	PaidBy          pgtype.UUID
+	Sent            pgtype.Int8
 	PaymentProofUrl pgtype.Text
 	Notes           pgtype.Text
 	ID              pgtype.UUID
@@ -479,10 +496,12 @@ type SettlePayoutParams struct {
 
 // Only a payout still pending: settling twice would rewrite who paid it, when, and the proof.
 // paid_at and paid_by are written for a skip too: who closed the period, and when.
+// total_pay holds what was really sent (task 104); v1 never reads it.
 func (q *Queries) SettlePayout(ctx context.Context, arg SettlePayoutParams) (int64, error) {
 	result, err := q.db.Exec(ctx, settlePayout,
 		arg.Status,
 		arg.PaidBy,
+		arg.Sent,
 		arg.PaymentProofUrl,
 		arg.Notes,
 		arg.ID,

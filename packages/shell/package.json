@@ -26,6 +26,7 @@
         "./OrderCard": "./views/OrderCard.tsx",
         "./PersonalDetailsScreen": "./screens/PersonalDetailsScreen.tsx",
         "./push": "./session/push.tsx",
+        "./RemoveMenu": "./frame/RemoveMenu.tsx",
         "./ScreenLabScreen": "./screens/ScreenLabScreen.tsx",
         "./searchParam": "./session/searchParam.ts",
         "./PayslipView": "./views/PayslipView.tsx",

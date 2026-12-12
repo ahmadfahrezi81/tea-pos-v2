@@ -630,10 +630,10 @@ export interface paths {
         };
         /** One spending or move, to change */
         get: operations["getFinanceEntry"];
-        /** Change a spending or move, with the reason */
+        /** Change a spending or move */
         put: operations["updateFinanceEntry"];
         post?: never;
-        /** Remove a spending or move, with the reason (soft) */
+        /** Remove a spending or move (soft) */
         delete: operations["deleteFinanceEntry"];
         options?: never;
         head?: never;
@@ -682,7 +682,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Rename the cash or the bank */
+        /** Rename a pocket */
         put: operations["renameFinancePlace"];
         post?: never;
         delete?: never;
@@ -961,6 +961,23 @@ export interface paths {
         put?: never;
         /** Pay a payout (with the transfer screenshot) or skip it (nothing owed) */
         post: operations["settlePayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/pay/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many commissions and claims wait to be approved */
+        get: operations["countPayPending"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2340,9 +2357,6 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "approved" | "rejected";
         };
-        DeleteFinanceEntryInputBody: {
-            reason: string;
-        };
         Device: {
             /** Format: int64 */
             cores?: number;
@@ -2432,7 +2446,7 @@ export interface components {
              * @example day_already_closed
              * @enum {string}
              */
-            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_found" | "day_not_in_payout" | "edit_closed" | "entry_not_found" | "error" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "old_day_open" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "proof_required" | "reason_needed" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app";
+            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_found" | "day_not_in_payout" | "edit_closed" | "entry_not_found" | "error" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "old_day_open" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "proof_required" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app";
             details?: string[] | null;
             /** @example The day is already closed */
             message: string;
@@ -2468,6 +2482,12 @@ export interface components {
              * @description Rupiah
              */
             amount: number;
+            /**
+             * Format: int64
+             * @description The amount before its latest amount change
+             */
+            amountBefore?: number;
+            /** @description Why, when it was changed before reasons were dropped */
             changeReason?: string;
             /** Format: date-time */
             changedAt?: string;
@@ -2479,9 +2499,9 @@ export interface components {
             date: string;
             /**
              * Format: uuid
-             * @description The place it left
+             * @description The place it left; none: money in from outside
              */
-            from: string;
+            from?: string;
             /** @description Typed to explain a balance check's gap */
             fromCheck: boolean;
             /** Format: uuid */
@@ -2491,17 +2511,19 @@ export interface components {
             photo?: string;
             /** @description Signed, for a while */
             photoUrl?: string;
-            /** @description Changing an entry: why */
+            /** @description Ignored: apps from before task 104 still send it */
             reason?: string;
             /** Format: uuid */
             storeId?: string;
+            /** @description Spending of type other: its own name, like Gas for the motorbike */
+            title?: string;
             /**
              * Format: uuid
-             * @description A move: the place it went to
+             * @description A move or money in: the place it went to
              */
             to?: string;
             /**
-             * @description Spending only
+             * @description Spending's type (owner: for ourselves, not a cost); money in: where from (owner or other)
              * @enum {string}
              */
             type?: "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
@@ -2516,23 +2538,25 @@ export interface components {
             date: string;
             /**
              * Format: uuid
-             * @description The place it left
+             * @description The place it left; none: money in from outside
              */
-            from: string;
+            from?: string;
             note?: string;
             /** @description The receipt's address, from POST /files (purpose reimbursement) */
             photo?: string;
-            /** @description Changing an entry: why */
+            /** @description Ignored: apps from before task 104 still send it */
             reason?: string;
             /** Format: uuid */
             storeId?: string;
+            /** @description Spending of type other: its own name, like Gas for the motorbike */
+            title?: string;
             /**
              * Format: uuid
-             * @description A move: the place it went to
+             * @description A move or money in: the place it went to
              */
             to?: string;
             /**
-             * @description Spending only
+             * @description Spending's type (owner: for ourselves, not a cost); money in: where from (owner or other)
              * @enum {string}
              */
             type?: "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
@@ -2547,20 +2571,22 @@ export interface components {
         FinanceLine: {
             /**
              * Format: int64
-             * @description Rupiah. day: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there)
+             * @description Rupiah. day and in: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there), or for an opening what was counted
              */
             amount: number;
             /** Format: date-time */
             at: string;
             /** Format: date */
             date: string;
+            /** @description A typed entry changed since it was added */
+            edited?: boolean;
             /**
              * Format: uuid
              * @description The day, payout, entry or check
              */
             id: string;
             /** @enum {string} */
-            kind: "day" | "payout" | "spending" | "move" | "check";
+            kind: "day" | "payout" | "spending" | "move" | "in" | "check";
             /** @description day: the store; payout: the person; spending: the store, if any */
             label?: string;
             note?: string;
@@ -2571,11 +2597,23 @@ export interface components {
             refDate?: string;
             /**
              * Format: uuid
-             * @description day: the store; payout: the person; spending and move: the place it left; check: the place counted
+             * @description day: the store; payout: the person; spending and move: the place it left; in: the place it went to; check: the place counted
              */
             refId?: string;
-            /** @description Spending's type; pay for a payout */
+            /** @description Spending of type other: its own name */
+            title?: string;
+            /**
+             * Format: uuid
+             * @description move: the place it went to
+             */
+            toId?: string;
+            /** @description Spending's type (owner: for ourselves); in: where from (owner, other); pay for a payout; opening for a pocket's first count */
             type?: string;
+            /**
+             * Format: int64
+             * @description A typed entry whose amount was changed: the amount before
+             */
+            was?: number;
         };
         FinanceLinesOutputBody: {
             /** @description Newest first, at most 500 */
@@ -2599,7 +2637,12 @@ export interface components {
              * @description Rupiah: the checks' gaps nobody explained; below 0, more was there than expected
              */
             notRecorded: number;
-            /** @description By type, largest first; none at 0 */
+            /**
+             * Format: int64
+             * @description Rupiah: spending of type owner, what the family took for itself; not a cost, so not in left
+             */
+            ours: number;
+            /** @description The business's costs by type, largest first; none at 0; never owner */
             out: components["schemas"]["FinanceOut"][];
             /**
              * Format: int64
@@ -2625,26 +2668,26 @@ export interface components {
         };
         FinanceOutputBody: {
             month: components["schemas"]["FinanceMonth"];
-            /** @description The cash, then the bank; made the first time */
+            /** @description The cash, the bank, then savings; made the first time */
             places: components["schemas"]["FinancePlace"][];
-            /** @description The total money at the end of each of the last 30 days and now, oldest first; none before every counted place's first check */
+            /** @description The total money at the end of each of the last 30 days and now, oldest first; none before every pocket's start */
             totals: components["schemas"]["FinanceTotal"][];
         };
         FinancePlace: {
             /**
              * Format: int64
-             * @description Rupiah: the last count plus every line since; none before the first check
+             * @description Rupiah: the last count plus every line since; before the first count, from 0 at its start (may be below 0)
              */
-            balance?: number;
+            balance: number;
             /**
              * Format: date-time
-             * @description Its last balance check; none: count it to start
+             * @description Its last balance check; none: never counted
              */
             checkedAt?: string;
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "cash" | "bank";
+            kind: "cash" | "bank" | "savings";
             /** @description Its own name, like BCA; none: the app's word */
             name?: string;
         };
@@ -2871,6 +2914,13 @@ export interface components {
             items: components["schemas"]["Order"][];
             next?: string;
         };
+        PayPendingOutputBody: {
+            /**
+             * Format: int64
+             * @description Commissions and claims still to approve
+             */
+            count: number;
+        };
         PayPeriod: {
             /**
              * Format: int64
@@ -3038,6 +3088,11 @@ export interface components {
              * @description Of the period's first commission; 0 without any
              */
             ratePerCup: number;
+            /**
+             * Format: int64
+             * @description Rupiah really sent, once paid; none for payouts paid before it was kept
+             */
+            sent?: number;
             /** Format: date */
             start: string;
             /** @enum {string} */
@@ -3313,6 +3368,11 @@ export interface components {
             notes?: string;
             /** @description The transfer screenshot's address from POST /files (purpose payroll_proof); needed to pay */
             paymentProofUrl?: string;
+            /**
+             * Format: int64
+             * @description Paying: Rupiah really sent, often rounded up; left out: the total
+             */
+            sent?: number;
             /**
              * @description skipped: nothing owed, no transfer
              * @enum {string}
@@ -5169,11 +5229,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeleteFinanceEntryInputBody"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -5965,6 +6021,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    countPayPending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayPendingOutputBody"];
+                };
             };
             /** @description Error */
             default: {

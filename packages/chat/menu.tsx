@@ -3,6 +3,7 @@ import { useT } from "@tea-pos/i18n/react";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
+import { SheetMenu } from "@tea-pos/ui/Sheet";
 import { toast } from "@tea-pos/ui/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -261,18 +262,14 @@ export function MessageMenu({
                         ))}
                     </div>
                     {rows.length > 0 && (
-                        <div className="overflow-hidden rounded-2xl bg-slate-100">
-                            {rows.map(([Icon, label, act, danger]) => (
-                                <button
-                                    key={label}
-                                    onClick={act}
-                                    className={`flex w-full items-center gap-3 border-b border-white px-4 py-3.5 text-left text-[16px] font-medium last:border-b-0 active:bg-slate-200 ${danger ? "text-red-600" : "text-gray-900"}`}
-                                >
-                                    <Icon size={20} className={danger ? "" : "text-gray-800"} />
-                                    {label}
-                                </button>
-                            ))}
-                        </div>
+                        <SheetMenu
+                            rows={rows.map(([icon, label, onClick, danger]) => ({
+                                icon,
+                                label,
+                                onClick,
+                                danger,
+                            }))}
+                        />
                     )}
                 </div>
             )}
@@ -309,22 +306,22 @@ export function FailedMenu({
             <DrawerHandle />
             <div className="chat space-y-3 pt-2">
                 <p className="text-xl font-bold text-gray-900">{t("chat.notSentShort")}</p>
-                <div className="overflow-hidden rounded-2xl bg-slate-100">
-                    <button
-                        onClick={() => close(onRetry)}
-                        className="flex w-full items-center gap-3 border-b border-white px-4 py-3.5 text-left text-[16px] font-medium text-gray-900 active:bg-slate-200"
-                    >
-                        <RotateCw size={20} className="text-brand" />
-                        {t("chat.retry")}
-                    </button>
-                    <button
-                        onClick={() => close(onDelete)}
-                        className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-[16px] font-medium text-red-600 active:bg-slate-200"
-                    >
-                        <Trash2 size={20} />
-                        {t("chat.delete")}
-                    </button>
-                </div>
+                <SheetMenu
+                    rows={[
+                        {
+                            icon: RotateCw,
+                            label: t("chat.retry"),
+                            accent: true,
+                            onClick: () => close(onRetry),
+                        },
+                        {
+                            icon: Trash2,
+                            label: t("chat.delete"),
+                            danger: true,
+                            onClick: () => close(onDelete),
+                        },
+                    ]}
+                />
             </div>
         </Drawer>
     );

@@ -209,6 +209,9 @@ func payslip(ctx context.Context, d Deps, caller auth.Caller, payoutID string, o
 		}
 	}
 	s.Total = s.Payout.Commissions + s.Payout.Claims
+	if p.Status == "paid" {
+		s.Sent = p.Sent
+	}
 	if p.PaymentProofUrl.Valid {
 		bucket := files.Purposes["payroll_proof"].Bucket
 		if path := files.PathIn(bucket, p.PaymentProofUrl.String); path != "" {
@@ -264,8 +267,14 @@ func registerSettle(api huma.API, d Deps) {
 			return nil, errProofRequired
 		}
 		q := idem.Queries(ctx, d.Queries)
+		sent := pgtype.Int8{Int64: in.Body.Sent, Valid: in.Body.Status == "paid"}
+		if sent.Valid && sent.Int64 == 0 {
+			if sent.Int64, err = q.PayoutTotal(ctx, id); err != nil {
+				return nil, err
+			}
+		}
 		n, err := q.SettlePayout(ctx, store.SettlePayoutParams{
-			ID: id, TenantID: caller.TenantID, Status: in.Body.Status, PaidBy: caller.UserID,
+			ID: id, TenantID: caller.TenantID, Status: in.Body.Status, PaidBy: caller.UserID, Sent: sent,
 			PaymentProofUrl: proof, Notes: pgtype.Text{String: in.Body.Notes, Valid: in.Body.Notes != ""},
 		})
 		if err != nil {

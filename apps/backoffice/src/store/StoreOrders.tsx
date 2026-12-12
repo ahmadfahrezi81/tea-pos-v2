@@ -1,8 +1,9 @@
 import { SalesCard } from "@tea-pos/shell/SalesCard";
-import { localDate } from "@tea-pos/format";
-import { useT } from "@tea-pos/i18n/react";
+import { addDays, formatDate, localDate } from "@tea-pos/format";
+import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useFirstMonth, useSlug } from "@tea-pos/shell/tenant";
 import { AreaChart } from "@tea-pos/ui/AreaChart";
+import { DateInput } from "@tea-pos/ui/form/DateInput";
 import { LoadMore } from "@tea-pos/ui/LoadMore";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CalendarDays, ReceiptText } from "lucide-react";
@@ -15,24 +16,38 @@ import { OrderCard } from "@tea-pos/shell/OrderCard";
 
 const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
-/** The browser's own date picker, as the old app's. */
+/** A day for the orders, picked in our own sheet (the phone's date input breaks on iOS). */
 function DatePicker({ date, onChange }: { date: string; onChange: (date: string) => void }) {
     const t = useT();
+    const locale = useLocale();
     const firstMonth = useFirstMonth();
+    const today = localDate();
+    const yesterday = addDays(today, -1);
     return (
-        <div className="bg-white p-4 rounded-2xl">
-            <label className="block text-sm font-medium text-gray-700">
+        <div className="bg-white p-4 rounded-2xl space-y-2">
+            <p className="text-sm font-medium text-gray-700">
                 <CalendarDays size={16} className="inline mr-1" />
                 {t("orders.selectDate")}
-                <input
-                    type="date"
-                    value={date}
-                    min={`${firstMonth}-01`}
-                    max={localDate()}
-                    onChange={(e) => onChange(e.target.value || localDate())}
-                    className="mt-2 w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand/90 focus:outline-none"
-                />
-            </label>
+            </p>
+            <DateInput
+                value={date}
+                onChange={onChange}
+                text={
+                    date === today
+                        ? t("store.today")
+                        : date === yesterday
+                          ? t("store.yesterday")
+                          : formatDate(date, locale)
+                }
+                title={t("orders.selectDate")}
+                quick={[
+                    { label: t("store.today"), value: today },
+                    { label: t("store.yesterday"), value: yesterday },
+                ]}
+                max={today}
+                firstMonth={firstMonth}
+                locale={locale}
+            />
         </div>
     );
 }

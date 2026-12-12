@@ -1501,16 +1501,6 @@ components:
       required:
         - status
       type: object
-    DeleteFinanceEntryInputBody:
-      additionalProperties: false
-      properties:
-        reason:
-          maxLength: 200
-          minLength: 1
-          type: string
-      required:
-        - reason
-      type: object
     Device:
       additionalProperties: false
       properties:
@@ -1706,7 +1696,6 @@ components:
             - place_not_found
             - product_changed
             - proof_required
-            - reason_needed
             - request_not_found
             - route_not_found
             - session_not_found
@@ -1810,7 +1799,12 @@ components:
           format: int64
           minimum: 1
           type: integer
+        amountBefore:
+          description: The amount before its latest amount change
+          format: int64
+          type: integer
         changeReason:
+          description: Why, when it was changed before reasons were dropped
           type: string
         changedAt:
           format: date-time
@@ -1826,7 +1820,7 @@ components:
           format: date
           type: string
         from:
-          description: The place it left
+          description: "The place it left; none: money in from outside"
           format: uuid
           type: string
         fromCheck:
@@ -1845,18 +1839,22 @@ components:
           description: Signed, for a while
           type: string
         reason:
-          description: "Changing an entry: why"
-          maxLength: 200
+          description: "Ignored: apps from before task 104 still send it"
+          maxLength: 500
           type: string
         storeId:
           format: uuid
           type: string
+        title:
+          description: "Spending of type other: its own name, like Gas for the motorbike"
+          maxLength: 60
+          type: string
         to:
-          description: "A move: the place it went to"
+          description: "A move or money in: the place it went to"
           format: uuid
           type: string
         type:
-          description: Spending only
+          description: "Spending's type (owner: for ourselves, not a cost); money in: where from (owner or other)"
           enum:
             - supply
             - rent
@@ -1873,7 +1871,6 @@ components:
         - createdAt
         - date
         - amount
-        - from
       type: object
     FinanceEntryChange:
       additionalProperties: false
@@ -1887,7 +1884,7 @@ components:
           format: date
           type: string
         from:
-          description: The place it left
+          description: "The place it left; none: money in from outside"
           format: uuid
           type: string
         note:
@@ -1897,18 +1894,22 @@ components:
           description: The receipt's address, from POST /files (purpose reimbursement)
           type: string
         reason:
-          description: "Changing an entry: why"
-          maxLength: 200
+          description: "Ignored: apps from before task 104 still send it"
+          maxLength: 500
           type: string
         storeId:
           format: uuid
           type: string
+        title:
+          description: "Spending of type other: its own name, like Gas for the motorbike"
+          maxLength: 60
+          type: string
         to:
-          description: "A move: the place it went to"
+          description: "A move or money in: the place it went to"
           format: uuid
           type: string
         type:
-          description: Spending only
+          description: "Spending's type (owner: for ourselves, not a cost); money in: where from (owner or other)"
           enum:
             - supply
             - rent
@@ -1921,7 +1922,6 @@ components:
       required:
         - date
         - amount
-        - from
       type: object
     FinanceExplanation:
       additionalProperties: false
@@ -1951,7 +1951,7 @@ components:
       additionalProperties: false
       properties:
         amount:
-          description: "Rupiah. day: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there)"
+          description: "Rupiah. day and in: in; payout and spending: out; move: from one place to another; check: not recorded (below 0: more was there), or for an opening what was counted"
           format: int64
           type: integer
         at:
@@ -1960,6 +1960,9 @@ components:
         date:
           format: date
           type: string
+        edited:
+          description: A typed entry changed since it was added
+          type: boolean
         id:
           description: The day, payout, entry or check
           format: uuid
@@ -1970,6 +1973,7 @@ components:
             - payout
             - spending
             - move
+            - in
             - check
           type: string
         label:
@@ -1982,12 +1986,23 @@ components:
           format: date
           type: string
         refId:
-          description: "day: the store; payout: the person; spending and move: the place it left; check: the place counted"
+          description: "day: the store; payout: the person; spending and move: the place it left; in: the place it went to; check: the place counted"
+          format: uuid
+          type: string
+        title:
+          description: "Spending of type other: its own name"
+          type: string
+        toId:
+          description: "move: the place it went to"
           format: uuid
           type: string
         type:
-          description: Spending's type; pay for a payout
+          description: "Spending's type (owner: for ourselves); in: where from (owner, other); pay for a payout; opening for a pocket's first count"
           type: string
+        was:
+          description: "A typed entry whose amount was changed: the amount before"
+          format: int64
+          type: integer
       required:
         - kind
         - id
@@ -2025,8 +2040,12 @@ components:
           description: "Rupiah: the checks' gaps nobody explained; below 0, more was there than expected"
           format: int64
           type: integer
+        ours:
+          description: "Rupiah: spending of type owner, what the family took for itself; not a cost, so not in left"
+          format: int64
+          type: integer
         out:
-          description: By type, largest first; none at 0
+          description: The business's costs by type, largest first; none at 0; never owner
           items:
             $ref: "#/components/schemas/FinanceOut"
           type: array
@@ -2039,6 +2058,7 @@ components:
         - in
         - out
         - outTotal
+        - ours
         - notRecorded
         - left
       type: object
@@ -2083,12 +2103,12 @@ components:
         month:
           $ref: "#/components/schemas/FinanceMonth"
         places:
-          description: The cash, then the bank; made the first time
+          description: The cash, the bank, then savings; made the first time
           items:
             $ref: "#/components/schemas/FinancePlace"
           type: array
         totals:
-          description: The total money at the end of each of the last 30 days and now, oldest first; none before every counted place's first check
+          description: The total money at the end of each of the last 30 days and now, oldest first; none before every pocket's start
           items:
             $ref: "#/components/schemas/FinanceTotal"
           type: array
@@ -2101,11 +2121,11 @@ components:
       additionalProperties: false
       properties:
         balance:
-          description: "Rupiah: the last count plus every line since; none before the first check"
+          description: "Rupiah: the last count plus every line since; before the first count, from 0 at its start (may be below 0)"
           format: int64
           type: integer
         checkedAt:
-          description: "Its last balance check; none: count it to start"
+          description: "Its last balance check; none: never counted"
           format: date-time
           type: string
         id:
@@ -2115,6 +2135,7 @@ components:
           enum:
             - cash
             - bank
+            - savings
           type: string
         name:
           description: "Its own name, like BCA; none: the app's word"
@@ -2122,6 +2143,7 @@ components:
       required:
         - id
         - kind
+        - balance
       type: object
     FinancePlacesOutputBody:
       additionalProperties: false
@@ -2612,6 +2634,16 @@ components:
       required:
         - items
       type: object
+    PayPendingOutputBody:
+      additionalProperties: false
+      properties:
+        count:
+          description: Commissions and claims still to approve
+          format: int64
+          type: integer
+      required:
+        - count
+      type: object
     PayPeriod:
       additionalProperties: false
       properties:
@@ -2881,6 +2913,10 @@ components:
           type: integer
         ratePerCup:
           description: Of the period's first commission; 0 without any
+          format: int64
+          type: integer
+        sent:
+          description: Rupiah really sent, once paid; none for payouts paid before it was kept
           format: int64
           type: integer
         start:
@@ -3486,6 +3522,11 @@ components:
           description: The transfer screenshot's address from POST /files (purpose payroll_proof); needed to pay
           maxLength: 1000
           type: string
+        sent:
+          description: "Paying: Rupiah really sent, often rounded up; left out: the total"
+          format: int64
+          minimum: 0
+          type: integer
         status:
           description: "skipped: nothing owed, no transfer"
           enum:
@@ -5818,12 +5859,6 @@ paths:
           schema:
             format: uuid
             type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/DeleteFinanceEntryInputBody"
-        required: true
       responses:
         "204":
           description: No Content
@@ -5833,7 +5868,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Error
-      summary: Remove a spending or move, with the reason (soft)
+      summary: Remove a spending or move (soft)
       tags:
         - finance
       x-access:
@@ -5912,7 +5947,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Error
-      summary: Change a spending or move, with the reason
+      summary: Change a spending or move
       tags:
         - finance
       x-access:
@@ -6038,7 +6073,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Error
-      summary: Rename the cash or the bank
+      summary: Rename a pocket
       tags:
         - finance
       x-access:
@@ -6842,6 +6877,36 @@ paths:
         level: admin
         tenant: true
         idempotent: true
+        signedIn: true
+  /tenants/{tenant}/pay/pending:
+    get:
+      operationId: countPayPending
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayPendingOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: How many commissions and claims wait to be approved
+      tags:
+        - pay
+      x-access:
+        app: backoffice
+        level: guest
+        tenant: true
         signedIn: true
   /tenants/{tenant}/pay/period:
     get:
