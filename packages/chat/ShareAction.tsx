@@ -2,7 +2,8 @@ import { loadArea } from "@tea-pos/i18n";
 import { useT } from "@tea-pos/i18n/react";
 import { HeaderActions } from "@tea-pos/shell/HeaderActions";
 import { useTenant } from "@tea-pos/shell/tenant";
-import { Share2 } from "lucide-react";
+import { Sheet, SheetMenu } from "@tea-pos/ui/Sheet";
+import { Share2, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 
 import type { ShareLink } from "./ShareSheet";
@@ -13,23 +14,52 @@ const ShareSheet = lazy(async () => {
     return import("./ShareSheet");
 });
 
+type MoreRow = { icon: LucideIcon; label: string; onClick: () => void };
+
 /**
  * Share, for anyone with chat (Step 75): in the screen's header, or (`inline`) a small icon in the
- * page, where a tab's root keeps its header for the account photo alone (task 077).
+ * page, where a tab's root keeps its header for the account photo alone (task 077). With `more`,
+ * the header's ⋯ instead: a sheet with Share and those rows (task 106).
  */
-export function ShareAction({ link, inline }: { link: ShareLink; inline?: boolean }) {
+export function ShareAction({
+    link,
+    inline,
+    more = [],
+}: {
+    link: ShareLink;
+    inline?: boolean;
+    more?: MoreRow[];
+}) {
     const t = useT();
     const hasChat = !!useTenant()?.tenant.access.chat;
     const [open, setOpen] = useState(false);
     const [asked, setAsked] = useState(false);
-    if (!hasChat) return null;
+    const [menu, setMenu] = useState(false);
+    if (!hasChat && !more.length) return null;
     const show = () => {
         setAsked(true);
         setOpen(true);
     };
     return (
         <>
-            {inline ? (
+            {more.length > 0 ? (
+                <>
+                    <HeaderActions actions={[{ kind: "more", onClick: () => setMenu(true) }]} />
+                    <Sheet
+                        open={menu}
+                        onClose={() => setMenu(false)}
+                        title={t("shell.moreActions")}
+                    >
+                        <SheetMenu
+                            onDone={() => setMenu(false)}
+                            rows={[
+                                hasChat && { icon: Share2, label: t("shell.share"), onClick: show },
+                                ...more,
+                            ]}
+                        />
+                    </Sheet>
+                </>
+            ) : inline ? (
                 <button
                     type="button"
                     onClick={show}

@@ -30,6 +30,8 @@ const (
 	WeatherDay = "weather_day"
 	// A line in the weather card's thread: rain coming, its end moving, stopping.
 	WeatherLine = "weather_line"
+	// A fix to a store's day from the backoffice (task 106), in the store's chat.
+	DayFixed = "day_fixed"
 )
 
 // What a weather line says (its data's "kind").

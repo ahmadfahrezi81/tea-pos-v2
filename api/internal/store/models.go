@@ -431,6 +431,8 @@ type StoreExpense struct {
 	UserID         pgtype.UUID
 	PhotoUrl       pgtype.Text
 	Notes          pgtype.Text
+	DeletedAt      pgtype.Timestamptz
+	DeletedBy      pgtype.UUID
 }
 
 type StoreOrder struct {
@@ -442,6 +444,8 @@ type StoreOrder struct {
 	TenantID       pgtype.UUID
 	PaymentMethod  string
 	DailySummaryID pgtype.UUID
+	DeletedAt      pgtype.Timestamptz
+	DeletedBy      pgtype.UUID
 }
 
 type StoreOrderItem struct {

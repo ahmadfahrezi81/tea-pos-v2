@@ -67,7 +67,9 @@
         "cups": "cups",
         "hourlySales": "Hourly Sales",
         "hourlySalesSubtitle": "Cup sales throughout the day",
-        "noSalesData": "No sales data for this date"
+        "noSalesData": "No sales data for this date",
+        "copyId": "Copy order ID",
+        "copied": "Copied"
     },
     "store": {
         "days": "day(s)",
@@ -99,7 +101,10 @@
             "summary_photo_deleted": "Photo deleted",
             "summary_photo_updated": "Photo updated",
             "supply_request_created": "Supply requested",
-            "incident_report_created": "Incident reported"
+            "incident_report_created": "Incident reported",
+            "actual_cash_updated": "Counted cash fixed",
+            "order_updated": "Order fixed",
+            "order_deleted": "Order deleted"
         },
         "orderNumber": "Order #{n}"
     },
@@ -137,5 +142,53 @@
         "everyRoutineHint": "Open store, close store and the like",
         "editDetails": "Edit details",
         "details": "Details"
+    },
+    "fix": {
+        "why": "Why",
+        "pickWhy": "Pick why",
+        "reason": {
+            "wrong_amount": "Typed the wrong amount",
+            "counted_wrong": "Counted wrong",
+            "forgot": "Forgot to add it",
+            "twice": "Rung up twice",
+            "wrong_items": "Wrong items",
+            "cancelled": "Customer cancelled",
+            "test": "Test",
+            "other": "Something else"
+        },
+        "note": "What happened",
+        "notePlaceholder": "A few words",
+        "was": "Was {amount}",
+        "save": "Save fix",
+        "saving": "Saving…",
+        "saved": "Fixed",
+        "paySent": "Pay for this day was already sent, so its commission stays as paid",
+        "addExpense": "Expense",
+        "type": "Type",
+        "pickType": "Pick type",
+        "typeName": "Name of the expense",
+        "ice": "Ice",
+        "electricity": "Electricity",
+        "otherType": "Something else",
+        "change": "Change",
+        "remove": "Remove",
+        "removeExpense": "Remove expense",
+        "removing": "Removing…",
+        "removeBody": "The expense is taken off the day and its totals. It is kept, marked deleted.",
+        "editOrder": "Edit order",
+        "deleteOrder": "Delete order",
+        "addItem": "Add item",
+        "pickProduct": "Pick a product",
+        "total": "Total",
+        "deleteBody": "The order is taken off the day, its totals and the seller's cups. It is kept, marked deleted.",
+        "deleting": "Deleting…",
+        "noItems": "An order needs at least one item. To take it all away, delete the order.",
+        "countedOpen": "Counted cash can be fixed once the day is closed",
+        "less": "One less",
+        "more": "One more",
+        "editDay": "Edit day",
+        "cash": "Cash",
+        "expenses": "Expenses",
+        "addExpenseRow": "Add expense"
     }
 }

@@ -90,29 +90,52 @@ export function SheetChoice({
 type MenuRow = {
     icon: LucideIcon;
     label: string;
+    /** A small grey line under the label: an ID to copy. */
+    detail?: string;
     onClick: () => void;
     danger?: boolean;
     accent?: boolean;
 };
 
-/** A sheet's menu: grey rows in one group, a red one for Delete (chat's message menu, Remove). */
-export function SheetMenu({ rows }: { rows: (MenuRow | false | null | undefined)[] }) {
+/**
+ * A sheet's menu: grey rows in one group, a red one for Delete (chat's message menu, Remove).
+ * `onDone` runs before any row's own action: the sheet closes, then it acts.
+ */
+export function SheetMenu({
+    rows,
+    onDone,
+}: {
+    rows: (MenuRow | false | null | undefined)[];
+    onDone?: () => void;
+}) {
     return (
         <div className="overflow-hidden rounded-2xl bg-slate-100">
             {rows
                 .filter((r): r is MenuRow => !!r)
-                .map(({ icon: Icon, label, onClick, danger, accent }) => (
+                .map(({ icon: Icon, label, detail, onClick, danger, accent }) => (
                     <button
                         key={label}
                         type="button"
-                        onClick={onClick}
+                        onClick={() => {
+                            onDone?.();
+                            onClick();
+                        }}
                         className={`flex w-full items-center gap-3 border-b border-white px-4 py-3.5 text-left text-[16px] font-medium last:border-b-0 active:bg-slate-200 ${danger ? "text-red-600" : "text-gray-900"}`}
                     >
                         <Icon
                             size={20}
-                            className={danger ? "" : accent ? "text-brand" : "text-gray-800"}
+                            className={`shrink-0 ${danger ? "" : accent ? "text-brand" : "text-gray-800"}`}
                         />
-                        {label}
+                        {detail ? (
+                            <span className="min-w-0">
+                                <span className="block">{label}</span>
+                                <span className="block truncate font-mono text-xs font-normal text-gray-600">
+                                    {detail}
+                                </span>
+                            </span>
+                        ) : (
+                            label
+                        )}
                     </button>
                 ))}
         </div>

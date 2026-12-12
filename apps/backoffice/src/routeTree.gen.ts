@@ -89,8 +89,14 @@ import { Route as ShellTenantStoreStoreIdOrdersIndexRouteImport } from './routes
 import { Route as ShellTenantStoreStoreIdOrdersChartRouteImport } from './routes/_shell/$tenant/store/$storeId/orders/chart'
 import { Route as ShellTenantPaySettingsClaimTypesIdEditRouteImport } from './routes/_shell/$tenant/pay/settings/claim-types/$id/edit'
 import { Route as ShellTenantPaySettingsCommissionTypesIdEditRouteImport } from './routes/_shell/$tenant/pay/settings/commission-types/$id/edit'
+import { Route as ShellTenantStoreStoreIdOrdersOrderIdDeleteRouteImport } from './routes/_shell/$tenant/store/$storeId/orders/$orderId/delete'
+import { Route as ShellTenantStoreStoreIdOrdersOrderIdEditRouteImport } from './routes/_shell/$tenant/store/$storeId/orders/$orderId/edit'
 import { Route as ShellTenantStoreStoreIdAnalyticsDaysDayIdIndexRouteImport } from './routes/_shell/$tenant/store/$storeId/analytics/days/$dayId/index'
 import { Route as ShellTenantStoreStoreIdAnalyticsDaysDayIdActivityRouteImport } from './routes/_shell/$tenant/store/$storeId/analytics/days/$dayId/activity'
+import { Route as ShellTenantStoreStoreIdAnalyticsDaysDayIdCountedRouteImport } from './routes/_shell/$tenant/store/$storeId/analytics/days/$dayId/counted'
+import { Route as ShellTenantStoreStoreIdAnalyticsDaysDayIdEditRouteImport } from './routes/_shell/$tenant/store/$storeId/analytics/days/$dayId/edit'
+import { Route as ShellTenantStoreStoreIdAnalyticsDaysDayIdExpenseRouteImport } from './routes/_shell/$tenant/store/$storeId/analytics/days/$dayId/expense'
+import { Route as ShellTenantStoreStoreIdAnalyticsDaysDayIdOpeningRouteImport } from './routes/_shell/$tenant/store/$storeId/analytics/days/$dayId/opening'
 
 const ShellRoute = ShellRouteImport.update({
   id: '/_shell',
@@ -543,6 +549,18 @@ const ShellTenantPaySettingsCommissionTypesIdEditRoute =
     path: '/pay/settings/commission-types/$id/edit',
     getParentRoute: () => ShellTenantRoute,
   } as any)
+const ShellTenantStoreStoreIdOrdersOrderIdDeleteRoute =
+  ShellTenantStoreStoreIdOrdersOrderIdDeleteRouteImport.update({
+    id: '/store/$storeId/orders/$orderId/delete',
+    path: '/store/$storeId/orders/$orderId/delete',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
+const ShellTenantStoreStoreIdOrdersOrderIdEditRoute =
+  ShellTenantStoreStoreIdOrdersOrderIdEditRouteImport.update({
+    id: '/store/$storeId/orders/$orderId/edit',
+    path: '/store/$storeId/orders/$orderId/edit',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
 const ShellTenantStoreStoreIdAnalyticsDaysDayIdIndexRoute =
   ShellTenantStoreStoreIdAnalyticsDaysDayIdIndexRouteImport.update({
     id: '/store/$storeId/analytics/days/$dayId/',
@@ -553,6 +571,30 @@ const ShellTenantStoreStoreIdAnalyticsDaysDayIdActivityRoute =
   ShellTenantStoreStoreIdAnalyticsDaysDayIdActivityRouteImport.update({
     id: '/store/$storeId/analytics/days/$dayId/activity',
     path: '/store/$storeId/analytics/days/$dayId/activity',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
+const ShellTenantStoreStoreIdAnalyticsDaysDayIdCountedRoute =
+  ShellTenantStoreStoreIdAnalyticsDaysDayIdCountedRouteImport.update({
+    id: '/store/$storeId/analytics/days/$dayId/counted',
+    path: '/store/$storeId/analytics/days/$dayId/counted',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
+const ShellTenantStoreStoreIdAnalyticsDaysDayIdEditRoute =
+  ShellTenantStoreStoreIdAnalyticsDaysDayIdEditRouteImport.update({
+    id: '/store/$storeId/analytics/days/$dayId/edit',
+    path: '/store/$storeId/analytics/days/$dayId/edit',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
+const ShellTenantStoreStoreIdAnalyticsDaysDayIdExpenseRoute =
+  ShellTenantStoreStoreIdAnalyticsDaysDayIdExpenseRouteImport.update({
+    id: '/store/$storeId/analytics/days/$dayId/expense',
+    path: '/store/$storeId/analytics/days/$dayId/expense',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
+const ShellTenantStoreStoreIdAnalyticsDaysDayIdOpeningRoute =
+  ShellTenantStoreStoreIdAnalyticsDaysDayIdOpeningRouteImport.update({
+    id: '/store/$storeId/analytics/days/$dayId/opening',
+    path: '/store/$storeId/analytics/days/$dayId/opening',
     getParentRoute: () => ShellTenantRoute,
   } as any)
 
@@ -636,7 +678,13 @@ export interface FileRoutesByFullPath {
   '/$tenant/store/$storeId/orders/': typeof ShellTenantStoreStoreIdOrdersIndexRoute
   '/$tenant/pay/settings/claim-types/$id/edit': typeof ShellTenantPaySettingsClaimTypesIdEditRoute
   '/$tenant/pay/settings/commission-types/$id/edit': typeof ShellTenantPaySettingsCommissionTypesIdEditRoute
+  '/$tenant/store/$storeId/orders/$orderId/delete': typeof ShellTenantStoreStoreIdOrdersOrderIdDeleteRoute
+  '/$tenant/store/$storeId/orders/$orderId/edit': typeof ShellTenantStoreStoreIdOrdersOrderIdEditRoute
   '/$tenant/store/$storeId/analytics/days/$dayId/activity': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdActivityRoute
+  '/$tenant/store/$storeId/analytics/days/$dayId/counted': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdCountedRoute
+  '/$tenant/store/$storeId/analytics/days/$dayId/edit': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdEditRoute
+  '/$tenant/store/$storeId/analytics/days/$dayId/expense': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdExpenseRoute
+  '/$tenant/store/$storeId/analytics/days/$dayId/opening': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdOpeningRoute
   '/$tenant/store/$storeId/analytics/days/$dayId/': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -716,7 +764,13 @@ export interface FileRoutesByTo {
   '/$tenant/store/$storeId/orders': typeof ShellTenantStoreStoreIdOrdersIndexRoute
   '/$tenant/pay/settings/claim-types/$id/edit': typeof ShellTenantPaySettingsClaimTypesIdEditRoute
   '/$tenant/pay/settings/commission-types/$id/edit': typeof ShellTenantPaySettingsCommissionTypesIdEditRoute
+  '/$tenant/store/$storeId/orders/$orderId/delete': typeof ShellTenantStoreStoreIdOrdersOrderIdDeleteRoute
+  '/$tenant/store/$storeId/orders/$orderId/edit': typeof ShellTenantStoreStoreIdOrdersOrderIdEditRoute
   '/$tenant/store/$storeId/analytics/days/$dayId/activity': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdActivityRoute
+  '/$tenant/store/$storeId/analytics/days/$dayId/counted': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdCountedRoute
+  '/$tenant/store/$storeId/analytics/days/$dayId/edit': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdEditRoute
+  '/$tenant/store/$storeId/analytics/days/$dayId/expense': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdExpenseRoute
+  '/$tenant/store/$storeId/analytics/days/$dayId/opening': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdOpeningRoute
   '/$tenant/store/$storeId/analytics/days/$dayId': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdIndexRoute
 }
 export interface FileRoutesById {
@@ -801,7 +855,13 @@ export interface FileRoutesById {
   '/_shell/$tenant/store/$storeId/orders/': typeof ShellTenantStoreStoreIdOrdersIndexRoute
   '/_shell/$tenant/pay/settings/claim-types/$id/edit': typeof ShellTenantPaySettingsClaimTypesIdEditRoute
   '/_shell/$tenant/pay/settings/commission-types/$id/edit': typeof ShellTenantPaySettingsCommissionTypesIdEditRoute
+  '/_shell/$tenant/store/$storeId/orders/$orderId/delete': typeof ShellTenantStoreStoreIdOrdersOrderIdDeleteRoute
+  '/_shell/$tenant/store/$storeId/orders/$orderId/edit': typeof ShellTenantStoreStoreIdOrdersOrderIdEditRoute
   '/_shell/$tenant/store/$storeId/analytics/days/$dayId/activity': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdActivityRoute
+  '/_shell/$tenant/store/$storeId/analytics/days/$dayId/counted': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdCountedRoute
+  '/_shell/$tenant/store/$storeId/analytics/days/$dayId/edit': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdEditRoute
+  '/_shell/$tenant/store/$storeId/analytics/days/$dayId/expense': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdExpenseRoute
+  '/_shell/$tenant/store/$storeId/analytics/days/$dayId/opening': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdOpeningRoute
   '/_shell/$tenant/store/$storeId/analytics/days/$dayId/': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -886,7 +946,13 @@ export interface FileRouteTypes {
     | '/$tenant/store/$storeId/orders/'
     | '/$tenant/pay/settings/claim-types/$id/edit'
     | '/$tenant/pay/settings/commission-types/$id/edit'
+    | '/$tenant/store/$storeId/orders/$orderId/delete'
+    | '/$tenant/store/$storeId/orders/$orderId/edit'
     | '/$tenant/store/$storeId/analytics/days/$dayId/activity'
+    | '/$tenant/store/$storeId/analytics/days/$dayId/counted'
+    | '/$tenant/store/$storeId/analytics/days/$dayId/edit'
+    | '/$tenant/store/$storeId/analytics/days/$dayId/expense'
+    | '/$tenant/store/$storeId/analytics/days/$dayId/opening'
     | '/$tenant/store/$storeId/analytics/days/$dayId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -966,7 +1032,13 @@ export interface FileRouteTypes {
     | '/$tenant/store/$storeId/orders'
     | '/$tenant/pay/settings/claim-types/$id/edit'
     | '/$tenant/pay/settings/commission-types/$id/edit'
+    | '/$tenant/store/$storeId/orders/$orderId/delete'
+    | '/$tenant/store/$storeId/orders/$orderId/edit'
     | '/$tenant/store/$storeId/analytics/days/$dayId/activity'
+    | '/$tenant/store/$storeId/analytics/days/$dayId/counted'
+    | '/$tenant/store/$storeId/analytics/days/$dayId/edit'
+    | '/$tenant/store/$storeId/analytics/days/$dayId/expense'
+    | '/$tenant/store/$storeId/analytics/days/$dayId/opening'
     | '/$tenant/store/$storeId/analytics/days/$dayId'
   id:
     | '__root__'
@@ -1050,7 +1122,13 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/store/$storeId/orders/'
     | '/_shell/$tenant/pay/settings/claim-types/$id/edit'
     | '/_shell/$tenant/pay/settings/commission-types/$id/edit'
+    | '/_shell/$tenant/store/$storeId/orders/$orderId/delete'
+    | '/_shell/$tenant/store/$storeId/orders/$orderId/edit'
     | '/_shell/$tenant/store/$storeId/analytics/days/$dayId/activity'
+    | '/_shell/$tenant/store/$storeId/analytics/days/$dayId/counted'
+    | '/_shell/$tenant/store/$storeId/analytics/days/$dayId/edit'
+    | '/_shell/$tenant/store/$storeId/analytics/days/$dayId/expense'
+    | '/_shell/$tenant/store/$storeId/analytics/days/$dayId/opening'
     | '/_shell/$tenant/store/$storeId/analytics/days/$dayId/'
   fileRoutesById: FileRoutesById
 }
@@ -1621,6 +1699,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellTenantPaySettingsCommissionTypesIdEditRouteImport
       parentRoute: typeof ShellTenantRoute
     }
+    '/_shell/$tenant/store/$storeId/orders/$orderId/delete': {
+      id: '/_shell/$tenant/store/$storeId/orders/$orderId/delete'
+      path: '/store/$storeId/orders/$orderId/delete'
+      fullPath: '/$tenant/store/$storeId/orders/$orderId/delete'
+      preLoaderRoute: typeof ShellTenantStoreStoreIdOrdersOrderIdDeleteRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
+    '/_shell/$tenant/store/$storeId/orders/$orderId/edit': {
+      id: '/_shell/$tenant/store/$storeId/orders/$orderId/edit'
+      path: '/store/$storeId/orders/$orderId/edit'
+      fullPath: '/$tenant/store/$storeId/orders/$orderId/edit'
+      preLoaderRoute: typeof ShellTenantStoreStoreIdOrdersOrderIdEditRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
     '/_shell/$tenant/store/$storeId/analytics/days/$dayId/': {
       id: '/_shell/$tenant/store/$storeId/analytics/days/$dayId/'
       path: '/store/$storeId/analytics/days/$dayId'
@@ -1633,6 +1725,34 @@ declare module '@tanstack/react-router' {
       path: '/store/$storeId/analytics/days/$dayId/activity'
       fullPath: '/$tenant/store/$storeId/analytics/days/$dayId/activity'
       preLoaderRoute: typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdActivityRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
+    '/_shell/$tenant/store/$storeId/analytics/days/$dayId/counted': {
+      id: '/_shell/$tenant/store/$storeId/analytics/days/$dayId/counted'
+      path: '/store/$storeId/analytics/days/$dayId/counted'
+      fullPath: '/$tenant/store/$storeId/analytics/days/$dayId/counted'
+      preLoaderRoute: typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdCountedRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
+    '/_shell/$tenant/store/$storeId/analytics/days/$dayId/edit': {
+      id: '/_shell/$tenant/store/$storeId/analytics/days/$dayId/edit'
+      path: '/store/$storeId/analytics/days/$dayId/edit'
+      fullPath: '/$tenant/store/$storeId/analytics/days/$dayId/edit'
+      preLoaderRoute: typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdEditRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
+    '/_shell/$tenant/store/$storeId/analytics/days/$dayId/expense': {
+      id: '/_shell/$tenant/store/$storeId/analytics/days/$dayId/expense'
+      path: '/store/$storeId/analytics/days/$dayId/expense'
+      fullPath: '/$tenant/store/$storeId/analytics/days/$dayId/expense'
+      preLoaderRoute: typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdExpenseRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
+    '/_shell/$tenant/store/$storeId/analytics/days/$dayId/opening': {
+      id: '/_shell/$tenant/store/$storeId/analytics/days/$dayId/opening'
+      path: '/store/$storeId/analytics/days/$dayId/opening'
+      fullPath: '/$tenant/store/$storeId/analytics/days/$dayId/opening'
+      preLoaderRoute: typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdOpeningRouteImport
       parentRoute: typeof ShellTenantRoute
     }
   }
@@ -1751,7 +1871,13 @@ interface ShellTenantRouteChildren {
   ShellTenantStoreStoreIdOrdersIndexRoute: typeof ShellTenantStoreStoreIdOrdersIndexRoute
   ShellTenantPaySettingsClaimTypesIdEditRoute: typeof ShellTenantPaySettingsClaimTypesIdEditRoute
   ShellTenantPaySettingsCommissionTypesIdEditRoute: typeof ShellTenantPaySettingsCommissionTypesIdEditRoute
+  ShellTenantStoreStoreIdOrdersOrderIdDeleteRoute: typeof ShellTenantStoreStoreIdOrdersOrderIdDeleteRoute
+  ShellTenantStoreStoreIdOrdersOrderIdEditRoute: typeof ShellTenantStoreStoreIdOrdersOrderIdEditRoute
   ShellTenantStoreStoreIdAnalyticsDaysDayIdActivityRoute: typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdActivityRoute
+  ShellTenantStoreStoreIdAnalyticsDaysDayIdCountedRoute: typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdCountedRoute
+  ShellTenantStoreStoreIdAnalyticsDaysDayIdEditRoute: typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdEditRoute
+  ShellTenantStoreStoreIdAnalyticsDaysDayIdExpenseRoute: typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdExpenseRoute
+  ShellTenantStoreStoreIdAnalyticsDaysDayIdOpeningRoute: typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdOpeningRoute
   ShellTenantStoreStoreIdAnalyticsDaysDayIdIndexRoute: typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdIndexRoute
 }
 
@@ -1833,8 +1959,20 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
     ShellTenantPaySettingsClaimTypesIdEditRoute,
   ShellTenantPaySettingsCommissionTypesIdEditRoute:
     ShellTenantPaySettingsCommissionTypesIdEditRoute,
+  ShellTenantStoreStoreIdOrdersOrderIdDeleteRoute:
+    ShellTenantStoreStoreIdOrdersOrderIdDeleteRoute,
+  ShellTenantStoreStoreIdOrdersOrderIdEditRoute:
+    ShellTenantStoreStoreIdOrdersOrderIdEditRoute,
   ShellTenantStoreStoreIdAnalyticsDaysDayIdActivityRoute:
     ShellTenantStoreStoreIdAnalyticsDaysDayIdActivityRoute,
+  ShellTenantStoreStoreIdAnalyticsDaysDayIdCountedRoute:
+    ShellTenantStoreStoreIdAnalyticsDaysDayIdCountedRoute,
+  ShellTenantStoreStoreIdAnalyticsDaysDayIdEditRoute:
+    ShellTenantStoreStoreIdAnalyticsDaysDayIdEditRoute,
+  ShellTenantStoreStoreIdAnalyticsDaysDayIdExpenseRoute:
+    ShellTenantStoreStoreIdAnalyticsDaysDayIdExpenseRoute,
+  ShellTenantStoreStoreIdAnalyticsDaysDayIdOpeningRoute:
+    ShellTenantStoreStoreIdAnalyticsDaysDayIdOpeningRoute,
   ShellTenantStoreStoreIdAnalyticsDaysDayIdIndexRoute:
     ShellTenantStoreStoreIdAnalyticsDaysDayIdIndexRoute,
 }

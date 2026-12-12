@@ -516,7 +516,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Fix a day's opening balance or counted cash */
+        patch: operations["fixDay"];
         trace?: never;
     };
     "/tenants/{tenant}/days/{id}/activity": {
@@ -530,6 +531,23 @@ export interface paths {
         get: operations["getDayActivity"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/days/{id}/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add an expense the seller forgot */
+        post: operations["addDayExpense"];
         delete?: never;
         options?: never;
         head?: never;
@@ -551,6 +569,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/expenses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take an expense off its day; it is kept, marked deleted */
+        delete: operations["removeExpense"];
+        options?: never;
+        head?: never;
+        /** Fix an expense's type or amount */
+        patch: operations["fixExpense"];
         trace?: never;
     };
     "/tenants/{tenant}/files": {
@@ -789,6 +825,25 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An order to fix: its items and what can be added */
+        get: operations["getOrderFix"];
+        /** Fix an order's items: kept ones keep their price, a new one takes today's */
+        put: operations["fixOrder"];
+        post?: never;
+        /** Take an order off its day; it is kept, marked deleted */
+        delete: operations["removeOrder"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2457,7 +2512,7 @@ export interface components {
              * @example day_already_closed
              * @enum {string}
              */
-            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_found" | "day_not_in_payout" | "edit_closed" | "entry_not_found" | "error" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "old_day_open" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "proof_required" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app";
+            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_closed" | "day_not_found" | "day_not_in_payout" | "day_too_old" | "edit_closed" | "entry_not_found" | "error" | "expense_not_found" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "note_needed" | "old_day_open" | "order_not_found" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "product_not_sold" | "proof_required" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app";
             details?: string[] | null;
             /** @example The day is already closed */
             message: string;
@@ -2717,6 +2772,52 @@ export interface components {
              */
             total: number;
         };
+        Fix: {
+            note?: string;
+            /** @enum {string} */
+            reason: "wrong_amount" | "counted_wrong" | "forgot" | "twice" | "wrong_items" | "cancelled" | "test" | "other";
+        };
+        FixDayExpenseInputBody: {
+            /** Format: int32 */
+            amount: number;
+            note?: string;
+            /** @enum {string} */
+            reason: "wrong_amount" | "counted_wrong" | "forgot" | "twice" | "wrong_items" | "cancelled" | "test" | "other";
+            type: string;
+        };
+        FixDayInputBody: {
+            /** Format: int32 */
+            amount: number;
+            /** @enum {string} */
+            field: "opening" | "counted";
+            note?: string;
+            /** @enum {string} */
+            reason: "wrong_amount" | "counted_wrong" | "forgot" | "twice" | "wrong_items" | "cancelled" | "test" | "other";
+        };
+        FixExpenseInputBody: {
+            /** Format: int32 */
+            amount: number;
+            note?: string;
+            /** @enum {string} */
+            reason: "wrong_amount" | "counted_wrong" | "forgot" | "twice" | "wrong_items" | "cancelled" | "test" | "other";
+            type: string;
+        };
+        FixOrderInputBody: {
+            items: components["schemas"]["FixOrderItem"][];
+            note?: string;
+            /** @enum {string} */
+            reason: "wrong_amount" | "counted_wrong" | "forgot" | "twice" | "wrong_items" | "cancelled" | "test" | "other";
+        };
+        FixOrderItem: {
+            /** Format: uuid */
+            productId: string;
+            /** Format: int32 */
+            quantity: number;
+        };
+        FixOutputBody: {
+            /** @description Someone's pay covering the day was sent already: their commission stays as it was paid */
+            paySent: boolean;
+        };
         HealthOutputBody: {
             /** @example a1b2c3d */
             commit: string;
@@ -2898,6 +2999,29 @@ export interface components {
             paymentMethod: string;
             seller?: string;
             sellerAvatar?: string;
+            storeName: string;
+            /** Format: int64 */
+            total: number;
+        };
+        OrderFixLine: {
+            name: string;
+            /** Format: uuid */
+            productId: string;
+            /** Format: int64 */
+            quantity: number;
+            /** Format: int64 */
+            unitPrice: number;
+        };
+        OrderFixOutputBody: {
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            dayId: string;
+            /** Format: uuid */
+            id: string;
+            items: components["schemas"]["OrderFixLine"][];
+            /** @description What the stores sell now, at today's price, to add */
+            products: components["schemas"]["OrderFixLine"][];
             storeName: string;
             /** Format: int64 */
             total: number;
@@ -4961,6 +5085,42 @@ export interface operations {
             };
         };
     };
+    fixDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixDayInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getDayActivity: {
         parameters: {
             query?: {
@@ -4996,6 +5156,43 @@ export interface operations {
             };
         };
     };
+    addDayExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                /** @description The day */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixDayExpenseInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getDaySessions: {
         parameters: {
             query?: never;
@@ -5015,6 +5212,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DaySessionsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Fix"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    fixExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixExpenseInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixOutputBody"];
                 };
             };
             /** @description Error */
@@ -5594,6 +5863,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutputOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOrderFix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFixOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    fixOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixOrderInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Fix"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixOutputBody"];
                 };
             };
             /** @description Error */

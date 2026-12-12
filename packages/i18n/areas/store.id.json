@@ -67,7 +67,9 @@
         "cups": "Cups",
         "hourlySales": "Penjualan Per Jam",
         "hourlySalesSubtitle": "Penjualan Cups sepanjang hari",
-        "noSalesData": "Tidak ada data penjualan untuk tanggal ini"
+        "noSalesData": "Tidak ada data penjualan untuk tanggal ini",
+        "copyId": "Salin ID pesanan",
+        "copied": "Tersalin"
     },
     "store": {
         "days": "hari",
@@ -99,7 +101,10 @@
             "summary_photo_deleted": "Foto dihapus",
             "summary_photo_updated": "Foto diubah",
             "supply_request_created": "Permintaan stok",
-            "incident_report_created": "Laporan insiden"
+            "incident_report_created": "Laporan insiden",
+            "actual_cash_updated": "Kas dihitung diperbaiki",
+            "order_updated": "Pesanan diperbaiki",
+            "order_deleted": "Pesanan dihapus"
         },
         "orderNumber": "Pesanan #{n}"
     },
@@ -137,5 +142,53 @@
         "everyRoutineHint": "Buka toko, tutup toko dan sejenisnya",
         "editDetails": "Ubah detail",
         "details": "Detail"
+    },
+    "fix": {
+        "why": "Alasan",
+        "pickWhy": "Pilih alasan",
+        "reason": {
+            "wrong_amount": "Salah ketik jumlah",
+            "counted_wrong": "Salah hitung",
+            "forgot": "Lupa dicatat",
+            "twice": "Tercatat dua kali",
+            "wrong_items": "Item salah",
+            "cancelled": "Pelanggan batal",
+            "test": "Tes",
+            "other": "Lainnya"
+        },
+        "note": "Apa yang terjadi",
+        "notePlaceholder": "Beberapa kata",
+        "was": "Sebelumnya {amount}",
+        "save": "Simpan perbaikan",
+        "saving": "Menyimpan…",
+        "saved": "Sudah diperbaiki",
+        "paySent": "Gaji untuk hari ini sudah dibayar, jadi komisinya tetap seperti yang dibayar",
+        "addExpense": "Pengeluaran",
+        "type": "Jenis",
+        "pickType": "Pilih jenis",
+        "typeName": "Nama pengeluaran",
+        "ice": "Es",
+        "electricity": "Listrik",
+        "otherType": "Lainnya",
+        "change": "Ubah",
+        "remove": "Hapus",
+        "removeExpense": "Hapus pengeluaran",
+        "removing": "Menghapus…",
+        "removeBody": "Pengeluaran ini dikeluarkan dari hari dan totalnya. Datanya tetap disimpan, ditandai terhapus.",
+        "editOrder": "Ubah pesanan",
+        "deleteOrder": "Hapus pesanan",
+        "addItem": "Tambah item",
+        "pickProduct": "Pilih produk",
+        "total": "Total",
+        "deleteBody": "Pesanan ini dikeluarkan dari hari, totalnya dan cups seller. Datanya tetap disimpan, ditandai terhapus.",
+        "deleting": "Menghapus…",
+        "noItems": "Pesanan perlu minimal satu item. Untuk menghapus semuanya, hapus pesanannya.",
+        "countedOpen": "Kas dihitung bisa diperbaiki setelah hari ditutup",
+        "less": "Kurangi satu",
+        "more": "Tambah satu",
+        "editDay": "Ubah hari",
+        "cash": "Kas",
+        "expenses": "Pengeluaran",
+        "addExpenseRow": "Tambah pengeluaran"
     }
 }

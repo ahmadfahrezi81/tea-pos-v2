@@ -1,4 +1,4 @@
-import { formatCalendarDay, formatCount, formatMoney, isoWeek } from "@tea-pos/format";
+import { formatCalendarDay, formatCount, formatMoney, formatTime, isoWeek } from "@tea-pos/format";
 import type { Locale, MessageKey } from "@tea-pos/i18n";
 
 type T = (key: MessageKey) => string;
@@ -14,6 +14,17 @@ export function period(start: string, end: string, locale: Locale): string {
     const same = start.slice(0, 7) === end.slice(0, 7);
     return `${formatCalendarDay(start, locale, same ? "day" : "dayMonth")}–${formatCalendarDay(end, locale, "dayMonth")}`;
 }
+
+// What a fix to a day changed (task 106).
+const FIX_KIND: Record<string, MessageKey> = {
+    opening: "chat.evFixOpening",
+    counted: "chat.evFixCounted",
+    expense_added: "chat.evFixExpenseAdded",
+    expense_changed: "chat.evFixExpenseChanged",
+    expense_removed: "chat.evFixExpenseRemoved",
+    order_changed: "chat.evFixOrderChanged",
+    order_deleted: "chat.evFixOrderDeleted",
+};
 
 /**
  * The app's own message in the reader's language (Step 74; Go's twin is chatevent/text.go,
@@ -118,6 +129,28 @@ export function eventText(
             });
         case "release":
             return fill("chat.evRelease", { version: str(d?.version) });
+        case "day_fixed": {
+            const key = FIX_KIND[str(d?.kind)];
+            if (!key) return m.body;
+            const what = fill(key, {
+                before: formatMoney(num(d?.before)),
+                after: formatMoney(num(d?.after)),
+                type: str(d?.type),
+                at: d?.at ? formatTime(str(d.at), locale) : "",
+            });
+            const reason = str(d?.reason);
+            return [
+                fill("chat.evFixed", {
+                    by: str(d?.by),
+                    day: formatCalendarDay(str(d?.date), locale, "short"),
+                    what,
+                }),
+                reason && reason !== "other" ? t(`chat.fixReason.${reason}` as MessageKey) : "",
+                str(d?.note),
+            ]
+                .filter(Boolean)
+                .join(" · ");
+        }
     }
     return m.body || m.event || "";
 }

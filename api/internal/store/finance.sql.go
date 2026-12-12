@@ -143,7 +143,7 @@ const financeMonthOut = `-- name: FinanceMonthOut :many
 SELECT date_trunc('month', d.date)::date AS month, 'store'::text AS type, sum(x.amount)::bigint AS amount
 FROM store_expenses x
 JOIN store_daily_summaries d ON d.id = x.daily_summary_id
-WHERE x.tenant_id = $1 AND d.tenant_id = $1 AND d.date BETWEEN $2 AND $3
+WHERE x.tenant_id = $1 AND d.tenant_id = $1 AND d.date BETWEEN $2 AND $3 AND x.deleted_at IS NULL
 GROUP BY 1
 UNION ALL
 SELECT date_trunc('month', o.paid_at AT TIME ZONE 'Asia/Jakarta')::date, 'pay', sum(payout_pay(o.id))::bigint

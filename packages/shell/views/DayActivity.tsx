@@ -131,11 +131,33 @@ function EventCard({ event, last }: { event: Event; last: boolean }) {
     const Icon = look?.icon;
     const label = t(`store.event.${event.type}` as MessageKey);
     const pairs: [string, string, string][] = [];
+    // A fix from the backoffice (task 106): what it was, what it is, and why.
+    const before = m.before as number | { total?: number; amount?: number } | undefined;
+    const was = typeof before === "number" ? before : (before?.total ?? before?.amount);
+    const after = m.after as { total?: number } | undefined;
+    const fixed = (now: number | null | undefined) =>
+        typeof was === "number" && typeof now === "number"
+            ? `${formatMoney(was)} → ${formatMoney(now)}`
+            : null;
+    const reason = str(m, "reason");
+    const why = [reason ? t(`fix.reason.${reason}` as MessageKey) : "", str(m, "note") ?? ""]
+        .filter(Boolean)
+        .join(" · ");
+    const counted = fixed(num(m, "actual_cash"));
+    if (counted) pairs.push([t("analytics.actualCash"), counted, "text-amber-700"]);
+    const order = event.type === "order_updated" ? fixed(after?.total) : null;
+    if (order) pairs.push([t("fix.total"), order, "text-amber-700"]);
+    if (event.type === "order_deleted" && num(m, "total") !== null)
+        pairs.push([t("fix.total"), formatMoney(num(m, "total") ?? 0), "text-red-700"]);
     const opening = num(m, "opening_balance");
     const sales = num(m, "total_sales");
     const variance = num(m, "variance");
     if (opening !== null)
-        pairs.push([t("analytics.openingBalance"), formatMoney(opening), "text-blue-600"]);
+        pairs.push([
+            t("analytics.openingBalance"),
+            fixed(opening) ?? formatMoney(opening),
+            "text-blue-600",
+        ]);
     if (sales !== null)
         pairs.push([t("analytics.totalSales"), formatMoney(sales), "text-green-600"]);
     if (variance !== null)
@@ -170,12 +192,15 @@ function EventCard({ event, last }: { event: Event; last: boolean }) {
                     </span>
                 </div>
                 {event.userName && <p className="text-xs text-gray-500">{event.userName}</p>}
+                {why && <p className="text-sm text-gray-700">{why}</p>}
                 {(amount !== null || kind) && (
                     <div className="bg-slate-100 rounded-xl px-3 py-2 flex items-center justify-between">
                         {kind && <span className="text-sm text-gray-600">{kind}</span>}
                         {amount !== null && (
                             <span className="text-sm font-bold text-orange-600">
-                                {formatMoney(amount)}
+                                {event.type === "expense_updated"
+                                    ? (fixed(amount) ?? formatMoney(amount))
+                                    : formatMoney(amount)}
                             </span>
                         )}
                     </div>

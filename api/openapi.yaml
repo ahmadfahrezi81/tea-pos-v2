@@ -1680,11 +1680,14 @@ components:
             - commission_type_not_found
             - conflict
             - day_closed
+            - day_not_closed
             - day_not_found
             - day_not_in_payout
+            - day_too_old
             - edit_closed
             - entry_not_found
             - error
+            - expense_not_found
             - files_unavailable
             - forbidden
             - idempotency_key_required
@@ -1703,7 +1706,9 @@ components:
             - not_your_message
             - not_your_store
             - not_yourself
+            - note_needed
             - old_day_open
+            - order_not_found
             - owner_kept
             - owner_only
             - payout_not_due
@@ -1715,6 +1720,7 @@ components:
             - person_not_found
             - place_not_found
             - product_changed
+            - product_not_sold
             - proof_required
             - request_not_found
             - route_not_found
@@ -2190,6 +2196,171 @@ components:
         - date
         - total
       type: object
+    Fix:
+      additionalProperties: false
+      properties:
+        note:
+          maxLength: 200
+          type: string
+        reason:
+          enum:
+            - wrong_amount
+            - counted_wrong
+            - forgot
+            - twice
+            - wrong_items
+            - cancelled
+            - test
+            - other
+          type: string
+      required:
+        - reason
+      type: object
+    FixDayExpenseInputBody:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int32
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        note:
+          maxLength: 200
+          type: string
+        reason:
+          enum:
+            - wrong_amount
+            - counted_wrong
+            - forgot
+            - twice
+            - wrong_items
+            - cancelled
+            - test
+            - other
+          type: string
+        type:
+          maxLength: 100
+          minLength: 1
+          type: string
+      required:
+        - type
+        - amount
+        - reason
+      type: object
+    FixDayInputBody:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int32
+          maximum: 100000000
+          minimum: 0
+          type: integer
+        field:
+          enum:
+            - opening
+            - counted
+          type: string
+        note:
+          maxLength: 200
+          type: string
+        reason:
+          enum:
+            - wrong_amount
+            - counted_wrong
+            - forgot
+            - twice
+            - wrong_items
+            - cancelled
+            - test
+            - other
+          type: string
+      required:
+        - field
+        - amount
+        - reason
+      type: object
+    FixExpenseInputBody:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int32
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        note:
+          maxLength: 200
+          type: string
+        reason:
+          enum:
+            - wrong_amount
+            - counted_wrong
+            - forgot
+            - twice
+            - wrong_items
+            - cancelled
+            - test
+            - other
+          type: string
+        type:
+          maxLength: 100
+          minLength: 1
+          type: string
+      required:
+        - type
+        - amount
+        - reason
+      type: object
+    FixOrderInputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/FixOrderItem"
+          maxItems: 50
+          minItems: 1
+          type: array
+        note:
+          maxLength: 200
+          type: string
+        reason:
+          enum:
+            - wrong_amount
+            - counted_wrong
+            - forgot
+            - twice
+            - wrong_items
+            - cancelled
+            - test
+            - other
+          type: string
+      required:
+        - items
+        - reason
+      type: object
+    FixOrderItem:
+      additionalProperties: false
+      properties:
+        productId:
+          format: uuid
+          type: string
+        quantity:
+          format: int32
+          maximum: 999
+          minimum: 1
+          type: integer
+      required:
+        - productId
+        - quantity
+      type: object
+    FixOutputBody:
+      additionalProperties: false
+      properties:
+        paySent:
+          description: "Someone's pay covering the day was sent already: their commission stays as it was paid"
+          type: boolean
+      required:
+        - paySent
+      type: object
     HealthOutputBody:
       additionalProperties: false
       properties:
@@ -2593,6 +2764,61 @@ components:
         - storeName
         - cups
         - items
+      type: object
+    OrderFixLine:
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        productId:
+          format: uuid
+          type: string
+        quantity:
+          format: int64
+          type: integer
+        unitPrice:
+          format: int64
+          type: integer
+      required:
+        - productId
+        - name
+        - quantity
+        - unitPrice
+      type: object
+    OrderFixOutputBody:
+      additionalProperties: false
+      properties:
+        at:
+          format: date-time
+          type: string
+        dayId:
+          format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/OrderFixLine"
+          type: array
+        products:
+          description: What the stores sell now, at today's price, to add
+          items:
+            $ref: "#/components/schemas/OrderFixLine"
+          type: array
+        storeName:
+          type: string
+        total:
+          format: int64
+          type: integer
+      required:
+        - id
+        - dayId
+        - at
+        - storeName
+        - total
+        - items
+        - products
       type: object
     OrderItem:
       additionalProperties: false
@@ -5641,6 +5867,48 @@ paths:
       x-access:
         tenant: true
         signedIn: true
+    patch:
+      operationId: fixDay
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FixDayInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FixOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Fix a day's opening balance or counted cash
+      tags:
+        - store
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
+        signedIn: true
   /tenants/{tenant}/days/{id}/activity:
     get:
       operationId: getDayActivity
@@ -5682,6 +5950,51 @@ paths:
       x-access:
         tenant: true
         signedIn: true
+  /tenants/{tenant}/days/{id}/expenses:
+    post:
+      operationId: addDayExpense
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - description: The day
+          in: path
+          name: id
+          required: true
+          schema:
+            description: The day
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FixDayExpenseInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FixOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Add an expense the seller forgot
+      tags:
+        - store
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
+        signedIn: true
   /tenants/{tenant}/days/{id}/sessions:
     get:
       operationId: getDaySessions
@@ -5715,6 +6028,91 @@ paths:
         - store
       x-access:
         tenant: true
+        signedIn: true
+  /tenants/{tenant}/expenses/{id}:
+    delete:
+      operationId: removeExpense
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Fix"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FixOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Take an expense off its day; it is kept, marked deleted
+      tags:
+        - store
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
+        signedIn: true
+    patch:
+      operationId: fixExpense
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FixExpenseInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FixOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Fix an expense's type or amount
+      tags:
+        - store
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
         signedIn: true
   /tenants/{tenant}/files:
     post:
@@ -6405,6 +6803,126 @@ paths:
         - store
       x-access:
         tenant: true
+        signedIn: true
+  /tenants/{tenant}/orders/{id}:
+    delete:
+      operationId: removeOrder
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Fix"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FixOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Take an order off its day; it is kept, marked deleted
+      tags:
+        - store
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
+        signedIn: true
+    get:
+      operationId: getOrderFix
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderFixOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "An order to fix: its items and what can be added"
+      tags:
+        - store
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        signedIn: true
+    put:
+      operationId: fixOrder
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FixOrderInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FixOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "Fix an order's items: kept ones keep their price, a new one takes today's"
+      tags:
+        - store
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
         signedIn: true
   /tenants/{tenant}/pay/claim-types:
     get:

@@ -133,7 +133,13 @@
         "supply": "Supply",
         "tasks": "Tugas",
         "cook": "Masak",
-        "cash": "Kas"
+        "cash": "Kas",
+        "fixOpening": "Saldo awal",
+        "fixCounted": "Kas dihitung",
+        "fixExpense": "Pengeluaran",
+        "editOrder": "Ubah pesanan",
+        "deleteOrder": "Hapus pesanan",
+        "editDay": "Ubah hari"
     },
     "shell": {
         "change": "Ganti",
@@ -286,7 +292,13 @@
         "entry_not_found": "Pengeluaran itu sudah tidak ada.",
         "bad_entry": "Pengeluaran perlu jumlah, untuk apa, dan dari mana. Pindah uang perlu dua tempat yang berbeda.",
         "bad_month": "Bulan itu tidak valid.",
-        "too_much_explained": "Penjelasannya lebih besar dari yang kurang."
+        "too_much_explained": "Penjelasannya lebih besar dari yang kurang.",
+        "day_too_old": "Hanya hari dalam 3 bulan terakhir yang bisa diperbaiki",
+        "day_not_closed": "Kas dihitung bisa diperbaiki setelah hari ditutup",
+        "note_needed": "Tulis singkat apa yang terjadi",
+        "order_not_found": "Pesanan tidak ditemukan, atau sudah dihapus",
+        "expense_not_found": "Pengeluaran tidak ditemukan, atau sudah dihapus",
+        "product_not_sold": "Produk itu sudah tidak dijual"
     },
     "store": {
         "week": "Week",
