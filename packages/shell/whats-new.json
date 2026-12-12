@@ -6,11 +6,13 @@
         "lines": {
             "en": [
                 "You can now fix a store's day: its opening balance, counted cash and expenses.",
-                "You can now edit or delete an order from its ⋮ menu; the day's totals and unpaid commission follow."
+                "You can now edit or delete an order from its ⋮ menu; the day's totals and unpaid commission follow.",
+                "Finance shows what is left after costs, beside what half of sales would be."
             ],
             "id": [
                 "Kamu sekarang bisa memperbaiki hari toko: saldo awal, kas dihitung dan pengeluaran.",
-                "Kamu sekarang bisa mengubah atau menghapus pesanan dari menu ⋮; total hari dan komisi yang belum dibayar ikut berubah."
+                "Kamu sekarang bisa mengubah atau menghapus pesanan dari menu ⋮; total hari dan komisi yang belum dibayar ikut berubah.",
+                "Keuangan menunjukkan sisa setelah biaya, di samping setengah dari penjualan."
             ]
         }
     },
