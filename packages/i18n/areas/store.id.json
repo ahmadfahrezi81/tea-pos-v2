@@ -161,7 +161,6 @@
         "saving": "Menyimpan…",
         "saved": "Sudah diperbaiki",
         "paySent": "Gaji untuk hari ini sudah dibayar, jadi komisinya tetap seperti yang dibayar",
-        "edit": "Perbaiki",
         "addExpense": "Pengeluaran",
         "type": "Jenis",
         "pickType": "Pilih jenis",
@@ -184,6 +183,11 @@
         "noItems": "Pesanan perlu minimal satu item. Untuk menghapus semuanya, hapus pesanannya.",
         "countedOpen": "Kas dihitung bisa diperbaiki setelah hari ditutup",
         "less": "Kurangi satu",
-        "more": "Tambah satu"
+        "more": "Tambah satu",
+        "editDay": "Ubah hari",
+        "cash": "Kas",
+        "expenses": "Pengeluaran",
+        "addExpenseRow": "Tambah pengeluaran",
+        "noExpenses": "Belum ada pengeluaran"
     }
 }

@@ -10,7 +10,7 @@ export const Route = createFileRoute(
         id: typeof s.id === "string" && s.id ? s.id : undefined,
     }),
     loader: () => loadArea("store"),
-    staticData: { shell: { titleKey: "nav.fixExpense", parent: ".." } },
+    staticData: { shell: { titleKey: "nav.fixExpense", parent: "../edit" } },
     component: function Fix() {
         return <ExpenseFix dayId={Route.useParams().dayId} expenseId={Route.useSearch().id} />;
     },

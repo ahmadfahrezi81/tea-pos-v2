@@ -7,7 +7,7 @@ export const Route = createFileRoute(
     "/_shell/$tenant/store/$storeId/analytics/days/$dayId/opening",
 )({
     loader: () => loadArea("store"),
-    staticData: { shell: { titleKey: "nav.fixOpening", parent: ".." } },
+    staticData: { shell: { titleKey: "nav.fixOpening", parent: "../edit" } },
     component: function Fix() {
         return <CashFix dayId={Route.useParams().dayId} field="opening" />;
     },

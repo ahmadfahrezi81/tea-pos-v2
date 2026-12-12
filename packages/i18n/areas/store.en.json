@@ -161,7 +161,6 @@
         "saving": "Saving…",
         "saved": "Fixed",
         "paySent": "Pay for this day was already sent, so its commission stays as paid",
-        "edit": "Fix",
         "addExpense": "Expense",
         "type": "Type",
         "pickType": "Pick type",
@@ -184,6 +183,11 @@
         "noItems": "An order needs at least one item. To take it all away, delete the order.",
         "countedOpen": "Counted cash can be fixed once the day is closed",
         "less": "One less",
-        "more": "One more"
+        "more": "One more",
+        "editDay": "Edit day",
+        "cash": "Cash",
+        "expenses": "Expenses",
+        "addExpenseRow": "Add expense",
+        "noExpenses": "No expenses"
     }
 }

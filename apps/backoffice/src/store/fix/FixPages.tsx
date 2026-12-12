@@ -1,15 +1,15 @@
-import { $api } from "@tea-pos/api-client";
-import { STALE } from "@tea-pos/api-client/query";
 import { formatMoney, formatTime } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { FormFooter } from "@tea-pos/shell/FormFooter";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
-import { useSlug } from "@tea-pos/shell/tenant";
+import { ListCard, ListRow } from "@tea-pos/ui/ListRow";
+import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { PickInput } from "@tea-pos/ui/form/PickInput";
 import { NumberInput } from "@tea-pos/ui/form/NumberInput";
 import { Segmented } from "@tea-pos/ui/form/Segmented";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
-import { CircleHelp, Minus, Plus, Tag } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { ChevronRight, CircleHelp, Minus, Plus, Tag } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import {
@@ -17,6 +17,7 @@ import {
     REASONS,
     reasonWord,
     useAddExpense,
+    useDay,
     useFixDay,
     useFixExpense,
     useFixOrder,
@@ -70,13 +71,63 @@ function Card({ children }: { children: ReactNode }) {
     return <div className="divide-y-2 divide-slate-100 rounded-2xl bg-white px-4">{children}</div>;
 }
 
-function useDay(id: string) {
-    const tenant = useSlug();
-    return $api.useQuery(
-        "get",
-        "/tenants/{tenant}/days/{id}",
-        { params: { path: { tenant, id } } },
-        { enabled: !!tenant && !!id, staleTime: STALE.COLD },
+/** What can be fixed on a day, each row opening its page: the cash, then every expense (task 106). */
+export function DayEdit({ dayId, address }: { dayId: string; address: string }) {
+    const t = useT();
+    const navigate = useNavigate();
+    const { data: day, error } = useDay(dayId);
+    if (error && !day) return <LoadFailed error={error} />;
+    if (!day) return <Skeleton className="h-64 rounded-2xl" />;
+    const go = (page: string, id?: string) =>
+        void navigate({ to: `${address}/${page}` as never, search: (id ? { id } : {}) as never });
+    // A value where the chevron goes, the chevron kept after it: every row opens a page.
+    const money = (v: number) => (
+        <span className="flex items-center gap-1.5 text-[16px] font-semibold text-gray-900">
+            {formatMoney(v)}
+            <ChevronRight size={20} className="text-gray-500" />
+        </span>
+    );
+    return (
+        <div className="space-y-4">
+            <section className="space-y-2">
+                <SectionLabel>{t("fix.cash")}</SectionLabel>
+                <ListCard>
+                    <ListRow
+                        title={t("nav.fixOpening")}
+                        trailing={money(day.openingBalance)}
+                        onClick={() => go("opening")}
+                    />
+                    {day.closedAt && (
+                        <ListRow
+                            title={t("nav.fixCounted")}
+                            trailing={money(day.actualCash ?? 0)}
+                            onClick={() => go("counted")}
+                        />
+                    )}
+                </ListCard>
+                {!day.closedAt && (
+                    <p className="px-1 text-sm text-gray-700">{t("fix.countedOpen")}</p>
+                )}
+            </section>
+            <section className="space-y-2">
+                <SectionLabel>{t("fix.expenses")}</SectionLabel>
+                <ListCard>
+                    {day.expenseItems.map((e) => (
+                        <ListRow
+                            key={e.id}
+                            title={e.type}
+                            trailing={money(e.amount)}
+                            onClick={() => go("expense", e.id)}
+                        />
+                    ))}
+                    <ListRow
+                        leading={<Plus size={22} className="text-brand" />}
+                        title={<span className="text-brand">{t("fix.addExpenseRow")}</span>}
+                        onClick={() => go("expense")}
+                    />
+                </ListCard>
+            </section>
+        </div>
     );
 }
 

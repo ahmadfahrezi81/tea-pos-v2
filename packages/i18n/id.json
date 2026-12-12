@@ -138,7 +138,8 @@
         "fixCounted": "Kas dihitung",
         "fixExpense": "Pengeluaran",
         "editOrder": "Ubah pesanan",
-        "deleteOrder": "Hapus pesanan"
+        "deleteOrder": "Hapus pesanan",
+        "editDay": "Ubah hari"
     },
     "shell": {
         "change": "Ganti",

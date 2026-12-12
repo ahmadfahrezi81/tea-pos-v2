@@ -1,8 +1,10 @@
 import { $api, api, type components } from "@tea-pos/api-client";
+import { STALE } from "@tea-pos/api-client/query";
+import { localDate } from "@tea-pos/format";
 import type { MessageKey } from "@tea-pos/i18n";
 import { useT } from "@tea-pos/i18n/react";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
-import { useSlug } from "@tea-pos/shell/tenant";
+import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { toast } from "@tea-pos/ui/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
@@ -126,4 +128,28 @@ export function useRemoveOrder(id: string) {
             headers,
         }),
     );
+}
+
+export function useDay(id: string) {
+    const tenant = useSlug();
+    return $api.useQuery(
+        "get",
+        "/tenants/{tenant}/days/{id}",
+        { params: { path: { tenant, id } } },
+        { enabled: !!tenant && !!id, staleTime: STALE.COLD },
+    );
+}
+
+/** The first day a fix reaches: 3 months back, as Go's fixMonths. */
+function fixFrom() {
+    const d = new Date();
+    d.setMonth(d.getMonth() - 3);
+    return localDate(d);
+}
+
+/** Whether the caller may fix this day: an admin, on a day of the last 3 months. */
+export function useCanFixDay(id: string) {
+    const { level, owner } = useAccess();
+    const { data } = useDay(id);
+    return (owner || level === "admin") && !!data && data.date >= fixFrom();
 }
