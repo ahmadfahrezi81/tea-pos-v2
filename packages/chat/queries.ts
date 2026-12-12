@@ -20,6 +20,8 @@ export interface Thread {
     next?: string;
     /** When the newest page was last read in full: what is held is read again an hour after. */
     fetchedAt?: number;
+    /** A thread's own read marks, by person, for its replies' Seen by (task 105). */
+    reads?: Record<string, string>;
 }
 
 const PAGE = 30;
@@ -120,14 +122,15 @@ export function useReplies(tenant: string, channel: string, root: string) {
         queryKey: repliesKey(tenant, channel, root),
         enabled: !!tenant && !!root,
         staleTime: STALE.HOT,
-        meta: { live: ["chat"] },
+        meta: { live: ["chat", "chat_read"] },
         queryFn: async ({ signal }): Promise<Thread> => {
             const { data, error } = await api.GET(
                 "/tenants/{tenant}/chat/channels/{id}/threads/{message}",
                 { params: { path: { tenant, id: channel, message: root } }, signal },
             );
             if (error) throw error;
-            return { items: data.items, fetchedAt: Date.now() };
+            const reads = Object.fromEntries(data.reads.map((r) => [r.userId, r.at]));
+            return { items: data.items, reads, fetchedAt: Date.now() };
         },
     });
 }

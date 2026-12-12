@@ -852,8 +852,28 @@ components:
           items:
             $ref: "#/components/schemas/ChatMessage"
           type: array
+        reads:
+          description: How far each person has read the thread's replies, for their Seen by
+          items:
+            $ref: "#/components/schemas/ChatThreadRead"
+          type: array
       required:
         - items
+        - reads
+      type: object
+    ChatThreadRead:
+      additionalProperties: false
+      properties:
+        at:
+          description: Read the thread's replies up to here
+          format: date-time
+          type: string
+        userId:
+          format: uuid
+          type: string
+      required:
+        - userId
+        - at
       type: object
     ChatThreadSum:
       additionalProperties: false
@@ -3227,6 +3247,10 @@ components:
         at:
           description: Everything up to this message's time is read; only ever moves forward
           format: date-time
+          type: string
+        thread:
+          description: "A thread's first message: marks how far its replies are read, not the chat (task 105)"
+          format: uuid
           type: string
       required:
         - at

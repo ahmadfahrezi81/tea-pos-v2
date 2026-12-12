@@ -188,3 +188,61 @@ func TestChatInfoDeletedThread(t *testing.T) {
 		t.Errorf("after the delete: %d photos, %d shared, want none", p, sh)
 	}
 }
+
+// TestChatThreadReads: a thread has its own read marks, for a reply's Seen by (task 105): the
+// author has read their own reply, opening the thread moves the reader's mark, the chat's stays.
+func TestChatThreadReads(t *testing.T) {
+	pool := testkit.DB(t)
+	giveChat(t, pool, testkit.SellerA, "member")
+	giveChat(t, pool, testkit.GuestA, "member")
+	giveChat(t, pool, testkit.AdminA, "admin")
+	a := testkit.NewAPI(t, pool, "")
+	general := channelOf(t, a, testkit.SellerA, "seller", "general", "")
+	_, root := post(t, a, testkit.SellerA, "seller", general, "Gula habis", "thread-read-root-0")
+	reply := threadReply(t, a, testkit.AdminA, "backoffice", general, root.ID, "Aku beli", "thread-read-reply-1")
+
+	reads := func() map[string]string {
+		t.Helper()
+		resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+general+"/threads/"+root.ID, "backoffice", testkit.Session(a.SignIn(t, testkit.GuestA, "backoffice")))
+		var th contract.ChatThreadOutput
+		if err := json.NewDecoder(resp.Body).Decode(&th.Body); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for _, r := range th.Body.Reads {
+			out[r.UserID] = r.At
+		}
+		return out
+	}
+	read := func(user, app, thread, at string) int {
+		t.Helper()
+		body := `{"at":"` + at + `","thread":"` + thread + `"}`
+		resp := a.Send(t, http.MethodPost, "/tenants/tenant-a/chat/channels/"+general+"/read", app, body, nil, testkit.Session(a.SignIn(t, user, app)))
+		return resp.StatusCode
+	}
+
+	// Only the author has read the reply.
+	if got := reads(); len(got) != 1 || got[testkit.AdminA] != reply.At {
+		t.Fatalf("before anyone opened it: %v", got)
+	}
+	// Guest A opens the thread: their mark reaches the reply; the chat's unread does not move.
+	if s := read(testkit.GuestA, "backoffice", root.ID, reply.At); s != http.StatusNoContent {
+		t.Fatalf("read the thread: %d", s)
+	}
+	if got := reads(); got[testkit.GuestA] != reply.At {
+		t.Errorf("Guest A's thread mark: %v", got)
+	}
+	for _, c := range chatChannels(t, a, testkit.GuestA, "backoffice") {
+		if c.ID == general && c.Unread != 1 {
+			t.Errorf("Guest A's chat unread: %d, want 1", c.Unread)
+		}
+	}
+	// A mark only moves forward.
+	if read(testkit.GuestA, "backoffice", root.ID, root.At); reads()[testkit.GuestA] != reply.At {
+		t.Error("an older time moved the mark back")
+	}
+	// A reply is not a thread of its own.
+	if s := read(testkit.GuestA, "backoffice", reply.ID, reply.At); s != http.StatusNotFound {
+		t.Errorf("a reply as a thread: %d", s)
+	}
+}

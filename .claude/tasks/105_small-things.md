@@ -1,6 +1,6 @@
 # Task 105 — Small things after task 104
 
-**Status: in progress 2026-12-12. Parts 1-2 committed on `fix/small-things`; parts 3-4 wait for the owner's pick of the sketches.**
+**Status: built 2026-12-12 on `fix/small-things`, owner picked sketches A and B. Lint, typecheck, unit and integration tests pass (new `TestChatThreadReads`). Waiting for staging.**
 
 ## The goal
 
@@ -11,11 +11,11 @@ Clear the small leftovers before the next feature: dependency and security bumps
 1. **Dependencies (done):** Dependabot #239's two Go bumps (`coder/websocket` 1.8.16, `klauspost/compress` 1.20.5) folded in, since #239 was behind `staging`; Dependabot closes it once this merges. The four moderate alerts on `glob` and `minimatch` come only from `workbox-build` (the PWA build, never shipped to phones): `pnpm.overrides` `workbox-build>glob` `^14.0.9`, which brings `minimatch` 11.0.10. The PWA still precaches (222 entries).
 2. **Greys (done):** the orders chart's subtitle and its count, the empty orders line, and the photo box's words go to `text-gray-600`.
 3. **Type on the page:** four places still type inside a sheet. Each becomes a page with the field at the top and Save at the bottom, as the spending form. Sketch A below.
-   - Rename a pocket (`finance/RenamePlace.tsx`): a page `finance/pocket/$id/name`
-   - New group (`chat/groups.tsx` `NewGroupSheet`): a page `chats/new-group`
+   - Rename a pocket (`finance/PlaceName.tsx`): a page `finance/$pocket/name`. The field and Save are one shared piece, `@tea-pos/shell/NameForm`
+   - New group (`chat/groups.tsx` `NewGroupSheet`): a page `chats/new-group` (in all three apps)
    - Rename a group (`chat/ChannelInfo.tsx`, the `rename` step): a page `chats/$id/name`
    - Share or forward (`chat/ShareSheet.tsx`): the sheet only picks the chat; the note moves to a page. Sketch B
-4. **Seen by on a thread's reply:** no read mark per thread exists today (Activity uses the chat's own mark). A new table `chat_thread_reads (thread_root_id, user_id, last_read_at)`, set when someone opens a thread (`PUT /tenants/{t}/chat/threads/{id}/read`, `.Repeatable()`); a reply's Seen by lists who opened the thread after it was sent, from the same members query with the thread's mark. A link, not business data, so it is removed with the member.
+4. **Seen by on a thread's reply:** no read mark per thread exists today (Activity uses the chat's own mark). A new table `chat_thread_reads (root_id, user_id, last_read_at)`. Chat's existing `POST …/channels/{id}/read` takes an optional `thread`: it moves that thread's mark instead of the chat's, and the author's mark moves when they reply. The thread's answer lists every mark (`reads`); a reply's Seen by uses them. A link, not business data, so it is removed with the member.
 
 ## Sketches
 
@@ -48,10 +48,6 @@ B. Share: pick in the sheet, write on the page:
 ```
 
 The search box stays in the sheet: it filters, it is not writing.
-
-## Open questions
-
-- Sketch B, or keep sharing in one sheet without the note (most shares send no note)?
 
 ## Done when
 

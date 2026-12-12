@@ -2069,6 +2069,17 @@ export interface components {
         ChatThreadOutputBody: {
             /** @description The thread's first message, then its replies, oldest first */
             items: components["schemas"]["ChatMessage"][];
+            /** @description How far each person has read the thread's replies, for their Seen by */
+            reads: components["schemas"]["ChatThreadRead"][];
+        };
+        ChatThreadRead: {
+            /**
+             * Format: date-time
+             * @description Read the thread's replies up to here
+             */
+            at: string;
+            /** Format: uuid */
+            userId: string;
         };
         ChatThreadSum: {
             faces: components["schemas"]["ChatFace"][];
@@ -3237,6 +3248,11 @@ export interface components {
              * @description Everything up to this message's time is read; only ever moves forward
              */
             at: string;
+            /**
+             * Format: uuid
+             * @description A thread's first message: marks how far its replies are read, not the chat (task 105)
+             */
+            thread?: string;
         };
         RejectRequestInputBody: {
             /** @description Also drop this person's later asks, quietly */
