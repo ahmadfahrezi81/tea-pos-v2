@@ -340,8 +340,14 @@ type ChatThreadInput struct {
 
 type ChatThreadOutput struct {
 	Body struct {
-		Items []ChatMessage `json:"items" nullable:"false" doc:"The thread's first message, then its replies, oldest first"`
+		Items []ChatMessage    `json:"items" nullable:"false" doc:"The thread's first message, then its replies, oldest first"`
+		Reads []ChatThreadRead `json:"reads" nullable:"false" doc:"How far each person has read the thread's replies, for their Seen by"`
 	}
+}
+
+type ChatThreadRead struct {
+	UserID string `json:"userId" format:"uuid"`
+	At     string `json:"at" format:"date-time" doc:"Read the thread's replies up to here"`
 }
 
 type ChatMessageOutput struct {
@@ -352,7 +358,8 @@ type ReadChatInput struct {
 	Tenant string `path:"tenant"`
 	ID     string `path:"id" format:"uuid"`
 	Body   struct {
-		At string `json:"at" format:"date-time" doc:"Everything up to this message's time is read; only ever moves forward"`
+		At     string `json:"at" format:"date-time" doc:"Everything up to this message's time is read; only ever moves forward"`
+		Thread string `json:"thread,omitempty" format:"uuid" doc:"A thread's first message: marks how far its replies are read, not the chat (task 105)"`
 	}
 }
 

@@ -17,7 +17,7 @@ import { useEffect, useState } from "react";
 
 import { ActivityList, useActivityUnread } from "./ActivityList";
 import { eventText } from "./events";
-import { NewGroupSheet, useChatAdmin, useFollow } from "./groups";
+import { useChatAdmin, useFollow } from "./groups";
 import { channelName, KIND_ICON, listTime } from "./labels";
 import { useTyping } from "./typing";
 
@@ -72,7 +72,7 @@ function Channels() {
     const t = useT();
     const slug = useSlug();
     const admin = useChatAdmin();
-    const [making, setMaking] = useState(false);
+    const navigate = useNavigate();
     const [showOther, setShowOther] = useState(false);
     const { data } = useChatChannels(slug, true);
     if (!data)
@@ -107,7 +107,7 @@ function Channels() {
             {admin && (
                 <button
                     type="button"
-                    onClick={() => setMaking(true)}
+                    onClick={() => void navigate({ to: `/${slug}/chats/new-group` })}
                     className="mt-3 flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-left active:opacity-70"
                 >
                     <span className="flex size-10 items-center justify-center rounded-xl bg-brand/10 text-brand">
@@ -144,7 +144,6 @@ function Channels() {
                 </section>
             )}
             <PushCard />
-            {admin && <NewGroupSheet open={making} onClose={() => setMaking(false)} />}
         </>
     );
 }

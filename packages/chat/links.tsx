@@ -28,6 +28,11 @@ const KINDS: Record<ChatLink["kind"], { icon: LucideIcon; label: MessageKey }> =
     whats_new: { icon: Sparkles, label: "chat.linkWhatsNew" },
 };
 
+/** A link's kind as an icon. */
+export const LINK_ICON = Object.fromEntries(
+    Object.entries(KINDS).map(([k, v]) => [k, v.icon]),
+) as Record<ChatLink["kind"], LucideIcon>;
+
 /** A link's kind in words: "Payout". */
 export const linkLabel = (kind: ChatLink["kind"]): MessageKey => (KINDS[kind] ?? KINDS.day).label;
 

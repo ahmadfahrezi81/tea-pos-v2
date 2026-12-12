@@ -133,6 +133,13 @@ type ChatRead struct {
 	FollowedAt  pgtype.Timestamptz
 }
 
+type ChatThreadRead struct {
+	UserID     pgtype.UUID
+	RootID     pgtype.UUID
+	LastReadAt pgtype.Timestamptz
+	UpdatedAt  pgtype.Timestamptz
+}
+
 type FinanceCheck struct {
 	ID        pgtype.UUID
 	TenantID  pgtype.UUID

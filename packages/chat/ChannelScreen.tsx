@@ -137,6 +137,8 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     // nothing in the chat itself is unread (a later mark would pass over those).
     const caughtUp = !channel?.lastAt || myRead >= channel.lastAt;
     useMarkRead(slug, channelId, !root || caughtUp ? items.at(-1)?.at : undefined);
+    // The thread's own mark, for its replies' Seen by.
+    useMarkRead(slug, channelId, root ? items.at(-1)?.at : undefined, root);
     // Their message came: they have stopped typing.
     const newest = items.at(-1);
     useEffect(() => {
@@ -391,9 +393,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     }
                     // In a thread, Reply is its box; in the chat, it opens the message's thread.
                     onReply={() => (root ? focusBox() : openThread(menuOf))}
-                    onSeen={
-                        root && menuOf.id !== items[0]?.id ? undefined : () => setSeenOf(menuOf)
-                    }
+                    onSeen={() => setSeenOf(menuOf)}
                     onForward={menuOf.deleted ? undefined : () => setForwardOf(menuOf)}
                     onClose={() => {
                         setMenuOf(null);
@@ -413,7 +413,14 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 <SeenBy
                     message={seenOf}
                     // Everyone but its author, me too: on someone else's message I am one who saw it.
-                    members={channel.members.filter((m) => m.id !== seenOf.authorId)}
+                    // A thread's reply goes by the thread's own marks (task 105).
+                    members={channel.members
+                        .filter((m) => m.id !== seenOf.authorId)
+                        .map((m) =>
+                            root && seenOf.id !== items[0]?.id
+                                ? { ...m, readAt: replies.data?.reads?.[m.id] }
+                                : m,
+                        )}
                     me={me}
                     onClose={() => setSeenOf(null)}
                 />
@@ -1547,8 +1554,11 @@ function Typing({ channelId, members }: { channelId: string; members: Member[] }
     );
 }
 
-/** Says how far this phone has read: at most every few seconds, and once more on leaving. */
-function useMarkRead(tenant: string, channel: string, newest?: string) {
+/**
+ * Says how far this phone has read (a chat, or with `thread` its replies): at most every few
+ * seconds, and once more on leaving.
+ */
+function useMarkRead(tenant: string, channel: string, newest?: string, thread?: string) {
     const sentUpTo = useRef("");
     const want = useRef("");
     useEffect(() => {
@@ -1558,7 +1568,7 @@ function useMarkRead(tenant: string, channel: string, newest?: string) {
             void api
                 .POST("/tenants/{tenant}/chat/channels/{id}/read", {
                     params: { path: { tenant, id: channel } },
-                    body: { at: want.current },
+                    body: { at: want.current, thread },
                 })
                 .catch(() => {});
         };
@@ -1569,7 +1579,7 @@ function useMarkRead(tenant: string, channel: string, newest?: string) {
             clearInterval(timer);
             flush();
         };
-    }, [tenant, channel]);
+    }, [tenant, channel, thread]);
     useEffect(() => {
         if (!newest || document.visibilityState !== "visible") return;
         const first = want.current === "";
@@ -1580,9 +1590,9 @@ function useMarkRead(tenant: string, channel: string, newest?: string) {
             void api
                 .POST("/tenants/{tenant}/chat/channels/{id}/read", {
                     params: { path: { tenant, id: channel } },
-                    body: { at: newest },
+                    body: { at: newest, thread },
                 })
                 .catch(() => {});
         }
-    }, [tenant, channel, newest]);
+    }, [tenant, channel, newest, thread]);
 }

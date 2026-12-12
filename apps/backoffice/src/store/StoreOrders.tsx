@@ -105,7 +105,7 @@ export function StoreOrders() {
                 <div className="space-y-3">
                     <div className="flex items-center justify-between">
                         <h3 className="text-lg font-semibold text-gray-800">{label}</h3>
-                        <span className="text-sm text-gray-500">
+                        <span className="text-sm text-gray-600">
                             {totals?.orders ?? list.length} {t("analytics.orders").toLowerCase()}
                         </span>
                     </div>
@@ -153,7 +153,7 @@ export function OrdersChart({ date }: { date: string }) {
                         <h3 className="font-semibold text-gray-800 text-lg">
                             {t("orders.hourlySales")}
                         </h3>
-                        <p className="text-sm text-gray-400">{t("orders.hourlySalesSubtitle")}</p>
+                        <p className="text-sm text-gray-600">{t("orders.hourlySalesSubtitle")}</p>
                     </div>
                     <div className="text-right">
                         <p className="text-xs text-gray-800">{t("analytics.total")}</p>
@@ -167,7 +167,7 @@ export function OrdersChart({ date }: { date: string }) {
                 {!data ? (
                     <SkeletonChart height={220} />
                 ) : data.hours.length === 0 ? (
-                    <p className="py-12 text-center text-sm text-gray-500">
+                    <p className="py-12 text-center text-sm text-gray-600">
                         {t("orders.noSalesData")}
                     </p>
                 ) : (
