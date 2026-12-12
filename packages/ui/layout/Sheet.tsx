@@ -90,6 +90,8 @@ export function SheetChoice({
 type MenuRow = {
     icon: LucideIcon;
     label: string;
+    /** A small grey line under the label: an ID to copy. */
+    detail?: string;
     onClick: () => void;
     danger?: boolean;
     accent?: boolean;
@@ -101,7 +103,7 @@ export function SheetMenu({ rows }: { rows: (MenuRow | false | null | undefined)
         <div className="overflow-hidden rounded-2xl bg-slate-100">
             {rows
                 .filter((r): r is MenuRow => !!r)
-                .map(({ icon: Icon, label, onClick, danger, accent }) => (
+                .map(({ icon: Icon, label, detail, onClick, danger, accent }) => (
                     <button
                         key={label}
                         type="button"
@@ -110,9 +112,18 @@ export function SheetMenu({ rows }: { rows: (MenuRow | false | null | undefined)
                     >
                         <Icon
                             size={20}
-                            className={danger ? "" : accent ? "text-brand" : "text-gray-800"}
+                            className={`shrink-0 ${danger ? "" : accent ? "text-brand" : "text-gray-800"}`}
                         />
-                        {label}
+                        {detail ? (
+                            <span className="min-w-0">
+                                <span className="block">{label}</span>
+                                <span className="block truncate font-mono text-xs font-normal text-gray-600">
+                                    {detail}
+                                </span>
+                            </span>
+                        ) : (
+                            label
+                        )}
                     </button>
                 ))}
         </div>

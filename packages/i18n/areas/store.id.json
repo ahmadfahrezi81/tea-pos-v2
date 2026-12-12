@@ -67,7 +67,9 @@
         "cups": "Cups",
         "hourlySales": "Penjualan Per Jam",
         "hourlySalesSubtitle": "Penjualan Cups sepanjang hari",
-        "noSalesData": "Tidak ada data penjualan untuk tanggal ini"
+        "noSalesData": "Tidak ada data penjualan untuk tanggal ini",
+        "copyId": "Salin ID pesanan",
+        "copied": "Tersalin"
     },
     "store": {
         "days": "hari",

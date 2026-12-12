@@ -67,7 +67,9 @@
         "cups": "cups",
         "hourlySales": "Hourly Sales",
         "hourlySalesSubtitle": "Cup sales throughout the day",
-        "noSalesData": "No sales data for this date"
+        "noSalesData": "No sales data for this date",
+        "copyId": "Copy order ID",
+        "copied": "Copied"
     },
     "store": {
         "days": "day(s)",

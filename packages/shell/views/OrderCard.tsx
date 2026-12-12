@@ -3,11 +3,11 @@ import { formatDateTime, formatMoney } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Badge } from "@tea-pos/ui/Badge";
-import { CopyButton } from "@tea-pos/ui/CopyButton";
 import { ICON } from "@tea-pos/ui/icon";
 import { Sheet, SheetMenu } from "@tea-pos/ui/Sheet";
+import { toast } from "@tea-pos/ui/toast";
 import { useNavigate } from "@tanstack/react-router";
-import { MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { Copy, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 type Order = components["schemas"]["Order"];
@@ -117,38 +117,38 @@ function OrderMenu({
     const navigate = useNavigate();
     return (
         <Sheet open={open} onClose={onClose} title={title}>
-            {fix && (
-                <SheetMenu
-                    rows={[
-                        {
-                            icon: Pencil,
-                            label: t("fix.editOrder"),
-                            onClick: () => {
-                                onClose();
-                                void navigate({ to: `${fix}/${order.id}/edit` });
-                            },
+            <SheetMenu
+                rows={[
+                    {
+                        icon: Copy,
+                        label: t("orders.copyId"),
+                        detail: order.id,
+                        onClick: () => {
+                            onClose();
+                            void navigator.clipboard
+                                .writeText(order.id)
+                                .then(() => toast(t("orders.copied"), { kind: "success" }));
                         },
-                        {
-                            icon: Trash2,
-                            label: t("fix.deleteOrder"),
-                            danger: true,
-                            onClick: () => {
-                                onClose();
-                                void navigate({ to: `${fix}/${order.id}/delete` });
-                            },
+                    },
+                    !!fix && {
+                        icon: Pencil,
+                        label: t("fix.editOrder"),
+                        onClick: () => {
+                            onClose();
+                            void navigate({ to: `${fix}/${order.id}/edit` });
                         },
-                    ]}
-                />
-            )}
-            <div className="flex items-center justify-between gap-3 py-3.5">
-                <span className="text-gray-700">ID</span>
-                <CopyButton
-                    value={order.id}
-                    className="flex items-center gap-1.5 active:opacity-70 min-w-0 text-gray-900"
-                >
-                    <span className="truncate font-mono text-xs">{order.id}</span>
-                </CopyButton>
-            </div>
+                    },
+                    !!fix && {
+                        icon: Trash2,
+                        label: t("fix.deleteOrder"),
+                        danger: true,
+                        onClick: () => {
+                            onClose();
+                            void navigate({ to: `${fix}/${order.id}/delete` });
+                        },
+                    },
+                ]}
+            />
         </Sheet>
     );
 }
