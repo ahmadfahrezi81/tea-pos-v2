@@ -1,6 +1,6 @@
 # Task 106 — Correct a day and edit an order
 
-**Status: built 2026-12-12, waiting on the owner's OK to open the PR. Integration (new `TestCorrections`) and e2e pass locally; lint, typecheck, tests green.**
+**Status: built 2026-12-12; PR into staging opened 2026-12-12.**
 
 ## The goal
 

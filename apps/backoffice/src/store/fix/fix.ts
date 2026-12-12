@@ -8,7 +8,7 @@ import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { useDay } from "../sales";
 import { toast } from "@tea-pos/ui/toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
+import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 
 export type Fix = components["schemas"]["Fix"];
 export type Reason = Fix["reason"];
@@ -43,6 +43,8 @@ function useFix<TVars extends object>(
     const tenant = useSlug();
     const queryClient = useQueryClient();
     const router = useRouter();
+    const canGoBack = useCanGoBack();
+    const navigate = useNavigate();
     return useApiMutation<Done, TVars>(
         async (vars, headers) => {
             const res = await write(tenant, vars, headers);
@@ -52,7 +54,9 @@ function useFix<TVars extends object>(
         {
             onSuccess: (done) => {
                 void queryClient.invalidateQueries();
-                router.history.back();
+                // Opened from a link or a refresh, there is no page to go back to: up to its parent.
+                if (canGoBack) router.history.back();
+                else void navigate({ to: "..", replace: true });
                 toast(t(done.paySent ? "fix.paySent" : "fix.saved"), {
                     kind: done.paySent ? "info" : "success",
                 });
@@ -132,7 +136,7 @@ export function useRemoveOrder(id: string) {
 }
 
 /** The first day a fix reaches: 3 months back, as Go's fixMonths. */
-function fixFrom() {
+export function fixFrom() {
     const d = new Date();
     d.setMonth(d.getMonth() - 3);
     return localDate(d);

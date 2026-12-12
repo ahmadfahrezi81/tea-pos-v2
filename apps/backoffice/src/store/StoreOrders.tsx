@@ -8,6 +8,7 @@ import { LoadMore } from "@tea-pos/ui/LoadMore";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CalendarDays, ReceiptText } from "lucide-react";
 
+import { fixFrom } from "./fix/fix";
 import { RangeBar, useRange } from "./range";
 import { useRangeOrders, useSalesHours, useScopeStores, useStoreId } from "./sales";
 import { Skeleton, SkeletonChart } from "@tea-pos/ui/Skeleton";
@@ -115,7 +116,7 @@ export function StoreOrders() {
                             key={order.id}
                             order={order}
                             number={(totals?.orders ?? list.length) - i}
-                            fix={fix}
+                            fix={localDate(order.at) >= fixFrom() ? fix : undefined}
                         />
                     ))}
                     <LoadMore
