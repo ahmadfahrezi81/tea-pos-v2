@@ -84,7 +84,8 @@ LEFT JOIN (
 ORDER BY 1;
 
 -- name: FinanceMonthOut :many
--- Each month's money out by type: store expenses (from the days), pay (paid payouts), and what was typed.
+-- Each month's money out by type: store expenses (from the days), pay (paid payouts), and what was typed
+-- (owner: for ourselves, kept apart by the caller).
 SELECT date_trunc('month', d.date)::date AS month, 'store'::text AS type, sum(x.amount)::bigint AS amount
 FROM store_expenses x
 JOIN store_daily_summaries d ON d.id = x.daily_summary_id
@@ -111,14 +112,14 @@ SELECT * FROM (
     SELECT 'day'::text AS kind, d.id, d.date AS on_date, (d.closed_at AT TIME ZONE 'UTC')::timestamptz AS at,
         (d.actual_cash - d.opening_balance)::bigint AS amount, ''::text AS type,
         coalesce(s.name, '')::text AS label, ''::text AS note, d.store_id AS ref_id, NULL::date AS ref_date,
-        NULL::uuid AS to_id
+        NULL::uuid AS to_id, ''::text AS title, 0::bigint AS was, false AS edited
     FROM store_daily_summaries d
     LEFT JOIN stores s ON s.id = d.store_id
     WHERE d.tenant_id = @tenant_id AND d.date BETWEEN @from_day AND @to_day
         AND d.closed_at IS NOT NULL AND d.actual_cash IS NOT NULL
     UNION ALL
     SELECT 'payout', o.id, (o.paid_at AT TIME ZONE 'Asia/Jakarta')::date, o.paid_at,
-        payout_pay(o.id), 'pay', coalesce(u.full_name, '')::text, coalesce(o.notes, '')::text, o.user_id, o.start_date, NULL
+        payout_pay(o.id), 'pay', coalesce(u.full_name, '')::text, coalesce(o.notes, '')::text, o.user_id, o.start_date, NULL, '', 0, false
     FROM payroll_payouts o
     LEFT JOIN users u ON u.id = o.user_id
     WHERE o.tenant_id = @tenant_id AND o.status = 'paid'
@@ -127,7 +128,7 @@ SELECT * FROM (
     UNION ALL
     SELECT CASE WHEN e.from_place IS NULL THEN 'in' WHEN e.to_place IS NULL THEN 'spending' ELSE 'move' END,
         e.id, e.on_date, e.created_at, e.amount, coalesce(e.type, ''), coalesce(s.name, ''), e.note,
-        coalesce(e.from_place, e.to_place), NULL, e.to_place
+        coalesce(e.from_place, e.to_place), NULL, e.to_place, coalesce(e.title, ''), coalesce(e.amount_before, 0), e.updated_at IS NOT NULL
     FROM finance_entries e
     LEFT JOIN stores s ON s.id = e.store_id
     WHERE e.tenant_id = @tenant_id AND e.deleted_at IS NULL AND e.on_date BETWEEN @from_day AND @to_day
@@ -135,7 +136,7 @@ SELECT * FROM (
     SELECT 'check', k.id, (k.at AT TIME ZONE 'Asia/Jakarta')::date, k.at,
         CASE WHEN f.first THEN k.counted ELSE (k.expected - k.counted - coalesce((SELECT sum(e.amount) FROM finance_entries e
             WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0)) END::bigint,
-        CASE WHEN f.first THEN 'opening' ELSE '' END, '', '', k.place_id, NULL, NULL
+        CASE WHEN f.first THEN 'opening' ELSE '' END, '', '', k.place_id, NULL, NULL, '', 0, false
     FROM finance_checks k
     CROSS JOIN LATERAL (SELECT NOT EXISTS (SELECT 1 FROM finance_checks k0 WHERE k0.place_id = k.place_id AND k0.at < k.at) AS first) f
     WHERE k.tenant_id = @tenant_id
@@ -146,12 +147,21 @@ ORDER BY l.at DESC
 LIMIT 500;
 
 -- name: GetFinanceEntry :one
-SELECT e.id, e.on_date, e.amount, e.from_place, e.to_place, e.type, e.store_id, e.check_id, e.note, e.photo_path,
+SELECT e.id, e.on_date, e.amount, e.from_place, e.to_place, e.type, coalesce(e.title, '')::text AS title, e.store_id, e.check_id, e.note, e.photo_path,
     coalesce(c.full_name, '')::text AS created_by_name, e.created_at,
-    coalesce(u.full_name, '')::text AS updated_by_name, e.updated_at, coalesce(e.change_reason, '')::text AS change_reason
+    coalesce(u.full_name, '')::text AS updated_by_name, e.updated_at, coalesce(e.change_reason, '')::text AS change_reason,
+    coalesce(e.amount_before, 0)::bigint AS amount_before
 FROM finance_entries e
 LEFT JOIN users c ON c.id = e.created_by
 LEFT JOIN users u ON u.id = e.updated_by
+WHERE e.id = @id AND e.tenant_id = @tenant_id AND e.deleted_at IS NULL;
+
+-- name: FinanceExplainRoom :one
+-- An entry that explains a check: its pocket, and what the check's gap leaves for it beside the others.
+SELECT e.from_place, (k.expected - k.counted - coalesce((SELECT sum(o.amount) FROM finance_entries o
+    WHERE o.check_id = k.id AND o.id <> e.id AND o.deleted_at IS NULL), 0))::bigint AS room
+FROM finance_entries e
+JOIN finance_checks k ON k.id = e.check_id
 WHERE e.id = @id AND e.tenant_id = @tenant_id AND e.deleted_at IS NULL;
 
 -- name: FinanceTargetsOK :one
@@ -164,21 +174,22 @@ SELECT coalesce(
         SELECT 1 FROM stores s WHERE s.id = sqlc.narg(store_id) AND s.tenant_id = @tenant_id)), false)::bool AS ok;
 
 -- name: CreateFinanceEntry :one
-INSERT INTO finance_entries (tenant_id, on_date, amount, from_place, to_place, type, store_id, check_id, note, photo_path, created_by)
-VALUES (@tenant_id, @on_date, @amount, sqlc.narg(from_place), sqlc.narg(to_place), sqlc.narg(type), sqlc.narg(store_id),
+INSERT INTO finance_entries (tenant_id, on_date, amount, from_place, to_place, type, title, store_id, check_id, note, photo_path, created_by)
+VALUES (@tenant_id, @on_date, @amount, sqlc.narg(from_place), sqlc.narg(to_place), sqlc.narg(type), sqlc.narg(title), sqlc.narg(store_id),
     sqlc.narg(check_id), @note, sqlc.narg(photo_path), @created_by)
 RETURNING id;
 
 -- name: UpdateFinanceEntry :execrows
--- A typed entry changed by an admin, with the reason; a check's explanation keeps its check.
+-- A typed entry changed by an admin; a new amount keeps the old one beside it. A check's explanation keeps its check.
 UPDATE finance_entries
-SET on_date = @on_date, amount = @amount, from_place = sqlc.narg(from_place), to_place = sqlc.narg(to_place), type = sqlc.narg(type),
+SET on_date = @on_date, amount = @amount, from_place = sqlc.narg(from_place), to_place = sqlc.narg(to_place), type = sqlc.narg(type), title = sqlc.narg(title),
     store_id = sqlc.narg(store_id), note = @note, photo_path = sqlc.narg(photo_path),
-    updated_by = @updated_by, updated_at = now(), change_reason = @change_reason::text
+    amount_before = CASE WHEN amount <> @amount THEN amount ELSE amount_before END,
+    updated_by = @updated_by, updated_at = now()
 WHERE id = @id AND tenant_id = @tenant_id AND deleted_at IS NULL;
 
 -- name: DeleteFinanceEntry :execrows
--- Soft, with the reason. Again on a removed entry: the same answer.
+-- Soft. Again on a removed entry: the same answer.
 UPDATE finance_entries
-SET deleted_at = coalesce(deleted_at, now()), deleted_reason = coalesce(deleted_reason, @deleted_reason::text), updated_by = @updated_by
+SET deleted_at = coalesce(deleted_at, now()), updated_by = @updated_by
 WHERE id = @id AND tenant_id = @tenant_id;

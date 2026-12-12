@@ -1,6 +1,6 @@
 # Task 104 — Finance: pay amounts, then cleaner forms
 
-**Status: part 1 in PR #237 (real pay in Finance, the amount sent, Pay's count on Home). Part 2 built 2026-12-10 on `feat/finance-forms`, on top of part 1; finance integration test, lint, typecheck, tests and build pass; the owner checks the screens on staging.**
+**Status: part 3 built 2026-12-12 on `feat/finance-forms`; the walk-through stopped at New task, the owner checks the rest on staging. Part 1 in PR #237. Finance integration test, lint, typecheck and tests pass.**
 
 ## The goal
 
@@ -33,6 +33,23 @@ Built as:
 - `packages/ui`: `Calendar` (out of the date range sheet, limits optional), `form/DateInput`, `form/TimeInput`, `form/PickRow` (the row every picker shows), `IconBox` in `PickInput`; `NumberInput` `bare`
 - Finance: pockets scroll sideways; spending, move and money in are one card of rows (What for, From, To, Store, Date each a sheet); Balance check picks a pocket and Set balance or Add money; the gap gets one type or Not sure
 - The task form's day and time, Store settings' hours and Store orders' day use the new sheets
+
+## Part 3: the owner's walk-through (2026-12-10/11, on the local copy)
+
+- **Finance tab:** the actions as three square tiles (no heading); the month card shared with Insight: Profit, then Sales (↗) and Spent (↘), a ⚠ Not recorded chip at its corner that explains itself in a sheet; In/Out/Left are called Sales/Spent/Profit everywhere
+- **Insight:** the month bar (‹ December 2026 ›), the month card, a chart of the picked month and the five before: sales up in green, spent down in red; Spent by type as before
+- **A pocket's page:** a pencil beside the name renames it (no Edit button); the card says when it was last checked
+- **History:** money in has the ↗ arrow
+- **For ourselves** (the family business takes money for its own use; no wages yet): spending of type `owner` is no longer a business cost: the month's `ours`, out of Spent and Profit; Insight's chart stacks it in purple under the red, and the card shows it as its own line. Old owner spending moves there by itself
+- **What for** offers Supply, Rent, Something else (its own name, saved as `other` with `finance_entries.title`) and, apart, For ourselves; Utilities, Equipment and Transport stay for old lines only
+- **New spending:** "Add details"; Store always a row, "Store (optional)", only real stores with an × to clear; the day at most 3 months back; the receipt a row in the card, its photo a square under it
+- **Balance check:** one card as Move money: the amount, then Pocket and What to do (Set balance / Add money) as rows with sheets; the amount stays when either changes
+- **Editing a line:** no reason asked (only the family uses it): changing the amount shows "Was ~~Rp 340.000~~" under it, kept after saving (`finance_entries.amount_before`); History marks the line Edited and strikes the old amount under the new; Remove behind three dots at the top right, the menu named after the line, then the shared confirm sheet. "(optional)" marks what may be left (the red * for what must be filled is not built yet)
+- **Receipt photo:** a tap asks Take a photo or From the gallery
+- **One shared piece each** (the owner's ask): the header ⋯ with Remove and its confirm sheet is `RemoveMenu` (`@tea-pos/shell/RemoveMenu`: Tasks, a store, a finance line); Camera / Gallery rows are `SheetChoice` and a sheet's menu rows `SheetMenu` (`@tea-pos/ui/Sheet`: chat, the receipt photo, Remove)
+- **From the review:** a line that explains a balance check stays spending from that check's pocket, within its gap; one pocket counted twice in one go is refused; Savings starts with the first pockets (December 2026), so earlier months still add up; an app from before still sending a reason is not refused
+- **Open question:** times (store hours, a task's time) are picked in half hours now; is that enough, or do 07:15 and 09:45 need to be possible?
+- **Left for staging:** New task, store hours, the orders chart, Pay confirm, the payslip, Home's Pay count; the receipt's camera and gallery on a phone
 
 ## Done when
 

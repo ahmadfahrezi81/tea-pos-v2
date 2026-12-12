@@ -39,9 +39,9 @@ func (q *Queries) CreateFinanceCheck(ctx context.Context, arg CreateFinanceCheck
 }
 
 const createFinanceEntry = `-- name: CreateFinanceEntry :one
-INSERT INTO finance_entries (tenant_id, on_date, amount, from_place, to_place, type, store_id, check_id, note, photo_path, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7,
-    $8, $9, $10, $11)
+INSERT INTO finance_entries (tenant_id, on_date, amount, from_place, to_place, type, title, store_id, check_id, note, photo_path, created_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+    $9, $10, $11, $12)
 RETURNING id
 `
 
@@ -52,6 +52,7 @@ type CreateFinanceEntryParams struct {
 	FromPlace pgtype.UUID
 	ToPlace   pgtype.UUID
 	Type      pgtype.Text
+	Title     pgtype.Text
 	StoreID   pgtype.UUID
 	CheckID   pgtype.UUID
 	Note      string
@@ -67,6 +68,7 @@ func (q *Queries) CreateFinanceEntry(ctx context.Context, arg CreateFinanceEntry
 		arg.FromPlace,
 		arg.ToPlace,
 		arg.Type,
+		arg.Title,
 		arg.StoreID,
 		arg.CheckID,
 		arg.Note,
@@ -80,25 +82,19 @@ func (q *Queries) CreateFinanceEntry(ctx context.Context, arg CreateFinanceEntry
 
 const deleteFinanceEntry = `-- name: DeleteFinanceEntry :execrows
 UPDATE finance_entries
-SET deleted_at = coalesce(deleted_at, now()), deleted_reason = coalesce(deleted_reason, $1::text), updated_by = $2
-WHERE id = $3 AND tenant_id = $4
+SET deleted_at = coalesce(deleted_at, now()), updated_by = $1
+WHERE id = $2 AND tenant_id = $3
 `
 
 type DeleteFinanceEntryParams struct {
-	DeletedReason string
-	UpdatedBy     pgtype.UUID
-	ID            pgtype.UUID
-	TenantID      pgtype.UUID
+	UpdatedBy pgtype.UUID
+	ID        pgtype.UUID
+	TenantID  pgtype.UUID
 }
 
-// Soft, with the reason. Again on a removed entry: the same answer.
+// Soft. Again on a removed entry: the same answer.
 func (q *Queries) DeleteFinanceEntry(ctx context.Context, arg DeleteFinanceEntryParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteFinanceEntry,
-		arg.DeletedReason,
-		arg.UpdatedBy,
-		arg.ID,
-		arg.TenantID,
-	)
+	result, err := q.db.Exec(ctx, deleteFinanceEntry, arg.UpdatedBy, arg.ID, arg.TenantID)
 	if err != nil {
 		return 0, err
 	}
@@ -115,6 +111,32 @@ ON CONFLICT (tenant_id, kind) WHERE deleted_at IS NULL DO NOTHING
 func (q *Queries) EnsureFinancePlaces(ctx context.Context, tenantID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, ensureFinancePlaces, tenantID)
 	return err
+}
+
+const financeExplainRoom = `-- name: FinanceExplainRoom :one
+SELECT e.from_place, (k.expected - k.counted - coalesce((SELECT sum(o.amount) FROM finance_entries o
+    WHERE o.check_id = k.id AND o.id <> e.id AND o.deleted_at IS NULL), 0))::bigint AS room
+FROM finance_entries e
+JOIN finance_checks k ON k.id = e.check_id
+WHERE e.id = $1 AND e.tenant_id = $2 AND e.deleted_at IS NULL
+`
+
+type FinanceExplainRoomParams struct {
+	ID       pgtype.UUID
+	TenantID pgtype.UUID
+}
+
+type FinanceExplainRoomRow struct {
+	FromPlace pgtype.UUID
+	Room      int64
+}
+
+// An entry that explains a check: its pocket, and what the check's gap leaves for it beside the others.
+func (q *Queries) FinanceExplainRoom(ctx context.Context, arg FinanceExplainRoomParams) (FinanceExplainRoomRow, error) {
+	row := q.db.QueryRow(ctx, financeExplainRoom, arg.ID, arg.TenantID)
+	var i FinanceExplainRoomRow
+	err := row.Scan(&i.FromPlace, &i.Room)
+	return i, err
 }
 
 const financeMonthOut = `-- name: FinanceMonthOut :many
@@ -150,7 +172,8 @@ type FinanceMonthOutRow struct {
 	Amount int64
 }
 
-// Each month's money out by type: store expenses (from the days), pay (paid payouts), and what was typed.
+// Each month's money out by type: store expenses (from the days), pay (paid payouts), and what was typed
+// (owner: for ourselves, kept apart by the caller).
 func (q *Queries) FinanceMonthOut(ctx context.Context, arg FinanceMonthOutParams) ([]FinanceMonthOutRow, error) {
 	rows, err := q.db.Query(ctx, financeMonthOut, arg.TenantID, arg.FromDay, arg.ToDay)
 	if err != nil {
@@ -345,9 +368,10 @@ func (q *Queries) FinanceTotalsAt(ctx context.Context, arg FinanceTotalsAtParams
 }
 
 const getFinanceEntry = `-- name: GetFinanceEntry :one
-SELECT e.id, e.on_date, e.amount, e.from_place, e.to_place, e.type, e.store_id, e.check_id, e.note, e.photo_path,
+SELECT e.id, e.on_date, e.amount, e.from_place, e.to_place, e.type, coalesce(e.title, '')::text AS title, e.store_id, e.check_id, e.note, e.photo_path,
     coalesce(c.full_name, '')::text AS created_by_name, e.created_at,
-    coalesce(u.full_name, '')::text AS updated_by_name, e.updated_at, coalesce(e.change_reason, '')::text AS change_reason
+    coalesce(u.full_name, '')::text AS updated_by_name, e.updated_at, coalesce(e.change_reason, '')::text AS change_reason,
+    coalesce(e.amount_before, 0)::bigint AS amount_before
 FROM finance_entries e
 LEFT JOIN users c ON c.id = e.created_by
 LEFT JOIN users u ON u.id = e.updated_by
@@ -366,6 +390,7 @@ type GetFinanceEntryRow struct {
 	FromPlace     pgtype.UUID
 	ToPlace       pgtype.UUID
 	Type          pgtype.Text
+	Title         string
 	StoreID       pgtype.UUID
 	CheckID       pgtype.UUID
 	Note          string
@@ -375,6 +400,7 @@ type GetFinanceEntryRow struct {
 	UpdatedByName string
 	UpdatedAt     pgtype.Timestamptz
 	ChangeReason  string
+	AmountBefore  int64
 }
 
 func (q *Queries) GetFinanceEntry(ctx context.Context, arg GetFinanceEntryParams) (GetFinanceEntryRow, error) {
@@ -387,6 +413,7 @@ func (q *Queries) GetFinanceEntry(ctx context.Context, arg GetFinanceEntryParams
 		&i.FromPlace,
 		&i.ToPlace,
 		&i.Type,
+		&i.Title,
 		&i.StoreID,
 		&i.CheckID,
 		&i.Note,
@@ -396,23 +423,24 @@ func (q *Queries) GetFinanceEntry(ctx context.Context, arg GetFinanceEntryParams
 		&i.UpdatedByName,
 		&i.UpdatedAt,
 		&i.ChangeReason,
+		&i.AmountBefore,
 	)
 	return i, err
 }
 
 const listFinanceLines = `-- name: ListFinanceLines :many
-SELECT kind, id, on_date, at, amount, type, label, note, ref_id, ref_date, to_id FROM (
+SELECT kind, id, on_date, at, amount, type, label, note, ref_id, ref_date, to_id, title, was, edited FROM (
     SELECT 'day'::text AS kind, d.id, d.date AS on_date, (d.closed_at AT TIME ZONE 'UTC')::timestamptz AS at,
         (d.actual_cash - d.opening_balance)::bigint AS amount, ''::text AS type,
         coalesce(s.name, '')::text AS label, ''::text AS note, d.store_id AS ref_id, NULL::date AS ref_date,
-        NULL::uuid AS to_id
+        NULL::uuid AS to_id, ''::text AS title, 0::bigint AS was, false AS edited
     FROM store_daily_summaries d
     LEFT JOIN stores s ON s.id = d.store_id
     WHERE d.tenant_id = $1 AND d.date BETWEEN $2 AND $3
         AND d.closed_at IS NOT NULL AND d.actual_cash IS NOT NULL
     UNION ALL
     SELECT 'payout', o.id, (o.paid_at AT TIME ZONE 'Asia/Jakarta')::date, o.paid_at,
-        payout_pay(o.id), 'pay', coalesce(u.full_name, '')::text, coalesce(o.notes, '')::text, o.user_id, o.start_date, NULL
+        payout_pay(o.id), 'pay', coalesce(u.full_name, '')::text, coalesce(o.notes, '')::text, o.user_id, o.start_date, NULL, '', 0, false
     FROM payroll_payouts o
     LEFT JOIN users u ON u.id = o.user_id
     WHERE o.tenant_id = $1 AND o.status = 'paid'
@@ -421,7 +449,7 @@ SELECT kind, id, on_date, at, amount, type, label, note, ref_id, ref_date, to_id
     UNION ALL
     SELECT CASE WHEN e.from_place IS NULL THEN 'in' WHEN e.to_place IS NULL THEN 'spending' ELSE 'move' END,
         e.id, e.on_date, e.created_at, e.amount, coalesce(e.type, ''), coalesce(s.name, ''), e.note,
-        coalesce(e.from_place, e.to_place), NULL, e.to_place
+        coalesce(e.from_place, e.to_place), NULL, e.to_place, coalesce(e.title, ''), coalesce(e.amount_before, 0), e.updated_at IS NOT NULL
     FROM finance_entries e
     LEFT JOIN stores s ON s.id = e.store_id
     WHERE e.tenant_id = $1 AND e.deleted_at IS NULL AND e.on_date BETWEEN $2 AND $3
@@ -429,7 +457,7 @@ SELECT kind, id, on_date, at, amount, type, label, note, ref_id, ref_date, to_id
     SELECT 'check', k.id, (k.at AT TIME ZONE 'Asia/Jakarta')::date, k.at,
         CASE WHEN f.first THEN k.counted ELSE (k.expected - k.counted - coalesce((SELECT sum(e.amount) FROM finance_entries e
             WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0)) END::bigint,
-        CASE WHEN f.first THEN 'opening' ELSE '' END, '', '', k.place_id, NULL, NULL
+        CASE WHEN f.first THEN 'opening' ELSE '' END, '', '', k.place_id, NULL, NULL, '', 0, false
     FROM finance_checks k
     CROSS JOIN LATERAL (SELECT NOT EXISTS (SELECT 1 FROM finance_checks k0 WHERE k0.place_id = k.place_id AND k0.at < k.at) AS first) f
     WHERE k.tenant_id = $1
@@ -458,6 +486,9 @@ type ListFinanceLinesRow struct {
 	RefID   pgtype.UUID
 	RefDate pgtype.Date
 	ToID    pgtype.UUID
+	Title   string
+	Was     int64
+	Edited  bool
 }
 
 // A month's lines, newest first, one row each (a move once): days, payouts, typed entries, checks.
@@ -483,6 +514,9 @@ func (q *Queries) ListFinanceLines(ctx context.Context, arg ListFinanceLinesPara
 			&i.RefID,
 			&i.RefDate,
 			&i.ToID,
+			&i.Title,
+			&i.Was,
+			&i.Edited,
 		); err != nil {
 			return nil, err
 		}
@@ -561,28 +595,29 @@ func (q *Queries) RenameFinancePlace(ctx context.Context, arg RenameFinancePlace
 
 const updateFinanceEntry = `-- name: UpdateFinanceEntry :execrows
 UPDATE finance_entries
-SET on_date = $1, amount = $2, from_place = $3, to_place = $4, type = $5,
-    store_id = $6, note = $7, photo_path = $8,
-    updated_by = $9, updated_at = now(), change_reason = $10::text
+SET on_date = $1, amount = $2, from_place = $3, to_place = $4, type = $5, title = $6,
+    store_id = $7, note = $8, photo_path = $9,
+    amount_before = CASE WHEN amount <> $2 THEN amount ELSE amount_before END,
+    updated_by = $10, updated_at = now()
 WHERE id = $11 AND tenant_id = $12 AND deleted_at IS NULL
 `
 
 type UpdateFinanceEntryParams struct {
-	OnDate       pgtype.Date
-	Amount       int64
-	FromPlace    pgtype.UUID
-	ToPlace      pgtype.UUID
-	Type         pgtype.Text
-	StoreID      pgtype.UUID
-	Note         string
-	PhotoPath    pgtype.Text
-	UpdatedBy    pgtype.UUID
-	ChangeReason string
-	ID           pgtype.UUID
-	TenantID     pgtype.UUID
+	OnDate    pgtype.Date
+	Amount    int64
+	FromPlace pgtype.UUID
+	ToPlace   pgtype.UUID
+	Type      pgtype.Text
+	Title     pgtype.Text
+	StoreID   pgtype.UUID
+	Note      string
+	PhotoPath pgtype.Text
+	UpdatedBy pgtype.UUID
+	ID        pgtype.UUID
+	TenantID  pgtype.UUID
 }
 
-// A typed entry changed by an admin, with the reason; a check's explanation keeps its check.
+// A typed entry changed by an admin; a new amount keeps the old one beside it. A check's explanation keeps its check.
 func (q *Queries) UpdateFinanceEntry(ctx context.Context, arg UpdateFinanceEntryParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateFinanceEntry,
 		arg.OnDate,
@@ -590,11 +625,11 @@ func (q *Queries) UpdateFinanceEntry(ctx context.Context, arg UpdateFinanceEntry
 		arg.FromPlace,
 		arg.ToPlace,
 		arg.Type,
+		arg.Title,
 		arg.StoreID,
 		arg.Note,
 		arg.PhotoPath,
 		arg.UpdatedBy,
-		arg.ChangeReason,
 		arg.ID,
 		arg.TenantID,
 	)

@@ -10,6 +10,11 @@ UPDATE public.finance_places SET starts_at = '2026-12-01 00:00:00+07' WHERE star
 ALTER TABLE public.finance_places
     ALTER COLUMN starts_at SET DEFAULT (date_trunc('month', now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta'),
     ALTER COLUMN starts_at SET NOT NULL;
+-- Savings beside the first pockets, from the same day, so the months before it still add up.
+INSERT INTO public.finance_places (tenant_id, kind, starts_at)
+SELECT DISTINCT tenant_id, 'savings', '2026-12-01 00:00:00+07'::timestamptz FROM public.finance_places
+WHERE deleted_at IS NULL
+ON CONFLICT (tenant_id, kind) WHERE deleted_at IS NULL DO NOTHING;
 
 -- Spending leaves a place (a type); a move goes between two (no type); money in comes from outside into a
 -- place, with where from as its type (owner or other).
@@ -20,6 +25,11 @@ ALTER TABLE public.finance_entries ALTER COLUMN from_place DROP NOT NULL,
         (from_place IS NOT NULL AND to_place IS NULL AND type IS NOT NULL)
         OR (from_place IS NOT NULL AND to_place IS NOT NULL AND type IS NULL AND to_place <> from_place)
         OR (from_place IS NULL AND to_place IS NOT NULL AND type IN ('owner', 'other')));
+
+-- Spending of type other may have its own name ("Gas for the motorbike").
+ALTER TABLE public.finance_entries ADD COLUMN title text CHECK (char_length(title) <= 60);
+-- What the amount was before its latest change, shown beside the new one.
+ALTER TABLE public.finance_entries ADD COLUMN amount_before bigint;
 
 CREATE OR REPLACE VIEW public.finance_lines WITH (security_invoker = true) AS
 SELECT 'day'::text AS kind, d.id, d.tenant_id, p.id AS place_id, d.date AS on_date,

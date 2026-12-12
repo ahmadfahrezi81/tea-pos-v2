@@ -18,16 +18,11 @@ export type FinanceCount = components["schemas"]["FinanceCount"];
 export type SpendingType = NonNullable<FinanceEntryChange["type"]>;
 export type OutType = components["schemas"]["FinanceOut"]["type"];
 
-/** The types a person can pick, in the order they are offered. */
-export const SPENDING_TYPES: SpendingType[] = [
-    "supply",
-    "rent",
-    "utilities",
-    "equipment",
-    "transport",
-    "owner",
-    "other",
-];
+/** The business costs a person can pick, in the order offered; other takes its own name. The rest stay for old lines. */
+export const SPENDING_TYPES: SpendingType[] = ["supply", "rent", "other"];
+
+/** Spending for the family's own use: not a business cost, kept apart from Spent and Profit. */
+export const OURS = "owner" as const satisfies SpendingType;
 
 export const TYPE_WORD = {
     store: "finance.types.store",
@@ -126,7 +121,7 @@ function useRefetchFinance() {
         });
 }
 
-/** Adds spending, a move or money in, or changes one with `id` (a reason in the body). */
+/** Adds spending, a move or money in, or changes one with `id`. */
 export function useSaveEntry(id?: string) {
     const tenant = useSlug();
     const refetch = useRefetchFinance();
@@ -152,11 +147,10 @@ export function useSaveEntry(id?: string) {
 export function useDeleteEntry(id: string) {
     const tenant = useSlug();
     const refetch = useRefetchFinance();
-    return useApiMutation<unknown, { reason: string }>(
-        async (body, headers) => {
+    return useApiMutation<unknown, object>(
+        async (_, headers) => {
             const res = await api.DELETE("/tenants/{tenant}/finance/entries/{id}", {
                 params: { path: { tenant, id } },
-                body,
                 headers,
             });
             if (res.error) throw res.error;

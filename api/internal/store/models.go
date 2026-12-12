@@ -162,6 +162,8 @@ type FinanceEntry struct {
 	ChangeReason  pgtype.Text
 	DeletedAt     pgtype.Timestamptz
 	DeletedReason pgtype.Text
+	Title         pgtype.Text
+	AmountBefore  pgtype.Int8
 }
 
 type FinanceLine struct {

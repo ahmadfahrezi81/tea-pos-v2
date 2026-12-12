@@ -630,10 +630,10 @@ export interface paths {
         };
         /** One spending or move, to change */
         get: operations["getFinanceEntry"];
-        /** Change a spending or move, with the reason */
+        /** Change a spending or move */
         put: operations["updateFinanceEntry"];
         post?: never;
-        /** Remove a spending or move, with the reason (soft) */
+        /** Remove a spending or move (soft) */
         delete: operations["deleteFinanceEntry"];
         options?: never;
         head?: never;
@@ -2357,9 +2357,6 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "approved" | "rejected";
         };
-        DeleteFinanceEntryInputBody: {
-            reason: string;
-        };
         Device: {
             /** Format: int64 */
             cores?: number;
@@ -2449,7 +2446,7 @@ export interface components {
              * @example day_already_closed
              * @enum {string}
              */
-            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_found" | "day_not_in_payout" | "edit_closed" | "entry_not_found" | "error" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "old_day_open" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "proof_required" | "reason_needed" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app";
+            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_found" | "day_not_in_payout" | "edit_closed" | "entry_not_found" | "error" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "old_day_open" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "proof_required" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app";
             details?: string[] | null;
             /** @example The day is already closed */
             message: string;
@@ -2485,6 +2482,12 @@ export interface components {
              * @description Rupiah
              */
             amount: number;
+            /**
+             * Format: int64
+             * @description The amount before its latest amount change
+             */
+            amountBefore?: number;
+            /** @description Why, when it was changed before reasons were dropped */
             changeReason?: string;
             /** Format: date-time */
             changedAt?: string;
@@ -2508,17 +2511,19 @@ export interface components {
             photo?: string;
             /** @description Signed, for a while */
             photoUrl?: string;
-            /** @description Changing an entry: why */
+            /** @description Ignored: apps from before task 104 still send it */
             reason?: string;
             /** Format: uuid */
             storeId?: string;
+            /** @description Spending of type other: its own name, like Gas for the motorbike */
+            title?: string;
             /**
              * Format: uuid
              * @description A move or money in: the place it went to
              */
             to?: string;
             /**
-             * @description Spending's type; money in: where from (owner or other)
+             * @description Spending's type (owner: for ourselves, not a cost); money in: where from (owner or other)
              * @enum {string}
              */
             type?: "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
@@ -2539,17 +2544,19 @@ export interface components {
             note?: string;
             /** @description The receipt's address, from POST /files (purpose reimbursement) */
             photo?: string;
-            /** @description Changing an entry: why */
+            /** @description Ignored: apps from before task 104 still send it */
             reason?: string;
             /** Format: uuid */
             storeId?: string;
+            /** @description Spending of type other: its own name, like Gas for the motorbike */
+            title?: string;
             /**
              * Format: uuid
              * @description A move or money in: the place it went to
              */
             to?: string;
             /**
-             * @description Spending's type; money in: where from (owner or other)
+             * @description Spending's type (owner: for ourselves, not a cost); money in: where from (owner or other)
              * @enum {string}
              */
             type?: "supply" | "rent" | "utilities" | "equipment" | "transport" | "owner" | "other";
@@ -2571,6 +2578,8 @@ export interface components {
             at: string;
             /** Format: date */
             date: string;
+            /** @description A typed entry changed since it was added */
+            edited?: boolean;
             /**
              * Format: uuid
              * @description The day, payout, entry or check
@@ -2591,13 +2600,20 @@ export interface components {
              * @description day: the store; payout: the person; spending and move: the place it left; in: the place it went to; check: the place counted
              */
             refId?: string;
+            /** @description Spending of type other: its own name */
+            title?: string;
             /**
              * Format: uuid
              * @description move: the place it went to
              */
             toId?: string;
-            /** @description Spending's type; in: where from (owner, other); pay for a payout; opening for a pocket's first count */
+            /** @description Spending's type (owner: for ourselves); in: where from (owner, other); pay for a payout; opening for a pocket's first count */
             type?: string;
+            /**
+             * Format: int64
+             * @description A typed entry whose amount was changed: the amount before
+             */
+            was?: number;
         };
         FinanceLinesOutputBody: {
             /** @description Newest first, at most 500 */
@@ -2621,7 +2637,12 @@ export interface components {
              * @description Rupiah: the checks' gaps nobody explained; below 0, more was there than expected
              */
             notRecorded: number;
-            /** @description By type, largest first; none at 0 */
+            /**
+             * Format: int64
+             * @description Rupiah: spending of type owner, what the family took for itself; not a cost, so not in left
+             */
+            ours: number;
+            /** @description The business's costs by type, largest first; none at 0; never owner */
             out: components["schemas"]["FinanceOut"][];
             /**
              * Format: int64
@@ -5208,11 +5229,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeleteFinanceEntryInputBody"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {

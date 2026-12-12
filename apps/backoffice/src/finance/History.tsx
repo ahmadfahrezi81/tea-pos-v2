@@ -13,7 +13,7 @@ import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-    ArrowDownLeft,
+    ArrowUpRight,
     ArrowLeftRight,
     ListChecks,
     Receipt,
@@ -80,7 +80,7 @@ function useLineText(places: FinancePlace[]) {
             }
             default:
                 return [
-                    t(TYPE_WORD[(l.type || "other") as keyof typeof TYPE_WORD]),
+                    l.title || t(TYPE_WORD[(l.type || "other") as keyof typeof TYPE_WORD]),
                     [l.label, from, l.note].filter(Boolean).join(" · "),
                 ];
         }
@@ -222,13 +222,23 @@ export function HistoryPage() {
     );
 }
 
-function Stepper({ month, onChange }: { month: string; onChange: (m: string) => void }) {
+export function Stepper({
+    month,
+    onChange,
+    first,
+}: {
+    month: string;
+    onChange: (m: string) => void;
+    /** A later first month than the books' own. */
+    first?: string;
+}) {
     const t = useT();
     const locale = useLocale();
+    const books = useFirstMonth();
     return (
         <MonthStepper
             month={month}
-            first={useFirstMonth()}
+            first={first && first > books ? first : books}
             label={formatMonth(`${month}-01`, locale)}
             onChange={onChange}
             pick={{ title: t("store.pickMonth"), today: localDate(), locale }}
@@ -272,7 +282,7 @@ const KIND_ICON: Record<FinanceLine["kind"], LucideIcon> = {
     payout: UserRound,
     spending: Receipt,
     move: ArrowLeftRight,
-    in: ArrowDownLeft,
+    in: ArrowUpRight,
     check: ListChecks,
 };
 
@@ -298,7 +308,8 @@ function LineRow({
                 ? `/${slug}/finance/entries/${l.id}`
                 : undefined;
     const Icon = KIND_ICON[l.kind];
-    const under = [day, sub].filter(Boolean).join(" · ");
+    const t = useT();
+    const under = [day, l.edited && t("finance.edited"), sub].filter(Boolean).join(" · ");
     const body = (
         <>
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-900">
@@ -310,6 +321,9 @@ function LineRow({
             </div>
             <div className="shrink-0 text-right">
                 <Amount line={l} />
+                {!!l.was && (
+                    <p className="text-sm text-gray-700 line-through">{formatMoney(l.was)}</p>
+                )}
             </div>
         </>
     );

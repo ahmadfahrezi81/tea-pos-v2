@@ -1501,16 +1501,6 @@ components:
       required:
         - status
       type: object
-    DeleteFinanceEntryInputBody:
-      additionalProperties: false
-      properties:
-        reason:
-          maxLength: 200
-          minLength: 1
-          type: string
-      required:
-        - reason
-      type: object
     Device:
       additionalProperties: false
       properties:
@@ -1706,7 +1696,6 @@ components:
             - place_not_found
             - product_changed
             - proof_required
-            - reason_needed
             - request_not_found
             - route_not_found
             - session_not_found
@@ -1810,7 +1799,12 @@ components:
           format: int64
           minimum: 1
           type: integer
+        amountBefore:
+          description: The amount before its latest amount change
+          format: int64
+          type: integer
         changeReason:
+          description: Why, when it was changed before reasons were dropped
           type: string
         changedAt:
           format: date-time
@@ -1845,18 +1839,22 @@ components:
           description: Signed, for a while
           type: string
         reason:
-          description: "Changing an entry: why"
-          maxLength: 200
+          description: "Ignored: apps from before task 104 still send it"
+          maxLength: 500
           type: string
         storeId:
           format: uuid
+          type: string
+        title:
+          description: "Spending of type other: its own name, like Gas for the motorbike"
+          maxLength: 60
           type: string
         to:
           description: "A move or money in: the place it went to"
           format: uuid
           type: string
         type:
-          description: "Spending's type; money in: where from (owner or other)"
+          description: "Spending's type (owner: for ourselves, not a cost); money in: where from (owner or other)"
           enum:
             - supply
             - rent
@@ -1896,18 +1894,22 @@ components:
           description: The receipt's address, from POST /files (purpose reimbursement)
           type: string
         reason:
-          description: "Changing an entry: why"
-          maxLength: 200
+          description: "Ignored: apps from before task 104 still send it"
+          maxLength: 500
           type: string
         storeId:
           format: uuid
+          type: string
+        title:
+          description: "Spending of type other: its own name, like Gas for the motorbike"
+          maxLength: 60
           type: string
         to:
           description: "A move or money in: the place it went to"
           format: uuid
           type: string
         type:
-          description: "Spending's type; money in: where from (owner or other)"
+          description: "Spending's type (owner: for ourselves, not a cost); money in: where from (owner or other)"
           enum:
             - supply
             - rent
@@ -1958,6 +1960,9 @@ components:
         date:
           format: date
           type: string
+        edited:
+          description: A typed entry changed since it was added
+          type: boolean
         id:
           description: The day, payout, entry or check
           format: uuid
@@ -1984,13 +1989,20 @@ components:
           description: "day: the store; payout: the person; spending and move: the place it left; in: the place it went to; check: the place counted"
           format: uuid
           type: string
+        title:
+          description: "Spending of type other: its own name"
+          type: string
         toId:
           description: "move: the place it went to"
           format: uuid
           type: string
         type:
-          description: "Spending's type; in: where from (owner, other); pay for a payout; opening for a pocket's first count"
+          description: "Spending's type (owner: for ourselves); in: where from (owner, other); pay for a payout; opening for a pocket's first count"
           type: string
+        was:
+          description: "A typed entry whose amount was changed: the amount before"
+          format: int64
+          type: integer
       required:
         - kind
         - id
@@ -2028,8 +2040,12 @@ components:
           description: "Rupiah: the checks' gaps nobody explained; below 0, more was there than expected"
           format: int64
           type: integer
+        ours:
+          description: "Rupiah: spending of type owner, what the family took for itself; not a cost, so not in left"
+          format: int64
+          type: integer
         out:
-          description: By type, largest first; none at 0
+          description: The business's costs by type, largest first; none at 0; never owner
           items:
             $ref: "#/components/schemas/FinanceOut"
           type: array
@@ -2042,6 +2058,7 @@ components:
         - in
         - out
         - outTotal
+        - ours
         - notRecorded
         - left
       type: object
@@ -5842,12 +5859,6 @@ paths:
           schema:
             format: uuid
             type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/DeleteFinanceEntryInputBody"
-        required: true
       responses:
         "204":
           description: No Content
@@ -5857,7 +5868,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Error
-      summary: Remove a spending or move, with the reason (soft)
+      summary: Remove a spending or move (soft)
       tags:
         - finance
       x-access:
@@ -5936,7 +5947,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Error
-      summary: Change a spending or move, with the reason
+      summary: Change a spending or move
       tags:
         - finance
       x-access:

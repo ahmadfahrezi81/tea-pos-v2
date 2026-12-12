@@ -27,7 +27,6 @@ var (
 	errEntryNotFound = httpx.NotFound("entry_not_found", "No such spending or move")
 	errBadEntry      = httpx.New(http.StatusBadRequest, "bad_entry", "Spending needs a type and a place; a move needs two different places and no type; money in needs a place and owner or other")
 	errBadMonth      = httpx.New(http.StatusBadRequest, "bad_month", "A month is YYYY-MM")
-	errReasonNeeded  = httpx.New(http.StatusBadRequest, "reason_needed", "Say why it changed")
 	errTooMuch       = httpx.New(http.StatusBadRequest, "too_much_explained", "The explanations add up to more than the gap")
 )
 
@@ -99,7 +98,7 @@ func registerFinance(api huma.API, d Deps) {
 			for i, r := range rows {
 				out.Body.Lines[i] = contract.FinanceLine{
 					Kind: r.Kind, ID: r.ID.String(), Date: r.OnDate.Time.Format(time.DateOnly), At: r.At.Time.Format(time.RFC3339),
-					Amount: r.Amount, Type: r.Type, Label: r.Label, Note: r.Note, RefID: uuidString(r.RefID), ToID: uuidString(r.ToID),
+					Amount: r.Amount, Type: r.Type, Title: r.Title, Label: r.Label, Note: r.Note, RefID: uuidString(r.RefID), ToID: uuidString(r.ToID), Was: r.Was, Edited: r.Edited,
 				}
 				if r.RefDate.Valid {
 					out.Body.Lines[i].RefDate = r.RefDate.Time.Format(time.DateOnly)
@@ -137,11 +136,17 @@ func registerFinance(api huma.API, d Deps) {
 			caller, _ := auth.CallerFrom(ctx)
 			q := idem.Queries(ctx, d.Queries)
 			day := date(today())
+			seen := map[string]bool{}
 			for _, c := range in.Body.Places {
 				id, err := uuid(c.PlaceID, errPlaceNotFound)
 				if err != nil {
 					return nil, err
 				}
+				// Two counts of one place in one request would share a time, and neither would be the latest.
+				if seen[c.PlaceID] {
+					return nil, errBadEntry
+				}
+				seen[c.PlaceID] = true
 				p, err := q.FinancePlaceExpected(ctx, store.FinancePlaceExpectedParams{ID: id, TenantID: caller.TenantID})
 				if errors.Is(err, pgx.ErrNoRows) {
 					return nil, errPlaceNotFound
@@ -210,25 +215,32 @@ func registerFinance(api huma.API, d Deps) {
 			return financeEntry(ctx, d, q, caller, id)
 		})
 
-	route(api, op("updateFinanceEntry", http.MethodPut, "/entries/{id}", "Change a spending or move, with the reason"), admin.Idempotent(),
+	route(api, op("updateFinanceEntry", http.MethodPut, "/entries/{id}", "Change a spending or move"), admin.Idempotent(),
 		func(ctx context.Context, in *contract.UpdateFinanceEntryInput) (*contract.FinanceEntryOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			id, err := uuid(in.ID, errEntryNotFound)
 			if err != nil {
 				return nil, err
 			}
-			reason := strings.TrimSpace(in.Body.Reason)
-			if reason == "" {
-				return nil, errReasonNeeded
-			}
 			q := idem.Queries(ctx, d.Queries)
 			p, err := checkEntry(ctx, q, caller.TenantID, in.Body)
 			if err != nil {
 				return nil, err
 			}
+			// What explains a check stays spending from its pocket, within the check's gap.
+			x, err := q.FinanceExplainRoom(ctx, store.FinanceExplainRoomParams{ID: id, TenantID: caller.TenantID})
+			switch {
+			case errors.Is(err, pgx.ErrNoRows):
+			case err != nil:
+				return nil, err
+			case p.ToPlace.Valid || p.FromPlace != x.FromPlace:
+				return nil, errBadEntry
+			case p.Amount > x.Room:
+				return nil, errTooMuch
+			}
 			n, err := q.UpdateFinanceEntry(ctx, store.UpdateFinanceEntryParams{
 				ID: id, TenantID: caller.TenantID, OnDate: p.OnDate, Amount: p.Amount, FromPlace: p.FromPlace, ToPlace: p.ToPlace,
-				Type: p.Type, StoreID: p.StoreID, Note: p.Note, PhotoPath: p.PhotoPath, UpdatedBy: caller.UserID, ChangeReason: reason,
+				Type: p.Type, Title: p.Title, StoreID: p.StoreID, Note: p.Note, PhotoPath: p.PhotoPath, UpdatedBy: caller.UserID,
 			})
 			if err != nil {
 				return nil, err
@@ -242,7 +254,7 @@ func registerFinance(api huma.API, d Deps) {
 			return financeEntry(ctx, d, q, caller, id)
 		})
 
-	del := op("deleteFinanceEntry", http.MethodDelete, "/entries/{id}", "Remove a spending or move, with the reason (soft)")
+	del := op("deleteFinanceEntry", http.MethodDelete, "/entries/{id}", "Remove a spending or move (soft)")
 	del.DefaultStatus = http.StatusNoContent
 	route(api, del, admin.Repeatable(),
 		func(ctx context.Context, in *contract.DeleteFinanceEntryInput) (*struct{}, error) {
@@ -251,12 +263,8 @@ func registerFinance(api huma.API, d Deps) {
 			if err != nil {
 				return nil, err
 			}
-			reason := strings.TrimSpace(in.Body.Reason)
-			if reason == "" {
-				return nil, errReasonNeeded
-			}
 			n, err := d.Queries.DeleteFinanceEntry(ctx, store.DeleteFinanceEntryParams{
-				ID: id, TenantID: caller.TenantID, DeletedReason: reason, UpdatedBy: caller.UserID,
+				ID: id, TenantID: caller.TenantID, UpdatedBy: caller.UserID,
 			})
 			if err != nil {
 				return nil, err
@@ -342,7 +350,12 @@ func financeMonths(ctx context.Context, q *store.Queries, tenant pgtype.UUID, fi
 		at[months[i].Month] = &months[i]
 	}
 	for _, r := range outs {
-		if m := at[r.Month.Time.Format("2006-01")]; m != nil && r.Amount > 0 {
+		m := at[r.Month.Time.Format("2006-01")]
+		switch {
+		case m == nil || r.Amount <= 0:
+		case r.Type == "owner":
+			m.Ours += r.Amount
+		default:
 			m.Out = append(m.Out, contract.FinanceOut{Type: r.Type, Amount: r.Amount})
 			m.OutTotal += r.Amount
 		}
@@ -358,6 +371,10 @@ func financeMonths(ctx context.Context, q *store.Queries, tenant pgtype.UUID, fi
 // checkEntry checks what the contract cannot: spending, a move or money in; the places and store the tenant's.
 func checkEntry(ctx context.Context, q *store.Queries, tenant pgtype.UUID, c contract.FinanceEntryChange) (store.CreateFinanceEntryParams, error) {
 	p := store.CreateFinanceEntryParams{TenantID: tenant, Amount: c.Amount, Note: strings.TrimSpace(c.Note), Type: text(c.Type), PhotoPath: text(c.Photo)}
+	// Only spending of type other has its own name.
+	if c.Type == "other" && c.From != "" && c.To == "" {
+		p.Title = text(strings.TrimSpace(c.Title))
+	}
 	day, err := time.Parse(time.DateOnly, c.Date)
 	if err != nil {
 		return p, errBadEntry
@@ -405,10 +422,10 @@ func financeEntry(ctx context.Context, d Deps, q *store.Queries, caller auth.Cal
 	e := contract.FinanceEntry{
 		FinanceEntryChange: contract.FinanceEntryChange{
 			Date: r.OnDate.Time.Format(time.DateOnly), Amount: r.Amount, From: uuidString(r.FromPlace), To: uuidString(r.ToPlace),
-			Type: r.Type.String, StoreID: uuidString(r.StoreID), Note: r.Note, Photo: r.PhotoPath.String,
+			Type: r.Type.String, Title: r.Title, StoreID: uuidString(r.StoreID), Note: r.Note, Photo: r.PhotoPath.String,
 		},
 		ID: r.ID.String(), FromCheck: r.CheckID.Valid, CreatedBy: r.CreatedByName, CreatedAt: r.CreatedAt.Time.Format(time.RFC3339),
-		ChangedBy: r.UpdatedByName, ChangeReason: r.ChangeReason,
+		ChangedBy: r.UpdatedByName, ChangeReason: r.ChangeReason, AmountBefore: r.AmountBefore,
 	}
 	if r.UpdatedAt.Valid {
 		e.ChangedAt = r.UpdatedAt.Time.Format(time.RFC3339)

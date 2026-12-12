@@ -1,4 +1,4 @@
-import { HeaderActions, HeaderTitle } from "@tea-pos/shell/HeaderActions";
+import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
 import { useAccess } from "@tea-pos/shell/tenant";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
@@ -22,10 +22,7 @@ export function Pocket({ kind }: { kind: FinancePlace["kind"] }) {
     return (
         <div className="space-y-5">
             <HeaderTitle>{placeName(place)}</HeaderTitle>
-            {canWrite && (
-                <HeaderActions actions={[{ kind: "edit", onClick: () => setRenameOpen(true) }]} />
-            )}
-            <PocketCard place={place} big />
+            <PocketCard place={place} onRename={canWrite ? () => setRenameOpen(true) : undefined} />
             <ActionTiles pocket={kind} />
             <HistorySnippet lines={lines} places={data?.places ?? []} pocket={place} />
             <RenamePlace place={place} open={renameOpen} onClose={() => setRenameOpen(false)} />

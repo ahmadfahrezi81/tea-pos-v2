@@ -286,7 +286,6 @@
         "entry_not_found": "That spending is no longer here.",
         "bad_entry": "Spending needs how much, what for and where from. Moving money needs two different places.",
         "bad_month": "That month is not valid.",
-        "reason_needed": "Write why first.",
         "too_much_explained": "The explanations add up to more than what is missing."
     },
     "store": {

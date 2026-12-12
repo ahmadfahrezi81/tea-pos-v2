@@ -9,14 +9,14 @@
                 "The Pay button on Home shows how many things wait for your approval.",
                 "Finance has a Savings pocket, and every pocket starts at Rp 0 until you count it.",
                 "Balance check can now set a pocket's balance, or add money that came from outside.",
-                "Spending and task forms are simpler, with easy pickers for the day and the time."
+                "Spending and task forms are simpler, and a changed spending shows its old amount."
             ],
             "id": [
                 "Gaji di Keuangan sekarang menunjukkan jumlah aslinya, dan jumlah yang dikirim bisa diubah saat membayar.",
                 "Tombol Gaji di Beranda menunjukkan berapa yang menunggu persetujuanmu.",
                 "Keuangan punya kantong Tabungan, dan setiap kantong mulai dari Rp 0 sampai kamu menghitungnya.",
                 "Cek saldo sekarang bisa mengatur saldo kantong, atau menambah uang yang datang dari luar.",
-                "Form pengeluaran dan tugas lebih sederhana, dengan pilihan hari dan jam yang mudah."
+                "Form pengeluaran dan tugas lebih sederhana, dan pengeluaran yang diubah menunjukkan jumlah sebelumnya."
             ]
         }
     },
