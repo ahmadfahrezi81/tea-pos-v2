@@ -10,16 +10,20 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 )
 
-// Text is an event in lang ("en" or "id"): the body kept for old builds, and the push. The
-// phone's own copy is packages/chat/events.ts; the two say the same.
-func Text(event string, d map[string]any, lang string) string {
-	en := lang == "en"
-	pick := func(e, i string) string {
-		if en {
+// picker chooses the English or the Indonesian words.
+func picker(lang string) func(e, i string) string {
+	return func(e, i string) string {
+		if lang == "en" {
 			return e
 		}
 		return i
 	}
+}
+
+// Text is an event in lang ("en" or "id"): the body kept for old builds, and the push. The
+// phone's own copy is packages/chat/events.ts; the two say the same.
+func Text(event string, d map[string]any, lang string) string {
+	pick := picker(lang)
 	switch event {
 	case DaySummary:
 		cups := num(d["cups"])
@@ -204,13 +208,7 @@ var fixReasons = map[string][2]string{
 
 // dayFixed is "Owner fixed Sun 7 Dec: counted cash Rp 1.200.000 → Rp 1.240.000 · Counted wrong".
 func dayFixed(d map[string]any, lang string) string {
-	en := lang == "en"
-	pick := func(e, i string) string {
-		if en {
-			return e
-		}
-		return i
-	}
+	pick := picker(lang)
 	before, after := Money(num(d["before"])), Money(num(d["after"]))
 	var what string
 	switch str(d["kind"]) {

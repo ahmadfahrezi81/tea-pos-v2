@@ -118,34 +118,28 @@ function OrderMenu({
     return (
         <Sheet open={open} onClose={onClose} title={title}>
             <SheetMenu
+                onDone={onClose}
                 rows={[
                     {
                         icon: Copy,
                         label: t("orders.copyId"),
                         detail: order.id,
-                        onClick: () => {
-                            onClose();
+                        onClick: () =>
                             void navigator.clipboard
-                                .writeText(order.id)
-                                .then(() => toast(t("orders.copied"), { kind: "success" }));
-                        },
+                                ?.writeText(order.id)
+                                .then(() => toast(t("orders.copied"), { kind: "success" }))
+                                .catch(() => {}),
                     },
                     !!fix && {
                         icon: Pencil,
                         label: t("fix.editOrder"),
-                        onClick: () => {
-                            onClose();
-                            void navigate({ to: `${fix}/${order.id}/edit` });
-                        },
+                        onClick: () => void navigate({ to: `${fix}/${order.id}/edit` }),
                     },
                     !!fix && {
                         icon: Trash2,
                         label: t("fix.deleteOrder"),
                         danger: true,
-                        onClick: () => {
-                            onClose();
-                            void navigate({ to: `${fix}/${order.id}/delete` });
-                        },
+                        onClick: () => void navigate({ to: `${fix}/${order.id}/delete` }),
                     },
                 ]}
             />

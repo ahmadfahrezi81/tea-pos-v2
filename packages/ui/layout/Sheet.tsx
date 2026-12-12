@@ -97,8 +97,17 @@ type MenuRow = {
     accent?: boolean;
 };
 
-/** A sheet's menu: grey rows in one group, a red one for Delete (chat's message menu, Remove). */
-export function SheetMenu({ rows }: { rows: (MenuRow | false | null | undefined)[] }) {
+/**
+ * A sheet's menu: grey rows in one group, a red one for Delete (chat's message menu, Remove).
+ * `onDone` runs before any row's own action: the sheet closes, then it acts.
+ */
+export function SheetMenu({
+    rows,
+    onDone,
+}: {
+    rows: (MenuRow | false | null | undefined)[];
+    onDone?: () => void;
+}) {
     return (
         <div className="overflow-hidden rounded-2xl bg-slate-100">
             {rows
@@ -107,7 +116,10 @@ export function SheetMenu({ rows }: { rows: (MenuRow | false | null | undefined)
                     <button
                         key={label}
                         type="button"
-                        onClick={onClick}
+                        onClick={() => {
+                            onDone?.();
+                            onClick();
+                        }}
                         className={`flex w-full items-center gap-3 border-b border-white px-4 py-3.5 text-left text-[16px] font-medium last:border-b-0 active:bg-slate-200 ${danger ? "text-red-600" : "text-gray-900"}`}
                     >
                         <Icon

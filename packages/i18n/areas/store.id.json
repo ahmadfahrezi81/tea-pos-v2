@@ -189,7 +189,6 @@
         "editDay": "Ubah hari",
         "cash": "Kas",
         "expenses": "Pengeluaran",
-        "addExpenseRow": "Tambah pengeluaran",
-        "noExpenses": "Belum ada pengeluaran"
+        "addExpenseRow": "Tambah pengeluaran"
     }
 }

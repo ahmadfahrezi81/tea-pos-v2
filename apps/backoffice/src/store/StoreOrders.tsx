@@ -65,8 +65,7 @@ export function StoreOrders() {
     const hours = useSalesHours(single ? from : "");
     const orders = useRangeOrders(from, to);
     const list = orders.data ?? [];
-    const { level, owner } = useAccess();
-    const fix = owner || level === "admin" ? `/${slug}/store/${storeId}/orders` : undefined;
+    const fix = useAccess().level === "admin" ? `/${slug}/store/${storeId}/orders` : undefined;
 
     return (
         <div className="flex flex-col gap-3">

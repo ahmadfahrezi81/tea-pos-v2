@@ -17,7 +17,6 @@ import {
     REASONS,
     reasonWord,
     useAddExpense,
-    useDay,
     useFixDay,
     useFixExpense,
     useFixOrder,
@@ -27,6 +26,7 @@ import {
     type OrderFix,
     type Reason,
 } from "./fix";
+import { useDay } from "../sales";
 
 type FixState = { reason?: Reason; note: string };
 

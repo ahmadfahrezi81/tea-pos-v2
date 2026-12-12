@@ -19,17 +19,15 @@ type MoreRow = { icon: LucideIcon; label: string; onClick: () => void };
 /**
  * Share, for anyone with chat (Step 75): in the screen's header, or (`inline`) a small icon in the
  * page, where a tab's root keeps its header for the account photo alone (task 077). With `more`,
- * the header's ⋯ instead: a sheet named `title` with Share and those rows (task 106).
+ * the header's ⋯ instead: a sheet with Share and those rows (task 106).
  */
 export function ShareAction({
     link,
     inline,
-    title,
     more = [],
 }: {
     link: ShareLink;
     inline?: boolean;
-    title?: string;
     more?: MoreRow[];
 }) {
     const t = useT();
@@ -50,22 +48,14 @@ export function ShareAction({
                     <Sheet
                         open={menu}
                         onClose={() => setMenu(false)}
-                        title={title ?? t("shell.moreActions")}
+                        title={t("shell.moreActions")}
                     >
                         <SheetMenu
+                            onDone={() => setMenu(false)}
                             rows={[
                                 hasChat && { icon: Share2, label: t("shell.share"), onClick: show },
                                 ...more,
-                            ].map(
-                                (r) =>
-                                    r && {
-                                        ...r,
-                                        onClick: () => {
-                                            setMenu(false);
-                                            r.onClick();
-                                        },
-                                    },
-                            )}
+                            ]}
                         />
                     </Sheet>
                 </>

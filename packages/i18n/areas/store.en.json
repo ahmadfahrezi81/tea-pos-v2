@@ -189,7 +189,6 @@
         "editDay": "Edit day",
         "cash": "Cash",
         "expenses": "Expenses",
-        "addExpenseRow": "Add expense",
-        "noExpenses": "No expenses"
+        "addExpenseRow": "Add expense"
     }
 }
