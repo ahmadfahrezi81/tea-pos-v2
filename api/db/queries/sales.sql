@@ -47,13 +47,13 @@ LEFT JOIN users u ON u.id = ss.user_id
 LEFT JOIN LATERAL (
     SELECT count(*) AS orders, sum(o.total_amount) AS sales
     FROM store_orders o
-    WHERE o.store_id = s.id AND o.created_at >= @day_start AND o.created_at < @day_end
+    WHERE o.store_id = s.id AND o.created_at >= @day_start AND o.created_at < @day_end AND o.deleted_at IS NULL
 ) t ON true
 LEFT JOIN LATERAL (
     SELECT sum(i.quantity) AS cups
     FROM store_orders o
     JOIN store_order_items i ON i.order_id = o.id
-    WHERE o.store_id = s.id AND o.created_at >= @day_start AND o.created_at < @day_end
+    WHERE o.store_id = s.id AND o.created_at >= @day_start AND o.created_at < @day_end AND o.deleted_at IS NULL
 ) c ON true
 LEFT JOIN LATERAL (
     -- The cash counted at closing (only closed days have it) and every day's expenses.
@@ -81,6 +81,6 @@ FROM store_orders o
 JOIN stores s ON s.id = o.store_id
 LEFT JOIN store_order_items i ON i.order_id = o.id
 LEFT JOIN users u ON u.id = o.user_id
-WHERE s.tenant_id = @tenant_id AND o.created_at >= @day_start AND o.created_at < @day_end
+WHERE s.tenant_id = @tenant_id AND o.created_at >= @day_start AND o.created_at < @day_end AND o.deleted_at IS NULL
 GROUP BY o.store_id, o.user_id, u.full_name, u.avatar_url
 ORDER BY cups DESC, name;

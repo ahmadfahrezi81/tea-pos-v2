@@ -3,7 +3,7 @@ import { ActionButton } from "@tea-pos/ui/ActionButton";
 import { DOT_GRID } from "@tea-pos/ui/dot-grid";
 import { Emoji, type EmojiName } from "@tea-pos/ui/Emoji";
 import { Info } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { FooterSlot } from "./FooterSlotContext";
 import { Drawer } from "@tea-pos/ui/Drawer";
@@ -113,11 +113,17 @@ export function ConfirmSheet({
     onConfirm,
     onError,
     onCancel,
+    disabled,
+    children,
 }: {
     open?: boolean;
     title: string;
     message?: string;
     note?: { title: string; body: string };
+    /** The confirm button held until what the sheet asks for is given. */
+    disabled?: boolean;
+    /** What the sheet asks for, between the words and the button: a typed note. */
+    children?: ReactNode;
     emoji?: EmojiName;
     label: string;
     busyLabel?: string;
@@ -161,9 +167,11 @@ export function ConfirmSheet({
                     </div>
                 </div>
             )}
+            {children}
             <ActionButton
                 action={onConfirm}
                 onError={onError}
+                disabled={disabled}
                 busyLabel={busyLabel ?? label}
                 className={`w-full ${TONE[tone]} text-white rounded-xl text-base disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[0.98] transition-transform py-3.5 font-bold`}
             >

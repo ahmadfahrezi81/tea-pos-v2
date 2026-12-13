@@ -252,6 +252,7 @@ WITH people AS (
     JOIN store_orders o ON o.user_id = s.user_id AND o.store_id = s.store_id AND o.tenant_id = s.tenant_id
         AND o.created_at >= s.started_at AT TIME ZONE 'UTC'
         AND o.created_at < COALESCE(s.ended_at, now()) AT TIME ZONE 'UTC'
+        AND o.deleted_at IS NULL
     LEFT JOIN store_order_items i ON i.order_id = o.id
     WHERE s.daily_summary_id = $3 AND s.tenant_id = $1
     GROUP BY s.user_id
@@ -492,11 +493,11 @@ func (q *Queries) DayAssigned(ctx context.Context, arg DayAssignedParams) (bool,
 
 const dayFinalTotals = `-- name: DayFinalTotals :one
 SELECT
-    (SELECT COALESCE(sum(total_amount), 0)::int FROM store_orders o WHERE o.daily_summary_id = $1 AND o.tenant_id = $2) AS sales,
-    (SELECT count(*)::int FROM store_orders o WHERE o.daily_summary_id = $1 AND o.tenant_id = $2) AS orders,
+    (SELECT COALESCE(sum(total_amount), 0)::int FROM store_orders o WHERE o.daily_summary_id = $1 AND o.tenant_id = $2 AND o.deleted_at IS NULL) AS sales,
+    (SELECT count(*)::int FROM store_orders o WHERE o.daily_summary_id = $1 AND o.tenant_id = $2 AND o.deleted_at IS NULL) AS orders,
     (SELECT COALESCE(sum(i.quantity), 0)::int FROM store_order_items i JOIN store_orders o ON o.id = i.order_id
-        WHERE o.daily_summary_id = $1 AND o.tenant_id = $2) AS cups,
-    (SELECT COALESCE(sum(e.amount), 0)::int FROM store_expenses e WHERE e.daily_summary_id = $1 AND e.tenant_id = $2) AS expenses
+        WHERE o.daily_summary_id = $1 AND o.tenant_id = $2 AND o.deleted_at IS NULL) AS cups,
+    (SELECT COALESCE(sum(e.amount), 0)::int FROM store_expenses e WHERE e.daily_summary_id = $1 AND e.tenant_id = $2 AND e.deleted_at IS NULL) AS expenses
 `
 
 type DayFinalTotalsParams struct {
@@ -545,9 +546,9 @@ func (q *Queries) DayHolder(ctx context.Context, arg DayHolderParams) (string, e
 const dayOrderTotals = `-- name: DayOrderTotals :one
 SELECT COALESCE(sum(o.total_amount), 0)::int AS sales, count(*)::int AS orders,
     COALESCE((SELECT sum(i.quantity) FROM store_order_items i JOIN store_orders x ON x.id = i.order_id
-        WHERE x.store_id = $1 AND x.tenant_id = $2 AND x.created_at >= $3 AND x.created_at < $4), 0)::int AS cups
+        WHERE x.store_id = $1 AND x.tenant_id = $2 AND x.created_at >= $3 AND x.created_at < $4 AND x.deleted_at IS NULL), 0)::int AS cups
 FROM store_orders o
-WHERE o.store_id = $1 AND o.tenant_id = $2 AND o.created_at >= $3 AND o.created_at < $4
+WHERE o.store_id = $1 AND o.tenant_id = $2 AND o.created_at >= $3 AND o.created_at < $4 AND o.deleted_at IS NULL
 `
 
 type DayOrderTotalsParams struct {
@@ -868,7 +869,7 @@ func (q *Queries) LogStoreActivity(ctx context.Context, arg LogStoreActivityPara
 const sellerDayCups = `-- name: SellerDayCups :one
 SELECT COALESCE(SUM(i.quantity), 0)::bigint FROM store_orders o
 JOIN store_order_items i ON i.order_id = o.id
-WHERE o.daily_summary_id = $1 AND o.tenant_id = $2 AND o.user_id = $3
+WHERE o.daily_summary_id = $1 AND o.tenant_id = $2 AND o.user_id = $3 AND o.deleted_at IS NULL
 `
 
 type SellerDayCupsParams struct {

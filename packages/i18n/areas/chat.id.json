@@ -202,6 +202,14 @@
         "noRainToday": "Tidak hujan hari itu",
         "rainedAt": "Hujan {hours}",
         "updateApp": "Perbarui aplikasi",
-        "weatherDone": "Selesai"
+        "weatherDone": "Selesai",
+        "evFixed": "{by} memperbaiki {day}: {what}",
+        "evFixOpening": "saldo awal {before} → {after}",
+        "evFixCounted": "kas dihitung {before} → {after}",
+        "evFixExpenseAdded": "menambah pengeluaran {type} {after}",
+        "evFixExpenseChanged": "pengeluaran {type} {before} → {after}",
+        "evFixExpenseRemoved": "menghapus pengeluaran {type} {before}",
+        "evFixOrderChanged": "pesanan jam {at} {before} → {after}",
+        "evFixOrderDeleted": "menghapus pesanan jam {at} {before}"
     }
 }

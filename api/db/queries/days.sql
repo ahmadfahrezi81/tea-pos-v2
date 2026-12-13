@@ -13,7 +13,7 @@ ORDER BY s.date DESC, st.name;
 -- name: ListDayExpenses :many
 SELECT id, daily_summary_id, type, amount, notes, photo_url
 FROM store_expenses
-WHERE daily_summary_id = ANY(@summary_ids::uuid[])
+WHERE daily_summary_id = ANY(@summary_ids::uuid[]) AND deleted_at IS NULL
 ORDER BY created_at;
 
 -- name: ListDaySellers :many
@@ -21,13 +21,13 @@ ORDER BY created_at;
 WITH people AS (
     SELECT daily_summary_id, user_id FROM store_sessions WHERE daily_summary_id = ANY(@summary_ids::uuid[])
     UNION
-    SELECT daily_summary_id, user_id FROM store_orders WHERE daily_summary_id = ANY(@summary_ids::uuid[])
+    SELECT daily_summary_id, user_id FROM store_orders WHERE daily_summary_id = ANY(@summary_ids::uuid[]) AND deleted_at IS NULL
 ),
 cups AS (
     SELECT o.daily_summary_id, o.user_id, sum(i.quantity)::bigint AS cups
     FROM store_orders o
     JOIN store_order_items i ON i.order_id = o.id
-    WHERE o.daily_summary_id = ANY(@summary_ids::uuid[])
+    WHERE o.daily_summary_id = ANY(@summary_ids::uuid[]) AND o.deleted_at IS NULL
     GROUP BY 1, 2
 )
 SELECT p.daily_summary_id, p.user_id, u.full_name, u.avatar_url, COALESCE(c.cups, 0)::bigint AS cups
@@ -57,7 +57,7 @@ SELECT COALESCE(p.name, '')::text AS name, sum(i.quantity)::bigint AS quantity, 
 FROM store_orders o
 JOIN store_order_items i ON i.order_id = o.id
 LEFT JOIN tenant_products p ON p.id = i.product_id
-WHERE o.daily_summary_id = @summary_id
+WHERE o.daily_summary_id = @summary_id AND o.deleted_at IS NULL
 GROUP BY 1
 ORDER BY quantity DESC;
 
@@ -86,7 +86,7 @@ JOIN store_order_items i ON i.order_id = o.id
 JOIN tenant_products p ON p.id = i.product_id AND p.tenant_id = o.tenant_id
 WHERE o.tenant_id = @tenant_id
     AND o.store_id = ANY(@store_ids::uuid[])
-    AND o.created_at >= @start_at AND o.created_at < @end_at
+    AND o.created_at >= @start_at AND o.created_at < @end_at AND o.deleted_at IS NULL
 GROUP BY p.id, p.name
 ORDER BY quantity DESC, p.name;
 

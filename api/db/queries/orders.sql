@@ -8,7 +8,7 @@ JOIN stores st ON st.id = o.store_id
 LEFT JOIN users u ON u.id = o.user_id
 WHERE o.tenant_id = @tenant_id
     AND o.store_id = ANY(@store_ids::uuid[])
-    AND o.created_at >= @day_start AND o.created_at < @day_end
+    AND o.created_at >= @day_start AND o.created_at < @day_end AND o.deleted_at IS NULL
     AND (o.created_at, o.id) < (@cursor_at::timestamp, @cursor_id::uuid)
 ORDER BY o.created_at DESC, o.id DESC
 LIMIT @row_limit;
@@ -33,6 +33,6 @@ CROSS JOIN LATERAL (
 ) c
 WHERE o.tenant_id = @tenant_id
     AND o.store_id = ANY(@store_ids::uuid[])
-    AND o.created_at >= @day_start AND o.created_at < @day_end
+    AND o.created_at >= @day_start AND o.created_at < @day_end AND o.deleted_at IS NULL
 GROUP BY 1
 ORDER BY 1;

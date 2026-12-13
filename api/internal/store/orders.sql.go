@@ -19,7 +19,7 @@ JOIN stores st ON st.id = o.store_id
 LEFT JOIN users u ON u.id = o.user_id
 WHERE o.tenant_id = $1
     AND o.store_id = ANY($2::uuid[])
-    AND o.created_at >= $3 AND o.created_at < $4
+    AND o.created_at >= $3 AND o.created_at < $4 AND o.deleted_at IS NULL
     AND (o.created_at, o.id) < ($5::timestamp, $6::uuid)
 ORDER BY o.created_at DESC, o.id DESC
 LIMIT $7
@@ -140,7 +140,7 @@ CROSS JOIN LATERAL (
 ) c
 WHERE o.tenant_id = $1
     AND o.store_id = ANY($2::uuid[])
-    AND o.created_at >= $3 AND o.created_at < $4
+    AND o.created_at >= $3 AND o.created_at < $4 AND o.deleted_at IS NULL
 GROUP BY 1
 ORDER BY 1
 `

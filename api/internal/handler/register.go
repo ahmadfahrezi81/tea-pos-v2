@@ -69,6 +69,7 @@ func NewAPI(mux *http.ServeMux, d Deps) huma.API {
 	registerSales(api, d)
 	registerDays(api, d)
 	registerOrders(api, d)
+	registerCorrections(api, d)
 	registerPay(api, d)
 	registerPayouts(api, d)
 	registerSettle(api, d)

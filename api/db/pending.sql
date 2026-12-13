@@ -483,3 +483,13 @@ CREATE TABLE IF NOT EXISTS public.chat_thread_reads (
 
 -- Go is the only way in, as the other chat tables.
 ALTER TABLE public.chat_thread_reads ENABLE ROW LEVEL SECURITY;
+
+-- 20261212101414_day_corrections.sql
+-- Task 106: an order or expense fixed away is soft deleted, never erased.
+ALTER TABLE public.store_orders
+    ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
+    ADD COLUMN IF NOT EXISTS deleted_by uuid REFERENCES public.users(id);
+
+ALTER TABLE public.store_expenses
+    ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
+    ADD COLUMN IF NOT EXISTS deleted_by uuid REFERENCES public.users(id);

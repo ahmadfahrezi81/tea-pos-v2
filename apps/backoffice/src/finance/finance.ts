@@ -21,7 +21,7 @@ export type OutType = components["schemas"]["FinanceOut"]["type"];
 /** The business costs a person can pick, in the order offered; other takes its own name. The rest stay for old lines. */
 export const SPENDING_TYPES: SpendingType[] = ["supply", "rent", "other"];
 
-/** Spending for the family's own use: not a business cost, kept apart from Spent and Profit. */
+/** Spending for the family's own use: not a business cost, kept apart from Spent and what is left. */
 export const OURS = "owner" as const satisfies SpendingType;
 
 export const TYPE_WORD = {

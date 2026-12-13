@@ -30,4 +30,7 @@ export const EVENT: Record<string, { icon: LucideIcon; color: string }> = {
     summary_photo_updated: { icon: Hash, color: "bg-teal-400" },
     supply_request_created: { icon: Package, color: "bg-purple-500" },
     incident_report_created: { icon: AlertTriangle, color: "bg-red-500" },
+    actual_cash_updated: { icon: Wallet, color: "bg-amber-500" },
+    order_updated: { icon: ShoppingCart, color: "bg-amber-500" },
+    order_deleted: { icon: Trash2, color: "bg-red-400" },
 };

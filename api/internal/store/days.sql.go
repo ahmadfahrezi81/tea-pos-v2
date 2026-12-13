@@ -140,7 +140,7 @@ func (q *Queries) ListDayActivity(ctx context.Context, arg ListDayActivityParams
 const listDayExpenses = `-- name: ListDayExpenses :many
 SELECT id, daily_summary_id, type, amount, notes, photo_url
 FROM store_expenses
-WHERE daily_summary_id = ANY($1::uuid[])
+WHERE daily_summary_id = ANY($1::uuid[]) AND deleted_at IS NULL
 ORDER BY created_at
 `
 
@@ -217,7 +217,7 @@ SELECT COALESCE(p.name, '')::text AS name, sum(i.quantity)::bigint AS quantity, 
 FROM store_orders o
 JOIN store_order_items i ON i.order_id = o.id
 LEFT JOIN tenant_products p ON p.id = i.product_id
-WHERE o.daily_summary_id = $1
+WHERE o.daily_summary_id = $1 AND o.deleted_at IS NULL
 GROUP BY 1
 ORDER BY quantity DESC
 `
@@ -253,13 +253,13 @@ const listDaySellers = `-- name: ListDaySellers :many
 WITH people AS (
     SELECT daily_summary_id, user_id FROM store_sessions WHERE daily_summary_id = ANY($1::uuid[])
     UNION
-    SELECT daily_summary_id, user_id FROM store_orders WHERE daily_summary_id = ANY($1::uuid[])
+    SELECT daily_summary_id, user_id FROM store_orders WHERE daily_summary_id = ANY($1::uuid[]) AND deleted_at IS NULL
 ),
 cups AS (
     SELECT o.daily_summary_id, o.user_id, sum(i.quantity)::bigint AS cups
     FROM store_orders o
     JOIN store_order_items i ON i.order_id = o.id
-    WHERE o.daily_summary_id = ANY($1::uuid[])
+    WHERE o.daily_summary_id = ANY($1::uuid[]) AND o.deleted_at IS NULL
     GROUP BY 1, 2
 )
 SELECT p.daily_summary_id, p.user_id, u.full_name, u.avatar_url, COALESCE(c.cups, 0)::bigint AS cups
@@ -441,7 +441,7 @@ JOIN store_order_items i ON i.order_id = o.id
 JOIN tenant_products p ON p.id = i.product_id AND p.tenant_id = o.tenant_id
 WHERE o.tenant_id = $1
     AND o.store_id = ANY($2::uuid[])
-    AND o.created_at >= $3 AND o.created_at < $4
+    AND o.created_at >= $3 AND o.created_at < $4 AND o.deleted_at IS NULL
 GROUP BY p.id, p.name
 ORDER BY quantity DESC, p.name
 `
