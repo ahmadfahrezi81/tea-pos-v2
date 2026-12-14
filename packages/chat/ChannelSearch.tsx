@@ -120,7 +120,7 @@ function lit(text: string, q: string): ReactNode {
         if (at > last) out.push(withEmoji(text.slice(last, at), `t${last}`));
         out.push(
             <b key={at} className="font-bold text-gray-900">
-                {text.slice(at, at + needle.length)}
+                {withEmoji(text.slice(at, at + needle.length))}
             </b>,
         );
         last = at + needle.length;
