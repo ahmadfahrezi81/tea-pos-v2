@@ -116,6 +116,14 @@ export function eventText(
             };
             return fill(d?.vip ? "chat.evPayoutVip" : "chat.evPayoutMine", vars);
         }
+        case "payout_changed":
+            return fill("chat.evPayoutChanged", {
+                period: period(str(d?.start), str(d?.end), locale),
+                before: formatMoney(num(d?.before)),
+                total: formatMoney(num(d?.total)),
+                payer: str(d?.payer),
+                name: str(d?.name),
+            });
         case "pay_total":
             return fill("chat.evPayTotal", {
                 period: period(str(d?.start), str(d?.end), locale),

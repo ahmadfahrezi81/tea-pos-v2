@@ -213,6 +213,7 @@
         "evFixOrderDeleted": "deleted the order at {at} {before}",
         "copyLink": "Copy link",
         "linkCopied": "Link copied",
-        "linkedMessage": "Linked message"
+        "linkedMessage": "Linked message",
+        "evPayoutChanged": "{payer} changed {name}'s pay for {period}: {before} → {total}"
     }
 }

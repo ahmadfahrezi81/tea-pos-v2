@@ -83,3 +83,20 @@ func PaidInVIP(ctx context.Context, tx pgx.Tx, queue ThreadQueue, tenant pgtype.
 	}
 	return nil
 }
+
+// ChangedInVIP puts a paid payout's new amount in its pay period's thread; nothing when the period has no thread.
+func ChangedInVIP(ctx context.Context, tx pgx.Tx, queue ThreadQueue, tenant pgtype.UUID, start time.Time, data map[string]any) error {
+	q := store.New(tx)
+	ch, err := q.EnsureChatChannel(ctx, store.EnsureChatChannelParams{TenantID: tenant, Kind: VIP().Kind})
+	if err != nil {
+		return err
+	}
+	root, err := q.ChatEventByKey(ctx, store.ChatEventByKeyParams{ChannelID: ch, EventKey: pgtype.Text{String: payKey(start), Valid: true}})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return Line(ctx, tx, queue, tenant, ch, root.ID, PayoutChanged, data)
+}

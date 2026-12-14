@@ -309,6 +309,10 @@ func registerChangePayment(api huma.API, d Deps) {
 			return nil, err
 		}
 		q := idem.Queries(ctx, d.Queries)
+		before, err := q.PayoutTotal(ctx, id)
+		if err != nil {
+			return nil, err
+		}
 		n, err := q.ChangePayoutPayment(ctx, store.ChangePayoutPaymentParams{
 			ID: id, TenantID: caller.TenantID, Sent: in.Body.Sent, PaymentProofUrl: proof,
 			Notes: pgtype.Text{String: strings.TrimSpace(in.Body.Notes), Valid: strings.TrimSpace(in.Body.Notes) != ""}, EditedBy: caller.UserID,
@@ -325,7 +329,33 @@ func registerChangePayment(api huma.API, d Deps) {
 		if err := logActivity(ctx, q, caller, pgtype.UUID{}, "payroll_payout_updated", id, "payroll_payouts", map[string]any{"payment": "changed", "sent": in.Body.Sent}); err != nil {
 			return nil, err
 		}
+		if before != in.Body.Sent {
+			if err := postPayoutChanged(ctx, d, q, caller, id, before); err != nil {
+				return nil, err
+			}
+		}
 		return nil, announceFinance(ctx, q, caller)
+	})
+}
+
+// postPayoutChanged puts a paid payout's new amount in VIP, in its pay period's thread, in the change's transaction.
+func postPayoutChanged(ctx context.Context, d Deps, q *store.Queries, caller auth.Caller, id pgtype.UUID, before int64) error {
+	tx, ok := idem.Tx(ctx)
+	if !ok {
+		return nil
+	}
+	p, err := q.GetPayout(ctx, store.GetPayoutParams{ID: id, TenantID: caller.TenantID})
+	if err != nil {
+		return err
+	}
+	payer, err := q.UserName(ctx, caller.UserID)
+	if err != nil {
+		return err
+	}
+	return chatevent.ChangedInVIP(ctx, tx, jobs.ChatThreadPushQueue(d.Jobs), caller.TenantID, p.StartDate.Time, map[string]any{
+		"payoutId": p.ID.String(), "userId": p.UserID.String(), "name": p.FullName, "payer": payer,
+		"start": day0(p.StartDate), "end": day0(p.EndDate), "total": p.Sent, "before": before, "vip": true,
+		"link": chatevent.Link{Kind: chatevent.LinkPayout, ID: p.ID.String()},
 	})
 }
 

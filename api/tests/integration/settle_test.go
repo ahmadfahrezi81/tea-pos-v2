@@ -100,6 +100,11 @@ func TestSettlePayout(t *testing.T) {
 	if n := count(t, pool, `SELECT payout_pay('00000000-0000-0000-9b01-00000000000a')`); n != 56000 {
 		t.Errorf("Finance reads the new amount: %d", n)
 	}
+	// VIP hears it, in the week's thread.
+	if n := count(t, pool, `SELECT count(*) FROM chat_messages WHERE event_type = 'payout_changed' AND in_thread
+		AND body LIKE '%Rp 15.000 → Rp 56.000%'`); n != 1 {
+		t.Errorf("changed line in VIP's thread: %d, want 1", n)
+	}
 	// Changed again: the first amount recorded stays beside it.
 	if s := change("00000000-0000-0000-9b01-00000000000a", `{"sent":55000}`); s != 204 {
 		t.Fatalf("change again: %d", s)

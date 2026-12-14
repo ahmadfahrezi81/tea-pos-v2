@@ -213,6 +213,7 @@
         "evFixOrderDeleted": "menghapus pesanan jam {at} {before}",
         "copyLink": "Salin tautan",
         "linkCopied": "Tautan disalin",
-        "linkedMessage": "Pesan yang ditautkan"
+        "linkedMessage": "Pesan yang ditautkan",
+        "evPayoutChanged": "{payer} mengubah gaji {name} untuk {period}: {before} → {total}"
     }
 }
