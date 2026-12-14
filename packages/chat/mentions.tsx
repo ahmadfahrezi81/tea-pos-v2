@@ -1,21 +1,26 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+
+import { withEmoji } from "./emoji/Emoji";
 
 /**
  * A message's text with its @mentions lit (RFC: mentions are highlighted on the phone only):
- * `@` and a member's full name, or `@everyone`, as it looked typed in the box.
+ * `@` and a member's full name, or `@everyone`, as it looked typed in the box. Outside the box,
+ * emoji are drawn from our set; in it they stay the phone's own, so the caret lines up.
  */
 export function withMentions(text: string, names: string[], inBox = false, me = ""): ReactNode {
     const all = [...new Set([...names, "everyone"])]
         .filter(Boolean)
         .sort((a, b) => b.length - a.length);
-    if (!text.includes("@") || all.length === 0) return text;
+    const plain = (s: string, key: number) =>
+        inBox ? s : <Fragment key={`t${key}`}>{withEmoji(s)}</Fragment>;
+    if (!text.includes("@") || all.length === 0) return plain(text, 0);
     const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const re = new RegExp(`@(${all.map(escape).join("|")})`, "g");
     const out: ReactNode[] = [];
     let last = 0;
     for (const hit of text.matchAll(re)) {
         const at = hit.index ?? 0;
-        if (at > last) out.push(text.slice(last, at));
+        if (at > last) out.push(plain(text.slice(last, at), last));
         const who = hit[1]!;
         out.push(
             <span
@@ -36,6 +41,6 @@ export function withMentions(text: string, names: string[], inBox = false, me = 
         );
         last = at + hit[0].length;
     }
-    if (last < text.length) out.push(text.slice(last));
+    if (last < text.length) out.push(plain(text.slice(last), last));
     return out;
 }

@@ -11,8 +11,9 @@ import { LoadMore } from "@tea-pos/ui/LoadMore";
 import { SearchBox } from "@tea-pos/ui/SearchBox";
 import { useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
+import { withEmoji } from "./emoji/Emoji";
 import { listTime } from "./labels";
 
 /**
@@ -116,7 +117,8 @@ function lit(text: string, q: string): ReactNode {
     const out: ReactNode[] = [];
     let last = 0;
     for (let at = lower.indexOf(needle); at !== -1; at = lower.indexOf(needle, last)) {
-        if (at > last) out.push(text.slice(last, at));
+        if (at > last)
+            out.push(<Fragment key={`t${last}`}>{withEmoji(text.slice(last, at))}</Fragment>);
         out.push(
             <b key={at} className="font-bold text-gray-900">
                 {text.slice(at, at + needle.length)}
@@ -124,6 +126,6 @@ function lit(text: string, q: string): ReactNode {
         );
         last = at + needle.length;
     }
-    out.push(text.slice(last));
+    out.push(<Fragment key={`t${last}`}>{withEmoji(text.slice(last))}</Fragment>);
     return out;
 }

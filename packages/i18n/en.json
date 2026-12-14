@@ -203,7 +203,8 @@
         "app": "App",
         "server": "Server",
         "build": "Build",
-        "outdated": "Outdated"
+        "outdated": "Outdated",
+        "emojiCredit": "Emoji: Twemoji, © Twitter, Inc. and others,"
     },
     "errors": {
         "message_not_found": "That message was not found",

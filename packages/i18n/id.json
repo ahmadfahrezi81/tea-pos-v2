@@ -203,7 +203,8 @@
         "app": "Aplikasi",
         "server": "Server",
         "build": "Build",
-        "outdated": "Perlu update"
+        "outdated": "Perlu update",
+        "emojiCredit": "Emoji: Twemoji, © Twitter, Inc. dan lainnya,"
     },
     "errors": {
         "message_not_found": "Pesan itu tidak ditemukan",

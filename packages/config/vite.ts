@@ -1,7 +1,8 @@
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
@@ -216,6 +217,38 @@ function appHtml(app: AppConfig): Plugin {
     };
 }
 
+// Chat's emoji (task 110): Twemoji's pictures at /emoji/<code>.svg, skin tones left out (RFC item 8).
+// Never precached: a phone fetches only what it shows, and the worker keeps it (sw.ts).
+const TWEMOJI = dirname(createRequire(import.meta.url).resolve("@twemoji/svg/package.json"));
+const SKIN = /-?1f3f[b-f]/;
+function emojiFiles(): Plugin {
+    return {
+        name: "tea-pos:emoji",
+        configureServer(server) {
+            server.middlewares.use("/emoji", (req, res, next) => {
+                const file = (req.url ?? "").slice(1).split("?")[0] ?? "";
+                if (!/^[0-9a-f-]+\.svg$/.test(file) || SKIN.test(file)) return next();
+                try {
+                    res.setHeader("Content-Type", "image/svg+xml");
+                    res.end(readFileSync(join(TWEMOJI, file)));
+                } catch {
+                    next();
+                }
+            });
+        },
+        generateBundle() {
+            for (const file of readdirSync(TWEMOJI)) {
+                if (!file.endsWith(".svg") || SKIN.test(file)) continue;
+                this.emitFile({
+                    type: "asset",
+                    fileName: `emoji/${file}`,
+                    source: readFileSync(join(TWEMOJI, file)),
+                });
+            }
+        },
+    };
+}
+
 // pnpm backoffice:prod: the only writes that reach production's database from a laptop are signing in and out.
 const READ_ONLY_ALLOWED = [
     "/api/auth/google",
@@ -284,7 +317,7 @@ function versionFile(app: AppConfig): Plugin {
             this.emitFile({
                 type: "asset",
                 fileName: "_headers",
-                source: "/*\n  X-Robots-Tag: noindex\n/version.json\n  Cache-Control: no-store\n/sw.js\n  Cache-Control: no-cache\n",
+                source: "/*\n  X-Robots-Tag: noindex\n/version.json\n  Cache-Control: no-store\n/sw.js\n  Cache-Control: no-cache\n/emoji/*\n  Cache-Control: public, max-age=31536000, immutable\n",
             });
         },
     };
@@ -354,6 +387,7 @@ export function appConfig(config: AppConfig) {
             appHtml(app),
             versionFile(app),
             devVersionFile(app),
+            emojiFiles(),
             VitePWA({
                 // The update sheet asks first: reloading mid-order would drop the cart.
                 registerType: "prompt",
@@ -386,6 +420,7 @@ export function appConfig(config: AppConfig) {
                 injectManifest: {
                     // The whole app is stored on the phone; heavy screens (charts, maps) are left out here when they arrive.
                     globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+                    globIgnores: ["emoji/**"],
                 },
             }),
         ],
