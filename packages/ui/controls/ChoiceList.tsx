@@ -1,9 +1,10 @@
-import { Check } from "lucide-react";
+import { Check, type LucideIcon } from "lucide-react";
 
 export type Choice<T extends string> = {
     value: T;
     label: string;
     sublabel?: string;
+    icon?: LucideIcon;
     disabled?: boolean;
 };
 
@@ -28,7 +29,8 @@ export function ChoiceList<T extends string>({
                         disabled={selected || c.disabled}
                         className="w-full flex items-center justify-between gap-3 py-5 border-b-2 last:border-b-0 border-slate-100 in-[.panel]:border-white active:bg-gray-50 disabled:active:bg-transparent"
                     >
-                        <div className={`text-left ${c.disabled ? "opacity-40" : ""}`}>
+                        {c.icon && <c.icon size={22} className="shrink-0 text-gray-900" />}
+                        <div className={`flex-1 text-left ${c.disabled ? "opacity-40" : ""}`}>
                             <p className="text-[17px] font-medium text-gray-900">{c.label}</p>
                             {c.sublabel && (
                                 <p className="text-sm text-gray-400 in-[.panel]:text-gray-900">

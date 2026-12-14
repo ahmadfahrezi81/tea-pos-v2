@@ -1,7 +1,8 @@
 import { formatDay, formatMoney, formatMonth, localDate } from "@tea-pos/format";
-import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
+import { FilterSheet } from "@tea-pos/shell/FilterSheet";
+import { rowIcon } from "@tea-pos/shell/Settings";
 import { useSearchParam, useSearchText, useSetSearch } from "@tea-pos/shell/searchParam";
 import { useAccess, useFirstMonth, useSlug } from "@tea-pos/shell/tenant";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
@@ -9,9 +10,7 @@ import { FilterButton } from "@tea-pos/ui/FilterButton";
 import { MonthStepper } from "@tea-pos/ui/MonthStepper";
 import { SearchBox } from "@tea-pos/ui/SearchBox";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
-import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
-import TileChoices from "@tea-pos/ui/TileChoices";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
     type LucideIcon,
@@ -20,9 +19,11 @@ import {
     ArrowLeftRight,
     Layers,
     ListChecks,
+    ListFilter,
     Receipt,
     Store,
     UserRound,
+    Wallet,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -39,22 +40,12 @@ import {
 } from "./finance";
 import { POCKET_ICON } from "./Pockets";
 
-// The filter's groups (task 108): in, out, moved and checks, not seven kinds.
-const GROUPS: {
-    value: string;
-    kinds: FinanceLine["kind"][];
-    label: MessageKey;
-    icon: LucideIcon;
-}[] = [
-    { value: "income", kinds: ["day", "in"], label: "finance.moneyIn", icon: ArrowUpRight },
-    {
-        value: "outgo",
-        kinds: ["spending", "payout"],
-        label: "finance.moneyOut",
-        icon: ArrowDownRight,
-    },
-    { value: "move", kinds: ["move"], label: "finance.kinds.move", icon: ArrowLeftRight },
-    { value: "check", kinds: ["check"], label: "finance.kinds.check", icon: ListChecks },
+// The filter's groups (task 108): in, out, moved and checks, not seven kinds; `value` is the address's.
+const GROUPS: { value: string; flow: Flow; icon: LucideIcon }[] = [
+    { value: "income", flow: "in", icon: ArrowUpRight },
+    { value: "outgo", flow: "out", icon: ArrowDownRight },
+    { value: "move", flow: "move", icon: ArrowLeftRight },
+    { value: "check", flow: "check", icon: ListChecks },
 ];
 
 /** A line's title and the line under it, in words. */
@@ -174,17 +165,15 @@ export function HistoryPage() {
     const { data, error } = useFinance();
     const lines = useFinanceLines(month).data?.lines;
     const text = useLineText(data?.places ?? []);
-    const placeName = usePlaceName();
     if (error && !data) return <LoadFailed error={error} />;
     const places = data?.places ?? [];
     const place = places.find((p) => p.kind === pocket);
     const q = typed.toLowerCase();
-    // An older address may name one kind on its own.
-    const kinds: string[] | null =
-        GROUPS.find((g) => g.value === kind)?.kinds ?? (kind ? [kind] : null);
+    const group = GROUPS.find((g) => g.value === kind);
     const shown = lines?.filter(
         (l) =>
-            (!kinds || kinds.includes(l.kind)) &&
+            // An older address may name one kind on its own.
+            (group ? flow(l) === group.flow : !kind || l.kind === kind) &&
             (!place || touches(l, place)) &&
             (!q || [...text(l), String(l.amount)].some((s) => s.toLowerCase().includes(q))),
     );
@@ -212,37 +201,73 @@ export function HistoryPage() {
             ) : (
                 <History lines={shown} places={places} />
             )}
-            <Sheet open={filtering} onClose={() => setFiltering(false)} title={t("common.filter")}>
-                <div className="space-y-4">
-                    <div className="space-y-1.5">
-                        <SectionLabel>{t("finance.filterWhat")}</SectionLabel>
-                        <TileChoices
-                            value={kind}
-                            onChange={(v) => setSearchParams({ kind: v })}
-                            choices={[
-                                { value: "", label: t("finance.everything"), icon: Layers },
-                                ...GROUPS.map((g) => ({ ...g, label: t(g.label) })),
-                            ]}
-                        />
-                    </div>
-                    <div className="space-y-1.5">
-                        <SectionLabel>{t("finance.filterPocket")}</SectionLabel>
-                        <TileChoices
-                            value={pocket}
-                            onChange={(v) => setSearchParams({ pocket: v })}
-                            choices={[
-                                { value: "", label: t("finance.allPockets"), icon: Layers },
-                                ...places.map((p) => ({
-                                    value: p.kind,
-                                    label: placeName(p),
-                                    icon: POCKET_ICON[p.kind],
-                                })),
-                            ]}
-                        />
-                    </div>
-                </div>
-            </Sheet>
+            <HistoryFilter
+                open={filtering}
+                onClose={() => setFiltering(false)}
+                kind={kind}
+                pocket={pocket}
+                places={places}
+                onChange={setSearchParams}
+            />
         </div>
+    );
+}
+
+/** The filter: what, and which pocket. */
+function HistoryFilter({
+    open,
+    onClose,
+    kind,
+    pocket,
+    places,
+    onChange,
+}: {
+    open: boolean;
+    onClose: () => void;
+    kind: string;
+    pocket: string;
+    places: FinancePlace[];
+    onChange: (patch: Record<string, string>) => void;
+}) {
+    const t = useT();
+    const placeName = usePlaceName();
+    return (
+        <FilterSheet
+            open={open}
+            onClose={onClose}
+            questions={[
+                {
+                    key: "kind",
+                    label: t("finance.filterWhat"),
+                    icon: <ListFilter {...rowIcon} />,
+                    value: kind,
+                    choices: [
+                        { value: "", label: t("finance.everything"), icon: Layers },
+                        ...GROUPS.map((g) => ({
+                            value: g.value,
+                            label: t(`finance.flow.${g.flow}`),
+                            icon: g.icon,
+                        })),
+                    ],
+                },
+                {
+                    key: "pocket",
+                    label: t("finance.filterPocket"),
+                    icon: <Wallet {...rowIcon} />,
+                    value: pocket,
+                    choices: [
+                        { value: "", label: t("finance.allPockets"), icon: Layers },
+                        ...places.map((p) => ({
+                            value: p.kind,
+                            label: placeName(p),
+                            icon: POCKET_ICON[p.kind],
+                        })),
+                    ],
+                },
+            ]}
+            onPick={(key, v) => onChange({ [key]: v })}
+            onReset={kind || pocket ? () => onChange({ kind: "", pocket: "" }) : undefined}
+        />
     );
 }
 
@@ -338,17 +363,18 @@ function LineRow({
     const under = [day, l.edited && t("finance.edited"), sub].filter(Boolean).join(" · ");
     const body = (
         <>
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-900">
-                <Icon size={19} />
+            <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-900">
+                <Icon size={16} />
             </span>
             <div className="min-w-0 flex-1">
-                <p className="truncate text-[16px] font-semibold text-gray-900">{title}</p>
-                {under && <p className="truncate text-sm text-gray-700">{under}</p>}
+                <p className="truncate text-[15px] font-semibold text-gray-900">{title}</p>
+                {under && <p className="truncate text-[13px] text-gray-700">{under}</p>}
             </div>
             <div className="shrink-0 text-right">
                 <Amount line={l} />
+                <p className="text-[13px] text-gray-700">{t(`finance.flow.${flow(l)}`)}</p>
                 {!!l.was && (
-                    <p className="text-sm text-gray-700 line-through">{formatMoney(l.was)}</p>
+                    <p className="text-[13px] text-gray-700 line-through">{formatMoney(l.was)}</p>
                 )}
             </div>
         </>
@@ -357,46 +383,42 @@ function LineRow({
         <button
             type="button"
             onClick={() => void navigate({ to })}
-            className="flex w-full items-center gap-3 py-3 text-left active:opacity-60"
+            className="flex w-full items-start gap-3 py-3 text-left active:opacity-60"
         >
             {body}
         </button>
     ) : (
-        <div className="flex items-center gap-3 py-3">{body}</div>
+        <div className="flex items-start gap-3 py-3">{body}</div>
     );
 }
 
 function Amount({ line: l }: { line: FinanceLine }) {
     const t = useT();
-    if (l.kind === "check") {
-        if (l.type === "opening")
-            return (
-                <span className="text-[16px] font-bold text-gray-900">{formatMoney(l.amount)}</span>
-            );
+    const money = "text-[15px] font-bold";
+    if (l.kind === "check" && l.type !== "opening") {
         if (l.amount === 0)
-            return (
-                <span className="text-[15px] font-semibold text-gray-900">
-                    {t("finance.matched")}
-                </span>
-            );
+            return <p className={`${money} text-gray-900`}>{t("finance.matched")}</p>;
+        // A count below what was expected is money gone: red, not the black of money paid out.
         return l.amount > 0 ? (
-            <span className="text-[15px] font-bold text-red-700">
-                {t("finance.missing").replace("{amount}", formatMoney(l.amount))}
-            </span>
+            <p className={`${money} text-red-700`}>−{formatMoney(l.amount)}</p>
         ) : (
-            <span className="text-[15px] font-bold text-green-700">
-                {t("finance.extra").replace("{amount}", formatMoney(-l.amount))}
-            </span>
+            <p className={`${money} text-green-700`}>+{formatMoney(-l.amount)}</p>
         );
     }
-    if (l.kind === "day" || l.kind === "in")
-        return (
-            <span className="text-[16px] font-bold text-green-700">+{formatMoney(l.amount)}</span>
-        );
+    const f = flow(l);
+    if (f === "in") return <p className={`${money} text-green-700`}>+{formatMoney(l.amount)}</p>;
     return (
-        <span className="text-[16px] font-bold text-gray-900">
-            {l.kind === "move" ? "" : "−"}
+        <p className={`${money} text-gray-900`}>
+            {f === "out" ? "−" : ""}
             {formatMoney(l.amount)}
-        </span>
+        </p>
     );
+}
+
+type Flow = "in" | "out" | "move" | "check";
+
+function flow(l: FinanceLine): Flow {
+    if (l.kind === "day" || l.kind === "in") return "in";
+    if (l.kind === "move" || l.kind === "check") return l.kind;
+    return "out";
 }

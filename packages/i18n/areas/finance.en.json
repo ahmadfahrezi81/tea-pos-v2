@@ -61,7 +61,7 @@
         "paidFrom": "Paid from {place}",
         "insight": "Insight",
         "search": "Search history",
-        "filterWhat": "What",
+        "filterWhat": "Type",
         "filterPocket": "Pocket",
         "everything": "All",
         "kinds": {
@@ -118,7 +118,11 @@
         "removeCount": "Remove this count",
         "removeCountTitle": "Remove this count?",
         "removeCountBody": "The pocket goes back to its count before this one, and what explained it is removed too.",
-        "moneyIn": "In",
-        "moneyOut": "Out"
+        "flow": {
+            "in": "Money in",
+            "out": "Money out",
+            "move": "Moved",
+            "check": "Balance check"
+        }
     }
 }
