@@ -56,7 +56,14 @@ import { withMentions } from "./mentions";
 import { PhotoGrid, Photos } from "./photos";
 import { Reactions, toggleReaction } from "./reactions";
 import { draftKey, readDraft, saveDraft } from "./draft";
-import { patchMessage, useChannel, useReplies, useThread, type ChatMessage } from "./queries";
+import {
+    patchMessage,
+    useChannel,
+    useReplies,
+    useSeen,
+    useThread,
+    type ChatMessage,
+} from "./queries";
 import {
     goToMessage,
     rememberPlace,
@@ -415,6 +422,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
             )}
             {seenOf && (
                 <SeenBy
+                    channel={channelId}
                     message={seenOf}
                     // Everyone but its author, me too: on someone else's message I am one who saw it.
                     // A thread's reply goes by the thread's own marks (task 105).
@@ -1495,11 +1503,13 @@ function Composer({
 }
 
 function SeenBy({
+    channel,
     message,
     members,
     me,
     onClose,
 }: {
+    channel: string;
     message: ChatMessage;
     members: Member[];
     me: string;
@@ -1507,9 +1517,13 @@ function SeenBy({
 }) {
     const t = useT();
     const locale = useLocale();
+    // Who comes from the read marks; when, from the first time each mark reached it (task 109).
+    const firstAt = new Map(
+        useSeen(useSlug(), channel, message.id).data?.seen.map((s) => [s.userId, s.at]),
+    );
     const seen = members
         .filter((m) => (m.readAt ?? "") >= message.at)
-        .sort((a, b) => (a.readAt ?? "").localeCompare(b.readAt ?? ""));
+        .sort((a, b) => (firstAt.get(a.id) ?? "~").localeCompare(firstAt.get(b.id) ?? "~"));
     const notYet = members.filter((m) => (m.readAt ?? "") < message.at);
     const row = (m: Member, at?: string) => (
         <div
@@ -1529,7 +1543,7 @@ function SeenBy({
                 {members.length === 0 && (
                     <p className="py-4 text-[15px] text-gray-600">{t("chat.seenByNobody")}</p>
                 )}
-                {seen.map((m) => row(m, m.readAt))}
+                {seen.map((m) => row(m, firstAt.get(m.id)))}
                 {notYet.length > 0 && (
                     <>
                         <p className="pt-4 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">

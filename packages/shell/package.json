@@ -18,6 +18,7 @@
         "./HomeScreen": "./screens/HomeScreen.tsx",
         "./LanguageScreen": "./screens/LanguageScreen.tsx",
         "./LoadFailed": "./screens/LoadFailed.tsx",
+        "./FilterSheet": "./frame/FilterSheet.tsx",
         "./ListFilter": "./frame/ListFilter.tsx",
         "./Help": "./screens/Help.tsx",
         "./UnderDevelopment": "./screens/UnderDevelopment.tsx",

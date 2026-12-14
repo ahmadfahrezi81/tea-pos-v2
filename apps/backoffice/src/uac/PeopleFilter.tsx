@@ -1,11 +1,10 @@
 import type { MessageKey } from "@tea-pos/i18n";
 import { useT } from "@tea-pos/i18n/react";
-import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
-import { ChoiceList } from "@tea-pos/ui/ChoiceList";
+import { FilterSheet, type FilterQuestion } from "@tea-pos/shell/FilterSheet";
+import { rowIcon } from "@tea-pos/shell/Settings";
 import { Switch } from "@tea-pos/ui/form/Switch";
-import { Sheet } from "@tea-pos/ui/Sheet";
 import { LayoutGrid, Store, UserX } from "lucide-react";
-import { useState } from "react";
+import type { ReactNode } from "react";
 
 import type { Person } from "./uac";
 
@@ -52,76 +51,38 @@ export function PeopleFilterSheet({
     onClose: () => void;
 }) {
     const t = useT();
-    const [app, setApp] = useState<App | null>(null);
-    const appLabel = (a: App) => t(a === "seller" ? "uac.seller" : "uac.office");
-    const close = () => {
-        setApp(null);
-        onClose();
-    };
-
+    const question = (app: App, icon: ReactNode): FilterQuestion => ({
+        key: app,
+        label: t(app === "seller" ? "uac.seller" : "uac.office"),
+        icon,
+        value: value[app],
+        choices: LEVELS[app].map((l) => ({
+            value: l,
+            label: t(l === "any" ? "uac.any" : levelKey(l)),
+        })),
+    });
     return (
-        <Sheet
+        <FilterSheet
             open={open}
-            onClose={close}
-            title={app ? appLabel(app) : t("uac.filter")}
-            onBack={app ? () => setApp(null) : undefined}
+            onClose={onClose}
+            questions={[
+                question("seller", <Store {...rowIcon} />),
+                question("backoffice", <LayoutGrid {...rowIcon} />),
+            ]}
+            onPick={(app, level) => onChange({ ...value, [app]: level })}
+            onReset={isFiltered(value) ? () => onChange(NO_FILTER) : undefined}
         >
-            {app ? (
-                <ChoiceList
-                    value={value[app]}
-                    onChange={(level) => {
-                        onChange({ ...value, [app]: level });
-                        setApp(null);
-                    }}
-                    choices={LEVELS[app].map((l) => ({
-                        value: l,
-                        label: t(l === "any" ? "uac.any" : levelKey(l)),
-                    }))}
+            <div className="flex items-center gap-3 py-5">
+                <UserX {...rowIcon} />
+                <p className="flex-1 text-[17px] font-medium text-gray-800">
+                    {t("uac.showInactive")}
+                </p>
+                <Switch
+                    on={value.inactive}
+                    onChange={(inactive) => onChange({ ...value, inactive })}
+                    label={t("uac.showInactive")}
                 />
-            ) : (
-                <div className="space-y-4">
-                    <div>
-                        <SettingsGroup>
-                            {(["seller", "backoffice"] as const).map((a) => (
-                                <SettingsRow
-                                    key={a}
-                                    icon={
-                                        a === "seller" ? (
-                                            <Store {...rowIcon} />
-                                        ) : (
-                                            <LayoutGrid {...rowIcon} />
-                                        )
-                                    }
-                                    label={appLabel(a)}
-                                    sublabel={t(
-                                        value[a] === "any" ? "uac.any" : levelKey(value[a]),
-                                    )}
-                                    onClick={() => setApp(a)}
-                                />
-                            ))}
-                            <div className="flex items-center gap-3 py-5">
-                                <UserX {...rowIcon} />
-                                <p className="flex-1 text-[17px] font-medium text-gray-800">
-                                    {t("uac.showInactive")}
-                                </p>
-                                <Switch
-                                    on={value.inactive}
-                                    onChange={(inactive) => onChange({ ...value, inactive })}
-                                    label={t("uac.showInactive")}
-                                />
-                            </div>
-                        </SettingsGroup>
-                    </div>
-                    {isFiltered(value) && (
-                        <button
-                            onClick={() => onChange(NO_FILTER)}
-                            className="w-full py-3 rounded-xl bg-gray-100 font-semibold text-gray-900 active:bg-gray-200"
-                        >
-                            {t("uac.reset")}
-                        </button>
-                    )}
-                </div>
-            )}
-        </Sheet>
+            </div>
+        </FilterSheet>
     );
 }
