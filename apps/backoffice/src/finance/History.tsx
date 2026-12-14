@@ -304,9 +304,11 @@ function LineRow({
             ? `/${slug}/store/${l.refId}/analytics/days/${l.id}`
             : l.kind === "payout" && l.refId && l.refDate
               ? `/${slug}/pay/${l.refDate}/${l.refId}`
-              : canWrite && (l.kind === "spending" || l.kind === "move" || l.kind === "in")
-                ? `/${slug}/finance/entries/${l.id}`
-                : undefined;
+              : l.kind === "check"
+                ? `/${slug}/finance/checks/${l.id}`
+                : canWrite && (l.kind === "spending" || l.kind === "move" || l.kind === "in")
+                  ? `/${slug}/finance/entries/${l.id}`
+                  : undefined;
     const Icon = KIND_ICON[l.kind];
     const t = useT();
     const under = [day, l.edited && t("finance.edited"), sub].filter(Boolean).join(" · ");

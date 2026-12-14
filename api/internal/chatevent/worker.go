@@ -140,7 +140,7 @@ func (p Poster) PayTotals(ctx context.Context, now time.Time) error {
 		if data == nil {
 			continue
 		}
-		if _, err := p.post(ctx, Event{Tenant: t.ID, Where: VIP(), Type: PayTotal, Key: payKey(start), Data: data}); err != nil {
+		if _, err := p.post(ctx, payTotal(t.ID, start, data)); err != nil {
 			return fmt.Errorf("pay total %s: %w", t.ID, err)
 		}
 	}

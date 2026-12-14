@@ -32,7 +32,8 @@ ORDER BY p.start_date DESC, u.full_name;
 
 -- name: GetPayout :one
 SELECT p.id, p.user_id, p.status, p.start_date, p.end_date, p.paid_at, p.payment_proof_url, p.notes,
-    round(p.total_pay)::bigint AS sent, u.full_name, u.avatar_url, payer.full_name AS paid_by
+    round(p.total_pay)::bigint AS sent, u.full_name, u.avatar_url, payer.full_name AS paid_by,
+    round(coalesce(p.amount_before, 0))::bigint AS sent_before, p.payment_edited_at
 FROM payroll_payouts p
 JOIN users u ON u.id = p.user_id
 LEFT JOIN users payer ON payer.id = p.paid_by
@@ -104,3 +105,14 @@ UPDATE payroll_payouts SET status = @status, paid_at = now(), paid_by = @paid_by
     payment_proof_url = COALESCE(sqlc.narg(payment_proof_url), payment_proof_url),
     notes = COALESCE(sqlc.narg(notes), notes)
 WHERE id = @id AND tenant_id = @tenant_id AND status = 'pending';
+
+-- name: ChangePayoutPayment :execrows
+-- A paid payout's amount sent, screenshot or note, set right (task 108); who paid it and when stay.
+-- A new amount keeps the first one recorded beside it.
+UPDATE payroll_payouts o
+SET amount_before = coalesce(o.amount_before, nullif(payout_pay(o.id), @sent::bigint)),
+    total_pay = @sent::bigint,
+    payment_proof_url = coalesce(sqlc.narg(payment_proof_url), o.payment_proof_url),
+    notes = sqlc.narg(notes),
+    payment_edited_at = now(), payment_edited_by = @edited_by
+WHERE o.id = @id AND o.tenant_id = @tenant_id AND o.status = 'paid';

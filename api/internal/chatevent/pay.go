@@ -14,6 +14,11 @@ import (
 // payKey is a pay period's message in VIP: one per period.
 func payKey(start time.Time) string { return "pay:" + start.Format(time.DateOnly) }
 
+// payTotal is a pay period's message in VIP, tagging everyone there, whichever path posts it first.
+func payTotal(tenant pgtype.UUID, start time.Time, data map[string]any) Event {
+	return Event{Tenant: tenant, Where: VIP(), Type: PayTotal, Key: payKey(start), Data: data, Everyone: true}
+}
+
 // periodData is the period's message, as its Pay page adds it up (everyone it pays, paid yet or
 // not), and how many are still to pay; nil when it pays nobody.
 func periodData(ctx context.Context, q *store.Queries, tenant pgtype.UUID, start, end time.Time) (map[string]any, int, error) {
@@ -62,7 +67,7 @@ func PaidInVIP(ctx context.Context, tx pgx.Tx, queue ThreadQueue, tenant pgtype.
 		if period == nil {
 			return nil
 		}
-		if _, err := Post(ctx, tx, nil, Event{Tenant: tenant, Where: VIP(), Type: PayTotal, Key: key.String, Data: period, Everyone: true}); err != nil {
+		if _, err := Post(ctx, tx, nil, payTotal(tenant, start, period)); err != nil {
 			return err
 		}
 		root, err = q.ChatEventByKey(ctx, store.ChatEventByKeyParams{ChannelID: ch, EventKey: key})

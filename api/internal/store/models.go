@@ -148,6 +148,8 @@ type FinanceCheck struct {
 	Counted   int64
 	Expected  int64
 	CreatedBy pgtype.UUID
+	DeletedAt pgtype.Timestamptz
+	DeletedBy pgtype.UUID
 }
 
 type FinanceEntry struct {
@@ -281,7 +283,10 @@ type PayrollPayout struct {
 	TotalCups        int32
 	TotalOrders      int32
 	// Free-text context recorded by the admin when confirming payment.
-	Notes pgtype.Text
+	Notes           pgtype.Text
+	AmountBefore    pgtype.Numeric
+	PaymentEditedAt pgtype.Timestamptz
+	PaymentEditedBy pgtype.UUID
 }
 
 type PayrollUserClaimAssignment struct {

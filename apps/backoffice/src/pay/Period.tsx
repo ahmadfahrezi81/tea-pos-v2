@@ -36,12 +36,19 @@ export function PeriodHome({ start }: { start: string }) {
     const firstPay = `${useFirstMonth(true)}-01`;
     const navigate = useNavigate();
     const card = useRef<HTMLDivElement>(null);
-    const { data: p } = usePayPeriodAt(start);
-    // From the current period, the one before while anyone in it is still unpaid: pay day lands there.
-    const { data: before } = usePayPeriodAt(start === "current" && p ? p.previous : "");
+    const { data: current } = usePayPeriodAt(start);
+    const { data: before, isPending: beforeLoading } = usePayPeriodAt(
+        start === "current" && current ? current.previous : "",
+    );
     const today = localDate();
+    // The tab opens last week while anyone in it is still to be paid (task 108): paying happens there.
+    const lastWeek =
+        start === "current" &&
+        !!before &&
+        before.people.some((x) => x.status === "pending" && x.total > 0);
+    const p = lastWeek ? before : current;
 
-    if (!p)
+    if (!p || (start === "current" && beforeLoading))
         return (
             <div className="space-y-3">
                 <Skeleton className="h-24 rounded-2xl" />
@@ -183,23 +190,16 @@ export function PeriodHome({ start }: { start: string }) {
                 )}
             </div>
 
-            {before && before.people.some((x) => x.status === "pending" && x.total > 0) && (
+            {lastWeek && current && (
                 <Link
                     to="/$tenant/pay"
                     params={{ tenant: slug }}
-                    search={{ period: before.start }}
-                    className="flex items-center gap-3 rounded-2xl bg-amber-50 p-4 text-amber-800 active:opacity-80"
+                    search={{ period: current.start }}
+                    className="flex items-center gap-3 rounded-2xl bg-white p-4 text-gray-900 active:opacity-80"
                 >
-                    <span className="flex-1 text-sm font-semibold">
-                        {formatCalendarDay(before.start, locale, "short")} –{" "}
-                        {formatCalendarDay(before.end, locale, "short")}:{" "}
-                        {t("pay.payDay").replace(
-                            "{n}",
-                            String(
-                                before.people.filter((x) => x.status === "pending" && x.total > 0)
-                                    .length,
-                            ),
-                        )}
+                    <span className="flex-1 text-[15px] font-semibold">
+                        {t("pay.thisWeek")}: {formatCalendarDay(current.start, locale, "short")} –{" "}
+                        {formatCalendarDay(current.end, locale, "short")}
                     </span>
                     <ChevronRight size={ICON} />
                 </Link>

@@ -183,6 +183,12 @@
         "settingsNote": "Rare settings. A change here affects every staff member's payday.",
         "typesCount": "{n} types",
         "payoutsList": "Payouts",
-        "totalPayout": "Total payout"
+        "totalPayout": "Total payout",
+        "thisWeek": "This week",
+        "changePayment": "Change payment",
+        "savePayment": "Save payment",
+        "confirmChange": "Save this payment?",
+        "keepScreenshot": "The screenshot there stays unless you add a new one.",
+        "edited": "Edited"
     }
 }

@@ -108,6 +108,15 @@
         "takePhoto": "Take a photo",
         "fromGallery": "From the gallery",
         "was": "Was",
-        "edited": "Edited"
+        "edited": "Edited",
+        "counted": "Counted",
+        "expectedThen": "Expected",
+        "explained": "Explained",
+        "firstCount": "The first count: where this pocket starts.",
+        "countedBy": "Counted by {name}",
+        "onlyLatest": "Only the latest count of a pocket can be removed.",
+        "removeCount": "Remove this count",
+        "removeCountTitle": "Remove this count?",
+        "removeCountBody": "The pocket goes back to its count before this one, and what explained it is removed too."
     }
 }

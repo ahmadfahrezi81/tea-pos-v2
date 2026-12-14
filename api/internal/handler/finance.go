@@ -25,6 +25,8 @@ import (
 var (
 	errPlaceNotFound = httpx.NotFound("place_not_found", "No such place")
 	errEntryNotFound = httpx.NotFound("entry_not_found", "No such spending or move")
+	errCheckNotFound = httpx.NotFound("check_not_found", "No such balance check")
+	errCheckNotLast  = httpx.New(http.StatusUnprocessableEntity, "check_not_latest", "Only a pocket's latest balance check can be removed")
 	errBadEntry      = httpx.New(http.StatusBadRequest, "bad_entry", "Spending needs a type and a place; a move needs two different places and no type; money in needs a place and owner or other")
 	errBadMonth      = httpx.New(http.StatusBadRequest, "bad_month", "A month is YYYY-MM")
 	errTooMuch       = httpx.New(http.StatusBadRequest, "too_much_explained", "The explanations add up to more than the gap")
@@ -273,6 +275,57 @@ func registerFinance(api huma.API, d Deps) {
 				return nil, errEntryNotFound
 			}
 			return nil, announceFinance(ctx, d.Queries, caller)
+		})
+
+	route(api, op("getFinanceCheck", http.MethodGet, "/checks/{id}", "One balance check: what was counted, expected and explained"), read,
+		func(ctx context.Context, in *contract.FinanceCheckGetInput) (*contract.FinanceCheckOutput, error) {
+			caller, _ := auth.CallerFrom(ctx)
+			id, err := uuid(in.ID, errCheckNotFound)
+			if err != nil {
+				return nil, err
+			}
+			r, err := d.Queries.GetFinanceCheck(ctx, store.GetFinanceCheckParams{ID: id, TenantID: caller.TenantID})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil, errCheckNotFound
+			}
+			if err != nil {
+				return nil, err
+			}
+			return &contract.FinanceCheckOutput{Body: contract.FinanceCheck{
+				ID: r.ID.String(), PlaceID: r.PlaceID.String(), PlaceKind: r.PlaceKind, PlaceName: r.PlaceName,
+				At: r.At.Time.Format(time.RFC3339), Counted: r.Counted, Expected: r.Expected, Explained: r.Explained,
+				First: r.First.Bool, Latest: r.Latest.Bool, CreatedBy: r.CreatedByName,
+			}}, nil
+		})
+
+	rm := op("deleteFinanceCheck", http.MethodDelete, "/checks/{id}", "Remove a pocket's latest balance check and what explained it (soft)")
+	rm.DefaultStatus = http.StatusNoContent
+	// Saved once per key: removing again would take the check before it.
+	route(api, rm, admin.Idempotent(),
+		func(ctx context.Context, in *contract.FinanceCheckGetInput) (*struct{}, error) {
+			caller, _ := auth.CallerFrom(ctx)
+			id, err := uuid(in.ID, errCheckNotFound)
+			if err != nil {
+				return nil, err
+			}
+			q := idem.Queries(ctx, d.Queries)
+			n, err := q.DeleteFinanceCheck(ctx, store.DeleteFinanceCheckParams{ID: id, TenantID: caller.TenantID, DeletedBy: caller.UserID})
+			if err != nil {
+				return nil, err
+			}
+			if n == 0 {
+				if _, err := q.GetFinanceCheck(ctx, store.GetFinanceCheckParams{ID: id, TenantID: caller.TenantID}); errors.Is(err, pgx.ErrNoRows) {
+					return nil, errCheckNotFound
+				}
+				return nil, errCheckNotLast
+			}
+			if err := q.DeleteFinanceCheckEntries(ctx, store.DeleteFinanceCheckEntriesParams{CheckID: id, TenantID: caller.TenantID, UpdatedBy: caller.UserID}); err != nil {
+				return nil, err
+			}
+			if err := logActivity(ctx, q, caller, pgtype.UUID{}, "finance_check_removed", id, "finance_checks", map[string]any{}); err != nil {
+				return nil, err
+			}
+			return nil, announceFinance(ctx, q, caller)
 		})
 }
 

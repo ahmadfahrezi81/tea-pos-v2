@@ -42,7 +42,7 @@ function Copyable({
  * Pays a payout (the amount and bank details to copy, the transfer screenshot, a note for the
  * staff member) or, with nothing owed, closes it as skipped; as the old backoffice.
  */
-export function PayConfirm({ id }: { id: string }) {
+export function PayConfirm({ id, change = false }: { id: string; change?: boolean }) {
     const t = useT();
     const locale = useLocale();
     const router = useRouter();
@@ -51,31 +51,38 @@ export function PayConfirm({ id }: { id: string }) {
     const { data: slip } = usePayslip(id);
     const { data: staff } = usePayStaff();
     const [proof, setProof] = useState<string | null>(null);
-    const [notes, setNotes] = useState("");
+    const [notes, setNotes] = useState<string>();
     // undefined: not touched, so the total; null: emptied while typing.
     const [sent, setSent] = useState<number | null>();
     // Our own settle in flight: the guard below must not read it as a stale tab.
     const [settlingHere, setSettlingHere] = useState(false);
+    // Paying settles the payout; changing sets a paid one's payment right (task 108).
     const settle = usePayWrite(
         (
             tenant: string,
             body: {
-                status: "paid" | "skipped";
+                status?: "paid" | "skipped";
                 paymentProofUrl?: string;
                 notes?: string;
                 sent?: number;
             },
             key: string,
-        ) =>
-            api
-                .POST("/tenants/{tenant}/pay/payouts/{id}/settle", {
-                    params: { path: { tenant, id } },
-                    body,
-                    headers: { "Idempotency-Key": key },
-                })
-                .then((r) => {
-                    if (r.error) throw r.error;
-                }),
+        ) => {
+            const init = { params: { path: { tenant, id } }, headers: { "Idempotency-Key": key } };
+            return (
+                change
+                    ? api.PUT("/tenants/{tenant}/pay/payouts/{id}/payment", {
+                          ...init,
+                          body: { ...body, sent: body.sent ?? 0 },
+                      })
+                    : api.POST("/tenants/{tenant}/pay/payouts/{id}/settle", {
+                          ...init,
+                          body: { ...body, status: body.status ?? "paid" },
+                      })
+            ).then((r) => {
+                if (r.error) throw r.error;
+            });
+        },
     );
     if (!slip || !staff)
         return (
@@ -88,7 +95,7 @@ export function PayConfirm({ id }: { id: string }) {
 
     const person = staff.staff.find((s) => s.id === slip.userId);
     const settled = slip.status !== "pending";
-    if (settled && !settlingHere) {
+    if (change ? slip.status !== "paid" : settled && !settlingHere) {
         return (
             <div className="space-y-4">
                 <div className="bg-white rounded-xl p-6 space-y-2 text-center">
@@ -112,8 +119,9 @@ export function PayConfirm({ id }: { id: string }) {
     const left = daysLeft(slip.end, localDate());
     const locked = left > 0;
     const name = person?.name ?? slip.name;
-    // What really goes out: the total unless changed (often rounded up).
-    const amount = sent === undefined ? slip.total : sent;
+    // What really goes out: the total unless changed (often rounded up); changing, what was recorded.
+    const amount = sent === undefined ? (change && slip.sent ? slip.sent : slip.total) : sent;
+    const note = notes ?? (change ? (slip.notes ?? "") : "");
     const row = (label: string, value: ReactNode) => (
         <div className="flex justify-between items-center">
             <span className="text-gray-900">{label}</span>
@@ -178,7 +186,10 @@ export function PayConfirm({ id }: { id: string }) {
 
             {!isSkip && (
                 <div className="bg-white rounded-xl p-4">
-                    <Field label={t("pay.transferScreenshot")} required>
+                    <Field label={t("pay.transferScreenshot")} required={!change}>
+                        {change && !proof && slip.paymentProofUrl && (
+                            <p className="pb-2 text-sm text-gray-700">{t("pay.keepScreenshot")}</p>
+                        )}
                         <PhotoInput
                             screenshot
                             failedLabel={t("pay.uploadFailed")}
@@ -204,7 +215,7 @@ export function PayConfirm({ id }: { id: string }) {
             <div className="bg-white rounded-xl p-4 space-y-2">
                 <Field label={t("pay.noteForStaff")}>
                     <Textarea
-                        value={notes}
+                        value={note}
                         onChange={setNotes}
                         maxLength={500}
                         rows={3}
@@ -224,31 +235,39 @@ export function PayConfirm({ id }: { id: string }) {
 
             <FormFooter
                 label={
-                    locked
-                        ? daysLeftText(t, left)
-                        : t(isSkip ? "pay.markSkipped" : "pay.confirmPayment")
+                    change
+                        ? t("pay.savePayment")
+                        : locked
+                          ? daysLeftText(t, left)
+                          : t(isSkip ? "pay.markSkipped" : "pay.confirmPayment")
                 }
-                busyLabel={t(isSkip ? "pay.closing" : "pay.confirming")}
-                disabled={locked || (!isSkip && (!proof || !amount))}
+                busyLabel={t(change ? "pay.saving" : isSkip ? "pay.closing" : "pay.confirming")}
+                disabled={locked || !(isSkip || (amount && (proof || change)))}
                 tone={isSkip ? "gray" : "green"}
                 emoji={isSkip ? "receipt" : "moneyWithWings"}
-                confirmTitle={t(isSkip ? "pay.confirmSkip" : "pay.confirmPay")}
+                confirmTitle={t(
+                    change ? "pay.confirmChange" : isSkip ? "pay.confirmSkip" : "pay.confirmPay",
+                )}
                 confirmMessage={
                     isSkip
                         ? t("pay.confirmSkipSub").replace("{name}", name)
                         : `${formatMoney(amount ?? 0)} → ${name}`
                 }
-                note={{
-                    title: t("pay.recordsTitle"),
-                    body: t(isSkip ? "pay.recordsSkip" : "pay.recordsPay"),
-                }}
+                note={
+                    change
+                        ? undefined
+                        : {
+                              title: t("pay.recordsTitle"),
+                              body: t(isSkip ? "pay.recordsSkip" : "pay.recordsPay"),
+                          }
+                }
                 onSubmit={async () => {
                     setSettlingHere(true);
                     try {
                         await settle.mutateAsync({
-                            status: isSkip ? "skipped" : "paid",
+                            ...(change ? {} : { status: isSkip ? "skipped" : "paid" }),
                             ...(proof ? { paymentProofUrl: proof } : {}),
-                            ...(notes.trim() ? { notes: notes.trim() } : {}),
+                            ...(note.trim() ? { notes: note.trim() } : {}),
                             ...(isSkip || !amount ? {} : { sent: amount }),
                         });
                     } catch (err) {

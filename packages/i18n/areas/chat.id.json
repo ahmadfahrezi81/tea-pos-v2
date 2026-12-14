@@ -210,6 +210,9 @@
         "evFixExpenseChanged": "pengeluaran {type} {before} → {after}",
         "evFixExpenseRemoved": "menghapus pengeluaran {type} {before}",
         "evFixOrderChanged": "pesanan jam {at} {before} → {after}",
-        "evFixOrderDeleted": "menghapus pesanan jam {at} {before}"
+        "evFixOrderDeleted": "menghapus pesanan jam {at} {before}",
+        "copyLink": "Salin tautan",
+        "linkCopied": "Tautan disalin",
+        "linkedMessage": "Pesan yang ditautkan"
     }
 }

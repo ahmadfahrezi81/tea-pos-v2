@@ -210,6 +210,9 @@
         "evFixExpenseChanged": "expense {type} {before} → {after}",
         "evFixExpenseRemoved": "removed expense {type} {before}",
         "evFixOrderChanged": "order at {at} {before} → {after}",
-        "evFixOrderDeleted": "deleted the order at {at} {before}"
+        "evFixOrderDeleted": "deleted the order at {at} {before}",
+        "copyLink": "Copy link",
+        "linkCopied": "Link copied",
+        "linkedMessage": "Linked message"
     }
 }

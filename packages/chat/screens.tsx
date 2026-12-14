@@ -12,6 +12,7 @@ import { isNight, weatherOf } from "@tea-pos/ui/weather";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
+    ChevronRight,
     CloudRain,
     EllipsisVertical,
     Download,
@@ -165,29 +166,44 @@ function People({
     people,
     value,
     more,
+    onOpen,
 }: {
     people: Person[];
     value: (p: Person) => string;
     more?: number;
+    /** Each person opens their own screen (a pay period's: their payslip, task 108). */
+    onOpen?: (userId: string) => void;
 }) {
     const t = useT();
     return (
         <div>
-            {people.map((p, i) => (
-                <div
-                    key={i}
-                    className="flex items-center gap-2.5 border-b border-slate-100 py-2 last:border-b-0"
-                >
-                    <Avatar url={p.avatar} size={28} />
-                    <span className="min-w-0 flex-1 truncate text-[15px] text-gray-900">
-                        {p.name}
-                    </span>
-                    <span className="shrink-0 text-[15px] font-semibold text-gray-900">
-                        {value(p)}
-                    </span>
-                    {p.status && <Status status={p.status} />}
-                </div>
-            ))}
+            {people.map((p, i) => {
+                const go = onOpen && p.userId ? () => onOpen(p.userId!) : undefined;
+                const Row = go ? "button" : "div";
+                return (
+                    <Row
+                        key={i}
+                        {...(go && {
+                            type: "button" as const,
+                            onClick: (e: { stopPropagation(): void }) => {
+                                e.stopPropagation();
+                                go();
+                            },
+                        })}
+                        className={`flex w-full items-center gap-2.5 border-b border-slate-100 py-2 text-left last:border-b-0 ${go ? "active:opacity-60" : ""}`}
+                    >
+                        <Avatar url={p.avatar} size={28} />
+                        <span className="min-w-0 flex-1 truncate text-[15px] text-gray-900">
+                            {p.name}
+                        </span>
+                        <span className="shrink-0 text-[15px] font-semibold text-gray-900">
+                            {value(p)}
+                        </span>
+                        {p.status && <Status status={p.status} />}
+                        {go && <ChevronRight size={18} className="shrink-0 text-gray-600" />}
+                    </Row>
+                );
+            })}
             {!!more && (
                 <p className="pt-1.5 text-[13px] text-gray-600">
                     {t("chat.andMore").replace("{n}", String(more))}
@@ -271,7 +287,13 @@ function DayScreen({ d }: { d: NonNullable<ChatLink["day"]> }) {
 }
 
 /** A pay period, as the Pay tab at that week. */
-function PeriodScreen({ p }: { p: NonNullable<ChatLink["period"]> }) {
+function PeriodScreen({
+    p,
+    onOpen,
+}: {
+    p: NonNullable<ChatLink["period"]>;
+    onOpen?: (userId: string) => void;
+}) {
     const t = useT();
     // Everyone paid: no "To pay Rp 0", the paid total alone (owner, 2026-12-10).
     const done = p.toPay === 0 && p.toReview === 0 && p.paid > 0;
@@ -296,7 +318,12 @@ function PeriodScreen({ p }: { p: NonNullable<ChatLink["period"]> }) {
                     {t("chat.toReview").replace("{n}", String(p.toReview))}
                 </p>
             )}
-            <People people={p.people} value={(x) => formatMoney(x.value)} more={p.more} />
+            <People
+                people={p.people}
+                value={(x) => formatMoney(x.value)}
+                more={p.more}
+                onOpen={onOpen}
+            />
         </>
     );
 }
@@ -414,7 +441,17 @@ export function ScreenCard({ link }: { link: ChatLink }) {
             title: weeks(p.start, p.end, t("chat.week")),
             line: `${t("chat.linkPayPeriod")} · ${period(p.start, p.end, locale)}`,
         };
-        body = <PeriodScreen p={p} />;
+        body = (
+            <PeriodScreen
+                p={p}
+                onOpen={
+                    where
+                        ? (userId) =>
+                              void navigate({ to: `/${slug}/pay/${p.start}/${userId}` as never })
+                        : undefined
+                }
+            />
+        );
     } else if (link.payslip) {
         const s = link.payslip;
         head = {

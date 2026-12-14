@@ -293,6 +293,16 @@ func registerChat(api huma.API, d Deps) {
 				if fw, err = forwardFrom(ctx, q, caller, in.Body.Forward); err != nil {
 					return nil, err
 				}
+			} else if url, ref, ok := messageLinkIn(body); ok {
+				// A pasted link to a message the sender may read becomes its card (task 108); otherwise it stays text.
+				c, err := forwardFrom(ctx, q, caller, &ref)
+				switch {
+				case err == nil:
+					c.Linked, fw = true, c
+					body = strings.TrimSpace(strings.Replace(body, url, "", 1))
+				case !errors.Is(err, errMessageNotFound):
+					return nil, err
+				}
 			}
 			meta, err := messageMetadata(link, fw)
 			if err != nil {

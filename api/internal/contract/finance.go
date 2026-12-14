@@ -159,3 +159,27 @@ type FinanceExplanation struct {
 	Amount int64  `json:"amount" minimum:"1"`
 	Note   string `json:"note,omitempty" maxLength:"500"`
 }
+
+type FinanceCheckGetInput struct {
+	Tenant string `path:"tenant"`
+	ID     string `path:"id" format:"uuid"`
+}
+
+type FinanceCheckOutput struct {
+	Body FinanceCheck
+}
+
+// FinanceCheck is one balance check as its page shows it (task 108).
+type FinanceCheck struct {
+	ID        string `json:"id" format:"uuid"`
+	PlaceID   string `json:"placeId" format:"uuid"`
+	PlaceKind string `json:"placeKind" enum:"cash,bank,savings"`
+	PlaceName string `json:"placeName,omitempty" doc:"Its own name; none: the kind's"`
+	At        string `json:"at" format:"date-time"`
+	Counted   int64  `json:"counted" doc:"Rupiah really there"`
+	Expected  int64  `json:"expected" doc:"Rupiah the app expected then; at a pocket's first count, the count itself"`
+	Explained int64  `json:"explained" doc:"Rupiah of the gap explained as spending"`
+	First     bool   `json:"first" doc:"The pocket's first count: where it starts"`
+	Latest    bool   `json:"latest" doc:"The pocket's latest count: the only one that can be removed"`
+	CreatedBy string `json:"createdBy,omitempty"`
+}

@@ -363,6 +363,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 <MessageMenu
                     m={menuOf}
                     channelId={channelId}
+                    root={root}
                     text={menuOf.event ? eventText(menuOf, t, locale) : menuOf.body}
                     canReply={!channel.readOnly && !menuOf.deleted}
                     canDelete={!menuOf.event && (menuOf.authorId === me || iAmAdmin)}

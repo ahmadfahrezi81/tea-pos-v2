@@ -11,6 +11,42 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const changePayoutPayment = `-- name: ChangePayoutPayment :execrows
+UPDATE payroll_payouts o
+SET amount_before = coalesce(o.amount_before, nullif(payout_pay(o.id), $1::bigint)),
+    total_pay = $1::bigint,
+    payment_proof_url = coalesce($2, o.payment_proof_url),
+    notes = $3,
+    payment_edited_at = now(), payment_edited_by = $4
+WHERE o.id = $5 AND o.tenant_id = $6 AND o.status = 'paid'
+`
+
+type ChangePayoutPaymentParams struct {
+	Sent            int64
+	PaymentProofUrl pgtype.Text
+	Notes           pgtype.Text
+	EditedBy        pgtype.UUID
+	ID              pgtype.UUID
+	TenantID        pgtype.UUID
+}
+
+// A paid payout's amount sent, screenshot or note, set right (task 108); who paid it and when stay.
+// A new amount keeps the first one recorded beside it.
+func (q *Queries) ChangePayoutPayment(ctx context.Context, arg ChangePayoutPaymentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, changePayoutPayment,
+		arg.Sent,
+		arg.PaymentProofUrl,
+		arg.Notes,
+		arg.EditedBy,
+		arg.ID,
+		arg.TenantID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countPayPending = `-- name: CountPayPending :one
 SELECT ((SELECT count(*) FROM payroll_commissions pc WHERE pc.tenant_id = $1 AND pc.status = 'pending' AND pc.payout_id IS NOT NULL)
     + (SELECT count(*) FROM payroll_claims cl WHERE cl.tenant_id = $1 AND cl.status = 'pending' AND cl.payout_id IS NOT NULL))::int
@@ -86,7 +122,8 @@ func (q *Queries) GetCommissionRef(ctx context.Context, arg GetCommissionRefPara
 
 const getPayout = `-- name: GetPayout :one
 SELECT p.id, p.user_id, p.status, p.start_date, p.end_date, p.paid_at, p.payment_proof_url, p.notes,
-    round(p.total_pay)::bigint AS sent, u.full_name, u.avatar_url, payer.full_name AS paid_by
+    round(p.total_pay)::bigint AS sent, u.full_name, u.avatar_url, payer.full_name AS paid_by,
+    round(coalesce(p.amount_before, 0))::bigint AS sent_before, p.payment_edited_at
 FROM payroll_payouts p
 JOIN users u ON u.id = p.user_id
 LEFT JOIN users payer ON payer.id = p.paid_by
@@ -111,6 +148,8 @@ type GetPayoutRow struct {
 	FullName        string
 	AvatarUrl       pgtype.Text
 	PaidBy          pgtype.Text
+	SentBefore      int64
+	PaymentEditedAt pgtype.Timestamptz
 }
 
 func (q *Queries) GetPayout(ctx context.Context, arg GetPayoutParams) (GetPayoutRow, error) {
@@ -129,6 +168,8 @@ func (q *Queries) GetPayout(ctx context.Context, arg GetPayoutParams) (GetPayout
 		&i.FullName,
 		&i.AvatarUrl,
 		&i.PaidBy,
+		&i.SentBefore,
+		&i.PaymentEditedAt,
 	)
 	return i, err
 }
