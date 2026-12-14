@@ -530,3 +530,7 @@ ALTER TABLE public.chat_read_log ENABLE ROW LEVEL SECURITY;
 UPDATE public.chat_messages SET mention_everyone = true, changed_at = now()
 WHERE author_type = 'system' AND event_type = 'pay_total'
   AND created_at >= '2026-12-07' AND NOT mention_everyone AND deleted_at IS NULL;
+
+-- 20261214180731_chat_reaction_any_emoji.sql
+-- Reactions take any emoji the apps draw; Go checks which (task 110).
+ALTER TABLE public.chat_message_reactions DROP CONSTRAINT IF EXISTS chat_message_reactions_emoji_check;

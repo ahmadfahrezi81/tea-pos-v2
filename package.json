@@ -20,6 +20,7 @@
         "format": "prettier --write .",
         "format:check": "prettier --check .",
         "bundle-size": "node scripts/bundle-size.mjs",
+        "emoji": "node --experimental-strip-types scripts/emoji.mjs",
         "bench": "node scripts/bench.mjs"
     },
     "devDependencies": {

@@ -203,7 +203,8 @@
         "app": "App",
         "server": "Server",
         "build": "Build",
-        "outdated": "Outdated"
+        "outdated": "Outdated",
+        "emojiCredit": "Emoji: Twemoji, © Twitter, Inc. and others,"
     },
     "errors": {
         "message_not_found": "That message was not found",
@@ -251,6 +252,7 @@
         "too_many_requests": "Too many tries. Wait a minute and try again.",
         "unauthorized": "Sign in to continue.",
         "unknown_app": "Open sign-in from the app.",
+        "unknown_emoji": "That emoji cannot be a reaction",
         "bad_range": "Pick a shorter range of dates.",
         "period_not_found": "That pay period doesn't exist yet.",
         "person_not_found": "No such person here.",

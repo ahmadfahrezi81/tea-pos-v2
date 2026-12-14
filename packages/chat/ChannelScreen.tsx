@@ -26,8 +26,8 @@ import {
     EllipsisVertical,
     Image as ImageIcon,
     MessagesSquare,
-    PenLine,
     Plus,
+    Smile,
     SendHorizontal,
     X,
 } from "lucide-react";
@@ -56,6 +56,9 @@ import { withMentions } from "./mentions";
 import { PhotoGrid, Photos } from "./photos";
 import { Reactions, toggleReaction } from "./reactions";
 import { draftKey, readDraft, saveDraft } from "./draft";
+import { Twemoji, withEmoji } from "./emoji/Twemoji";
+import { EmojiPicker } from "./emoji/Picker";
+import { noteUsed } from "./emoji/used";
 import {
     patchMessage,
     useChannel,
@@ -970,7 +973,7 @@ function Message({
                             {q.author || t("chat.system")}
                         </span>
                         <span className={`line-clamp-2 text-gray-600 ${q.deleted ? "italic" : ""}`}>
-                            {q.deleted ? t("chat.deleted") : q.body || t("chat.photo")}
+                            {q.deleted ? t("chat.deleted") : withEmoji(q.body || t("chat.photo"))}
                         </span>
                     </span>
                 </button>
@@ -1151,6 +1154,11 @@ function Composer({
     const gallery = useRef<HTMLInputElement>(null);
     const [adding, setAdding] = useState(false);
     const [caret, setCaret] = useState(0);
+    // The emoji button's picker, and where its pick goes (the caret when it opened).
+    const [picking, setPicking] = useState(false);
+    const pickAt = useRef(0);
+    // The picker's names, fetched on the first : typed (task 110).
+    const [names, setNames] = useState<typeof import("./emoji/names") | null>(null);
     // A message chosen for editing puts its text in the box, once.
     const [shownEdit, setShownEdit] = useState<string | null>(null);
     if ((editing?.id ?? null) !== shownEdit) {
@@ -1183,14 +1191,27 @@ function Composer({
               ]
                   .filter((x) => x.name.toLowerCase().includes(asked.toLowerCase()))
                   .slice(0, 5);
-    const mention = (name: string) => {
-        const start = text.slice(0, caret).lastIndexOf("@");
-        const next = `${text.slice(0, start)}@${name} ${text.slice(caret)}`;
-        const at = start + name.length + 2;
+    // : and two letters or more, up to the caret: the emoji it could be, as Slack.
+    const colon = /(?:^|\s):([a-z0-9_+-]{2,30})$/i.exec(text.slice(0, caret))?.[1];
+    useEffect(() => {
+        if (colon !== undefined && !names) void import("./emoji/names").then(setNames);
+    }, [colon, names]);
+    const emojiFound = colon && names && asked === undefined ? names.matching(colon, 6) : [];
+    // Puts `add` at `at`, in place of the `cut` characters before it, and the caret after it.
+    const insert = (add: string, at: number, cut = 0) => {
+        const next = text.slice(0, at - cut) + add + text.slice(at);
+        const to = at - cut + add.length;
         setText(next);
-        setCaret(at);
-        requestAnimationFrame(() => box.current?.setSelectionRange(at, at));
+        setCaret(to);
+        box.current?.focus();
+        requestAnimationFrame(() => box.current?.setSelectionRange(to, to));
     };
+    const putEmoji = (e: string, at: number, cut = 0) => {
+        noteUsed(e);
+        insert(`${e} `, at, cut);
+    };
+    const mention = (name: string) =>
+        insert(`@${name} `, caret, caret - text.slice(0, caret).lastIndexOf("@"));
     // The @ button: an @ where the caret is (a space before it if needed), and the names show.
     const atSign = () => {
         const el = box.current;
@@ -1198,12 +1219,7 @@ function Composer({
         el.focus();
         const at = document.activeElement === el ? caret : text.length;
         const before = text.slice(0, at);
-        const add = before === "" || /\s$/.test(before) ? "@" : " @";
-        const next = before + add + text.slice(at);
-        const to = at + add.length;
-        setText(next);
-        setCaret(to);
-        requestAnimationFrame(() => el.setSelectionRange(to, to));
+        insert(before === "" || /\s$/.test(before) ? "@" : " @", at);
     };
     // Shown at once; put back, with the reason, if Go refuses (useApiMutation shows it).
     const saveEdit = useApiMutation(
@@ -1259,33 +1275,34 @@ function Composer({
     };
     return (
         <FooterSlot>
-            {/* White as the chat's page (task 079); the typing banner's colour while it shows. */}
-            <div className="chat relative bg-white has-[[data-typing]]:bg-[color-mix(in_oklab,var(--accent-primary)_12%,white)] [&:has([data-typing])_[data-down]]:mb-12">
+            {/* White as the chat's page (task 079). */}
+            <div className="chat relative bg-white [&:has([data-typing])_[data-down]]:mb-12">
                 {!thread && <Typing channelId={channelId} members={members} />}
-                {/* Names for an @, in a card above the bar (owner: not inside it). */}
-                {suggestions.length > 0 && (
-                    <div className="absolute inset-x-1 bottom-full z-20 mb-1 overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-black/5">
-                        {suggestions.map((x) => (
-                            <button
-                                key={x.name}
-                                onPointerDown={(e) => e.preventDefault()}
-                                onClick={() => mention(x.name)}
-                                className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2 text-left last:border-b-0 active:bg-slate-100"
-                            >
-                                {x.name === "everyone" ? (
+                {/* Names for an @, or emoji for a :, in a card above the bar (owner: not inside it). */}
+                <Suggestions
+                    rows={[
+                        ...suggestions.map((x) => ({
+                            key: x.name,
+                            icon:
+                                x.name === "everyone" ? (
                                     <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand">
                                         <AtSign size={16} />
                                     </span>
                                 ) : (
                                     <Avatar url={x.avatar} size={32} />
-                                )}
-                                <span className="truncate text-[15px] text-gray-900">
-                                    {x.name === "everyone" ? `@${t("chat.everyone")}` : x.name}
-                                </span>
-                            </button>
-                        ))}
-                    </div>
-                )}
+                                ),
+                            label: x.name === "everyone" ? `@${t("chat.everyone")}` : x.name,
+                        })),
+                        ...emojiFound.map((x) => ({
+                            key: x.e,
+                            icon: <Twemoji e={x.e} className="size-7" />,
+                            label: `:${x.n.find((n) => n.includes(colon!.toLowerCase())) ?? x.n[0]}:`,
+                        })),
+                    ]}
+                    onPick={(key) =>
+                        asked !== undefined ? mention(key) : putEmoji(key, caret, colon!.length + 1)
+                    }
+                />
                 {down && (
                     <button
                         data-down
@@ -1324,7 +1341,7 @@ function Composer({
                                             {t("chat.editing")}
                                         </span>
                                         <span className="line-clamp-1 text-gray-600">
-                                            {editing.body}
+                                            {withEmoji(editing.body)}
                                         </span>
                                     </span>
                                     <button
@@ -1447,6 +1464,20 @@ function Composer({
                                     </button>
                                     <button
                                         onPointerDown={(e) => e.preventDefault()}
+                                        onClick={() => {
+                                            pickAt.current =
+                                                document.activeElement === box.current
+                                                    ? caret
+                                                    : text.length;
+                                            setPicking(true);
+                                        }}
+                                        aria-label={t("chat.addEmoji")}
+                                        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-700 active:opacity-60"
+                                    >
+                                        <Smile size={20} />
+                                    </button>
+                                    <button
+                                        onPointerDown={(e) => e.preventDefault()}
                                         onClick={atSign}
                                         aria-label={t("chat.mention")}
                                         className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-700 active:opacity-60"
@@ -1468,6 +1499,11 @@ function Composer({
                                     </button>
                                 </div>
                             </div>
+                            <EmojiPicker
+                                open={picking}
+                                onClose={() => setPicking(false)}
+                                onPick={(e) => putEmoji(e, pickAt.current)}
+                            />
                             <Sheet
                                 open={adding}
                                 onClose={() => setAdding(false)}
@@ -1557,13 +1593,41 @@ function SeenBy({
     );
 }
 
-/** "Budi is typing…" over the message box: its own component, so a typing event re-renders this line only. */
+/** What the box's @ or : could be, in a card above the bar; a tap keeps the keyboard up. */
+function Suggestions({
+    rows,
+    onPick,
+}: {
+    /** A name, or an emoji. */
+    rows: { key: string; icon: ReactNode; label: string }[];
+    onPick: (key: string) => void;
+}) {
+    if (rows.length === 0) return null;
+    return (
+        <div className="absolute inset-x-1 bottom-full z-20 mb-1 overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-black/5">
+            {rows.map((x) => (
+                <button
+                    key={x.key}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onClick={() => onPick(x.key)}
+                    className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2 text-left last:border-b-0 active:bg-slate-100"
+                >
+                    {x.icon}
+                    <span className="truncate text-[15px] text-gray-900">{x.label}</span>
+                </button>
+            ))}
+        </div>
+    );
+}
+
+/** "Budi is typing…" over the message box, as Slack: photos and grey words; its own component, so a typing event re-renders this line only. */
 function Typing({ channelId, members }: { channelId: string; members: Member[] }) {
     const t = useT();
-    const names = useTyping(channelId)
-        .map((id) => members.find((m) => m.id === id)?.name.split(" ")[0])
-        .filter((n): n is string => !!n);
-    if (names.length === 0) return null;
+    const who = useTyping(channelId)
+        .map((id) => members.find((m) => m.id === id))
+        .filter((m): m is Member => !!m);
+    if (who.length === 0) return null;
+    const names = who.map((m) => m.name.split(" ")[0]!);
     const text =
         names.length === 1
             ? t("chat.typingOne").replace("{name}", names[0]!)
@@ -1571,14 +1635,20 @@ function Typing({ channelId, members }: { channelId: string; members: Member[] }
               ? t("chat.typingTwo").replace("{a}", names[0]!).replace("{b}", names[1]!)
               : t("chat.typingMany");
     return (
-        // A banner over the box, as the connection's: always in sight, the messages never move for it.
+        // Over the box, as the connection's banner: the messages never move for it.
         <div
             role="status"
             data-typing
-            className="absolute inset-x-0 bottom-full flex animate-fade-in items-center justify-center gap-2 bg-[color-mix(in_oklab,var(--accent-primary)_12%,white)] px-4 py-1.5 text-sm font-semibold text-brand"
+            className="absolute inset-x-0 bottom-full flex animate-fade-in items-center gap-2 bg-white/95 px-4 py-1.5 text-sm text-gray-600"
         >
-            <PenLine size={15} strokeWidth={2.5} className="animate-write" aria-hidden />
-            {text}
+            <span className="flex shrink-0 -space-x-1.5" aria-hidden>
+                {who.slice(0, 3).map((m) => (
+                    <span key={m.id} className="rounded-full ring-2 ring-white">
+                        <Avatar url={m.avatar} size={20} />
+                    </span>
+                ))}
+            </span>
+            <span className="truncate">{text}</span>
         </div>
     );
 }

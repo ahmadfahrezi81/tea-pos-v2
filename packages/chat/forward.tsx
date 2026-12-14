@@ -12,6 +12,7 @@ import { eventText } from "./events";
 import { channelName, KIND_ICON } from "./labels";
 import { hasScreen, ScreenCard } from "./screens";
 import { SystemFace } from "./SystemFace";
+import { withEmoji } from "./emoji/Twemoji";
 
 type ChatForward = components["schemas"]["ChatForward"];
 
@@ -57,7 +58,7 @@ export function ForwardCard({ fw }: { fw: ChatForward }) {
                 </div>
                 {text && (
                     <p className="line-clamp-3 whitespace-pre-wrap text-[15px] leading-5 text-gray-900">
-                        {text}
+                        {withEmoji(text)}
                     </p>
                 )}
                 {fw.photo && (

@@ -20,6 +20,7 @@ import { eventText } from "./events";
 import { useChatAdmin, useFollow } from "./groups";
 import { channelName, KIND_ICON, listTime } from "./labels";
 import { useTyping } from "./typing";
+import { withEmoji } from "./emoji/Twemoji";
 
 /** The Chats tab: the caller's channels, the newest message first (RFC: Chat (v2), screen 1). */
 export default function ChatsScreen() {
@@ -264,7 +265,7 @@ function ChannelRow({ channel: c }: { channel: ChatChannel }) {
                     <span
                         className={`line-clamp-2 self-start text-sm leading-5 break-words whitespace-normal ${typing ? "font-normal text-brand" : unread ? "font-semibold text-gray-900" : "font-normal text-gray-600"}`}
                     >
-                        {typing ? t("chat.typing") : lastLine(c, t, locale)}
+                        {typing ? t("chat.typing") : withEmoji(lastLine(c, t, locale))}
                     </span>
                     <span className="flex h-5 justify-end self-start">
                         {unread && (

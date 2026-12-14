@@ -16,6 +16,7 @@ import { channelName } from "./labels";
 import { LINK_ICON, linkLabel } from "./links";
 import type { Thread } from "./queries";
 import type { ShareForward, ShareLink } from "./ShareSheet";
+import { withEmoji } from "./emoji/Twemoji";
 
 /** What a share sends, from the page's address. */
 export type ShareSearch = {
@@ -84,7 +85,7 @@ export function ShareScreen({ channelId, search }: { channelId: string; search: 
                     </span>
                     {original?.body && (
                         <span className="line-clamp-2 block text-[15px] text-gray-700">
-                            {original.body}
+                            {withEmoji(original.body)}
                         </span>
                     )}
                 </span>

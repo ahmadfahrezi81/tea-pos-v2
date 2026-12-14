@@ -13,6 +13,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { withEmoji } from "./emoji/Twemoji";
 import { listTime } from "./labels";
 
 /**
@@ -116,14 +117,14 @@ function lit(text: string, q: string): ReactNode {
     const out: ReactNode[] = [];
     let last = 0;
     for (let at = lower.indexOf(needle); at !== -1; at = lower.indexOf(needle, last)) {
-        if (at > last) out.push(text.slice(last, at));
+        if (at > last) out.push(withEmoji(text.slice(last, at), `t${last}`));
         out.push(
             <b key={at} className="font-bold text-gray-900">
-                {text.slice(at, at + needle.length)}
+                {withEmoji(text.slice(at, at + needle.length))}
             </b>,
         );
         last = at + needle.length;
     }
-    out.push(text.slice(last));
+    out.push(withEmoji(text.slice(last), `t${last}`));
     return out;
 }

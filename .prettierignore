@@ -4,3 +4,5 @@ supabase/migrations/
 api/openapi.yaml
 packages/api-client/schema.d.ts
 **/routeTree.gen.ts
+packages/chat/emoji/short.json
+api/internal/handler/emoji.json

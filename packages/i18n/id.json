@@ -203,7 +203,8 @@
         "app": "Aplikasi",
         "server": "Server",
         "build": "Build",
-        "outdated": "Perlu update"
+        "outdated": "Perlu update",
+        "emojiCredit": "Emoji: Twemoji, © Twitter, Inc. dan lainnya,"
     },
     "errors": {
         "message_not_found": "Pesan itu tidak ditemukan",
@@ -251,6 +252,7 @@
         "too_many_requests": "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.",
         "unauthorized": "Masuk untuk melanjutkan.",
         "unknown_app": "Buka halaman masuk dari aplikasi.",
+        "unknown_emoji": "Emoji itu tidak bisa jadi reaksi",
         "bad_range": "Pilih rentang tanggal yang lebih pendek.",
         "period_not_found": "Periode gaji itu belum ada.",
         "person_not_found": "Orang ini tidak ada di sini.",

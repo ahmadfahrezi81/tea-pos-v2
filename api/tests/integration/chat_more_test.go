@@ -48,8 +48,12 @@ func TestChatReactions(t *testing.T) {
 	if r := messages(t, a, testkit.GuestA, "seller", general, "")[0].Reactions; len(r) != 1 || len(r[0].Names) != 1 || r[0].Mine {
 		t.Fatalf("after taking back: %+v", r)
 	}
-	if resp := react(t, a, http.MethodPut, testkit.GuestA, general, m.ID, "🔥"); resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("not one of the six: %d", resp.StatusCode)
+	// Any of the picker's emoji (task 110), not only the old six; one it does not offer is refused.
+	if resp := react(t, a, http.MethodPut, testkit.GuestA, general, m.ID, "🔥"); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("one of the picker's: %d", resp.StatusCode)
+	}
+	if resp := react(t, a, http.MethodPut, testkit.GuestA, general, m.ID, "🚗"); resp.StatusCode != http.StatusUnprocessableEntity || code(t, resp) != "unknown_emoji" {
+		t.Fatalf("not one of the picker's: %d", resp.StatusCode)
 	}
 	// Not in the channel: as if it did not exist.
 	admin := channelOf(t, a, testkit.SellerA, "seller", "personal", "")

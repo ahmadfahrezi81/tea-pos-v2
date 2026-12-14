@@ -20,7 +20,7 @@ import {
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 import { patchMessage, type ChatMessage } from "./queries";
-import { EMOJI } from "./labels";
+import { useQuickReactions } from "./emoji/QuickRow";
 
 /** How long a finger rests on a message before its menu opens. */
 const HOLD_MS = 450;
@@ -138,6 +138,13 @@ export function MessageMenu({
             then?.();
         }, 200);
     };
+    // Its + slides the menu away and the picker takes its place.
+    const react = useQuickReactions({
+        isMine: (e) => !!m.reactions?.find((r) => r.emoji === e)?.mine,
+        onPick: (e) => onReact?.(e),
+        onHide: () => setOpen(false),
+        onDone: onClose,
+    });
     const remove = useApiMutation(
         async (_: object, headers) => {
             const { error } = await api.DELETE(
@@ -198,85 +205,73 @@ export function MessageMenu({
     if (canDelete) rows.push([Trash2, t("chat.deleteMessage"), () => setConfirm(true), true]);
 
     return (
-        <Drawer
-            open={open}
-            onClose={() => close()}
-            label={t("chat.message")}
-            className="px-4 pt-5 pb-3"
-        >
-            <DrawerHandle />
-            {confirm ? (
-                <div className="chat space-y-4 pt-2">
-                    <div>
-                        <p className="text-xl font-bold text-gray-900">{t("chat.deleteConfirm")}</p>
-                        <p className="mt-1 text-[15px] text-gray-600">{t("chat.deleteSub")}</p>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                        <button
-                            onClick={() => close()}
-                            className="rounded-xl bg-slate-100 py-3 font-semibold text-gray-900 active:opacity-70"
-                        >
-                            {t("common.cancel")}
-                        </button>
-                        <button
-                            disabled={remove.isPending}
-                            onClick={() => remove.mutate({})}
-                            className="rounded-xl bg-red-600 py-3 font-semibold text-white active:opacity-70 disabled:opacity-50"
-                        >
-                            {t("chat.delete")}
-                        </button>
-                    </div>
-                </div>
-            ) : (
-                <div className="chat space-y-3 pt-2">
-                    {onReact && (
-                        <div className="flex justify-between">
-                            {EMOJI.map((e) => {
-                                const on = !!m.reactions?.find((r) => r.emoji === e)?.mine;
-                                return (
-                                    <button
-                                        key={e}
-                                        onClick={() => {
-                                            onReact(e);
-                                            close();
-                                        }}
-                                        aria-pressed={on}
-                                        className={`flex size-12 items-center justify-center rounded-full text-[26px] transition-transform active:scale-90 ${on ? "bg-brand/15 ring-1 ring-brand/40" : "bg-slate-100"}`}
-                                    >
-                                        {e}
-                                    </button>
-                                );
-                            })}
+        <>
+            <Drawer
+                open={open}
+                onClose={() => close()}
+                label={t("chat.message")}
+                className="px-4 pt-5 pb-3"
+            >
+                <DrawerHandle />
+                {confirm ? (
+                    <div className="chat space-y-4 pt-2">
+                        <div>
+                            <p className="text-xl font-bold text-gray-900">
+                                {t("chat.deleteConfirm")}
+                            </p>
+                            <p className="mt-1 text-[15px] text-gray-600">{t("chat.deleteSub")}</p>
                         </div>
-                    )}
-                    <div
-                        className="grid gap-2"
-                        style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}
-                    >
-                        {tiles.map(([Icon, label, act]) => (
+                        <div className="grid grid-cols-2 gap-2">
                             <button
-                                key={label}
-                                onClick={act}
-                                className="flex flex-col items-center gap-1.5 rounded-2xl bg-slate-100 px-2 py-3.5 text-[14px] font-medium text-gray-900 active:bg-slate-200"
+                                onClick={() => close()}
+                                className="rounded-xl bg-slate-100 py-3 font-semibold text-gray-900 active:opacity-70"
                             >
-                                <Icon size={22} className="text-gray-800" />
-                                {label}
+                                {t("common.cancel")}
                             </button>
-                        ))}
+                            <button
+                                disabled={remove.isPending}
+                                onClick={() => remove.mutate({})}
+                                className="rounded-xl bg-red-600 py-3 font-semibold text-white active:opacity-70 disabled:opacity-50"
+                            >
+                                {t("chat.delete")}
+                            </button>
+                        </div>
                     </div>
-                    {rows.length > 0 && (
-                        <SheetMenu
-                            rows={rows.map(([icon, label, onClick, danger]) => ({
-                                icon,
-                                label,
-                                onClick,
-                                danger,
-                            }))}
-                        />
-                    )}
-                </div>
-            )}
-        </Drawer>
+                ) : (
+                    <div className="chat space-y-3 pt-2">
+                        {onReact && react.row}
+                        <div
+                            className="grid gap-2"
+                            style={{
+                                gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))`,
+                            }}
+                        >
+                            {tiles.map(([Icon, label, act]) => (
+                                <button
+                                    key={label}
+                                    onClick={act}
+                                    className="flex flex-col items-center gap-1.5 rounded-2xl bg-slate-100 px-2 py-3.5 text-[14px] font-medium text-gray-900 active:bg-slate-200"
+                                >
+                                    <Icon size={22} className="text-gray-800" />
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                        {rows.length > 0 && (
+                            <SheetMenu
+                                rows={rows.map(([icon, label, onClick, danger]) => ({
+                                    icon,
+                                    label,
+                                    onClick,
+                                    danger,
+                                }))}
+                            />
+                        )}
+                    </div>
+                )}
+            </Drawer>
+            {onReact && react.picker}
+        </>
     );
 }
 
