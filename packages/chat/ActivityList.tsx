@@ -17,7 +17,7 @@ import { eventText } from "./events";
 import { BotBadge, SystemFace } from "./SystemFace";
 import { channelName, KIND_ICON, listTime } from "./labels";
 import { linkLabel } from "./links";
-import { withEmoji } from "./emoji/Emoji";
+import { withEmoji } from "./emoji/Twemoji";
 
 type Activity = components["schemas"]["ChatActivity"];
 

@@ -217,15 +217,18 @@ function appHtml(app: AppConfig): Plugin {
     };
 }
 
-// Chat's emoji (task 110): Twemoji's pictures at /emoji/<code>.svg, skin tones left out (RFC item 8).
-// Never precached: a phone fetches only what it shows, and the worker keeps it (sw.ts).
-const TWEMOJI = dirname(createRequire(import.meta.url).resolve("@twemoji/svg/package.json"));
+// Chat's emoji (task 110): Twemoji's pictures at /emoji/<version>/<code>.svg, skin tones left out
+// (RFC item 8). Never precached: a phone fetches only what it shows, and the worker keeps it (sw.ts).
+const TWEMOJI_PKG = createRequire(import.meta.url).resolve("@twemoji/svg/package.json");
+const TWEMOJI = dirname(TWEMOJI_PKG);
+const EMOJI_VERSION = (JSON.parse(readFileSync(TWEMOJI_PKG, "utf8")) as { version: string })
+    .version;
 const SKIN = /-?1f3f[b-f]/;
 function emojiFiles(): Plugin {
     return {
         name: "tea-pos:emoji",
         configureServer(server) {
-            server.middlewares.use("/emoji", (req, res, next) => {
+            server.middlewares.use(`/emoji/${EMOJI_VERSION}`, (req, res, next) => {
                 const file = (req.url ?? "").slice(1).split("?")[0] ?? "";
                 if (!/^[0-9a-f-]+\.svg$/.test(file) || SKIN.test(file)) return next();
                 try {
@@ -241,10 +244,12 @@ function emojiFiles(): Plugin {
                 if (!file.endsWith(".svg") || SKIN.test(file)) continue;
                 this.emitFile({
                     type: "asset",
-                    fileName: `emoji/${file}`,
+                    fileName: `emoji/${EMOJI_VERSION}/${file}`,
                     source: readFileSync(join(TWEMOJI, file)),
                 });
             }
+            // An emoji the set lacks answers 404, not the app's page (Pages' fallback), so the phone's own shows.
+            this.emitFile({ type: "asset", fileName: "emoji/404.html", source: "" });
         },
     };
 }
@@ -373,6 +378,7 @@ export function appConfig(config: AppConfig) {
             __APP_VERSION__: JSON.stringify(APP_VERSION),
             __APP_TAG__: JSON.stringify(appTag(app)),
             __API_CONTRACT__: JSON.stringify(contract),
+            __EMOJI_VERSION__: JSON.stringify(EMOJI_VERSION),
         },
         plugins: [
             ...(process.env.READ_ONLY ? [readOnly()] : []),

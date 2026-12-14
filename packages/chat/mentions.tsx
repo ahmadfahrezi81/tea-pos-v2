@@ -1,6 +1,6 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
-import { withEmoji } from "./emoji/Emoji";
+import { withEmoji } from "./emoji/Twemoji";
 
 /**
  * A message's text with its @mentions lit (RFC: mentions are highlighted on the phone only):
@@ -11,8 +11,7 @@ export function withMentions(text: string, names: string[], inBox = false, me = 
     const all = [...new Set([...names, "everyone"])]
         .filter(Boolean)
         .sort((a, b) => b.length - a.length);
-    const plain = (s: string, key: number) =>
-        inBox ? s : <Fragment key={`t${key}`}>{withEmoji(s)}</Fragment>;
+    const plain = (s: string, key: number) => (inBox ? s : withEmoji(s, `t${key}`));
     if (!text.includes("@") || all.length === 0) return plain(text, 0);
     const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const re = new RegExp(`@(${all.map(escape).join("|")})`, "g");

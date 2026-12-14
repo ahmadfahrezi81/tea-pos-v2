@@ -20,8 +20,7 @@ import {
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 import { patchMessage, type ChatMessage } from "./queries";
-import { EmojiPicker } from "./emoji/Picker";
-import { QuickRow } from "./emoji/QuickRow";
+import { useQuickReactions } from "./emoji/QuickRow";
 
 /** How long a finger rests on a message before its menu opens. */
 const HOLD_MS = 450;
@@ -132,8 +131,6 @@ export function MessageMenu({
     const queryClient = useQueryClient();
     const [open, setOpen] = useState(true);
     const [confirm, setConfirm] = useState(false);
-    // The + of the reactions: the menu slides away and the picker takes its place.
-    const [picking, setPicking] = useState(false);
     const close = (then?: () => void) => {
         setOpen(false);
         setTimeout(() => {
@@ -141,6 +138,13 @@ export function MessageMenu({
             then?.();
         }, 200);
     };
+    // Its + slides the menu away and the picker takes its place.
+    const react = useQuickReactions({
+        isMine: (e) => !!m.reactions?.find((r) => r.emoji === e)?.mine,
+        onPick: (e) => onReact?.(e),
+        onHide: () => setOpen(false),
+        onDone: onClose,
+    });
     const remove = useApiMutation(
         async (_: object, headers) => {
             const { error } = await api.DELETE(
@@ -235,19 +239,7 @@ export function MessageMenu({
                     </div>
                 ) : (
                     <div className="chat space-y-3 pt-2">
-                        {onReact && (
-                            <QuickRow
-                                isMine={(e) => !!m.reactions?.find((r) => r.emoji === e)?.mine}
-                                onPick={(e) => {
-                                    onReact(e);
-                                    close();
-                                }}
-                                onMore={() => {
-                                    setOpen(false);
-                                    setPicking(true);
-                                }}
-                            />
-                        )}
+                        {onReact && react.row}
                         <div
                             className="grid gap-2"
                             style={{
@@ -278,16 +270,7 @@ export function MessageMenu({
                     </div>
                 )}
             </Drawer>
-            {onReact && (
-                <EmojiPicker
-                    open={picking}
-                    onClose={() => {
-                        setPicking(false);
-                        setTimeout(onClose, 200);
-                    }}
-                    onPick={onReact}
-                />
-            )}
+            {onReact && react.picker}
         </>
     );
 }

@@ -8,19 +8,15 @@ Chat draws every emoji from one set it ships (Twemoji), so an old phone shows th
 
 ## The plan
 
-1. **The set, made once by a script** (`packages/chat/emoji/build.mjs`, run by hand, its output committed):
-    - Reads Twemoji's SVGs and the emoji names (Slack's, from emojibase's `iamcal` list) as dev dependencies only; nothing of them ships in the bundle.
-    - Writes `packages/chat/emoji/all.json` (every emoji without skin tones, about 1,700: the character and its file name) and `packages/chat/emoji/short.json` (the picker's short list, about 200: smileys, hearts, then 👍 ✅ 🙏 👏 🔥 🎉 🍵 🧋, each with its names).
-    - Copies the SVGs to `packages/chat/emoji/svg/`. Each app that shows chat serves them at `/emoji/<code>.svg` (copied into its build by the shared Vite setup).
-2. **Drawing:** `packages/chat/emoji/Emoji.tsx`: one emoji as an `<img>` of its SVG, its size kept while it loads (`1.2em`, no jump), `alt` the character, and on error the character itself. `withEmoji(text)` finds emoji in text (`Intl.Segmenter` by grapheme) and swaps each one in `all.json`; others stay as text. Used inside `withMentions` (`packages/chat/mentions.tsx`), so messages, replies, previews and the Activity list all get it.
-3. **Kept on the phone:** the service worker (`packages/config/sw.ts`) keeps `/emoji/*.svg` once fetched (cache first). Not precached: only what a phone shows is ever fetched.
+1. **The set:** Twemoji's SVGs from `@twemoji/svg` (pinned, a dependency of `packages/config`). The shared Vite setup serves them at `/emoji/<version>/<code>.svg` (dev) and copies them into every app's build (about 1,900 files, 3.3 MB, skin tones left out), with `emoji/404.html` so a missing one answers 404. `scripts/emoji.mjs` (`pnpm emoji`, run by hand, output committed) writes `packages/chat/emoji/short.json`, the picker's list (160: smileys, hearts, then 👍 ✅ 🙏 👏 🔥 🎉 🍵 🧋, with Slack's names from emojibase's `iamcal` list, fetched by the script only).
+2. **Drawing:** `packages/chat/emoji/Twemoji.tsx`: one emoji as an `<img>`, its size kept while it loads, `alt` the character, the character itself if the picture fails. `withEmoji(text)` finds emoji (`Intl.Segmenter`, `code.ts`'s `drawn`) and draws each; used in `withMentions` and wherever chat shows text (previews, quotes, Activity, search, forwards, Share). Not `@tea-pos/ui/Emoji` (the Fluent pictures for moods).
+3. **Kept on the phone:** the service worker (`packages/config/sw.ts`) keeps each picture once fetched (cache first, only an SVG answer). Not precached.
 4. **Reactions, any emoji:**
-    - Migration (`supabase migration new chat_reaction_any_emoji`): drop the six-emoji check on `chat_message_reactions.emoji`.
-    - Go: the `{emoji}` path drops its six-value enum (`internal/contract/chat.go`) and is checked against `all.json`, embedded as a copy (`internal/chatevent/emoji.json`, copied by `generate`, checked by `generate:check`, as `whats-new.json`). An unknown emoji is a new `httpx.New` error (`errors.<code>` in both languages).
-    - Hold menu (`menu.tsx`) and the add-reaction sheet (`reactions.tsx`): the quick row is the person's six most used, then a **+** that opens the picker. Counted on the phone (`localStorage`, per user), topped up with today's six (👍 ❤️ 😂 😮 😢 ✅). No migration, no request.
-    - Chips under a message draw the reaction through `Emoji`.
-5. **The picker** (`packages/chat/emoji/Picker.tsx`, a `lazySheet`): a search box, Recent (the same counts), then the short list's groups (Smileys, Hearts, More). Draws one group at a time; images `loading="lazy"`. Opened from the reactions' **+** and from a new emoji button beside the box's add button (`Composer`, `ChannelScreen.tsx`); a pick puts the character in the box at the cursor.
-6. **Typing `:`** in the box: `:` and two letters shows up to six matches from `short.json` above the box (as mentions do today); a tap swaps `:te` for the emoji. `short.json` loads on the first `:`.
+    - Migration `chat_reaction_any_emoji`: drops the six-emoji check on `chat_message_reactions.emoji`.
+    - Go: the `{emoji}` path drops its enum and an added one must be in the picker's list (`internal/handler/emoji.json`, copied by `generate`, checked by `generate:check`); otherwise `unknown_emoji` (422). Taking one back needs no check.
+    - Hold menu (`menu.tsx`) and the add-reaction sheet (`reactions.tsx`) share `useQuickReactions`: this phone's six most used (`emoji/used.ts`, `localStorage`, topped up with the old six), then **+** for the picker.
+5. **The picker** (`emoji/Picker.tsx`, a `lazySheet`): a search box, Most used, then Smileys, Hearts, More; pictures load as scrolled near. Opened from the reactions' **+** and an emoji button beside the box's add button; a pick goes in the box where the caret was.
+6. **Typing `:`** in the box: `:` and two letters shows up to six matches above the box, in the same card as the @ names; a tap swaps `:te` for the emoji. The list loads on the first `:`.
 7. **The typing line, as Slack** (owner, 2026-12-15): over the box, on white, up to three small photos (overlapping) and the words in grey, nothing moving; the chat page no longer turns brand colour while it shows. Words as today ("Budi is typing…"). The Chats list's "typing…" stays.
 8. **Credit:** one line in More → About for Twemoji's licence (CC-BY 4.0).
 9. **What's new** (every app that shows chat): "Emoji look the same on every phone." / "You can react with any emoji." / "Type : to find an emoji." / "Who is typing shows their photo."

@@ -56,7 +56,7 @@ import { withMentions } from "./mentions";
 import { PhotoGrid, Photos } from "./photos";
 import { Reactions, toggleReaction } from "./reactions";
 import { draftKey, readDraft, saveDraft } from "./draft";
-import { Emoji, withEmoji } from "./emoji/Emoji";
+import { Twemoji, withEmoji } from "./emoji/Twemoji";
 import { EmojiPicker } from "./emoji/Picker";
 import { noteUsed } from "./emoji/used";
 import {
@@ -1196,8 +1196,8 @@ function Composer({
     useEffect(() => {
         if (colon !== undefined && !names) void import("./emoji/names").then(setNames);
     }, [colon, names]);
-    const emojiFound = colon && names && !asked ? names.matching(colon, 6) : [];
-    // Puts text in place of the caret's last `cut` characters, and the caret after it.
+    const emojiFound = colon && names && asked === undefined ? names.matching(colon, 6) : [];
+    // Puts `add` at `at`, in place of the `cut` characters before it, and the caret after it.
     const insert = (add: string, at: number, cut = 0) => {
         const next = text.slice(0, at - cut) + add + text.slice(at);
         const to = at - cut + add.length;
@@ -1206,18 +1206,12 @@ function Composer({
         box.current?.focus();
         requestAnimationFrame(() => box.current?.setSelectionRange(to, to));
     };
-    const putEmoji = (e: string, cut = 0) => {
+    const putEmoji = (e: string, at: number, cut = 0) => {
         noteUsed(e);
-        insert(`${e} `, cut ? caret : pickAt.current, cut);
+        insert(`${e} `, at, cut);
     };
-    const mention = (name: string) => {
-        const start = text.slice(0, caret).lastIndexOf("@");
-        const next = `${text.slice(0, start)}@${name} ${text.slice(caret)}`;
-        const at = start + name.length + 2;
-        setText(next);
-        setCaret(at);
-        requestAnimationFrame(() => box.current?.setSelectionRange(at, at));
-    };
+    const mention = (name: string) =>
+        insert(`@${name} `, caret, caret - text.slice(0, caret).lastIndexOf("@"));
     // The @ button: an @ where the caret is (a space before it if needed), and the names show.
     const atSign = () => {
         const el = box.current;
@@ -1225,12 +1219,7 @@ function Composer({
         el.focus();
         const at = document.activeElement === el ? caret : text.length;
         const before = text.slice(0, at);
-        const add = before === "" || /\s$/.test(before) ? "@" : " @";
-        const next = before + add + text.slice(at);
-        const to = at + add.length;
-        setText(next);
-        setCaret(to);
-        requestAnimationFrame(() => el.setSelectionRange(to, to));
+        insert(before === "" || /\s$/.test(before) ? "@" : " @", at);
     };
     // Shown at once; put back, with the reason, if Go refuses (useApiMutation shows it).
     const saveEdit = useApiMutation(
@@ -1289,47 +1278,31 @@ function Composer({
             {/* White as the chat's page (task 079). */}
             <div className="chat relative bg-white [&:has([data-typing])_[data-down]]:mb-12">
                 {!thread && <Typing channelId={channelId} members={members} />}
-                {/* Names for an @, in a card above the bar (owner: not inside it). */}
-                {suggestions.length > 0 && (
-                    <div className="absolute inset-x-1 bottom-full z-20 mb-1 overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-black/5">
-                        {suggestions.map((x) => (
-                            <button
-                                key={x.name}
-                                onPointerDown={(e) => e.preventDefault()}
-                                onClick={() => mention(x.name)}
-                                className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2 text-left last:border-b-0 active:bg-slate-100"
-                            >
-                                {x.name === "everyone" ? (
+                {/* Names for an @, or emoji for a :, in a card above the bar (owner: not inside it). */}
+                <Suggestions
+                    rows={[
+                        ...suggestions.map((x) => ({
+                            key: x.name,
+                            icon:
+                                x.name === "everyone" ? (
                                     <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand">
                                         <AtSign size={16} />
                                     </span>
                                 ) : (
                                     <Avatar url={x.avatar} size={32} />
-                                )}
-                                <span className="truncate text-[15px] text-gray-900">
-                                    {x.name === "everyone" ? `@${t("chat.everyone")}` : x.name}
-                                </span>
-                            </button>
-                        ))}
-                    </div>
-                )}
-                {emojiFound.length > 0 && (
-                    <div className="absolute inset-x-1 bottom-full z-20 mb-1 overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-black/5">
-                        {emojiFound.map((e) => (
-                            <button
-                                key={e}
-                                onPointerDown={(ev) => ev.preventDefault()}
-                                onClick={() => putEmoji(e, colon!.length + 1)}
-                                className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2 text-left last:border-b-0 active:bg-slate-100"
-                            >
-                                <Emoji e={e} className="size-7" />
-                                <span className="truncate text-[15px] text-gray-900">
-                                    :{names!.SHORT.find((x) => x.e === e)!.n[0]}:
-                                </span>
-                            </button>
-                        ))}
-                    </div>
-                )}
+                                ),
+                            label: x.name === "everyone" ? `@${t("chat.everyone")}` : x.name,
+                        })),
+                        ...emojiFound.map((x) => ({
+                            key: x.e,
+                            icon: <Twemoji e={x.e} className="size-7" />,
+                            label: `:${x.n.find((n) => n.includes(colon!.toLowerCase())) ?? x.n[0]}:`,
+                        })),
+                    ]}
+                    onPick={(key) =>
+                        asked !== undefined ? mention(key) : putEmoji(key, caret, colon!.length + 1)
+                    }
+                />
                 {down && (
                     <button
                         data-down
@@ -1529,7 +1502,7 @@ function Composer({
                             <EmojiPicker
                                 open={picking}
                                 onClose={() => setPicking(false)}
-                                onPick={(e) => putEmoji(e)}
+                                onPick={(e) => putEmoji(e, pickAt.current)}
                             />
                             <Sheet
                                 open={adding}
@@ -1617,6 +1590,33 @@ function SeenBy({
                 )}
             </div>
         </Sheet>
+    );
+}
+
+/** What the box's @ or : could be, in a card above the bar; a tap keeps the keyboard up. */
+function Suggestions({
+    rows,
+    onPick,
+}: {
+    /** A name, or an emoji. */
+    rows: { key: string; icon: ReactNode; label: string }[];
+    onPick: (key: string) => void;
+}) {
+    if (rows.length === 0) return null;
+    return (
+        <div className="absolute inset-x-1 bottom-full z-20 mb-1 overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-black/5">
+            {rows.map((x) => (
+                <button
+                    key={x.key}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onClick={() => onPick(x.key)}
+                    className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2 text-left last:border-b-0 active:bg-slate-100"
+                >
+                    {x.icon}
+                    <span className="truncate text-[15px] text-gray-900">{x.label}</span>
+                </button>
+            ))}
+        </div>
     );
 }
 

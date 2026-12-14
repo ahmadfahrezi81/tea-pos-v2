@@ -12,7 +12,7 @@ import { eventText } from "./events";
 import { channelName, KIND_ICON } from "./labels";
 import { hasScreen, ScreenCard } from "./screens";
 import { SystemFace } from "./SystemFace";
-import { withEmoji } from "./emoji/Emoji";
+import { withEmoji } from "./emoji/Twemoji";
 
 type ChatForward = components["schemas"]["ChatForward"];
 

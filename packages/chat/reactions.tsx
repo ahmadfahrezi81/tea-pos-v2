@@ -8,9 +8,8 @@ import { useT } from "@tea-pos/i18n/react";
 import { SmilePlus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { Emoji } from "./emoji/Emoji";
-import { EmojiPicker } from "./emoji/Picker";
-import { QuickRow } from "./emoji/QuickRow";
+import { Twemoji } from "./emoji/Twemoji";
+import { useQuickReactions } from "./emoji/QuickRow";
 import { noteUsed } from "./emoji/used";
 import { patchMessage, type ChatMessage } from "./queries";
 
@@ -81,7 +80,7 @@ function Chip({ r, onWho }: { r: Reaction; onWho: (emoji: string) => void }) {
             onClick={() => onWho(r.emoji)}
             className={`flex h-8 select-none items-center gap-1 rounded-full px-2.5 text-[16px] leading-none [-webkit-touch-callout:none] active:opacity-70 ${look}`}
         >
-            <Emoji e={r.emoji} />
+            <Twemoji e={r.emoji} />
             {r.names.length > 1 && (
                 <span className="text-[14px] font-semibold tabular-nums">{r.names.length}</span>
             )}
@@ -198,7 +197,7 @@ function WhoReacted({
                         tab(
                             r.emoji,
                             <>
-                                <Emoji e={r.emoji} /> {r.names.length}
+                                <Twemoji e={r.emoji} /> {r.names.length}
                             </>,
                         ),
                     )}
@@ -221,7 +220,7 @@ function WhoReacted({
                                 </span>
                             )}
                         </span>
-                        <Emoji e={x.emoji} className="size-7" />
+                        <Twemoji e={x.emoji} className="size-7" />
                     </button>
                 ))}
             </div>
@@ -241,42 +240,27 @@ function ReactionSheet({
 }) {
     const t = useT();
     const [open, setOpen] = useState(true);
-    const [picking, setPicking] = useState(false);
-    const close = (then?: () => void) => {
-        setOpen(false);
-        setTimeout(() => {
-            onClose();
-            then?.();
-        }, 200);
-    };
+    const react = useQuickReactions({
+        isMine: (e) => !!reactions.find((r) => r.emoji === e)?.mine,
+        onPick,
+        onHide: () => setOpen(false),
+        onDone: onClose,
+    });
     return (
         <>
             <Drawer
                 open={open}
-                onClose={() => close()}
+                onClose={() => {
+                    setOpen(false);
+                    setTimeout(onClose, 200);
+                }}
                 label={t("chat.addReaction")}
                 className="px-4 pt-5 pb-4"
             >
                 <DrawerHandle />
-                <div className="pt-2">
-                    <QuickRow
-                        isMine={(e) => !!reactions.find((r) => r.emoji === e)?.mine}
-                        onPick={(e) => close(() => onPick(e))}
-                        onMore={() => {
-                            setOpen(false);
-                            setPicking(true);
-                        }}
-                    />
-                </div>
+                <div className="pt-2">{react.row}</div>
             </Drawer>
-            <EmojiPicker
-                open={picking}
-                onClose={() => {
-                    setPicking(false);
-                    setTimeout(onClose, 200);
-                }}
-                onPick={onPick}
-            />
+            {react.picker}
         </>
     );
 }

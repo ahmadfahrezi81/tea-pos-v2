@@ -3,7 +3,7 @@ import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
 import { SearchBox } from "@tea-pos/ui/SearchBox";
 import { useState } from "react";
 
-import { Emoji } from "./Emoji";
+import { Twemoji } from "./Twemoji";
 import { matching, SHORT } from "./names";
 import { mostUsed } from "./used";
 
@@ -25,6 +25,13 @@ export function PickerView({
 }) {
     const t = useT();
     const [q, setQ] = useState("");
+    // Read on each open: the view stays mounted between opens (lazySheet).
+    const [recent, setRecent] = useState<string[]>([]);
+    const [wasOpen, setWasOpen] = useState(false);
+    if (open !== wasOpen) {
+        setWasOpen(open);
+        if (open) setRecent(mostUsed(16));
+    }
     const close = (then?: () => void) => {
         onClose();
         setQ("");
@@ -39,12 +46,18 @@ export function PickerView({
                     aria-label={e}
                     className="flex aspect-square items-center justify-center rounded-xl active:bg-slate-100"
                 >
-                    <Emoji e={e} className="size-7" />
+                    <Twemoji e={e} className="size-7" lazy />
                 </button>
             ))}
         </div>
     );
-    const found = q.trim() ? matching(q.trim()) : null;
+    const section = (key: string, label: string, list: string[]) => (
+        <section key={key}>
+            <h3 className="pb-1 text-[13px] font-semibold text-gray-600">{label}</h3>
+            {grid(list)}
+        </section>
+    );
+    const found = q.trim() ? matching(q.trim()).map((x) => x.e) : null;
     return (
         <Drawer
             open={open}
@@ -72,20 +85,14 @@ export function PickerView({
                         )
                     ) : (
                         <>
-                            <section>
-                                <h3 className="pb-1 text-[13px] font-semibold text-gray-600">
-                                    {t("chat.emojiRecent")}
-                                </h3>
-                                {grid(mostUsed(16))}
-                            </section>
-                            {GROUPS.map(([g, label]) => (
-                                <section key={g}>
-                                    <h3 className="pb-1 text-[13px] font-semibold text-gray-600">
-                                        {t(label)}
-                                    </h3>
-                                    {grid(SHORT.filter((x) => x.g === g).map((x) => x.e))}
-                                </section>
-                            ))}
+                            {section("recent", t("chat.emojiRecent"), recent)}
+                            {GROUPS.map(([g, label]) =>
+                                section(
+                                    g,
+                                    t(label),
+                                    SHORT.filter((x) => x.g === g).map((x) => x.e),
+                                ),
+                            )}
                         </>
                     )}
                 </div>

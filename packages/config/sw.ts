@@ -62,8 +62,9 @@ self.addEventListener("message", (event) => {
 
 registerRoute(new PrecacheRoute(precache));
 
-// Chat's emoji (task 110): fetched the first time a phone shows one, then always from here.
-const EMOJI_CACHE = "emoji-twemoji-15";
+// Chat's emoji (task 110): fetched the first time a phone shows one, then always from here. Their
+// address holds the set's version, so a newer set is fetched anew.
+const EMOJI_CACHE = "emoji";
 registerRoute(
     ({ url }) => url.origin === self.location.origin && url.pathname.startsWith("/emoji/"),
     async ({ request }) => {
@@ -71,7 +72,9 @@ registerRoute(
         const saved = await cache.match(request);
         if (saved) return saved;
         const response = await fetch(request);
-        if (response.ok) void cache.put(request, response.clone());
+        // Only a picture: never a page that answered in its place.
+        if (response.ok && response.headers.get("Content-Type")?.startsWith("image/svg"))
+            void cache.put(request, response.clone());
         return response;
     },
 );

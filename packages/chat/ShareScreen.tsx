@@ -16,7 +16,7 @@ import { channelName } from "./labels";
 import { LINK_ICON, linkLabel } from "./links";
 import type { Thread } from "./queries";
 import type { ShareForward, ShareLink } from "./ShareSheet";
-import { withEmoji } from "./emoji/Emoji";
+import { withEmoji } from "./emoji/Twemoji";
 
 /** What a share sends, from the page's address. */
 export type ShareSearch = {

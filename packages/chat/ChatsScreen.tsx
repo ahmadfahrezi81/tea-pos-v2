@@ -20,7 +20,7 @@ import { eventText } from "./events";
 import { useChatAdmin, useFollow } from "./groups";
 import { channelName, KIND_ICON, listTime } from "./labels";
 import { useTyping } from "./typing";
-import { withEmoji } from "./emoji/Emoji";
+import { withEmoji } from "./emoji/Twemoji";
 
 /** The Chats tab: the caller's channels, the newest message first (RFC: Chat (v2), screen 1). */
 export default function ChatsScreen() {
