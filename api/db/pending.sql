@@ -524,3 +524,9 @@ CREATE INDEX IF NOT EXISTS chat_read_log_seen ON public.chat_read_log ((coalesce
 
 -- Go is the only way in, as the other chat tables.
 ALTER TABLE public.chat_read_log ENABLE ROW LEVEL SECURITY;
+
+-- 20261214160259_tag_pay_cards.sql
+-- The 2026-12-14 pay card was posted without @everyone (task 108); tag it, and any other since the tag began.
+UPDATE public.chat_messages SET mention_everyone = true, changed_at = now()
+WHERE author_type = 'system' AND event_type = 'pay_total'
+  AND created_at >= '2026-12-07' AND NOT mention_everyone AND deleted_at IS NULL;
