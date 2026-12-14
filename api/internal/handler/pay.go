@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -95,6 +96,22 @@ func registerPay(api huma.API, d Deps) {
 			if err != nil {
 				return nil, err
 			}
+			// The tab opens last week while anyone in it is still to be paid (task 108), in one request.
+			var thisWeek, thisWeekEnd time.Time
+			if in.Start == "current" {
+				pEnd := start.AddDate(0, 0, -1)
+				before, err := d.Queries.ListPayouts(ctx, store.ListPayoutsParams{TenantID: caller.TenantID, FromDate: date(previous), ToDate: date(pEnd)})
+				if err != nil {
+					return nil, err
+				}
+				if slices.ContainsFunc(before, func(r store.ListPayoutsRow) bool {
+					return r.Status == "pending" && r.Commissions+r.Claims > 0
+				}) {
+					thisWeek, thisWeekEnd = start, end
+					start, end, rows = previous, pEnd, before
+					previous, _, _ = domain.PayWindow(start.AddDate(0, 0, -1), frequency)
+				}
+			}
 			out := contract.PayPeriodAt{
 				Frequency: frequency, Start: start.Format(time.DateOnly), End: end.Format(time.DateOnly),
 				PayoutDate: domain.PayoutDate(end).Format(time.DateOnly), Previous: previous.Format(time.DateOnly),
@@ -102,6 +119,9 @@ func registerPay(api huma.API, d Deps) {
 			}
 			if start.Before(current) {
 				out.Next = end.AddDate(0, 0, 1).Format(time.DateOnly)
+			}
+			if !thisWeek.IsZero() {
+				out.ThisWeek, out.ThisWeekEnd = thisWeek.Format(time.DateOnly), thisWeekEnd.Format(time.DateOnly)
 			}
 			for i, r := range rows {
 				p := contract.Payout{

@@ -36,19 +36,11 @@ export function PeriodHome({ start }: { start: string }) {
     const firstPay = `${useFirstMonth(true)}-01`;
     const navigate = useNavigate();
     const card = useRef<HTMLDivElement>(null);
-    const { data: current } = usePayPeriodAt(start);
-    const { data: before, isPending: beforeLoading } = usePayPeriodAt(
-        start === "current" && current ? current.previous : "",
-    );
+    // Asked for the current period, it may answer last week, still being paid (task 108).
+    const { data: p } = usePayPeriodAt(start);
     const today = localDate();
-    // The tab opens last week while anyone in it is still to be paid (task 108): paying happens there.
-    const lastWeek =
-        start === "current" &&
-        !!before &&
-        before.people.some((x) => x.status === "pending" && x.total > 0);
-    const p = lastWeek ? before : current;
 
-    if (!p || (start === "current" && beforeLoading))
+    if (!p)
         return (
             <div className="space-y-3">
                 <Skeleton className="h-24 rounded-2xl" />
@@ -190,16 +182,16 @@ export function PeriodHome({ start }: { start: string }) {
                 )}
             </div>
 
-            {lastWeek && current && (
+            {p.thisWeek && p.thisWeekEnd && (
                 <Link
                     to="/$tenant/pay"
                     params={{ tenant: slug }}
-                    search={{ period: current.start }}
+                    search={{ period: p.thisWeek }}
                     className="flex items-center gap-3 rounded-2xl bg-white p-4 text-gray-900 active:opacity-80"
                 >
                     <span className="flex-1 text-[15px] font-semibold">
-                        {t("pay.thisWeek")}: {formatCalendarDay(current.start, locale, "short")} –{" "}
-                        {formatCalendarDay(current.end, locale, "short")}
+                        {t("pay.thisWeek")}: {formatCalendarDay(p.thisWeek, locale, "short")} –{" "}
+                        {formatCalendarDay(p.thisWeekEnd, locale, "short")}
                     </span>
                     <ChevronRight size={ICON} />
                 </Link>

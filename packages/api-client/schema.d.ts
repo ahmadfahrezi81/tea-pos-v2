@@ -3192,6 +3192,16 @@ export interface components {
             /** Format: date */
             start: string;
             /**
+             * Format: date
+             * @description Asked for current while anyone in the period before is still to be paid: that period came instead, and this is the current one's first day
+             */
+            thisWeek?: string;
+            /**
+             * Format: date
+             * @description The current period's last day, with thisWeek
+             */
+            thisWeekEnd?: string;
+            /**
              * Format: int64
              * @description People with commissions or claims still to review
              */

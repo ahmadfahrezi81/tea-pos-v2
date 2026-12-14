@@ -54,6 +54,9 @@ For the owner's Savings: remove the 10:49 count, then the 10:48 one. That leaves
 
 Today, on Monday the Pay tab opens the new week and last week is an amber link. From now on, the Pay tab (no `?period=`) opens **last week while anyone in it with money is still unpaid**. Once all of them are paid, it opens the current week. ‹ › still flip between weeks. The amber link turns around: on last week it points to "This week ›". Display only; the weeks themselves don't change.
 
+Built server-side: `GET /pay/periods/current` answers the period before while anyone in it is still owed,
+with `thisWeek` and `thisWeekEnd` naming the current one, so the tab opens in one request.
+
 ## 4. Pay: change a paid payout
 
 - **Change payment:** on a paid payslip, ⋯ → Change payment opens the pay page filled in: amount sent, screenshot and note. Saving keeps who paid and when. The old amount is kept (`amount_before`) and shows crossed out with "Edited", as spending does.

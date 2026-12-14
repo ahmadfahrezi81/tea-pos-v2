@@ -39,8 +39,8 @@ import { POCKET_ICON } from "./Pockets";
 
 // The filter's groups (task 108): in, out, moved and checks, not seven kinds.
 const GROUPS: Record<string, FinanceLine["kind"][]> = {
-    in: ["day", "in"],
-    out: ["spending", "payout"],
+    income: ["day", "in"],
+    outgo: ["spending", "payout"],
     move: ["move"],
     check: ["check"],
 };
@@ -208,9 +208,13 @@ export function HistoryPage() {
                             onChange={(v) => setSearchParams({ kind: v })}
                             choices={[
                                 { value: "", label: t("finance.everything"), icon: Layers },
-                                { value: "in", label: t("finance.moneyIn"), icon: ArrowUpRight },
                                 {
-                                    value: "out",
+                                    value: "income",
+                                    label: t("finance.moneyIn"),
+                                    icon: ArrowUpRight,
+                                },
+                                {
+                                    value: "outgo",
                                     label: t("finance.moneyOut"),
                                     icon: ArrowDownRight,
                                 },
