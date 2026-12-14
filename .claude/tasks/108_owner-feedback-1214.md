@@ -1,6 +1,6 @@
 # Task 108 — Owner's feedback, 2026-12-14: balance checks, message links, last week's pay
 
-**Status: done 2026-12-14, released in 2026.12.12 (#249). Follow-up: the Week 50 pay card's tag (section 10), its own PR.**
+**Status: done 2026-12-14, released in 2026.12.12 (#249). The Week 50 pay card's tag (section 10): #251, released in 2026.12.13.**
 
 ## The goal
 
