@@ -117,6 +117,8 @@
         "onlyLatest": "Hanya hitungan terakhir dari kantong yang bisa dihapus.",
         "removeCount": "Hapus hitungan ini",
         "removeCountTitle": "Hapus hitungan ini?",
-        "removeCountBody": "Kantong kembali ke hitungan sebelum ini, dan penjelasannya ikut dihapus."
+        "removeCountBody": "Kantong kembali ke hitungan sebelum ini, dan penjelasannya ikut dihapus.",
+        "moneyIn": "Masuk",
+        "moneyOut": "Keluar"
     }
 }

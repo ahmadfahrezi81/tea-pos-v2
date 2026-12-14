@@ -63,7 +63,7 @@
         "search": "Search history",
         "filterWhat": "What",
         "filterPocket": "Pocket",
-        "everything": "Everything",
+        "everything": "All",
         "kinds": {
             "day": "Closed days",
             "payout": "Pay",
@@ -117,6 +117,8 @@
         "onlyLatest": "Only the latest count of a pocket can be removed.",
         "removeCount": "Remove this count",
         "removeCountTitle": "Remove this count?",
-        "removeCountBody": "The pocket goes back to its count before this one, and what explained it is removed too."
+        "removeCountBody": "The pocket goes back to its count before this one, and what explained it is removed too.",
+        "moneyIn": "In",
+        "moneyOut": "Out"
     }
 }

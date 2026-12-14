@@ -70,6 +70,13 @@ Added 2026-12-14. Stepping back to an early month shrank the chart (January show
 stays six months wide: the picked month and the five before, or, near the first month, the first six
 (`finance/Insight.tsx`).
 
+## 7. Finance: History's filter, simpler
+
+Added 2026-12-14. Seven kinds in a long sheet were hard to use. The Filter sheet now groups them and shows
+tiles with icons, three to a row, on one screen: What (All, In, Out, Money moved, Balance checks; In is
+closed days and money in, Out is spending and pay) and Pocket. An older address naming one kind still
+works. (All · In · Out buttons on the page were tried and dropped by the owner.)
+
 ## The plan
 
 1. `supabase migration new finance_check_delete`; `pnpm --filter @tea-pos/api db:schema` is not needed (pending.sql picks it up); `generate` for sqlc, the contract and the client.

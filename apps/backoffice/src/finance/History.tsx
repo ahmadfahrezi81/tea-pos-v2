@@ -3,7 +3,6 @@ import { useLocale, useT } from "@tea-pos/i18n/react";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
 import { useSearchParam, useSearchText, useSetSearch } from "@tea-pos/shell/searchParam";
 import { useAccess, useFirstMonth, useSlug } from "@tea-pos/shell/tenant";
-import { ChoiceList } from "@tea-pos/ui/ChoiceList";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { FilterButton } from "@tea-pos/ui/FilterButton";
 import { MonthStepper } from "@tea-pos/ui/MonthStepper";
@@ -13,8 +12,10 @@ import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+    ArrowDownRight,
     ArrowUpRight,
     ArrowLeftRight,
+    Layers,
     ListChecks,
     Receipt,
     Store,
@@ -34,8 +35,15 @@ import {
     type FinanceLine,
     type FinancePlace,
 } from "./finance";
+import { POCKET_ICON } from "./Pockets";
 
-const KINDS: FinanceLine["kind"][] = ["day", "payout", "spending", "move", "in", "check"];
+// The filter's groups (task 108): in, out, moved and checks, not seven kinds.
+const GROUPS: Record<string, FinanceLine["kind"][]> = {
+    in: ["day", "in"],
+    out: ["spending", "payout"],
+    move: ["move"],
+    check: ["check"],
+};
 
 /** A line's title and the line under it, in words. */
 function useLineText(places: FinancePlace[]) {
@@ -159,9 +167,11 @@ export function HistoryPage() {
     const places = data?.places ?? [];
     const place = places.find((p) => p.kind === pocket);
     const q = typed.toLowerCase();
+    // An older address may name one kind on its own.
+    const kinds = GROUPS[kind] ?? (kind ? [kind] : null);
     const shown = lines?.filter(
         (l) =>
-            (!kind || l.kind === kind) &&
+            (!kinds || kinds.includes(l.kind)) &&
             (!place || touches(l, place)) &&
             (!q || [...text(l), String(l.amount)].some((s) => s.toLowerCase().includes(q))),
     );
@@ -193,31 +203,77 @@ export function HistoryPage() {
                 <div className="space-y-4">
                     <div className="space-y-1.5">
                         <SectionLabel>{t("finance.filterWhat")}</SectionLabel>
-                        <ChoiceList
+                        <TileChoices
                             value={kind}
                             onChange={(v) => setSearchParams({ kind: v })}
                             choices={[
-                                { value: "", label: t("finance.everything") },
-                                ...KINDS.map((k) => ({ value: k, label: t(`finance.kinds.${k}`) })),
+                                { value: "", label: t("finance.everything"), icon: Layers },
+                                { value: "in", label: t("finance.moneyIn"), icon: ArrowUpRight },
+                                {
+                                    value: "out",
+                                    label: t("finance.moneyOut"),
+                                    icon: ArrowDownRight,
+                                },
+                                {
+                                    value: "move",
+                                    label: t("finance.kinds.move"),
+                                    icon: ArrowLeftRight,
+                                },
+                                {
+                                    value: "check",
+                                    label: t("finance.kinds.check"),
+                                    icon: ListChecks,
+                                },
                             ]}
                         />
                     </div>
                     <div className="space-y-1.5">
                         <SectionLabel>{t("finance.filterPocket")}</SectionLabel>
-                        <ChoiceList
+                        <TileChoices
                             value={pocket}
                             onChange={(v) => setSearchParams({ pocket: v })}
                             choices={[
-                                { value: "", label: t("finance.allPockets") },
+                                { value: "", label: t("finance.allPockets"), icon: Layers },
                                 ...places.map((p) => ({
                                     value: p.kind,
                                     label: placeName(p),
+                                    icon: POCKET_ICON[p.kind],
                                 })),
                             ]}
                         />
                     </div>
                 </div>
             </Sheet>
+        </div>
+    );
+}
+
+/** A few choices as tiles, three to a row, so a filter fits on one screen. */
+function TileChoices({
+    value,
+    onChange,
+    choices,
+}: {
+    value: string;
+    onChange: (v: string) => void;
+    choices: { value: string; label: string; icon: LucideIcon }[];
+}) {
+    return (
+        <div className="grid grid-cols-3 gap-2">
+            {choices.map((c) => {
+                const on = c.value === value;
+                return (
+                    <button
+                        key={c.value}
+                        type="button"
+                        onClick={() => onChange(c.value)}
+                        className={`flex min-w-0 flex-col items-center gap-1.5 rounded-xl border-2 px-1 py-3 text-[15px] font-semibold active:opacity-70 ${on ? "border-brand bg-brand/10 text-gray-900" : "border-slate-100 bg-white text-gray-900"}`}
+                    >
+                        <c.icon size={22} className={on ? "text-brand" : "text-gray-700"} />
+                        <span className="w-full truncate text-center">{c.label}</span>
+                    </button>
+                );
+            })}
         </div>
     );
 }
