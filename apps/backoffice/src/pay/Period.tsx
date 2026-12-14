@@ -36,9 +36,8 @@ export function PeriodHome({ start }: { start: string }) {
     const firstPay = `${useFirstMonth(true)}-01`;
     const navigate = useNavigate();
     const card = useRef<HTMLDivElement>(null);
+    // Asked for the current period, it may answer last week, still being paid (task 108).
     const { data: p } = usePayPeriodAt(start);
-    // From the current period, the one before while anyone in it is still unpaid: pay day lands there.
-    const { data: before } = usePayPeriodAt(start === "current" && p ? p.previous : "");
     const today = localDate();
 
     if (!p)
@@ -183,23 +182,16 @@ export function PeriodHome({ start }: { start: string }) {
                 )}
             </div>
 
-            {before && before.people.some((x) => x.status === "pending" && x.total > 0) && (
+            {p.thisWeek && p.thisWeekEnd && (
                 <Link
                     to="/$tenant/pay"
                     params={{ tenant: slug }}
-                    search={{ period: before.start }}
-                    className="flex items-center gap-3 rounded-2xl bg-amber-50 p-4 text-amber-800 active:opacity-80"
+                    search={{ period: p.thisWeek }}
+                    className="flex items-center gap-3 rounded-2xl bg-white p-4 text-gray-900 active:opacity-80"
                 >
-                    <span className="flex-1 text-sm font-semibold">
-                        {formatCalendarDay(before.start, locale, "short")} –{" "}
-                        {formatCalendarDay(before.end, locale, "short")}:{" "}
-                        {t("pay.payDay").replace(
-                            "{n}",
-                            String(
-                                before.people.filter((x) => x.status === "pending" && x.total > 0)
-                                    .length,
-                            ),
-                        )}
+                    <span className="flex-1 text-[15px] font-semibold">
+                        {t("pay.thisWeek")}: {formatCalendarDay(p.thisWeek, locale, "short")} –{" "}
+                        {formatCalendarDay(p.thisWeekEnd, locale, "short")}
                     </span>
                     <ChevronRight size={ICON} />
                 </Link>

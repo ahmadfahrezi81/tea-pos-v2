@@ -22,6 +22,16 @@ export function rememberUser(id: string | undefined) {
     }
 }
 
+/** Chat's unsent drafts (packages/chat/draft.ts) go with the session. */
+function forgetDrafts() {
+    try {
+        for (const k of Object.keys(localStorage))
+            if (k.startsWith("tea-pos:chat-draft:")) localStorage.removeItem(k);
+    } catch {
+        /* storage off: nothing was kept */
+    }
+}
+
 /** Ends the session, forgets everything saved on the phone, and returns to sign-in. */
 export async function signOut(queryClient: QueryClient) {
     await api.POST("/auth/logout");
@@ -31,5 +41,6 @@ export async function signOut(queryClient: QueryClient) {
 async function leave(queryClient: QueryClient) {
     await clearCache(queryClient);
     rememberUser(undefined);
+    forgetDrafts();
     window.location.assign("/login");
 }

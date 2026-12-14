@@ -35,6 +35,8 @@ type Payslip struct {
 	Notes           string              `json:"notes,omitempty" doc:"For the staff member"`
 	PaidBy          string              `json:"paidBy,omitempty"`
 	Sent            int64               `json:"sent,omitempty" doc:"Rupiah really sent, once paid; none for payouts paid before it was kept"`
+	SentBefore      int64               `json:"sentBefore,omitempty" doc:"What was recorded as sent before the last change of payment"`
+	Edited          bool                `json:"edited,omitempty" doc:"Its payment was changed after paying"`
 	RatePerCup      int64               `json:"ratePerCup" doc:"Of the period's first commission; 0 without any"`
 	Commissions     []PayslipCommission `json:"commissionRows" nullable:"false"`
 	Claims          []PayslipClaim      `json:"claimRows" nullable:"false"`
@@ -92,7 +94,18 @@ type SettlePayoutInput struct {
 	Body   struct {
 		Status          string `json:"status" enum:"paid,skipped" doc:"skipped: nothing owed, no transfer"`
 		PaymentProofURL string `json:"paymentProofUrl,omitempty" maxLength:"1000" doc:"The transfer screenshot's address from POST /files (purpose payroll_proof); needed to pay"`
-		Notes           string `json:"notes,omitempty" maxLength:"500" doc:"For the staff member, on their payslip; cannot be changed after"`
+		Notes           string `json:"notes,omitempty" maxLength:"500" doc:"For the staff member, on their payslip"`
 		Sent            int64  `json:"sent,omitempty" minimum:"0" doc:"Paying: Rupiah really sent, often rounded up; left out: the total"`
+	}
+}
+
+// ChangePaymentInput sets a paid payout's payment right (task 108).
+type ChangePaymentInput struct {
+	Tenant string `path:"tenant"`
+	ID     string `path:"id" format:"uuid"`
+	Body   struct {
+		Sent            int64  `json:"sent" minimum:"1" doc:"Rupiah really sent"`
+		PaymentProofURL string `json:"paymentProofUrl,omitempty" maxLength:"1000" doc:"A new transfer screenshot from POST /files (purpose payroll_proof); left out: the one there"`
+		Notes           string `json:"notes,omitempty" maxLength:"500" doc:"For the staff member; left out: none"`
 	}
 }

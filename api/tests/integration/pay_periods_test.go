@@ -57,4 +57,19 @@ func TestPayPeriods(t *testing.T) {
 	if s, _ = get(d(end.AddDate(0, 0, 1))); s != 404 {
 		t.Errorf("after the current period: %d, want 404", s)
 	}
+	// Someone in the period before still owed: current answers it, naming this week (task 108).
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO public.payroll_payouts (tenant_id, user_id, status, start_date, end_date) VALUES ($1, $2, 'pending', $3, $4);
+		`, tenantA, testkit.AdminA, d(prev), d(prevEnd)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO public.payroll_claims (tenant_id, user_id, amount, date, status, payout_id)
+		SELECT tenant_id, user_id, 20000, start_date, 'approved', id FROM public.payroll_payouts
+		WHERE user_id = $1 AND start_date = $2`, testkit.AdminA, d(prev)); err != nil {
+		t.Fatal(err)
+	}
+	if s, p = get("current"); s != 200 || p.Start != d(prev) || p.ThisWeek != d(start) || p.ThisWeekEnd != d(end) || p.Next != d(start) {
+		t.Errorf("current, last week unpaid: %d %+v", s, p)
+	}
 }

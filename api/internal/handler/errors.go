@@ -31,6 +31,7 @@ var (
 	errPayoutSettled          = httpx.New(http.StatusUnprocessableEntity, "payout_settled", "This payout is paid or skipped: its decisions can no longer change")
 	errPayoutNotDue           = httpx.New(http.StatusUnprocessableEntity, "payout_not_due", "This period has not reached its last day yet")
 	errPayoutPendingReview    = httpx.New(http.StatusUnprocessableEntity, "payout_pending_review", "Every commission and claim must be reviewed first")
+	errPayoutNotPaid          = httpx.New(http.StatusUnprocessableEntity, "payout_not_paid", "Only a paid payout's payment can be changed")
 	errProofRequired          = httpx.New(http.StatusBadRequest, "proof_required", "Paying needs the transfer screenshot")
 	errBadProof               = httpx.New(http.StatusBadRequest, "bad_proof", "That screenshot was not uploaded as this tenant's payroll proof")
 	errDayNotFound            = httpx.NotFound("day_not_found", "No such day")

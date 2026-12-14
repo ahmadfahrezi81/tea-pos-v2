@@ -86,11 +86,22 @@ func registerPay(api huma.API, d Deps) {
 			if err != nil {
 				return nil, err
 			}
-			current, _, _ := domain.PayWindow(today, frequency)
+			current, currentEnd, _ := domain.PayWindow(today, frequency)
 			if start.After(current) {
 				return nil, errNoPeriod
 			}
-			previous, _, _ := domain.PayWindow(start.AddDate(0, 0, -1), frequency)
+			previous, previousEnd, _ := domain.PayWindow(start.AddDate(0, 0, -1), frequency)
+			// The tab opens last week while anyone in it is still to be paid (task 108).
+			lastWeek := false
+			if in.Start == "current" {
+				if lastWeek, err = d.Queries.PayoutsOwed(ctx, store.PayoutsOwedParams{TenantID: caller.TenantID, FromDate: date(previous), ToDate: date(previousEnd)}); err != nil {
+					return nil, err
+				}
+				if lastWeek {
+					start, end = previous, previousEnd
+					previous, _, _ = domain.PayWindow(start.AddDate(0, 0, -1), frequency)
+				}
+			}
 			rows, err := d.Queries.ListPayouts(ctx, store.ListPayoutsParams{TenantID: caller.TenantID, FromDate: date(start), ToDate: date(end)})
 			if err != nil {
 				return nil, err
@@ -102,6 +113,9 @@ func registerPay(api huma.API, d Deps) {
 			}
 			if start.Before(current) {
 				out.Next = end.AddDate(0, 0, 1).Format(time.DateOnly)
+			}
+			if lastWeek {
+				out.ThisWeek, out.ThisWeekEnd = current.Format(time.DateOnly), currentEnd.Format(time.DateOnly)
 			}
 			for i, r := range rows {
 				p := contract.Payout{

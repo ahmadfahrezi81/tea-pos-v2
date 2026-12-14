@@ -142,6 +142,25 @@ components:
         name:
           type: string
       type: object
+    ChangePaymentInputBody:
+      additionalProperties: false
+      properties:
+        notes:
+          description: "For the staff member; left out: none"
+          maxLength: 500
+          type: string
+        paymentProofUrl:
+          description: "A new transfer screenshot from POST /files (purpose payroll_proof); left out: the one there"
+          maxLength: 1000
+          type: string
+        sent:
+          description: Rupiah really sent
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - sent
+      type: object
     ChatActivity:
       additionalProperties: false
       properties:
@@ -446,6 +465,9 @@ components:
           type: string
         link:
           $ref: "#/components/schemas/ChatLink"
+        linked:
+          description: A pasted link to the message (task 108), not a forward
+          type: boolean
         messageId:
           format: uuid
           type: string
@@ -1671,6 +1693,8 @@ components:
             - channel_not_found
             - channel_read_only
             - chat_too_fast
+            - check_not_found
+            - check_not_latest
             - claim_done
             - claim_not_eligible
             - claim_not_found
@@ -1713,6 +1737,7 @@ components:
             - owner_only
             - payout_not_due
             - payout_not_found
+            - payout_not_paid
             - payout_pending_review
             - payout_settled
             - period_closed
@@ -1781,6 +1806,58 @@ components:
         - events
         - session
         - device
+      type: object
+    FinanceCheck:
+      additionalProperties: false
+      properties:
+        at:
+          format: date-time
+          type: string
+        counted:
+          description: Rupiah really there
+          format: int64
+          type: integer
+        createdBy:
+          type: string
+        expected:
+          description: Rupiah the app expected then; at a pocket's first count, the count itself
+          format: int64
+          type: integer
+        explained:
+          description: Rupiah of the gap explained as spending
+          format: int64
+          type: integer
+        first:
+          description: "The pocket's first count: where it starts"
+          type: boolean
+        id:
+          format: uuid
+          type: string
+        latest:
+          description: "The pocket's latest count: the only one that can be removed"
+          type: boolean
+        placeId:
+          format: uuid
+          type: string
+        placeKind:
+          enum:
+            - cash
+            - bank
+            - savings
+          type: string
+        placeName:
+          description: "Its own name; none: the kind's"
+          type: string
+      required:
+        - id
+        - placeId
+        - placeKind
+        - at
+        - counted
+        - expected
+        - explained
+        - first
+        - latest
       type: object
     FinanceCheckInputBody:
       additionalProperties: false
@@ -2928,6 +3005,14 @@ components:
         start:
           format: date
           type: string
+        thisWeek:
+          description: "Asked for current while anyone in the period before is still to be paid: that period came instead, and this is the current one's first day"
+          format: date
+          type: string
+        thisWeekEnd:
+          description: The current period's last day, with thisWeek
+          format: date
+          type: string
         toReview:
           description: People with commissions or claims still to review
           format: int64
@@ -3078,6 +3163,9 @@ components:
         cups:
           format: int64
           type: integer
+        edited:
+          description: Its payment was changed after paying
+          type: boolean
         end:
           format: date
           type: string
@@ -3113,6 +3201,10 @@ components:
           type: integer
         sent:
           description: Rupiah really sent, once paid; none for payouts paid before it was kept
+          format: int64
+          type: integer
+        sentBefore:
+          description: What was recorded as sent before the last change of payment
           format: int64
           type: integer
         start:
@@ -3339,6 +3431,10 @@ components:
             - paid
             - pending
             - skipped
+          type: string
+        userId:
+          description: "On a pay period: opens their payslip"
+          format: uuid
           type: string
         value:
           description: Cups on a day, money on a pay period
@@ -3715,7 +3811,7 @@ components:
       additionalProperties: false
       properties:
         notes:
-          description: For the staff member, on their payslip; cannot be changed after
+          description: For the staff member, on their payslip
           maxLength: 500
           type: string
         paymentProofUrl:
@@ -6178,6 +6274,76 @@ paths:
         tenant: true
         idempotent: true
         signedIn: true
+  /tenants/{tenant}/finance/checks/{id}:
+    delete:
+      operationId: deleteFinanceCheck
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Remove a pocket's latest balance check and what explained it (soft)
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: admin
+        area: finance
+        tenant: true
+        idempotent: true
+        signedIn: true
+    get:
+      operationId: getFinanceCheck
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceCheck"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "One balance check: what was counted, expected and explained"
+      tags:
+        - finance
+      x-access:
+        app: backoffice
+        level: guest
+        area: finance
+        tenant: true
+        signedIn: true
   /tenants/{tenant}/finance/entries:
     post:
       operationId: createFinanceEntry
@@ -7323,6 +7489,45 @@ paths:
                 $ref: "#/components/schemas/Error"
           description: Error
       summary: Approve or reject every still-pending commission and claim of a payout's day
+      tags:
+        - pay
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/pay/payouts/{id}/payment:
+    put:
+      operationId: changePayment
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePaymentInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Set a paid payout's amount sent, screenshot or note right
       tags:
         - pay
       x-access:

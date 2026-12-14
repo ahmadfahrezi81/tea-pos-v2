@@ -108,6 +108,17 @@
         "takePhoto": "Ambil foto",
         "fromGallery": "Dari galeri",
         "was": "Sebelumnya",
-        "edited": "Diubah"
+        "edited": "Diubah",
+        "counted": "Dihitung",
+        "expectedThen": "Seharusnya",
+        "explained": "Dijelaskan",
+        "firstCount": "Hitungan pertama: saldo awal kantong ini.",
+        "countedBy": "Dihitung oleh {name}",
+        "onlyLatest": "Hanya hitungan terakhir dari kantong yang bisa dihapus.",
+        "removeCount": "Hapus hitungan ini",
+        "removeCountTitle": "Hapus hitungan ini?",
+        "removeCountBody": "Kantong kembali ke hitungan sebelum ini, dan penjelasannya ikut dihapus.",
+        "moneyIn": "Masuk",
+        "moneyOut": "Keluar"
     }
 }

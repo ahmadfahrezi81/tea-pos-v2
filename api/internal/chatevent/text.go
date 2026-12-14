@@ -27,7 +27,11 @@ func Text(event string, d map[string]any, lang string) string {
 	switch event {
 	case DaySummary:
 		cups := num(d["cups"])
-		s := pick("Today: ", "Hari ini: ") + count(cups) + " cups · " + Money(num(d["sales"]))
+		s := pick("Day recap", "Rekap hari")
+		if day, err := time.Parse(time.DateOnly, str(d["date"])); err == nil {
+			s += ", " + dayName(day, lang)
+		}
+		s += ": " + count(cups) + " cups · " + Money(num(d["sales"]))
 		if prev, ok := d["prevCups"]; ok && prev != nil {
 			diff := cups - num(prev)
 			s += " · " + signed(diff) + pick(" cups on yesterday", " cups dari kemarin")
@@ -46,43 +50,24 @@ func Text(event string, d map[string]any, lang string) string {
 		return s
 	case RainStarted:
 		if _, ok := d["from"]; ok {
-			return fmt.Sprintf(pick("Rain likely from %s to %s, most at %s (%s%%)", "Kemungkinan hujan dari %s sampai %s, paling deras %s (%s%%)"),
+			return fmt.Sprintf(pick("Weather update: rain likely from %s to %s, most at %s (%s%%)", "Info cuaca: kemungkinan hujan dari %s sampai %s, paling deras %s (%s%%)"),
 				clock(d["from"]), clock(d["to"]), clock(d["peak"]), count(num(d["peakChance"])))
 		}
-		return pick("Rain likely in the next 2 hours (", "Kemungkinan hujan dalam 2 jam ke depan (") + count(num(d["chance"])) + "%)"
+		return pick("Weather update: rain likely in the next 2 hours (", "Info cuaca: kemungkinan hujan dalam 2 jam ke depan (") + count(num(d["chance"])) + "%)"
 	case RainStopped:
 		if _, ok := d["hours"]; ok {
-			return fmt.Sprintf(pick("No more rain expected for the next 3 hours (%s%%)", "Tidak ada hujan untuk 3 jam ke depan (%s%%)"), count(num(d["chance"])))
+			return fmt.Sprintf(pick("Weather update: no more rain expected for the next 3 hours (%s%%)", "Info cuaca: tidak ada hujan untuk 3 jam ke depan (%s%%)"), count(num(d["chance"])))
 		}
-		return pick("Rain chance down to ", "Peluang hujan turun ke ") + count(num(d["chance"])) + "%"
+		return pick("Weather update: rain chance down to ", "Info cuaca: peluang hujan turun ke ") + count(num(d["chance"])) + "%"
 	case WeatherDay:
 		// The day it is for, simply (task 082); its rain is on the card.
 		day, err := time.Parse(time.DateOnly, str(d["date"]))
 		if err != nil {
-			return pick("Today's weather", "Cuaca hari ini")
+			return pick("Weather today", "Cuaca hari ini")
 		}
-		_, week := day.ISOWeek()
-		return fmt.Sprintf("%s · %s %d", dayName(day, lang), "Week", week)
+		return pick("Weather today, ", "Cuaca hari ini, ") + dayName(day, lang)
 	case WeatherLine:
-		switch str(d["kind"]) {
-		case LineComing:
-			n := int(num(d["to"]) - num(d["from"]))
-			long := pick(fmt.Sprintf("about %d hours", n), fmt.Sprintf("sekitar %d jam", n))
-			if n <= 1 {
-				long = pick("about an hour", "sekitar satu jam")
-			}
-			return fmt.Sprintf(pick("Rain from %s, %s (%s%%)", "Hujan mulai %s, %s (%s%%)"), clock(d["from"]), long, count(num(d["chance"])))
-		case LineUntil:
-			if d["raining"] == true {
-				return fmt.Sprintf(pick("Rain now until about %s", "Hujan sekarang sampai sekitar %s"), clock(d["to"]))
-			}
-			return fmt.Sprintf(pick("Rain from %s, now until about %s", "Hujan mulai %s, sekarang sampai sekitar %s"), clock(d["from"]), clock(d["to"]))
-		case LineStopping:
-			return fmt.Sprintf(pick("Rain stopping around %s", "Hujan berhenti sekitar %s"), clock(d["to"]))
-		case LineOff:
-			return pick("No rain expected after all", "Ternyata tidak jadi hujan")
-		}
-		return ""
+		return weatherLine(d, pick)
 	case PayoutPaid:
 		period := Period(str(d["start"]), str(d["end"]), lang)
 		total := Money(num(d["total"]))
@@ -90,6 +75,9 @@ func Text(event string, d map[string]any, lang string) string {
 			return fmt.Sprintf(pick("%s paid %s %s for %s", "%s membayar %s %s untuk %s"), str(d["payer"]), str(d["name"]), total, period)
 		}
 		return fmt.Sprintf(pick("Your pay for %s was paid: %s", "Gaji kamu untuk %s sudah dibayar: %s"), period, total)
+	case PayoutChanged:
+		return fmt.Sprintf(pick("%s changed %s's pay for %s: %s → %s", "%s mengubah gaji %s untuk %s: %s → %s"),
+			str(d["payer"]), str(d["name"]), Period(str(d["start"]), str(d["end"]), lang), Money(num(d["before"])), Money(num(d["total"])))
 	case PayTotal:
 		period := Period(str(d["start"]), str(d["end"]), lang)
 		return fmt.Sprintf(pick("Pay for %s: %s for %s people", "Gaji %s: %s untuk %s orang"), period, Money(num(d["total"])), count(num(d["people"])))
@@ -101,6 +89,29 @@ func Text(event string, d map[string]any, lang string) string {
 		return pick("What's new in ", "Yang baru di ") + str(d["version"])
 	case DayFixed:
 		return dayFixed(d, lang)
+	}
+	return ""
+}
+
+// weatherLine is a line in the weather card's thread: rain coming, its end moving, stopping.
+func weatherLine(d map[string]any, pick func(e, i string) string) string {
+	switch str(d["kind"]) {
+	case LineComing:
+		n := int(num(d["to"]) - num(d["from"]))
+		long := pick(fmt.Sprintf("about %d hours", n), fmt.Sprintf("sekitar %d jam", n))
+		if n <= 1 {
+			long = pick("about an hour", "sekitar satu jam")
+		}
+		return fmt.Sprintf(pick("Weather update: rain from %s, %s (%s%%)", "Info cuaca: hujan mulai %s, %s (%s%%)"), clock(d["from"]), long, count(num(d["chance"])))
+	case LineUntil:
+		if d["raining"] == true {
+			return fmt.Sprintf(pick("Weather update: rain now until about %s", "Info cuaca: hujan sekarang sampai sekitar %s"), clock(d["to"]))
+		}
+		return fmt.Sprintf(pick("Weather update: rain from %s, now until about %s", "Info cuaca: hujan mulai %s, sekarang sampai sekitar %s"), clock(d["from"]), clock(d["to"]))
+	case LineStopping:
+		return fmt.Sprintf(pick("Weather update: rain stopping around %s", "Info cuaca: hujan berhenti sekitar %s"), clock(d["to"]))
+	case LineOff:
+		return pick("Weather update: no rain expected after all", "Info cuaca: ternyata tidak jadi hujan")
 	}
 	return ""
 }
@@ -195,7 +206,7 @@ func dayName(day time.Time, lang string) string {
 	return fmt.Sprintf("%s %d %s", names[day.Weekday()], day.Day(), month)
 }
 
-// dayFixed is "Owner fixed Sun 7 Dec: counted cash Rp 1.200.000 → Rp 1.240.000 · Counted twice".
+// dayFixed is "Day fixed, Sun 7 Dec · Owner: counted cash Rp 1.200.000 → Rp 1.240.000 · Counted twice".
 func dayFixed(d map[string]any, lang string) string {
 	pick := picker(lang)
 	before, after := Money(num(d["before"])), Money(num(d["after"]))
@@ -216,11 +227,11 @@ func dayFixed(d map[string]any, lang string) string {
 	case "order_deleted":
 		what = pick("deleted the order at ", "menghapus pesanan jam ") + orderClock(d["at"]) + " " + before
 	}
-	s := str(d["by"]) + pick(" fixed ", " memperbaiki ")
+	s := pick("Day fixed", "Hari diperbaiki")
 	if day, err := time.Parse(time.DateOnly, str(d["date"])); err == nil {
-		s += dayName(day, lang)
+		s += ", " + dayName(day, lang)
 	}
-	s += ": " + what
+	s += " · " + str(d["by"]) + ": " + what
 	if n := str(d["note"]); n != "" {
 		s += " · " + n
 	}

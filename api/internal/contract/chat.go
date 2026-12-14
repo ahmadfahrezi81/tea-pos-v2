@@ -127,6 +127,7 @@ type ChatForward struct {
 	Photo       *ChatPhoto     `json:"photo,omitempty" doc:"Its first photo"`
 	Link        *ChatLink      `json:"link,omitempty"`
 	Open        bool           `json:"open,omitempty" doc:"The reader is in its chat and may open it there"`
+	Linked      bool           `json:"linked,omitempty" doc:"A pasted link to the message (task 108), not a forward"`
 }
 
 // ChatThreadSum is what a message shows of its thread (task 079): the repliers, how many, when.
@@ -179,6 +180,7 @@ type DayPreview struct {
 
 // PreviewPerson is one line of a preview's list: who, and their number.
 type PreviewPerson struct {
+	UserID string `json:"userId,omitempty" format:"uuid" doc:"On a pay period: opens their payslip"`
 	Name   string `json:"name"`
 	Avatar string `json:"avatar,omitempty"`
 	Value  int64  `json:"value" doc:"Cups on a day, money on a pay period"`

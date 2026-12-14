@@ -1,4 +1,4 @@
-import { formatCalendarDay, formatCount, formatMoney, formatTime, isoWeek } from "@tea-pos/format";
+import { formatCalendarDay, formatCount, formatMoney, formatTime } from "@tea-pos/format";
 import type { Locale, MessageKey } from "@tea-pos/i18n";
 
 type T = (key: MessageKey) => string;
@@ -41,8 +41,13 @@ export function eventText(
     switch (m.event) {
         case "day_summary": {
             const cups = num(d?.cups);
+            if (!d?.date) return m.body;
             const parts = [
-                fill("chat.evDay", { cups: formatCount(cups), sales: formatMoney(num(d?.sales)) }),
+                fill("chat.evDay", {
+                    day: formatCalendarDay(str(d.date), locale, "short"),
+                    cups: formatCount(cups),
+                    sales: formatMoney(num(d?.sales)),
+                }),
             ];
             if (typeof d?.prevCups === "number") {
                 const diff = cups - d.prevCups;
@@ -66,7 +71,10 @@ export function eventText(
         // Today's weather card and the lines in its thread (task 081).
         case "weather_day":
             // The day it is for, simply (task 082); its rain is on the card.
-            return `${formatCalendarDay(str(d?.date), locale, "short")} · ${t("chat.week")} ${isoWeek(str(d?.date))}`;
+            if (!d?.date) return m.body;
+            return fill("chat.evWeatherDay", {
+                day: formatCalendarDay(str(d.date), locale, "short"),
+            });
         case "weather_line": {
             const from = clock(num(d?.from));
             const to = clock(num(d?.to));
@@ -116,6 +124,14 @@ export function eventText(
             };
             return fill(d?.vip ? "chat.evPayoutVip" : "chat.evPayoutMine", vars);
         }
+        case "payout_changed":
+            return fill("chat.evPayoutChanged", {
+                period: period(str(d?.start), str(d?.end), locale),
+                before: formatMoney(num(d?.before)),
+                total: formatMoney(num(d?.total)),
+                payer: str(d?.payer),
+                name: str(d?.name),
+            });
         case "pay_total":
             return fill("chat.evPayTotal", {
                 period: period(str(d?.start), str(d?.end), locale),

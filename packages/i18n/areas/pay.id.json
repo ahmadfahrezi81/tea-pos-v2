@@ -183,6 +183,12 @@
         "settingsNote": "Settings yang jarang dipakai. Perubahan di sini memengaruhi hari gajian semua staf.",
         "typesCount": "{n} jenis",
         "payoutsList": "Pembayaran",
-        "totalPayout": "Total pembayaran"
+        "totalPayout": "Total pembayaran",
+        "thisWeek": "Minggu ini",
+        "changePayment": "Ubah pembayaran",
+        "savePayment": "Simpan pembayaran",
+        "confirmChange": "Simpan pembayaran ini?",
+        "keepScreenshot": "Screenshot yang ada tetap dipakai kecuali kamu menambah yang baru.",
+        "edited": "Diubah"
     }
 }
