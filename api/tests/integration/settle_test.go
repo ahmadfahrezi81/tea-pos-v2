@@ -113,6 +113,9 @@ func TestSettlePayout(t *testing.T) {
 		t.Errorf("first amount kept: %d", n)
 	}
 	// Only a paid payout; another tenant's screenshot is refused.
+	if s := change("00000000-0000-0000-9b09-00000000000a", `{"sent":1000}`); s != http.StatusNotFound {
+		t.Errorf("change a payout that isn't there: %d", s)
+	}
 	if s := change("00000000-0000-0000-9b02-00000000000a", `{"sent":1000}`); s != http.StatusUnprocessableEntity {
 		t.Errorf("unpaid payout changed: %d", s)
 	}
