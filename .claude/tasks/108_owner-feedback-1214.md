@@ -1,6 +1,6 @@
 # Task 108 — Owner's feedback, 2026-12-14: balance checks, message links, last week's pay
 
-**Status: built 2026-12-14 (owner said "Yes, build them"); lint, typecheck, unit and integration tests pass. Also: the morning pay post now tags @everyone, as the one posted on first payment already did.**
+**Status: done 2026-12-14, released in 2026.12.12 (#249). Follow-up: the Week 50 pay card's tag (section 10), its own PR.**
 
 ## The goal
 
@@ -92,6 +92,10 @@ Added 2026-12-14 (owner said build). Read on their own (a push, Activity, the ch
 their subject: "Weather today, Mon 14 Dec", "Weather update: rain from 14:00…", "Day recap, Mon 14 Dec:
 …", "Day fixed, Mon 14 Dec · Owner: …". Go's words (`chatevent/text.go`) and the phone's (`events.ts`)
 together; older messages read the new words too.
+
+## 10. Chat: tag the Week 50 pay card
+
+The 2026-12-14 08:00 pay card was posted by 2026.12.11, whose morning post did not tag @everyone (2026.12.12 fixed it, released at 12:16). So that thread's replies reach only who wrote in it. A migration tags every untagged pay card since 2026-12-07 (when the tag began), with `changed_at` so phones refetch it. Running it twice changes nothing.
 
 ## The plan
 
