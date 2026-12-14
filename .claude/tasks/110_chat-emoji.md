@@ -1,6 +1,6 @@
 # Task 110 — Chat: emoji drawn by the app, the same on every phone
 
-**Status: planned 2026-12-15, waiting on the owner's review.**
+**Status: approved 2026-12-15 (owner: build it, with the typing line, one PR); in progress.**
 
 ## The goal
 
@@ -21,8 +21,9 @@ Chat draws every emoji from one set it ships (Twemoji), so an old phone shows th
     - Chips under a message draw the reaction through `Emoji`.
 5. **The picker** (`packages/chat/emoji/Picker.tsx`, a `lazySheet`): a search box, Recent (the same counts), then the short list's groups (Smileys, Hearts, More). Draws one group at a time; images `loading="lazy"`. Opened from the reactions' **+** and from a new emoji button beside the box's add button (`Composer`, `ChannelScreen.tsx`); a pick puts the character in the box at the cursor.
 6. **Typing `:`** in the box: `:` and two letters shows up to six matches from `short.json` above the box (as mentions do today); a tap swaps `:te` for the emoji. `short.json` loads on the first `:`.
-7. **Credit:** one line in More → About for Twemoji's licence (CC-BY 4.0).
-8. **What's new** (every app that shows chat): "Emoji look the same on every phone." / "You can react with any emoji." / "Type : to find an emoji."
+7. **The typing line, as Slack** (owner, 2026-12-15): over the box, on white, up to three small photos (overlapping) and the words in grey, nothing moving; the chat page no longer turns brand colour while it shows. Words as today ("Budi is typing…"). The Chats list's "typing…" stays.
+8. **Credit:** one line in More → About for Twemoji's licence (CC-BY 4.0).
+9. **What's new** (every app that shows chat): "Emoji look the same on every phone." / "You can react with any emoji." / "Type : to find an emoji." / "Who is typing shows their photo."
 
 ## Done when
 

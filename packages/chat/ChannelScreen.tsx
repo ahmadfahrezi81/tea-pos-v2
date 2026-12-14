@@ -26,7 +26,6 @@ import {
     EllipsisVertical,
     Image as ImageIcon,
     MessagesSquare,
-    PenLine,
     Plus,
     SendHorizontal,
     X,
@@ -1259,8 +1258,8 @@ function Composer({
     };
     return (
         <FooterSlot>
-            {/* White as the chat's page (task 079); the typing banner's colour while it shows. */}
-            <div className="chat relative bg-white has-[[data-typing]]:bg-[color-mix(in_oklab,var(--accent-primary)_12%,white)] [&:has([data-typing])_[data-down]]:mb-12">
+            {/* White as the chat's page (task 079). */}
+            <div className="chat relative bg-white [&:has([data-typing])_[data-down]]:mb-12">
                 {!thread && <Typing channelId={channelId} members={members} />}
                 {/* Names for an @, in a card above the bar (owner: not inside it). */}
                 {suggestions.length > 0 && (
@@ -1557,13 +1556,14 @@ function SeenBy({
     );
 }
 
-/** "Budi is typing…" over the message box: its own component, so a typing event re-renders this line only. */
+/** "Budi is typing…" over the message box, as Slack: photos and grey words; its own component, so a typing event re-renders this line only. */
 function Typing({ channelId, members }: { channelId: string; members: Member[] }) {
     const t = useT();
-    const names = useTyping(channelId)
-        .map((id) => members.find((m) => m.id === id)?.name.split(" ")[0])
-        .filter((n): n is string => !!n);
-    if (names.length === 0) return null;
+    const who = useTyping(channelId)
+        .map((id) => members.find((m) => m.id === id))
+        .filter((m): m is Member => !!m);
+    if (who.length === 0) return null;
+    const names = who.map((m) => m.name.split(" ")[0]!);
     const text =
         names.length === 1
             ? t("chat.typingOne").replace("{name}", names[0]!)
@@ -1571,14 +1571,20 @@ function Typing({ channelId, members }: { channelId: string; members: Member[] }
               ? t("chat.typingTwo").replace("{a}", names[0]!).replace("{b}", names[1]!)
               : t("chat.typingMany");
     return (
-        // A banner over the box, as the connection's: always in sight, the messages never move for it.
+        // Over the box, as the connection's banner: the messages never move for it.
         <div
             role="status"
             data-typing
-            className="absolute inset-x-0 bottom-full flex animate-fade-in items-center justify-center gap-2 bg-[color-mix(in_oklab,var(--accent-primary)_12%,white)] px-4 py-1.5 text-sm font-semibold text-brand"
+            className="absolute inset-x-0 bottom-full flex animate-fade-in items-center gap-2 bg-white/95 px-4 py-1.5 text-sm text-gray-600"
         >
-            <PenLine size={15} strokeWidth={2.5} className="animate-write" aria-hidden />
-            {text}
+            <span className="flex shrink-0 -space-x-1.5" aria-hidden>
+                {who.slice(0, 3).map((m) => (
+                    <span key={m.id} className="rounded-full ring-2 ring-white">
+                        <Avatar url={m.avatar} size={20} />
+                    </span>
+                ))}
+            </span>
+            <span className="truncate">{text}</span>
         </div>
     );
 }
