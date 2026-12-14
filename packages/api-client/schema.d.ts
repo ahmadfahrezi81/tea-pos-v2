@@ -349,6 +349,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/chat/channels/{id}/messages/{message}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** When each person first read up to a message; none before the log began */
+        get: operations["chatMessageSeen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/chat/channels/{id}/read": {
         parameters: {
             query?: never;
@@ -2168,6 +2185,10 @@ export interface components {
             body: string;
             /** Format: uuid */
             id: string;
+        };
+        ChatSeenOutputBody: {
+            /** @description When each person first read up to the message (task 109) */
+            seen: components["schemas"]["ChatThreadRead"][];
         };
         ChatThreadOutputBody: {
             /** @description The thread's first message, then its replies, oldest first */
@@ -4822,6 +4843,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chatMessageSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+                message: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSeenOutputBody"];
+                };
             };
             /** @description Error */
             default: {

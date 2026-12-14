@@ -61,7 +61,7 @@
         "paidFrom": "Dibayar dari {place}",
         "insight": "Insight",
         "search": "Cari riwayat",
-        "filterWhat": "Apa",
+        "filterWhat": "Jenis",
         "filterPocket": "Kantong",
         "everything": "Semua",
         "kinds": {
@@ -118,7 +118,11 @@
         "removeCount": "Hapus hitungan ini",
         "removeCountTitle": "Hapus hitungan ini?",
         "removeCountBody": "Kantong kembali ke hitungan sebelum ini, dan penjelasannya ikut dihapus.",
-        "moneyIn": "Masuk",
-        "moneyOut": "Keluar"
+        "flow": {
+            "in": "Uang masuk",
+            "out": "Uang keluar",
+            "move": "Dipindah",
+            "check": "Cek saldo"
+        }
     }
 }

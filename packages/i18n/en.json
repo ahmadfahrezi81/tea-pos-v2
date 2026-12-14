@@ -6,6 +6,7 @@
     },
     "common": {
         "filter": "Filter",
+        "reset": "Reset",
         "all": "All",
         "noMatch": "Nothing matches",
         "noMatchBody": "Try another word or clear the filter.",

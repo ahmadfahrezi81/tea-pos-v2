@@ -133,6 +133,15 @@ type ChatRead struct {
 	FollowedAt  pgtype.Timestamptz
 }
 
+type ChatReadLog struct {
+	ID        int64
+	UserID    pgtype.UUID
+	ChannelID pgtype.UUID
+	RootID    pgtype.UUID
+	ReadTo    pgtype.Timestamptz
+	At        pgtype.Timestamptz
+}
+
 type ChatThreadRead struct {
 	UserID     pgtype.UUID
 	RootID     pgtype.UUID

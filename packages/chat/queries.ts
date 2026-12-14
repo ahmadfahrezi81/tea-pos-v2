@@ -14,6 +14,16 @@ export function useChannel(tenant: string, id: string) {
     );
 }
 
+/** When each person first read up to a message, for Seen by's times (task 109). */
+export function useSeen(tenant: string, channel: string, message: string) {
+    return $api.useQuery(
+        "get",
+        "/tenants/{tenant}/chat/channels/{id}/messages/{message}/seen",
+        { params: { path: { tenant, id: channel, message } } },
+        { staleTime: STALE.HOT, meta: { live: ["chat_read"] } },
+    );
+}
+
 /** What the phone holds of a channel: oldest first, and where older history continues. */
 export interface Thread {
     items: ChatMessage[];

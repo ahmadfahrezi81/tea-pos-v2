@@ -246,3 +246,52 @@ func TestChatThreadReads(t *testing.T) {
 		t.Errorf("a reply as a thread: %d", s)
 	}
 }
+
+// Seen by's time is when a mark first reached a message, not where it is now (task 109).
+func TestChatSeenFirstTime(t *testing.T) {
+	pool := testkit.DB(t)
+	giveChat(t, pool, testkit.SellerA, "member")
+	giveChat(t, pool, testkit.GuestA, "member")
+	a := testkit.NewAPI(t, pool, "")
+	general := channelOf(t, a, testkit.SellerA, "seller", "general", "")
+	_, first := post(t, a, testkit.SellerA, "seller", general, "Pagi", "seen-first-0")
+	_, second := post(t, a, testkit.SellerA, "seller", general, "Siang", "seen-second-1")
+	guest := testkit.Session(a.SignIn(t, testkit.GuestA, "backoffice"))
+
+	seen := func(msg string) map[string]string {
+		t.Helper()
+		var out contract.ChatSeenOutput
+		decode(t, a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+general+"/messages/"+msg+"/seen", "backoffice", guest), &out.Body)
+		m := map[string]string{}
+		for _, s := range out.Body.Seen {
+			m[s.UserID] = s.At
+		}
+		return m
+	}
+	read := func(at string) {
+		t.Helper()
+		resp := a.Send(t, http.MethodPost, "/tenants/tenant-a/chat/channels/"+general+"/read", "backoffice", `{"at":"`+at+`"}`, nil, guest)
+		if resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("read: %d", resp.StatusCode)
+		}
+	}
+
+	if got := seen(first.ID); got[testkit.GuestA] != "" || got[testkit.SellerA] == "" {
+		t.Fatalf("before reading: only the author has a time: %v", got)
+	}
+	read(first.At)
+	once := seen(first.ID)[testkit.GuestA]
+	if once == "" {
+		t.Fatal("no time after reading")
+	}
+	if got := seen(second.ID); got[testkit.GuestA] != "" {
+		t.Errorf("the second message seen too early: %v", got)
+	}
+	read(second.At)
+	if got := seen(first.ID)[testkit.GuestA]; got != once {
+		t.Errorf("first message's time moved: %s, was %s", got, once)
+	}
+	if got := seen(second.ID)[testkit.GuestA]; got == "" {
+		t.Error("second message not seen after reading it")
+	}
+}
