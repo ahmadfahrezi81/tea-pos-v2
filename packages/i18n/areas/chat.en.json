@@ -97,7 +97,7 @@
         "searchChat": "Search this chat...",
         "searchHint": "Type a word to find it in this chat",
         "searchNone": "No messages found",
-        "evDay": "Today: {cups} cups · {sales}",
+        "evDay": "Day recap, {day}: {cups} cups · {sales}",
         "evDayPrev": "{n} cups on yesterday",
         "evDayAbove": "{n}% above the 7-day average",
         "evDayBelow": "{n}% below the 7-day average",
@@ -203,7 +203,7 @@
         "rainedAt": "Rained {hours}",
         "updateApp": "Update the app",
         "weatherDone": "Done",
-        "evFixed": "{by} fixed {day}: {what}",
+        "evFixed": "Day fixed, {day} · {by}: {what}",
         "evFixOpening": "opening balance {before} → {after}",
         "evFixCounted": "counted cash {before} → {after}",
         "evFixExpenseAdded": "added expense {type} {after}",
@@ -214,6 +214,10 @@
         "copyLink": "Copy link",
         "linkCopied": "Link copied",
         "linkedMessage": "Linked message",
-        "evPayoutChanged": "{payer} changed {name}'s pay for {period}: {before} → {total}"
+        "evPayoutChanged": "{payer} changed {name}'s pay for {period}: {before} → {total}",
+        "evDayUndated": "Day recap: {cups} cups · {sales}",
+        "evWeatherDay": "Weather today, {day}",
+        "evWeatherToday": "Weather today",
+        "evWeatherUpdate": "Weather update: {text}"
     }
 }

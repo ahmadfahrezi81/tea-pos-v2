@@ -97,7 +97,7 @@
         "searchChat": "Cari di chat ini...",
         "searchHint": "Ketik kata untuk mencarinya di chat ini",
         "searchNone": "Pesan tidak ditemukan",
-        "evDay": "Hari ini: {cups} cups · {sales}",
+        "evDay": "Rekap hari, {day}: {cups} cups · {sales}",
         "evDayPrev": "{n} cups dari kemarin",
         "evDayAbove": "{n}% di atas rata-rata 7 hari",
         "evDayBelow": "{n}% di bawah rata-rata 7 hari",
@@ -203,7 +203,7 @@
         "rainedAt": "Hujan {hours}",
         "updateApp": "Perbarui aplikasi",
         "weatherDone": "Selesai",
-        "evFixed": "{by} memperbaiki {day}: {what}",
+        "evFixed": "Hari diperbaiki, {day} · {by}: {what}",
         "evFixOpening": "saldo awal {before} → {after}",
         "evFixCounted": "kas dihitung {before} → {after}",
         "evFixExpenseAdded": "menambah pengeluaran {type} {after}",
@@ -214,6 +214,10 @@
         "copyLink": "Salin tautan",
         "linkCopied": "Tautan disalin",
         "linkedMessage": "Pesan yang ditautkan",
-        "evPayoutChanged": "{payer} mengubah gaji {name} untuk {period}: {before} → {total}"
+        "evPayoutChanged": "{payer} mengubah gaji {name} untuk {period}: {before} → {total}",
+        "evDayUndated": "Rekap hari: {cups} cups · {sales}",
+        "evWeatherDay": "Cuaca hari ini, {day}",
+        "evWeatherToday": "Cuaca hari ini",
+        "evWeatherUpdate": "Info cuaca: {text}"
     }
 }

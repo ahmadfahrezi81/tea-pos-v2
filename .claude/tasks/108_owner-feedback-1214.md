@@ -86,6 +86,13 @@ Added 2026-12-14. Text typed in a chat or a thread and not sent is kept on the p
 person, chat and thread) and comes back on return, after leaving or closing the app; sending clears it.
 An edit is not a draft (`packages/chat/draft.ts`).
 
+## 9. Chat: the app's own messages say what they are about
+
+Added 2026-12-14 (owner said build). Read on their own (a push, Activity, the chats list) they name
+their subject: "Weather today, Mon 14 Dec", "Weather update: rain from 14:00…", "Day recap, Mon 14 Dec:
+…", "Day fixed, Mon 14 Dec · Owner: …". Go's words (`chatevent/text.go`) and the phone's (`events.ts`)
+together; older messages read the new words too.
+
 ## The plan
 
 1. `supabase migration new finance_check_delete`; `pnpm --filter @tea-pos/api db:schema` is not needed (pending.sql picks it up); `generate` for sqlc, the contract and the client.
