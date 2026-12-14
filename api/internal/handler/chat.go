@@ -60,6 +60,7 @@ func registerChat(api huma.API, d Deps) {
 	// About 30 messages a minute per person: a stuck phone cannot flood a channel.
 	chatLimit := auth.NewLimiter(30, time.Minute)
 	registerChatTyping(api, d)
+	registerChatSeen(api, d)
 	registerChatGroups(api, d)
 	registerChatInfo(api, d)
 	op := func(id, method, path, summary string) huma.Operation {
@@ -641,6 +642,39 @@ func registerChat(api huma.API, d Deps) {
 			}
 			// The reader's other phones: their count goes down too.
 			return nil, announceChat(ctx, d.Queries, chatChanged, ch.ID, []pgtype.UUID{caller.UserID})
+		})
+}
+
+// registerChatSeen: when each person first read up to a message, for its Seen by (task 109).
+func registerChatSeen(api huma.API, d Deps) {
+	route(api, huma.Operation{
+		OperationID: "chatMessageSeen", Method: http.MethodGet, Path: "/tenants/{tenant}/chat/channels/{id}/messages/{message}/seen",
+		Summary: "When each person first read up to a message; none before the log began", Tags: []string{"chat"},
+	}, chatAccess,
+		func(ctx context.Context, in *contract.ChatMessageInput) (*contract.ChatSeenOutput, error) {
+			caller, _ := auth.CallerFrom(ctx)
+			ch, err := chatChannel(ctx, d.Queries, caller, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			m, err := chatMessageIn(ctx, d.Queries, ch.ID, in.Msg)
+			if err != nil {
+				return nil, err
+			}
+			scope := ch.ID
+			if m.InThread {
+				scope = m.ThreadRootID
+			}
+			rows, err := d.Queries.ChatMessageSeen(ctx, store.ChatMessageSeenParams{Scope: scope, CreatedAt: m.CreatedAt})
+			if err != nil {
+				return nil, err
+			}
+			out := &contract.ChatSeenOutput{}
+			out.Body.Seen = make([]contract.ChatThreadRead, len(rows))
+			for i, r := range rows {
+				out.Body.Seen[i] = contract.ChatThreadRead{UserID: r.UserID.String(), At: nano(r.At)}
+			}
+			return out, nil
 		})
 }
 

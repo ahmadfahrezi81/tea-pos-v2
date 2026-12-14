@@ -352,6 +352,12 @@ type ChatThreadRead struct {
 	At     string `json:"at" format:"date-time" doc:"Read the thread's replies up to here"`
 }
 
+type ChatSeenOutput struct {
+	Body struct {
+		Seen []ChatThreadRead `json:"seen" nullable:"false" doc:"When each person first read up to the message (task 109)"`
+	}
+}
+
 type ChatMessageOutput struct {
 	Body ChatMessage
 }

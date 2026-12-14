@@ -270,9 +270,14 @@ UPDATE chat_channels SET last_message_id = @message_id, last_message_at = @at
 WHERE id = @id AND (last_message_at IS NULL OR last_message_at <= @at);
 
 -- name: MarkChatRead :one
--- Moves how far someone has read, only ever forward; returns where it was before.
+-- Moves how far someone has read, only ever forward, and logs a move for Seen by (task 109);
+-- returns where it was before.
 WITH before AS (
     SELECT last_read_at FROM chat_reads WHERE user_id = @user_id AND channel_id = @channel_id
+), logged AS (
+    INSERT INTO chat_read_log (user_id, channel_id, read_to)
+    SELECT @user_id, @channel_id, @at::timestamptz
+    WHERE @at::timestamptz > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
 )
 INSERT INTO chat_reads (user_id, channel_id, last_read_at)
 VALUES (@user_id, @channel_id, @at)
@@ -300,7 +305,7 @@ ORDER BY message_id, position;
 -- name: GetChatMessage :one
 -- One message of a channel: what a reply quotes, or what is deleted.
 SELECT m.id, m.channel_id, m.author_id, m.author_type, m.deleted_at, m.created_at, m.body, m.in_thread,
-    m.mentioned, m.mention_everyone
+    m.mentioned, m.mention_everyone, m.thread_root_id
 FROM chat_messages m
 WHERE m.id = @id AND m.channel_id = @channel_id;
 
@@ -575,9 +580,14 @@ ORDER BY m.created_at DESC, m.id DESC
 LIMIT @lim;
 
 -- name: MarkChatThreadRead :one
--- Moves how far someone has read a thread (task 105), only ever forward; returns where it was before.
+-- Moves how far someone has read a thread (task 105), only ever forward, and logs a move for
+-- Seen by (task 109); returns where it was before.
 WITH before AS (
     SELECT last_read_at FROM chat_thread_reads WHERE user_id = @user_id AND root_id = @root_id
+), logged AS (
+    INSERT INTO chat_read_log (user_id, channel_id, root_id, read_to)
+    SELECT @user_id, m.channel_id, m.id, @at::timestamptz FROM chat_messages m
+    WHERE m.id = @root_id AND @at::timestamptz > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
 )
 INSERT INTO chat_thread_reads (user_id, root_id, last_read_at)
 VALUES (@user_id, @root_id, @at)
@@ -594,3 +604,9 @@ WHERE thread_root_id = @root_id AND in_thread AND author_id IS NOT NULL AND auth
 -- name: ListChatThreadReads :many
 -- How far each person has read a thread, for its replies' Seen by.
 SELECT user_id, last_read_at FROM chat_thread_reads WHERE root_id = @root_id;
+
+-- name: ChatMessageSeen :many
+-- When each person first read up to a message. Scope: the thread's root for a reply, else the channel.
+SELECT user_id, min(at)::timestamptz AS at FROM chat_read_log
+WHERE coalesce(root_id, channel_id) = @scope::uuid AND read_to >= @created_at::timestamptz
+GROUP BY user_id;
