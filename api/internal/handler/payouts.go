@@ -286,7 +286,11 @@ func registerSettle(api huma.API, d Deps) {
 				return nil, err
 			}
 		}
-		return nil, logActivity(ctx, q, caller, pgtype.UUID{}, "payroll_payout_updated", id, "payroll_payouts", map[string]any{"status": in.Body.Status})
+		if err := logActivity(ctx, q, caller, pgtype.UUID{}, "payroll_payout_updated", id, "payroll_payouts", map[string]any{"status": in.Body.Status}); err != nil {
+			return nil, err
+		}
+		// Finance counts what was paid.
+		return nil, announceFinance(ctx, q, caller)
 	})
 }
 
@@ -318,7 +322,10 @@ func registerChangePayment(api huma.API, d Deps) {
 			}
 			return nil, errPayoutNotPaid
 		}
-		return nil, logActivity(ctx, q, caller, pgtype.UUID{}, "payroll_payout_updated", id, "payroll_payouts", map[string]any{"payment": "changed", "sent": in.Body.Sent})
+		if err := logActivity(ctx, q, caller, pgtype.UUID{}, "payroll_payout_updated", id, "payroll_payouts", map[string]any{"payment": "changed", "sent": in.Body.Sent}); err != nil {
+			return nil, err
+		}
+		return nil, announceFinance(ctx, q, caller)
 	})
 }
 

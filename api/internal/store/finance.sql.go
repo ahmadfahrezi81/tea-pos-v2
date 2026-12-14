@@ -412,7 +412,7 @@ SELECT k.id, k.place_id, p.kind AS place_kind, coalesce(p.name, '')::text AS pla
     NOT EXISTS (SELECT 1 FROM finance_checks k1 WHERE k1.place_id = k.place_id AND k1.deleted_at IS NULL AND k1.at > k.at)::bool AS latest,
     coalesce(u.full_name, '')::text AS created_by_name
 FROM finance_checks k
-JOIN finance_places p ON p.id = k.place_id
+JOIN finance_places p ON p.id = k.place_id AND p.deleted_at IS NULL
 LEFT JOIN users u ON u.id = k.created_by
 WHERE k.id = $1 AND k.tenant_id = $2 AND k.deleted_at IS NULL
 `
