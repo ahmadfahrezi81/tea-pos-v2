@@ -64,6 +64,12 @@ Today, on Monday the Pay tab opens the new week and last week is an amber link. 
 
 In VIP's pay message, each person's row in the pay period card can be tapped (with ›) and opens their payslip. `PreviewPerson` gets `userId` on a pay period. Only in the backoffice, for a reader who may open Pay.
 
+## 6. Finance: the month chart keeps six bars
+
+Added 2026-12-14. Stepping back to an early month shrank the chart (January showed one bar). The window now
+stays six months wide: the picked month and the five before, or, near the first month, the first six
+(`finance/Insight.tsx`).
+
 ## The plan
 
 1. `supabase migration new finance_check_delete`; `pnpm --filter @tea-pos/api db:schema` is not needed (pending.sql picks it up); `generate` for sqlc, the contract and the client.
