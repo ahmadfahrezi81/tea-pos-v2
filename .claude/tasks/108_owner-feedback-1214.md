@@ -80,6 +80,12 @@ tiles with icons, three to a row, on one screen: What (All, In, Out, Money moved
 closed days and money in, Out is spending and pay) and Pocket. An older address naming one kind still
 works. (All · In · Out buttons on the page were tried and dropped by the owner.)
 
+## 8. Chat: what was typed stays
+
+Added 2026-12-14. Text typed in a chat or a thread and not sent is kept on the phone (localStorage, per
+person, chat and thread) and comes back on return, after leaving or closing the app; sending clears it.
+An edit is not a draft (`packages/chat/draft.ts`).
+
 ## The plan
 
 1. `supabase migration new finance_check_delete`; `pnpm --filter @tea-pos/api db:schema` is not needed (pending.sql picks it up); `generate` for sqlc, the contract and the client.

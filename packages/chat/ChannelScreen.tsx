@@ -55,6 +55,7 @@ import ShareSheet from "./ShareSheet";
 import { withMentions } from "./mentions";
 import { PhotoGrid, Photos } from "./photos";
 import { Reactions, toggleReaction } from "./reactions";
+import { draftKey, readDraft, saveDraft } from "./draft";
 import { patchMessage, useChannel, useReplies, useThread, type ChatMessage } from "./queries";
 import {
     goToMessage,
@@ -1131,7 +1132,14 @@ function Composer({
     const t = useT();
     const slug = useSlug();
     const queryClient = useQueryClient();
-    const [text, setText] = useState("");
+    const draft = draftKey(me, channelId, thread);
+    const [text, setText] = useState(() => readDraft(draft));
+    // Another chat in the same screen: its own draft.
+    const [shownDraft, setShownDraft] = useState(draft);
+    if (draft !== shownDraft) {
+        setShownDraft(draft);
+        setText(readDraft(draft));
+    }
     const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
     const box = useRef<HTMLTextAreaElement>(null);
     const lit = useRef<HTMLDivElement>(null);
@@ -1143,8 +1151,18 @@ function Composer({
     const [shownEdit, setShownEdit] = useState<string | null>(null);
     if ((editing?.id ?? null) !== shownEdit) {
         setShownEdit(editing?.id ?? null);
-        setText(editing?.body ?? "");
+        // Done editing: what was being typed before comes back.
+        setText(editing?.body ?? readDraft(draft));
     }
+    // Kept as typed, so leaving the chat or closing the app loses nothing; an edit is not a draft.
+    useEffect(() => {
+        if (!editing) saveDraft(draft, text);
+    }, [draft, editing, text]);
+    // A kept draft opens at its height.
+    useEffect(() => {
+        const el = box.current;
+        if (el?.value) el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+    }, []);
     const body = text.trim();
     const ready = editing
         ? body !== "" && body.length <= MAX_LENGTH
