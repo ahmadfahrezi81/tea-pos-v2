@@ -343,6 +343,8 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
             })}
             <div ref={end} />
             <Composer
+                // Each chat keeps its own draft.
+                key={draftKey(me, channelId, root)}
                 channelId={channelId}
                 name={channelName(channel, t)}
                 readOnly={channel.readOnly}
@@ -1134,12 +1136,6 @@ function Composer({
     const queryClient = useQueryClient();
     const draft = draftKey(me, channelId, thread);
     const [text, setText] = useState(() => readDraft(draft));
-    // Another chat in the same screen: its own draft.
-    const [shownDraft, setShownDraft] = useState(draft);
-    if (draft !== shownDraft) {
-        setShownDraft(draft);
-        setText(readDraft(draft));
-    }
     const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
     const box = useRef<HTMLTextAreaElement>(null);
     const lit = useRef<HTMLDivElement>(null);

@@ -6,8 +6,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 )
@@ -52,15 +50,15 @@ func Text(event string, d map[string]any, lang string) string {
 		return s
 	case RainStarted:
 		if _, ok := d["from"]; ok {
-			return weatherUpdate(pick, fmt.Sprintf(pick("Rain likely from %s to %s, most at %s (%s%%)", "Kemungkinan hujan dari %s sampai %s, paling deras %s (%s%%)"),
-				clock(d["from"]), clock(d["to"]), clock(d["peak"]), count(num(d["peakChance"]))))
+			return fmt.Sprintf(pick("Weather update: rain likely from %s to %s, most at %s (%s%%)", "Info cuaca: kemungkinan hujan dari %s sampai %s, paling deras %s (%s%%)"),
+				clock(d["from"]), clock(d["to"]), clock(d["peak"]), count(num(d["peakChance"])))
 		}
-		return weatherUpdate(pick, pick("Rain likely in the next 2 hours (", "Kemungkinan hujan dalam 2 jam ke depan (")+count(num(d["chance"]))+"%)")
+		return pick("Weather update: rain likely in the next 2 hours (", "Info cuaca: kemungkinan hujan dalam 2 jam ke depan (") + count(num(d["chance"])) + "%)"
 	case RainStopped:
 		if _, ok := d["hours"]; ok {
-			return weatherUpdate(pick, fmt.Sprintf(pick("No more rain expected for the next 3 hours (%s%%)", "Tidak ada hujan untuk 3 jam ke depan (%s%%)"), count(num(d["chance"]))))
+			return fmt.Sprintf(pick("Weather update: no more rain expected for the next 3 hours (%s%%)", "Info cuaca: tidak ada hujan untuk 3 jam ke depan (%s%%)"), count(num(d["chance"])))
 		}
-		return weatherUpdate(pick, pick("Rain chance down to ", "Peluang hujan turun ke ")+count(num(d["chance"]))+"%")
+		return pick("Weather update: rain chance down to ", "Info cuaca: peluang hujan turun ke ") + count(num(d["chance"])) + "%"
 	case WeatherDay:
 		// The day it is for, simply (task 082); its rain is on the card.
 		day, err := time.Parse(time.DateOnly, str(d["date"]))
@@ -69,7 +67,7 @@ func Text(event string, d map[string]any, lang string) string {
 		}
 		return pick("Weather today, ", "Cuaca hari ini, ") + dayName(day, lang)
 	case WeatherLine:
-		return weatherUpdate(pick, weatherLine(d, pick))
+		return weatherLine(d, pick)
 	case PayoutPaid:
 		period := Period(str(d["start"]), str(d["end"]), lang)
 		total := Money(num(d["total"]))
@@ -104,27 +102,18 @@ func weatherLine(d map[string]any, pick func(e, i string) string) string {
 		if n <= 1 {
 			long = pick("about an hour", "sekitar satu jam")
 		}
-		return fmt.Sprintf(pick("Rain from %s, %s (%s%%)", "Hujan mulai %s, %s (%s%%)"), clock(d["from"]), long, count(num(d["chance"])))
+		return fmt.Sprintf(pick("Weather update: rain from %s, %s (%s%%)", "Info cuaca: hujan mulai %s, %s (%s%%)"), clock(d["from"]), long, count(num(d["chance"])))
 	case LineUntil:
 		if d["raining"] == true {
-			return fmt.Sprintf(pick("Rain now until about %s", "Hujan sekarang sampai sekitar %s"), clock(d["to"]))
+			return fmt.Sprintf(pick("Weather update: rain now until about %s", "Info cuaca: hujan sekarang sampai sekitar %s"), clock(d["to"]))
 		}
-		return fmt.Sprintf(pick("Rain from %s, now until about %s", "Hujan mulai %s, sekarang sampai sekitar %s"), clock(d["from"]), clock(d["to"]))
+		return fmt.Sprintf(pick("Weather update: rain from %s, now until about %s", "Info cuaca: hujan mulai %s, sekarang sampai sekitar %s"), clock(d["from"]), clock(d["to"]))
 	case LineStopping:
-		return fmt.Sprintf(pick("Rain stopping around %s", "Hujan berhenti sekitar %s"), clock(d["to"]))
+		return fmt.Sprintf(pick("Weather update: rain stopping around %s", "Info cuaca: hujan berhenti sekitar %s"), clock(d["to"]))
 	case LineOff:
-		return pick("No rain expected after all", "Ternyata tidak jadi hujan")
+		return pick("Weather update: no rain expected after all", "Info cuaca: ternyata tidak jadi hujan")
 	}
 	return ""
-}
-
-// weatherUpdate says what a rain line is about, where it is read on its own (a push, Activity).
-func weatherUpdate(pick func(e, i string) string, s string) string {
-	if s == "" {
-		return ""
-	}
-	r, n := utf8.DecodeRuneInString(s)
-	return pick("Weather update: ", "Info cuaca: ") + string(unicode.ToLower(r)) + s[n:]
 }
 
 // clock is an hour of the day, 14:00.

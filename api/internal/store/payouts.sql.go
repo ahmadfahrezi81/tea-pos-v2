@@ -436,6 +436,30 @@ func (q *Queries) PayoutStatusOn(ctx context.Context, arg PayoutStatusOnParams) 
 	return column_1, err
 }
 
+const payoutsOwed = `-- name: PayoutsOwed :one
+SELECT EXISTS (
+    SELECT 1 FROM payroll_payouts p
+    WHERE p.tenant_id = $1 AND p.status = 'pending'
+        AND p.start_date <= $2::date AND p.end_date >= $3::date
+        AND COALESCE((SELECT sum(total_commission) FROM payroll_commissions WHERE payout_id = p.id AND status = 'approved'), 0)
+            + COALESCE((SELECT sum(amount) FROM payroll_claims WHERE payout_id = p.id AND status = 'approved'), 0) > 0
+)::bool
+`
+
+type PayoutsOwedParams struct {
+	TenantID pgtype.UUID
+	ToDate   pgtype.Date
+	FromDate pgtype.Date
+}
+
+// Whether anyone in the range is still to be paid something (task 108: the Pay tab opens there).
+func (q *Queries) PayoutsOwed(ctx context.Context, arg PayoutsOwedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, payoutsOwed, arg.TenantID, arg.ToDate, arg.FromDate)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const reviewDayClaims = `-- name: ReviewDayClaims :execrows
 UPDATE payroll_claims SET status = $1
 WHERE tenant_id = $2 AND user_id = $3 AND date = $4 AND status = 'pending'

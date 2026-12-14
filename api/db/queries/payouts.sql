@@ -116,3 +116,13 @@ SET amount_before = coalesce(o.amount_before, nullif(payout_pay(o.id), @sent::bi
     notes = sqlc.narg(notes),
     payment_edited_at = now(), payment_edited_by = @edited_by
 WHERE o.id = @id AND o.tenant_id = @tenant_id AND o.status = 'paid';
+
+-- name: PayoutsOwed :one
+-- Whether anyone in the range is still to be paid something (task 108: the Pay tab opens there).
+SELECT EXISTS (
+    SELECT 1 FROM payroll_payouts p
+    WHERE p.tenant_id = @tenant_id AND p.status = 'pending'
+        AND p.start_date <= @to_date::date AND p.end_date >= @from_date::date
+        AND COALESCE((SELECT sum(total_commission) FROM payroll_commissions WHERE payout_id = p.id AND status = 'approved'), 0)
+            + COALESCE((SELECT sum(amount) FROM payroll_claims WHERE payout_id = p.id AND status = 'approved'), 0) > 0
+)::bool;

@@ -35,29 +35,16 @@ export function eventText(
     t: T,
     locale: Locale,
 ): string {
-    const s = eventWords(m, t, locale);
-    // A rain line says what it is about, read on its own in Activity or a push (task 108).
-    return RAIN.has(m.event ?? "") && s && s !== m.body
-        ? t("chat.evWeatherUpdate").replace("{text}", s.charAt(0).toLowerCase() + s.slice(1))
-        : s;
-}
-
-const RAIN = new Set(["weather_line", "rain_started", "rain_stopped"]);
-
-function eventWords(
-    m: { event?: string; data?: Data; body: string },
-    t: T,
-    locale: Locale,
-): string {
     const d = m.data;
     const fill = (key: MessageKey, vars: Record<string, string>) =>
         Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, v), t(key));
     switch (m.event) {
         case "day_summary": {
             const cups = num(d?.cups);
+            if (!d?.date) return m.body;
             const parts = [
-                fill(d?.date ? "chat.evDay" : "chat.evDayUndated", {
-                    day: d?.date ? formatCalendarDay(str(d.date), locale, "short") : "",
+                fill("chat.evDay", {
+                    day: formatCalendarDay(str(d.date), locale, "short"),
                     cups: formatCount(cups),
                     sales: formatMoney(num(d?.sales)),
                 }),
@@ -84,11 +71,10 @@ function eventWords(
         // Today's weather card and the lines in its thread (task 081).
         case "weather_day":
             // The day it is for, simply (task 082); its rain is on the card.
-            return d?.date
-                ? fill("chat.evWeatherDay", {
-                      day: formatCalendarDay(str(d.date), locale, "short"),
-                  })
-                : t("chat.evWeatherToday");
+            if (!d?.date) return m.body;
+            return fill("chat.evWeatherDay", {
+                day: formatCalendarDay(str(d.date), locale, "short"),
+            });
         case "weather_line": {
             const from = clock(num(d?.from));
             const to = clock(num(d?.to));

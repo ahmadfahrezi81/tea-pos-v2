@@ -1,4 +1,5 @@
 import { formatDay, formatMoney, formatMonth, localDate } from "@tea-pos/format";
+import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
 import { useSearchParam, useSearchText, useSetSearch } from "@tea-pos/shell/searchParam";
@@ -10,8 +11,10 @@ import { SearchBox } from "@tea-pos/ui/SearchBox";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
+import TileChoices from "@tea-pos/ui/TileChoices";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+    type LucideIcon,
     ArrowDownRight,
     ArrowUpRight,
     ArrowLeftRight,
@@ -20,7 +23,6 @@ import {
     Receipt,
     Store,
     UserRound,
-    type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -38,12 +40,22 @@ import {
 import { POCKET_ICON } from "./Pockets";
 
 // The filter's groups (task 108): in, out, moved and checks, not seven kinds.
-const GROUPS: Record<string, FinanceLine["kind"][]> = {
-    income: ["day", "in"],
-    outgo: ["spending", "payout"],
-    move: ["move"],
-    check: ["check"],
-};
+const GROUPS: {
+    value: string;
+    kinds: FinanceLine["kind"][];
+    label: MessageKey;
+    icon: LucideIcon;
+}[] = [
+    { value: "income", kinds: ["day", "in"], label: "finance.moneyIn", icon: ArrowUpRight },
+    {
+        value: "outgo",
+        kinds: ["spending", "payout"],
+        label: "finance.moneyOut",
+        icon: ArrowDownRight,
+    },
+    { value: "move", kinds: ["move"], label: "finance.kinds.move", icon: ArrowLeftRight },
+    { value: "check", kinds: ["check"], label: "finance.kinds.check", icon: ListChecks },
+];
 
 /** A line's title and the line under it, in words. */
 function useLineText(places: FinancePlace[]) {
@@ -168,7 +180,8 @@ export function HistoryPage() {
     const place = places.find((p) => p.kind === pocket);
     const q = typed.toLowerCase();
     // An older address may name one kind on its own.
-    const kinds = GROUPS[kind] ?? (kind ? [kind] : null);
+    const kinds: string[] | null =
+        GROUPS.find((g) => g.value === kind)?.kinds ?? (kind ? [kind] : null);
     const shown = lines?.filter(
         (l) =>
             (!kinds || kinds.includes(l.kind)) &&
@@ -208,26 +221,7 @@ export function HistoryPage() {
                             onChange={(v) => setSearchParams({ kind: v })}
                             choices={[
                                 { value: "", label: t("finance.everything"), icon: Layers },
-                                {
-                                    value: "income",
-                                    label: t("finance.moneyIn"),
-                                    icon: ArrowUpRight,
-                                },
-                                {
-                                    value: "outgo",
-                                    label: t("finance.moneyOut"),
-                                    icon: ArrowDownRight,
-                                },
-                                {
-                                    value: "move",
-                                    label: t("finance.kinds.move"),
-                                    icon: ArrowLeftRight,
-                                },
-                                {
-                                    value: "check",
-                                    label: t("finance.kinds.check"),
-                                    icon: ListChecks,
-                                },
+                                ...GROUPS.map((g) => ({ ...g, label: t(g.label) })),
                             ]}
                         />
                     </div>
@@ -248,36 +242,6 @@ export function HistoryPage() {
                     </div>
                 </div>
             </Sheet>
-        </div>
-    );
-}
-
-/** A few choices as tiles, three to a row, so a filter fits on one screen. */
-function TileChoices({
-    value,
-    onChange,
-    choices,
-}: {
-    value: string;
-    onChange: (v: string) => void;
-    choices: { value: string; label: string; icon: LucideIcon }[];
-}) {
-    return (
-        <div className="grid grid-cols-3 gap-2">
-            {choices.map((c) => {
-                const on = c.value === value;
-                return (
-                    <button
-                        key={c.value}
-                        type="button"
-                        onClick={() => onChange(c.value)}
-                        className={`flex min-w-0 flex-col items-center gap-1.5 rounded-xl border-2 px-1 py-3 text-[15px] font-semibold active:opacity-70 ${on ? "border-brand bg-brand/10 text-gray-900" : "border-slate-100 bg-white text-gray-900"}`}
-                    >
-                        <c.icon size={22} className={on ? "text-brand" : "text-gray-700"} />
-                        <span className="w-full truncate text-center">{c.label}</span>
-                    </button>
-                );
-            })}
         </div>
     );
 }
