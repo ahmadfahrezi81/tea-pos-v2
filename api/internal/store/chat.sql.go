@@ -66,6 +66,43 @@ func (q *Queries) ChatAuthorsBetween(ctx context.Context, arg ChatAuthorsBetween
 	return items, nil
 }
 
+const chatMessageSeen = `-- name: ChatMessageSeen :many
+SELECT user_id, min(at)::timestamptz AS at FROM chat_read_log
+WHERE coalesce(root_id, channel_id) = $1::uuid AND read_to >= $2::timestamptz
+GROUP BY user_id
+`
+
+type ChatMessageSeenParams struct {
+	Scope     pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
+type ChatMessageSeenRow struct {
+	UserID pgtype.UUID
+	At     pgtype.Timestamptz
+}
+
+// When each person first read up to a message. Scope: the thread's root for a reply, else the channel.
+func (q *Queries) ChatMessageSeen(ctx context.Context, arg ChatMessageSeenParams) ([]ChatMessageSeenRow, error) {
+	rows, err := q.db.Query(ctx, chatMessageSeen, arg.Scope, arg.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ChatMessageSeenRow
+	for rows.Next() {
+		var i ChatMessageSeenRow
+		if err := rows.Scan(&i.UserID, &i.At); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const clearChatChannel = `-- name: ClearChatChannel :exec
 UPDATE chat_channels SET cleared_at = now(), last_message_id = NULL, last_message_at = NULL WHERE id = $1
 `
@@ -368,7 +405,7 @@ func (q *Queries) GetChatChannel(ctx context.Context, arg GetChatChannelParams) 
 
 const getChatMessage = `-- name: GetChatMessage :one
 SELECT m.id, m.channel_id, m.author_id, m.author_type, m.deleted_at, m.created_at, m.body, m.in_thread,
-    m.mentioned, m.mention_everyone
+    m.mentioned, m.mention_everyone, m.thread_root_id
 FROM chat_messages m
 WHERE m.id = $1 AND m.channel_id = $2
 `
@@ -389,6 +426,7 @@ type GetChatMessageRow struct {
 	InThread        bool
 	Mentioned       []pgtype.UUID
 	MentionEveryone bool
+	ThreadRootID    pgtype.UUID
 }
 
 // One message of a channel: what a reply quotes, or what is deleted.
@@ -406,6 +444,7 @@ func (q *Queries) GetChatMessage(ctx context.Context, arg GetChatMessageParams) 
 		&i.InThread,
 		&i.Mentioned,
 		&i.MentionEveryone,
+		&i.ThreadRootID,
 	)
 	return i, err
 }
@@ -1502,6 +1541,10 @@ func (q *Queries) ListUserChatGroups(ctx context.Context, arg ListUserChatGroups
 const markChatRead = `-- name: MarkChatRead :one
 WITH before AS (
     SELECT last_read_at FROM chat_reads WHERE user_id = $1 AND channel_id = $2
+), logged AS (
+    INSERT INTO chat_read_log (user_id, channel_id, read_to)
+    SELECT $1, $2, $3::timestamptz
+    WHERE $3::timestamptz > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
 )
 INSERT INTO chat_reads (user_id, channel_id, last_read_at)
 VALUES ($1, $2, $3)
@@ -1516,7 +1559,8 @@ type MarkChatReadParams struct {
 	At        pgtype.Timestamptz
 }
 
-// Moves how far someone has read, only ever forward; returns where it was before.
+// Moves how far someone has read, only ever forward, and logs a move for Seen by (task 109);
+// returns where it was before.
 func (q *Queries) MarkChatRead(ctx context.Context, arg MarkChatReadParams) (pgtype.Timestamptz, error) {
 	row := q.db.QueryRow(ctx, markChatRead, arg.UserID, arg.ChannelID, arg.At)
 	var was pgtype.Timestamptz
@@ -1527,6 +1571,10 @@ func (q *Queries) MarkChatRead(ctx context.Context, arg MarkChatReadParams) (pgt
 const markChatThreadRead = `-- name: MarkChatThreadRead :one
 WITH before AS (
     SELECT last_read_at FROM chat_thread_reads WHERE user_id = $1 AND root_id = $2
+), logged AS (
+    INSERT INTO chat_read_log (user_id, channel_id, root_id, read_to)
+    SELECT $1, m.channel_id, m.id, $3::timestamptz FROM chat_messages m
+    WHERE m.id = $2 AND $3::timestamptz > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
 )
 INSERT INTO chat_thread_reads (user_id, root_id, last_read_at)
 VALUES ($1, $2, $3)
@@ -1541,7 +1589,8 @@ type MarkChatThreadReadParams struct {
 	At     pgtype.Timestamptz
 }
 
-// Moves how far someone has read a thread (task 105), only ever forward; returns where it was before.
+// Moves how far someone has read a thread (task 105), only ever forward, and logs a move for
+// Seen by (task 109); returns where it was before.
 func (q *Queries) MarkChatThreadRead(ctx context.Context, arg MarkChatThreadReadParams) (pgtype.Timestamptz, error) {
 	row := q.db.QueryRow(ctx, markChatThreadRead, arg.UserID, arg.RootID, arg.At)
 	var was pgtype.Timestamptz

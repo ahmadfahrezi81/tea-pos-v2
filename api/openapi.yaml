@@ -866,6 +866,17 @@ components:
         - body
         - at
       type: object
+    ChatSeenOutputBody:
+      additionalProperties: false
+      properties:
+        seen:
+          description: When each person first read up to the message (task 109)
+          items:
+            $ref: "#/components/schemas/ChatThreadRead"
+          type: array
+      required:
+        - seen
+      type: object
     ChatThreadOutputBody:
       additionalProperties: false
       properties:
@@ -5485,6 +5496,48 @@ paths:
         level: member
         tenant: true
         repeatable: true
+        signedIn: true
+  /tenants/{tenant}/chat/channels/{id}/messages/{message}/seen:
+    get:
+      operationId: chatMessageSeen
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: message
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatSeenOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: When each person first read up to a message; none before the log began
+      tags:
+        - chat
+      x-access:
+        app: chat
+        level: member
+        tenant: true
         signedIn: true
   /tenants/{tenant}/chat/channels/{id}/read:
     post:

@@ -1,5 +1,24 @@
 [
     {
+        "version": "2026.12.13",
+        "date": "2026-12-14",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "Seen by shows when each person first saw a message.",
+                "On iPhone, swiping back after opening a notification goes to Chats, not the screen you were on.",
+                "Finance History rows are easier to read, and its filter picks a type and a pocket.",
+                "Finance Insight slides when you change month."
+            ],
+            "id": [
+                "Dilihat oleh menunjukkan kapan tiap orang pertama kali melihat pesan.",
+                "Di iPhone, geser kembali setelah membuka notifikasi sekarang ke Chat, bukan ke layar sebelumnya.",
+                "Baris Riwayat Keuangan lebih mudah dibaca, dan filternya memilih jenis dan kantong.",
+                "Insight Keuangan bergeser saat kamu ganti bulan."
+            ]
+        }
+    },
+    {
         "version": "2026.12.12",
         "date": "2026-12-14",
         "apps": ["backoffice"],

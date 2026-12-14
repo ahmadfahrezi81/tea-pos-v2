@@ -40,7 +40,6 @@
         "center": "Center",
         "any": "Any",
         "showInactive": "Show inactive people",
-        "reset": "Reset",
         "noneHint": "Cannot open it",
         "memberHint": "Uses it in their stores",
         "guestHint": "Sees everything, changes nothing",

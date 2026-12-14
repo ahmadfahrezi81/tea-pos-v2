@@ -6,6 +6,7 @@
     },
     "common": {
         "filter": "Filter",
+        "reset": "Atur ulang",
         "all": "Semua",
         "noMatch": "Tidak ada yang cocok",
         "noMatchBody": "Coba kata lain atau hapus filter.",
