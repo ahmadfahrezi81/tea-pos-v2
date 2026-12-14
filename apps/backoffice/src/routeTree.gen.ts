@@ -54,6 +54,7 @@ import { Route as ShellTenantChatsChannelIdNameRouteImport } from './routes/_she
 import { Route as ShellTenantChatsChannelIdSearchRouteImport } from './routes/_shell/$tenant/chats/$channelId_.search'
 import { Route as ShellTenantChatsChannelIdShareRouteImport } from './routes/_shell/$tenant/chats/$channelId_.share'
 import { Route as ShellTenantFinancePocketNameRouteImport } from './routes/_shell/$tenant/finance/$pocket_.name'
+import { Route as ShellTenantFinanceChecksIdRouteImport } from './routes/_shell/$tenant/finance/checks/$id'
 import { Route as ShellTenantFinanceEntriesIdRouteImport } from './routes/_shell/$tenant/finance/entries/$id'
 import { Route as ShellTenantHelpPageTopicRouteImport } from './routes/_shell/$tenant/help/$page/$topic'
 import { Route as ShellTenantPayStartIndexRouteImport } from './routes/_shell/$tenant/pay/$start/index'
@@ -78,6 +79,7 @@ import { Route as ShellTenantChatsChannelIdInfoPhotosRouteImport } from './route
 import { Route as ShellTenantChatsChannelIdInfoSharedRouteImport } from './routes/_shell/$tenant/chats/$channelId_.info_.shared'
 import { Route as ShellTenantChatsChannelIdThreadMessageIdRouteImport } from './routes/_shell/$tenant/chats/$channelId_.thread.$messageId'
 import { Route as ShellTenantPayStartUserIdIndexRouteImport } from './routes/_shell/$tenant/pay/$start/$userId/index'
+import { Route as ShellTenantPayStartUserIdPaymentRouteImport } from './routes/_shell/$tenant/pay/$start/$userId/payment'
 import { Route as ShellTenantPayStartUserIdSettleRouteImport } from './routes/_shell/$tenant/pay/$start/$userId/settle'
 import { Route as ShellTenantPaySettingsClaimTypesIndexRouteImport } from './routes/_shell/$tenant/pay/settings/claim-types/index'
 import { Route as ShellTenantPaySettingsClaimTypesAddRouteImport } from './routes/_shell/$tenant/pay/settings/claim-types/add'
@@ -340,6 +342,12 @@ const ShellTenantFinancePocketNameRoute =
     path: '/$pocket/name',
     getParentRoute: () => ShellTenantFinanceRouteRoute,
   } as any)
+const ShellTenantFinanceChecksIdRoute =
+  ShellTenantFinanceChecksIdRouteImport.update({
+    id: '/checks/$id',
+    path: '/checks/$id',
+    getParentRoute: () => ShellTenantFinanceRouteRoute,
+  } as any)
 const ShellTenantFinanceEntriesIdRoute =
   ShellTenantFinanceEntriesIdRouteImport.update({
     id: '/entries/$id',
@@ -481,6 +489,12 @@ const ShellTenantPayStartUserIdIndexRoute =
   ShellTenantPayStartUserIdIndexRouteImport.update({
     id: '/pay/$start/$userId/',
     path: '/pay/$start/$userId/',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
+const ShellTenantPayStartUserIdPaymentRoute =
+  ShellTenantPayStartUserIdPaymentRouteImport.update({
+    id: '/pay/$start/$userId/payment',
+    path: '/pay/$start/$userId/payment',
     getParentRoute: () => ShellTenantRoute,
   } as any)
 const ShellTenantPayStartUserIdSettleRoute =
@@ -643,6 +657,7 @@ export interface FileRoutesByFullPath {
   '/$tenant/chats/$channelId/search': typeof ShellTenantChatsChannelIdSearchRoute
   '/$tenant/chats/$channelId/share': typeof ShellTenantChatsChannelIdShareRoute
   '/$tenant/finance/$pocket/name': typeof ShellTenantFinancePocketNameRoute
+  '/$tenant/finance/checks/$id': typeof ShellTenantFinanceChecksIdRoute
   '/$tenant/finance/entries/$id': typeof ShellTenantFinanceEntriesIdRoute
   '/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/$tenant/store/settings/$storeId': typeof ShellTenantStoreSettingsStoreIdRoute
@@ -666,6 +681,7 @@ export interface FileRoutesByFullPath {
   '/$tenant/chats/$channelId/info/photos': typeof ShellTenantChatsChannelIdInfoPhotosRoute
   '/$tenant/chats/$channelId/info/shared': typeof ShellTenantChatsChannelIdInfoSharedRoute
   '/$tenant/chats/$channelId/thread/$messageId': typeof ShellTenantChatsChannelIdThreadMessageIdRoute
+  '/$tenant/pay/$start/$userId/payment': typeof ShellTenantPayStartUserIdPaymentRoute
   '/$tenant/pay/$start/$userId/settle': typeof ShellTenantPayStartUserIdSettleRoute
   '/$tenant/pay/settings/claim-types/add': typeof ShellTenantPaySettingsClaimTypesAddRoute
   '/$tenant/pay/settings/commission-types/add': typeof ShellTenantPaySettingsCommissionTypesAddRoute
@@ -729,6 +745,7 @@ export interface FileRoutesByTo {
   '/$tenant/chats/$channelId/search': typeof ShellTenantChatsChannelIdSearchRoute
   '/$tenant/chats/$channelId/share': typeof ShellTenantChatsChannelIdShareRoute
   '/$tenant/finance/$pocket/name': typeof ShellTenantFinancePocketNameRoute
+  '/$tenant/finance/checks/$id': typeof ShellTenantFinanceChecksIdRoute
   '/$tenant/finance/entries/$id': typeof ShellTenantFinanceEntriesIdRoute
   '/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/$tenant/store/settings/$storeId': typeof ShellTenantStoreSettingsStoreIdRoute
@@ -752,6 +769,7 @@ export interface FileRoutesByTo {
   '/$tenant/chats/$channelId/info/photos': typeof ShellTenantChatsChannelIdInfoPhotosRoute
   '/$tenant/chats/$channelId/info/shared': typeof ShellTenantChatsChannelIdInfoSharedRoute
   '/$tenant/chats/$channelId/thread/$messageId': typeof ShellTenantChatsChannelIdThreadMessageIdRoute
+  '/$tenant/pay/$start/$userId/payment': typeof ShellTenantPayStartUserIdPaymentRoute
   '/$tenant/pay/$start/$userId/settle': typeof ShellTenantPayStartUserIdSettleRoute
   '/$tenant/pay/settings/claim-types/add': typeof ShellTenantPaySettingsClaimTypesAddRoute
   '/$tenant/pay/settings/commission-types/add': typeof ShellTenantPaySettingsCommissionTypesAddRoute
@@ -820,6 +838,7 @@ export interface FileRoutesById {
   '/_shell/$tenant/chats/$channelId_/search': typeof ShellTenantChatsChannelIdSearchRoute
   '/_shell/$tenant/chats/$channelId_/share': typeof ShellTenantChatsChannelIdShareRoute
   '/_shell/$tenant/finance/$pocket_/name': typeof ShellTenantFinancePocketNameRoute
+  '/_shell/$tenant/finance/checks/$id': typeof ShellTenantFinanceChecksIdRoute
   '/_shell/$tenant/finance/entries/$id': typeof ShellTenantFinanceEntriesIdRoute
   '/_shell/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/_shell/$tenant/store/settings/$storeId': typeof ShellTenantStoreSettingsStoreIdRoute
@@ -843,6 +862,7 @@ export interface FileRoutesById {
   '/_shell/$tenant/chats/$channelId_/info_/photos': typeof ShellTenantChatsChannelIdInfoPhotosRoute
   '/_shell/$tenant/chats/$channelId_/info_/shared': typeof ShellTenantChatsChannelIdInfoSharedRoute
   '/_shell/$tenant/chats/$channelId_/thread/$messageId': typeof ShellTenantChatsChannelIdThreadMessageIdRoute
+  '/_shell/$tenant/pay/$start/$userId/payment': typeof ShellTenantPayStartUserIdPaymentRoute
   '/_shell/$tenant/pay/$start/$userId/settle': typeof ShellTenantPayStartUserIdSettleRoute
   '/_shell/$tenant/pay/settings/claim-types/add': typeof ShellTenantPaySettingsClaimTypesAddRoute
   '/_shell/$tenant/pay/settings/commission-types/add': typeof ShellTenantPaySettingsCommissionTypesAddRoute
@@ -911,6 +931,7 @@ export interface FileRouteTypes {
     | '/$tenant/chats/$channelId/search'
     | '/$tenant/chats/$channelId/share'
     | '/$tenant/finance/$pocket/name'
+    | '/$tenant/finance/checks/$id'
     | '/$tenant/finance/entries/$id'
     | '/$tenant/help/$page/$topic'
     | '/$tenant/store/settings/$storeId'
@@ -934,6 +955,7 @@ export interface FileRouteTypes {
     | '/$tenant/chats/$channelId/info/photos'
     | '/$tenant/chats/$channelId/info/shared'
     | '/$tenant/chats/$channelId/thread/$messageId'
+    | '/$tenant/pay/$start/$userId/payment'
     | '/$tenant/pay/$start/$userId/settle'
     | '/$tenant/pay/settings/claim-types/add'
     | '/$tenant/pay/settings/commission-types/add'
@@ -997,6 +1019,7 @@ export interface FileRouteTypes {
     | '/$tenant/chats/$channelId/search'
     | '/$tenant/chats/$channelId/share'
     | '/$tenant/finance/$pocket/name'
+    | '/$tenant/finance/checks/$id'
     | '/$tenant/finance/entries/$id'
     | '/$tenant/help/$page/$topic'
     | '/$tenant/store/settings/$storeId'
@@ -1020,6 +1043,7 @@ export interface FileRouteTypes {
     | '/$tenant/chats/$channelId/info/photos'
     | '/$tenant/chats/$channelId/info/shared'
     | '/$tenant/chats/$channelId/thread/$messageId'
+    | '/$tenant/pay/$start/$userId/payment'
     | '/$tenant/pay/$start/$userId/settle'
     | '/$tenant/pay/settings/claim-types/add'
     | '/$tenant/pay/settings/commission-types/add'
@@ -1087,6 +1111,7 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/chats/$channelId_/search'
     | '/_shell/$tenant/chats/$channelId_/share'
     | '/_shell/$tenant/finance/$pocket_/name'
+    | '/_shell/$tenant/finance/checks/$id'
     | '/_shell/$tenant/finance/entries/$id'
     | '/_shell/$tenant/help/$page/$topic'
     | '/_shell/$tenant/store/settings/$storeId'
@@ -1110,6 +1135,7 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/chats/$channelId_/info_/photos'
     | '/_shell/$tenant/chats/$channelId_/info_/shared'
     | '/_shell/$tenant/chats/$channelId_/thread/$messageId'
+    | '/_shell/$tenant/pay/$start/$userId/payment'
     | '/_shell/$tenant/pay/$start/$userId/settle'
     | '/_shell/$tenant/pay/settings/claim-types/add'
     | '/_shell/$tenant/pay/settings/commission-types/add'
@@ -1454,6 +1480,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellTenantFinancePocketNameRouteImport
       parentRoute: typeof ShellTenantFinanceRouteRoute
     }
+    '/_shell/$tenant/finance/checks/$id': {
+      id: '/_shell/$tenant/finance/checks/$id'
+      path: '/checks/$id'
+      fullPath: '/$tenant/finance/checks/$id'
+      preLoaderRoute: typeof ShellTenantFinanceChecksIdRouteImport
+      parentRoute: typeof ShellTenantFinanceRouteRoute
+    }
     '/_shell/$tenant/finance/entries/$id': {
       id: '/_shell/$tenant/finance/entries/$id'
       path: '/entries/$id'
@@ -1622,6 +1655,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellTenantPayStartUserIdIndexRouteImport
       parentRoute: typeof ShellTenantRoute
     }
+    '/_shell/$tenant/pay/$start/$userId/payment': {
+      id: '/_shell/$tenant/pay/$start/$userId/payment'
+      path: '/pay/$start/$userId/payment'
+      fullPath: '/$tenant/pay/$start/$userId/payment'
+      preLoaderRoute: typeof ShellTenantPayStartUserIdPaymentRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
     '/_shell/$tenant/pay/$start/$userId/settle': {
       id: '/_shell/$tenant/pay/$start/$userId/settle'
       path: '/pay/$start/$userId/settle'
@@ -1767,6 +1807,7 @@ interface ShellTenantFinanceRouteRouteChildren {
   ShellTenantFinanceSpendingRoute: typeof ShellTenantFinanceSpendingRoute
   ShellTenantFinanceIndexRoute: typeof ShellTenantFinanceIndexRoute
   ShellTenantFinancePocketNameRoute: typeof ShellTenantFinancePocketNameRoute
+  ShellTenantFinanceChecksIdRoute: typeof ShellTenantFinanceChecksIdRoute
   ShellTenantFinanceEntriesIdRoute: typeof ShellTenantFinanceEntriesIdRoute
 }
 
@@ -1780,6 +1821,7 @@ const ShellTenantFinanceRouteRouteChildren: ShellTenantFinanceRouteRouteChildren
     ShellTenantFinanceSpendingRoute: ShellTenantFinanceSpendingRoute,
     ShellTenantFinanceIndexRoute: ShellTenantFinanceIndexRoute,
     ShellTenantFinancePocketNameRoute: ShellTenantFinancePocketNameRoute,
+    ShellTenantFinanceChecksIdRoute: ShellTenantFinanceChecksIdRoute,
     ShellTenantFinanceEntriesIdRoute: ShellTenantFinanceEntriesIdRoute,
   }
 
@@ -1859,6 +1901,7 @@ interface ShellTenantRouteChildren {
   ShellTenantChatsChannelIdInfoPhotosRoute: typeof ShellTenantChatsChannelIdInfoPhotosRoute
   ShellTenantChatsChannelIdInfoSharedRoute: typeof ShellTenantChatsChannelIdInfoSharedRoute
   ShellTenantChatsChannelIdThreadMessageIdRoute: typeof ShellTenantChatsChannelIdThreadMessageIdRoute
+  ShellTenantPayStartUserIdPaymentRoute: typeof ShellTenantPayStartUserIdPaymentRoute
   ShellTenantPayStartUserIdSettleRoute: typeof ShellTenantPayStartUserIdSettleRoute
   ShellTenantPaySettingsClaimTypesAddRoute: typeof ShellTenantPaySettingsClaimTypesAddRoute
   ShellTenantPaySettingsCommissionTypesAddRoute: typeof ShellTenantPaySettingsCommissionTypesAddRoute
@@ -1937,6 +1980,7 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
     ShellTenantChatsChannelIdInfoSharedRoute,
   ShellTenantChatsChannelIdThreadMessageIdRoute:
     ShellTenantChatsChannelIdThreadMessageIdRoute,
+  ShellTenantPayStartUserIdPaymentRoute: ShellTenantPayStartUserIdPaymentRoute,
   ShellTenantPayStartUserIdSettleRoute: ShellTenantPayStartUserIdSettleRoute,
   ShellTenantPaySettingsClaimTypesAddRoute:
     ShellTenantPaySettingsClaimTypesAddRoute,

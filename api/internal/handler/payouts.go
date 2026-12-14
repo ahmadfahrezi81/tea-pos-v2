@@ -210,7 +210,10 @@ func payslip(ctx context.Context, d Deps, caller auth.Caller, payoutID string, o
 	}
 	s.Total = s.Payout.Commissions + s.Payout.Claims
 	if p.Status == "paid" {
-		s.Sent = p.Sent
+		s.Sent, s.Edited = p.Sent, p.PaymentEditedAt.Valid
+		if p.SentBefore != p.Sent {
+			s.SentBefore = p.SentBefore
+		}
 	}
 	if p.PaymentProofUrl.Valid {
 		bucket := files.Purposes["payroll_proof"].Bucket
@@ -254,14 +257,9 @@ func registerSettle(api huma.API, d Deps) {
 		if pending > 0 {
 			return nil, errPayoutPendingReview
 		}
-		proof := pgtype.Text{}
-		if in.Body.PaymentProofURL != "" {
-			// Only a screenshot uploaded for this tenant's payroll proofs.
-			path := files.PathIn(files.Purposes["payroll_proof"].Bucket, in.Body.PaymentProofURL)
-			if !strings.HasPrefix(path, caller.TenantID.String()+"/") {
-				return nil, errBadProof
-			}
-			proof = pgtype.Text{String: in.Body.PaymentProofURL, Valid: true}
+		proof, err := payrollProof(caller, in.Body.PaymentProofURL)
+		if err != nil {
+			return nil, err
 		}
 		if in.Body.Status == "paid" && !proof.Valid {
 			return nil, errProofRequired
@@ -288,8 +286,89 @@ func registerSettle(api huma.API, d Deps) {
 				return nil, err
 			}
 		}
-		return nil, logActivity(ctx, q, caller, pgtype.UUID{}, "payroll_payout_updated", id, "payroll_payouts", map[string]any{"status": in.Body.Status})
+		if err := logActivity(ctx, q, caller, pgtype.UUID{}, "payroll_payout_updated", id, "payroll_payouts", map[string]any{"status": in.Body.Status}); err != nil {
+			return nil, err
+		}
+		// Finance counts what was paid.
+		return nil, announceFinance(ctx, q, caller)
 	})
+}
+
+func registerChangePayment(api huma.API, d Deps) {
+	route(api, huma.Operation{
+		OperationID: "changePayment", Method: http.MethodPut, Path: "/tenants/{tenant}/pay/payouts/{id}/payment",
+		Summary: "Set a paid payout's amount sent, screenshot or note right", Tags: []string{"pay"},
+	}, payWrite, func(ctx context.Context, in *contract.ChangePaymentInput) (*struct{}, error) {
+		caller, _ := auth.CallerFrom(ctx)
+		id, err := uuid(in.ID, errPayoutNotFound)
+		if err != nil {
+			return nil, err
+		}
+		proof, err := payrollProof(caller, in.Body.PaymentProofURL)
+		if err != nil {
+			return nil, err
+		}
+		q := idem.Queries(ctx, d.Queries)
+		p, err := q.GetPayout(ctx, store.GetPayoutParams{ID: id, TenantID: caller.TenantID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, errPayoutNotFound
+		}
+		if err != nil {
+			return nil, err
+		}
+		before, err := q.PayoutTotal(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		n, err := q.ChangePayoutPayment(ctx, store.ChangePayoutPaymentParams{
+			ID: id, TenantID: caller.TenantID, Sent: in.Body.Sent, PaymentProofUrl: proof,
+			Notes: pgtype.Text{String: strings.TrimSpace(in.Body.Notes), Valid: strings.TrimSpace(in.Body.Notes) != ""}, EditedBy: caller.UserID,
+		})
+		if err != nil {
+			return nil, err
+		}
+		if n == 0 {
+			return nil, errPayoutNotPaid
+		}
+		if err := logActivity(ctx, q, caller, pgtype.UUID{}, "payroll_payout_updated", id, "payroll_payouts", map[string]any{"payment": "changed", "sent": in.Body.Sent}); err != nil {
+			return nil, err
+		}
+		if before != in.Body.Sent {
+			if err := postPayoutChanged(ctx, d, q, caller, p, before, in.Body.Sent); err != nil {
+				return nil, err
+			}
+		}
+		return nil, announceFinance(ctx, q, caller)
+	})
+}
+
+// postPayoutChanged puts a paid payout's new amount in VIP, in its pay period's thread, in the change's transaction.
+func postPayoutChanged(ctx context.Context, d Deps, q *store.Queries, caller auth.Caller, p store.GetPayoutRow, before, sent int64) error {
+	tx, ok := idem.Tx(ctx)
+	if !ok {
+		return nil
+	}
+	payer, err := q.UserName(ctx, caller.UserID)
+	if err != nil {
+		return err
+	}
+	return chatevent.ChangedInVIP(ctx, tx, jobs.ChatThreadPushQueue(d.Jobs), caller.TenantID, p.StartDate.Time, map[string]any{
+		"payoutId": p.ID.String(), "userId": p.UserID.String(), "name": p.FullName, "payer": payer,
+		"start": day0(p.StartDate), "end": day0(p.EndDate), "total": sent, "before": before, "vip": true,
+		"link": chatevent.Link{Kind: chatevent.LinkPayout, ID: p.ID.String()},
+	})
+}
+
+// payrollProof is a screenshot uploaded for this tenant's payroll proofs; none when left out.
+func payrollProof(caller auth.Caller, url string) (pgtype.Text, error) {
+	if url == "" {
+		return pgtype.Text{}, nil
+	}
+	path := files.PathIn(files.Purposes["payroll_proof"].Bucket, url)
+	if !strings.HasPrefix(path, caller.TenantID.String()+"/") {
+		return pgtype.Text{}, errBadProof
+	}
+	return pgtype.Text{String: url, Valid: true}, nil
 }
 
 // postPayoutPaid tells the person in their Notifications, and VIP in its pay period's thread, in the

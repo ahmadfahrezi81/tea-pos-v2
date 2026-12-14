@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -32,6 +34,7 @@ type forwardCopy struct {
 	Width   int             `json:"width,omitempty"`
 	Height  int             `json:"height,omitempty"`
 	Link    *chatevent.Link `json:"link,omitempty"`
+	Linked  bool            `json:"linked,omitempty"` // a pasted link, not a forward
 }
 
 // forwardFrom copies a message the caller may read, from a chat they may read; never a deleted one.
@@ -96,7 +99,7 @@ func forwardOf(raw []byte) *contract.ChatForward {
 	c := m.Forward
 	f := &contract.ChatForward{
 		ChannelID: c.Channel, ChannelKind: c.Kind, ChannelName: c.Name, MessageID: c.Message, Root: c.Root,
-		Author: c.Author, Avatar: c.Avatar, Event: c.Event, Data: c.Data, Body: c.Body, At: c.At,
+		Author: c.Author, Avatar: c.Avatar, Event: c.Event, Data: c.Data, Body: c.Body, At: c.At, Linked: c.Linked,
 	}
 	if c.Photo != "" {
 		f.Photo = &contract.ChatPhoto{URL: c.Photo, PreviewURL: c.Photo, Width: c.Width, Height: c.Height}
@@ -150,4 +153,19 @@ func fillForwards(ctx context.Context, fs *files.Storage, q *store.Queries, call
 		f.Link = links[i].Link
 	}
 	return nil
+}
+
+// messageLink is a message's own address in any of the apps: /<tenant>/chats/<chat>[/thread/<root>]?m=<message>.
+var messageLink = regexp.MustCompile(`https?://[^\s/]+/[a-z0-9-]+/chats/([0-9a-f-]{36})(?:/thread/[0-9a-f-]{36})?\?m=([0-9a-f-]{36})`)
+
+// messageLinkIn finds the first message link in a text: the link as written and the message it names.
+func messageLinkIn(body string) (string, contract.ChatForwardInput, bool) {
+	if !strings.Contains(body, "?m=") {
+		return "", contract.ChatForwardInput{}, false
+	}
+	m := messageLink.FindStringSubmatch(body)
+	if m == nil {
+		return "", contract.ChatForwardInput{}, false
+	}
+	return m[0], contract.ChatForwardInput{Channel: m[1], Message: m[2]}, true
 }

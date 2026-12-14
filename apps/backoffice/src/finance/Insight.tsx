@@ -8,7 +8,7 @@ import { TYPE_WORD, useFinanceMonths, useMonth, type FinanceMonth } from "./fina
 import { Stepper } from "./History";
 import { MonthCard } from "./MonthCard";
 
-/** Insight: the month bar, the month's card with sales and spent for it and the five before, then where its spending went. */
+/** Insight: the month bar, the month's card with sales and spent for six months around it, then where its spending went. */
 export function Insight() {
     const t = useT();
     const [month, setMonth] = useMonth();
@@ -20,11 +20,13 @@ export function Insight() {
     const found = months.findIndex((m) => m.month === month);
     const i = found < 0 ? months.length - 1 : found;
     const m = months[i]!;
+    // Six bars, the picked month last; near the first month the window stops there and shows the ones after.
+    const from = Math.max(0, Math.min(i - 5, months.length - 6));
     return (
         <div className="space-y-4">
             <Stepper month={m.month} onChange={setMonth} first={months[0]?.month} />
             <MonthCard month={m} lastLeft={months[i - 1]?.left}>
-                <InOutChart months={months.slice(Math.max(0, i - 5), i + 1)} picked={m.month} />
+                <InOutChart months={months.slice(from, from + 6)} picked={m.month} />
             </MonthCard>
             {/* For ourselves alone shows on the card: no business spending, but not nothing. */}
             {m.out.length > 0 ? (

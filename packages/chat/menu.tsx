@@ -10,6 +10,7 @@ import {
     Forward,
     CheckCheck,
     Copy,
+    Link2,
     MessageSquareReply,
     Pencil,
     RotateCw,
@@ -88,11 +89,12 @@ export function useHold(onHold: () => void) {
 
 /**
  * What a held message offers, as Slack's (task 079): the reactions in a row, three tiles (Reply
- * opens its thread, Forward, Copy), then Seen by, Edit and Delete. System's get the same, less those two.
+ * opens its thread, Forward, Copy), then Seen by, Copy link, Edit and Delete. System's get the same, less those two.
  */
 export function MessageMenu({
     m,
     channelId,
+    root,
     text,
     canReply,
     canDelete,
@@ -106,6 +108,8 @@ export function MessageMenu({
 }: {
     m: ChatMessage;
     channelId: string;
+    /** The thread it is in, for its link. */
+    root?: string;
     /** What Copy copies: the message's text, or what System's says. */
     text: string;
     canReply: boolean;
@@ -167,22 +171,21 @@ export function MessageMenu({
             },
         ]);
     if (onForward) tiles.push([Forward, t("chat.forward"), () => close(onForward)]);
-    if (text)
-        tiles.push([
-            Copy,
-            t("chat.copy"),
-            () =>
-                close(
-                    () =>
-                        void navigator.clipboard
-                            ?.writeText(text)
-                            .then(() => toast(t("chat.copied"), { kind: "success" }))
-                            .catch(() => {}),
-                ),
-        ]);
+    if (text) tiles.push([Copy, t("chat.copy"), () => close(() => copy(text, t("chat.copied")))]);
     if (onSeen) tiles.push([CheckCheck, t("chat.seenByTitle"), () => close(onSeen)]);
     // Three tiles at most, as Slack's; the rest become rows.
     const rows: [LucideIcon, string, () => void, boolean?][] = tiles.splice(MAX_TILES);
+    // Its address in this app: pasted in a chat, it becomes the message's card (task 108).
+    if (onForward)
+        rows.push([
+            Link2,
+            t("chat.copyLink"),
+            () => {
+                const where = root && root !== m.id ? `/thread/${root}` : "";
+                const url = `${location.origin}/${slug}/chats/${channelId}${where}?m=${m.id}`;
+                close(() => copy(url, t("chat.linkCopied")));
+            },
+        ]);
     if (canEdit)
         rows.push([
             Pencil,
@@ -326,3 +329,9 @@ export function FailedMenu({
         </Drawer>
     );
 }
+
+const copy = (text: string, done: string) =>
+    void navigator.clipboard
+        ?.writeText(text)
+        .then(() => toast(done, { kind: "success" }))
+        .catch(() => {});

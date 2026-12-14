@@ -640,6 +640,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/finance/checks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One balance check: what was counted, expected and explained */
+        get: operations["getFinanceCheck"];
+        put?: never;
+        post?: never;
+        /** Remove a pocket's latest balance check and what explained it (soft) */
+        delete: operations["deleteFinanceCheck"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/finance/entries": {
         parameters: {
             query?: never;
@@ -999,6 +1017,23 @@ export interface paths {
         put?: never;
         /** Approve or reject every still-pending commission and claim of a payout's day */
         post: operations["reviewDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/pay/payouts/{id}/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a paid payout's amount sent, screenshot or note right */
+        put: operations["changePayment"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1785,6 +1820,17 @@ export interface components {
             accountNumber?: string;
             name?: string;
         };
+        ChangePaymentInputBody: {
+            /** @description For the staff member; left out: none */
+            notes?: string;
+            /** @description A new transfer screenshot from POST /files (purpose payroll_proof); left out: the one there */
+            paymentProofUrl?: string;
+            /**
+             * Format: int64
+             * @description Rupiah really sent
+             */
+            sent: number;
+        };
         ChatActivity: {
             /** Format: date-time */
             at: string;
@@ -1938,6 +1984,8 @@ export interface components {
             };
             event?: string;
             link?: components["schemas"]["ChatLink"];
+            /** @description A pasted link to the message (task 108), not a forward */
+            linked?: boolean;
             /** Format: uuid */
             messageId: string;
             /** @description The reader is in its chat and may open it there */
@@ -2512,7 +2560,7 @@ export interface components {
              * @example day_already_closed
              * @enum {string}
              */
-            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_closed" | "day_not_found" | "day_not_in_payout" | "day_too_old" | "edit_closed" | "entry_not_found" | "error" | "expense_not_found" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "note_needed" | "old_day_open" | "order_not_found" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "product_not_sold" | "proof_required" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app";
+            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "check_not_found" | "check_not_latest" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_closed" | "day_not_found" | "day_not_in_payout" | "day_too_old" | "edit_closed" | "entry_not_found" | "error" | "expense_not_found" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "note_needed" | "old_day_open" | "order_not_found" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_not_paid" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "product_not_sold" | "proof_required" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app";
             details?: string[] | null;
             /** @example The day is already closed */
             message: string;
@@ -2527,6 +2575,38 @@ export interface components {
             events: components["schemas"]["AppEvent"][];
             /** Format: uuid */
             session: string;
+        };
+        FinanceCheck: {
+            /** Format: date-time */
+            at: string;
+            /**
+             * Format: int64
+             * @description Rupiah really there
+             */
+            counted: number;
+            createdBy?: string;
+            /**
+             * Format: int64
+             * @description Rupiah the app expected then; at a pocket's first count, the count itself
+             */
+            expected: number;
+            /**
+             * Format: int64
+             * @description Rupiah of the gap explained as spending
+             */
+            explained: number;
+            /** @description The pocket's first count: where it starts */
+            first: boolean;
+            /** Format: uuid */
+            id: string;
+            /** @description The pocket's latest count: the only one that can be removed */
+            latest: boolean;
+            /** Format: uuid */
+            placeId: string;
+            /** @enum {string} */
+            placeKind: "cash" | "bank" | "savings";
+            /** @description Its own name; none: the kind's */
+            placeName?: string;
         };
         FinanceCheckInputBody: {
             places: components["schemas"]["FinanceCount"][] | null;
@@ -3112,6 +3192,16 @@ export interface components {
             /** Format: date */
             start: string;
             /**
+             * Format: date
+             * @description Asked for current while anyone in the period before is still to be paid: that period came instead, and this is the current one's first day
+             */
+            thisWeek?: string;
+            /**
+             * Format: date
+             * @description The current period's last day, with thisWeek
+             */
+            thisWeekEnd?: string;
+            /**
              * Format: int64
              * @description People with commissions or claims still to review
              */
@@ -3187,6 +3277,8 @@ export interface components {
             commissionRows: components["schemas"]["PayslipCommission"][];
             /** Format: int64 */
             cups: number;
+            /** @description Its payment was changed after paying */
+            edited?: boolean;
             /** Format: date */
             end: string;
             /** Format: uuid */
@@ -3218,6 +3310,11 @@ export interface components {
              * @description Rupiah really sent, once paid; none for payouts paid before it was kept
              */
             sent?: number;
+            /**
+             * Format: int64
+             * @description What was recorded as sent before the last change of payment
+             */
+            sentBefore?: number;
             /** Format: date */
             start: string;
             /** @enum {string} */
@@ -3322,6 +3419,11 @@ export interface components {
             name: string;
             /** @enum {string} */
             status?: "paid" | "pending" | "skipped";
+            /**
+             * Format: uuid
+             * @description On a pay period: opens their payslip
+             */
+            userId?: string;
             /**
              * Format: int64
              * @description Cups on a day, money on a pay period
@@ -3494,7 +3596,7 @@ export interface components {
             groups: string[] | null;
         };
         SettlePayoutInputBody: {
-            /** @description For the staff member, on their payslip; cannot be changed after */
+            /** @description For the staff member, on their payslip */
             notes?: string;
             /** @description The transfer screenshot's address from POST /files (purpose payroll_proof); needed to pay */
             paymentProofUrl?: string;
@@ -5391,6 +5493,68 @@ export interface operations {
             };
         };
     };
+    getFinanceCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceCheck"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteFinanceCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     createFinanceEntry: {
         parameters: {
             query?: never;
@@ -6366,6 +6530,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReviewDayOutputBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changePayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePaymentInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

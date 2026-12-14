@@ -5,7 +5,7 @@ import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { ImagePreview } from "@tea-pos/ui/ImagePreview";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Forward } from "lucide-react";
+import { ChevronRight, Forward, Link2 } from "lucide-react";
 import { useState } from "react";
 
 import { eventText } from "./events";
@@ -39,8 +39,12 @@ export function ForwardCard({ fw }: { fw: ChatForward }) {
         <div className="mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white">
             <div className="space-y-1.5 border-l-4 border-slate-300 px-3 py-2.5">
                 <p className="flex items-center gap-1 text-[12px] font-semibold text-gray-700">
-                    <Forward size={13} strokeWidth={2.5} />
-                    {t("chat.forwardedFrom")}
+                    {fw.linked ? (
+                        <Link2 size={13} strokeWidth={2.5} />
+                    ) : (
+                        <Forward size={13} strokeWidth={2.5} />
+                    )}
+                    {t(fw.linked ? "chat.linkedMessage" : "chat.forwardedFrom")}
                 </p>
                 <div className="flex items-center gap-2">
                     {fw.event ? <SystemFace size={20} /> : <Avatar url={fw.avatar} size={20} />}

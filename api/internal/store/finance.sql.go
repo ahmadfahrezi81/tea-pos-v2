@@ -80,6 +80,44 @@ func (q *Queries) CreateFinanceEntry(ctx context.Context, arg CreateFinanceEntry
 	return id, err
 }
 
+const deleteFinanceCheck = `-- name: DeleteFinanceCheck :execrows
+UPDATE finance_checks k SET deleted_at = now(), deleted_by = $1
+WHERE k.id = $2 AND k.tenant_id = $3 AND k.deleted_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM finance_checks k1 WHERE k1.place_id = k.place_id AND k1.deleted_at IS NULL AND k1.at > k.at)
+`
+
+type DeleteFinanceCheckParams struct {
+	DeletedBy pgtype.UUID
+	ID        pgtype.UUID
+	TenantID  pgtype.UUID
+}
+
+// Soft, and only a pocket's latest check.
+func (q *Queries) DeleteFinanceCheck(ctx context.Context, arg DeleteFinanceCheckParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteFinanceCheck, arg.DeletedBy, arg.ID, arg.TenantID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteFinanceCheckEntries = `-- name: DeleteFinanceCheckEntries :exec
+UPDATE finance_entries SET deleted_at = now(), updated_by = $1
+WHERE check_id = $2 AND tenant_id = $3 AND deleted_at IS NULL
+`
+
+type DeleteFinanceCheckEntriesParams struct {
+	UpdatedBy pgtype.UUID
+	CheckID   pgtype.UUID
+	TenantID  pgtype.UUID
+}
+
+// What explained a removed check goes with it.
+func (q *Queries) DeleteFinanceCheckEntries(ctx context.Context, arg DeleteFinanceCheckEntriesParams) error {
+	_, err := q.db.Exec(ctx, deleteFinanceCheckEntries, arg.UpdatedBy, arg.CheckID, arg.TenantID)
+	return err
+}
+
 const deleteFinanceEntry = `-- name: DeleteFinanceEntry :execrows
 UPDATE finance_entries
 SET deleted_at = coalesce(deleted_at, now()), updated_by = $1
@@ -117,7 +155,7 @@ const financeExplainRoom = `-- name: FinanceExplainRoom :one
 SELECT e.from_place, (k.expected - k.counted - coalesce((SELECT sum(o.amount) FROM finance_entries o
     WHERE o.check_id = k.id AND o.id <> e.id AND o.deleted_at IS NULL), 0))::bigint AS room
 FROM finance_entries e
-JOIN finance_checks k ON k.id = e.check_id
+JOIN finance_checks k ON k.id = e.check_id AND k.deleted_at IS NULL
 WHERE e.id = $1 AND e.tenant_id = $2 AND e.deleted_at IS NULL
 `
 
@@ -208,10 +246,10 @@ LEFT JOIN (
         sum(k.expected - k.counted - coalesce((SELECT sum(e.amount) FROM finance_entries e
             WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0)) AS not_recorded
     FROM finance_checks k
-    WHERE k.tenant_id = $3
+    WHERE k.tenant_id = $3 AND k.deleted_at IS NULL
         AND k.at >= ($1::date)::timestamp AT TIME ZONE 'Asia/Jakarta'
         AND k.at < ($2::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta'
-        AND EXISTS (SELECT 1 FROM finance_checks k0 WHERE k0.place_id = k.place_id AND k0.at < k.at)
+        AND EXISTS (SELECT 1 FROM finance_checks k0 WHERE k0.place_id = k.place_id AND k0.deleted_at IS NULL AND k0.at < k.at)
     GROUP BY 1
 ) n ON n.month = m.month::date
 ORDER BY 1
@@ -256,7 +294,7 @@ SELECT p.id, c.at AS checked_at,
     (coalesce(c.counted, 0) + coalesce((SELECT sum(l.amount) FROM finance_lines l
         WHERE l.place_id = p.id AND l.check_id IS NULL AND l.at > coalesce(c.at, p.starts_at)), 0))::bigint AS expected
 FROM finance_places p
-LEFT JOIN LATERAL (SELECT k.at, k.counted FROM finance_checks k WHERE k.place_id = p.id ORDER BY k.at DESC LIMIT 1) c ON true
+LEFT JOIN LATERAL (SELECT k.at, k.counted FROM finance_checks k WHERE k.place_id = p.id AND k.deleted_at IS NULL ORDER BY k.at DESC LIMIT 1) c ON true
 WHERE p.id = $1 AND p.tenant_id = $2 AND p.deleted_at IS NULL
 `
 
@@ -314,7 +352,7 @@ WITH counted AS MATERIALIZED (
         coalesce(c.counted, 0) + coalesce((SELECT sum(l.amount) FROM finance_lines l
             WHERE l.place_id = p.id AND l.check_id IS NULL AND l.at > coalesce(c.at, p.starts_at)), 0) AS balance
     FROM finance_places p
-    LEFT JOIN LATERAL (SELECT k.at, k.counted FROM finance_checks k WHERE k.place_id = p.id ORDER BY k.at DESC LIMIT 1) c ON true
+    LEFT JOIN LATERAL (SELECT k.at, k.counted FROM finance_checks k WHERE k.place_id = p.id AND k.deleted_at IS NULL ORDER BY k.at DESC LIMIT 1) c ON true
     WHERE p.tenant_id = $2 AND p.deleted_at IS NULL
 ), whole AS (
     SELECT coalesce(sum(balance), 0) AS balance, max(first_at) AS first_at, count(*) AS places FROM counted
@@ -323,7 +361,7 @@ WITH counted AS MATERIALIZED (
     WHERE l.check_id IS NULL AND l.at > $3::timestamptz
     UNION ALL
     SELECT k.at, k.counted - k.expected FROM finance_checks k JOIN counted c ON c.id = k.place_id
-    WHERE k.at > $3::timestamptz
+    WHERE k.deleted_at IS NULL AND k.at > $3::timestamptz
 )
 SELECT t.at::timestamptz AS at, (w.places > 0 AND w.first_at <= t.at)::bool AS ok,
     (w.balance - coalesce((SELECT sum(m.amount) FROM moved m WHERE m.at > t.at), 0))::bigint AS total
@@ -365,6 +403,58 @@ func (q *Queries) FinanceTotalsAt(ctx context.Context, arg FinanceTotalsAtParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const getFinanceCheck = `-- name: GetFinanceCheck :one
+SELECT k.id, k.place_id, p.kind AS place_kind, coalesce(p.name, '')::text AS place_name, k.at, k.counted, k.expected,
+    coalesce((SELECT sum(e.amount) FROM finance_entries e WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0)::bigint AS explained,
+    NOT EXISTS (SELECT 1 FROM finance_checks k0 WHERE k0.place_id = k.place_id AND k0.deleted_at IS NULL AND k0.at < k.at)::bool AS first,
+    NOT EXISTS (SELECT 1 FROM finance_checks k1 WHERE k1.place_id = k.place_id AND k1.deleted_at IS NULL AND k1.at > k.at)::bool AS latest,
+    coalesce(u.full_name, '')::text AS created_by_name
+FROM finance_checks k
+JOIN finance_places p ON p.id = k.place_id AND p.deleted_at IS NULL
+LEFT JOIN users u ON u.id = k.created_by
+WHERE k.id = $1 AND k.tenant_id = $2 AND k.deleted_at IS NULL
+`
+
+type GetFinanceCheckParams struct {
+	ID       pgtype.UUID
+	TenantID pgtype.UUID
+}
+
+type GetFinanceCheckRow struct {
+	ID            pgtype.UUID
+	PlaceID       pgtype.UUID
+	PlaceKind     string
+	PlaceName     string
+	At            pgtype.Timestamptz
+	Counted       int64
+	Expected      int64
+	Explained     int64
+	First         pgtype.Bool
+	Latest        pgtype.Bool
+	CreatedByName string
+}
+
+// A check as its page shows it: what was explained there, and whether it is its pocket's latest
+// (only the latest can be removed: each later check keeps what it expected).
+func (q *Queries) GetFinanceCheck(ctx context.Context, arg GetFinanceCheckParams) (GetFinanceCheckRow, error) {
+	row := q.db.QueryRow(ctx, getFinanceCheck, arg.ID, arg.TenantID)
+	var i GetFinanceCheckRow
+	err := row.Scan(
+		&i.ID,
+		&i.PlaceID,
+		&i.PlaceKind,
+		&i.PlaceName,
+		&i.At,
+		&i.Counted,
+		&i.Expected,
+		&i.Explained,
+		&i.First,
+		&i.Latest,
+		&i.CreatedByName,
+	)
+	return i, err
 }
 
 const getFinanceEntry = `-- name: GetFinanceEntry :one
@@ -459,8 +549,8 @@ SELECT kind, id, on_date, at, amount, type, label, note, ref_id, ref_date, to_id
             WHERE e.check_id = k.id AND e.deleted_at IS NULL), 0)) END::bigint,
         CASE WHEN f.first THEN 'opening' ELSE '' END, '', '', k.place_id, NULL, NULL, '', 0, false
     FROM finance_checks k
-    CROSS JOIN LATERAL (SELECT NOT EXISTS (SELECT 1 FROM finance_checks k0 WHERE k0.place_id = k.place_id AND k0.at < k.at) AS first) f
-    WHERE k.tenant_id = $1
+    CROSS JOIN LATERAL (SELECT NOT EXISTS (SELECT 1 FROM finance_checks k0 WHERE k0.place_id = k.place_id AND k0.deleted_at IS NULL AND k0.at < k.at) AS first) f
+    WHERE k.tenant_id = $1 AND k.deleted_at IS NULL
         AND k.at >= ($2::date)::timestamp AT TIME ZONE 'Asia/Jakarta'
         AND k.at < ($3::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta'
 ) l
@@ -533,7 +623,7 @@ SELECT p.id, p.name, p.kind, c.at AS checked_at,
     (coalesce(c.counted, 0) + coalesce((SELECT sum(l.amount) FROM finance_lines l
         WHERE l.place_id = p.id AND l.check_id IS NULL AND l.at > coalesce(c.at, p.starts_at)), 0))::bigint AS balance
 FROM finance_places p
-LEFT JOIN LATERAL (SELECT k.at, k.counted FROM finance_checks k WHERE k.place_id = p.id ORDER BY k.at DESC LIMIT 1) c ON true
+LEFT JOIN LATERAL (SELECT k.at, k.counted FROM finance_checks k WHERE k.place_id = p.id AND k.deleted_at IS NULL ORDER BY k.at DESC LIMIT 1) c ON true
 WHERE p.tenant_id = $1 AND p.deleted_at IS NULL
 ORDER BY array_position(ARRAY['cash', 'bank', 'savings'], p.kind)
 `

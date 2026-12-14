@@ -283,7 +283,7 @@ func periodPreviews(ctx context.Context, q *store.Queries, caller auth.Caller, s
 			if r.Pending > 0 {
 				p.ToReview++
 			}
-			people = append(people, contract.PreviewPerson{Name: r.FullName, Avatar: r.AvatarUrl.String, Value: t, Status: r.Status})
+			people = append(people, contract.PreviewPerson{UserID: r.UserID.String(), Name: r.FullName, Avatar: r.AvatarUrl.String, Value: t, Status: r.Status})
 		}
 		p.People, p.More = shortList(people)
 		if p.People == nil {

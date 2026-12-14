@@ -183,14 +183,16 @@ type PayPeriodAtOutput struct {
 
 // PayPeriodAt is the Pay tab's home: one period and each person it pays, by what needs the admin.
 type PayPeriodAt struct {
-	Frequency  string `json:"frequency" enum:"weekly,bi_weekly,four_weekly"`
-	Start      string `json:"start" format:"date"`
-	End        string `json:"end" format:"date"`
-	PayoutDate string `json:"payoutDate" format:"date" doc:"The day after the period ends"`
-	Previous   string `json:"previous" format:"date" doc:"The period before's first day"`
-	Next       string `json:"next,omitempty" format:"date" doc:"The next period's first day; none after the current one"`
-	Owed       int64  `json:"owed" doc:"Approved, every person not yet paid or skipped"`
-	ToReview   int    `json:"toReview" doc:"People with commissions or claims still to review"`
+	Frequency   string `json:"frequency" enum:"weekly,bi_weekly,four_weekly"`
+	Start       string `json:"start" format:"date"`
+	End         string `json:"end" format:"date"`
+	PayoutDate  string `json:"payoutDate" format:"date" doc:"The day after the period ends"`
+	Previous    string `json:"previous" format:"date" doc:"The period before's first day"`
+	Next        string `json:"next,omitempty" format:"date" doc:"The next period's first day; none after the current one"`
+	ThisWeek    string `json:"thisWeek,omitempty" format:"date" doc:"Asked for current while anyone in the period before is still to be paid: that period came instead, and this is the current one's first day"`
+	ThisWeekEnd string `json:"thisWeekEnd,omitempty" format:"date" doc:"The current period's last day, with thisWeek"`
+	Owed        int64  `json:"owed" doc:"Approved, every person not yet paid or skipped"`
+	ToReview    int    `json:"toReview" doc:"People with commissions or claims still to review"`
 	// Every payout overlapping the period (a schedule change can leave them uneven), by name.
 	People []Payout `json:"people" nullable:"false"`
 }

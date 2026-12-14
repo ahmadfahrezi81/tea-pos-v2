@@ -14,6 +14,7 @@
         "./BarChart": "./chart/BarChart.tsx",
         "./Callout": "./feedback/Callout.tsx",
         "./ChoiceList": "./controls/ChoiceList.tsx",
+        "./TileChoices": "./controls/TileChoices.tsx",
         "./CopyButton": "./controls/CopyButton.tsx",
         "./DateRangeSheet": "./controls/DateRangeSheet.tsx",
         "./DetailList": "./layout/DetailList.tsx",

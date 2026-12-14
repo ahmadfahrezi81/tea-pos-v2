@@ -63,7 +63,7 @@ func TestChatDaySummary(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("Central's summaries: %d, want 1", len(got))
 	}
-	want := "Today: 4 cups · Rp 34.000 · +2 cups on yesterday · 100% above the 7-day average"
+	want := "Day recap, Thu 1 Oct: 4 cups · Rp 34.000 · +2 cups on yesterday · 100% above the 7-day average"
 	if got[0].Body != want || got[0].Data["cups"] != float64(4) || got[0].Link == nil || got[0].Link.Kind != chatevent.LinkDay {
 		t.Errorf("Central: %q %+v", got[0].Body, got[0])
 	}
@@ -240,8 +240,8 @@ func TestChatWeather(t *testing.T) {
 	run(14, 40)
 	run(15, 0)
 	n, lines := said()
-	want := []string{"Rain from 10:00, about 4 hours (95%)", "Rain now until about 12:00", "Rain stopping around 12:00",
-		"Rain from 15:00, about 2 hours (95%)", "No rain expected after all"}
+	want := []string{"Weather update: rain from 10:00, about 4 hours (95%)", "Weather update: rain now until about 12:00",
+		"Weather update: rain stopping around 12:00", "Weather update: rain from 15:00, about 2 hours (95%)", "Weather update: no rain expected after all"}
 	if n != 1 || !reflect.DeepEqual(lines, want) {
 		t.Errorf("the day: %d cards, lines %q, want %q", n, lines, want)
 	}

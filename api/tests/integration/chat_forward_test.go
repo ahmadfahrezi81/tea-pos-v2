@@ -71,3 +71,32 @@ func TestChatForward(t *testing.T) {
 		t.Errorf("forward a deleted message: %d", resp.StatusCode)
 	}
 }
+
+// TestChatMessageLink: a pasted link to a message becomes its card, marked linked, the link taken out of
+// the text; a link to a message the sender cannot read stays text.
+func TestChatMessageLink(t *testing.T) {
+	pool := testkit.DB(t)
+	giveChat(t, pool, testkit.GuestA, "member")
+	giveChat(t, pool, testkit.AdminA, "admin")
+	a := testkit.NewAPI(t, pool, "")
+	general := channelOf(t, a, testkit.GuestA, "backoffice", "general", "")
+	vip := channelOf(t, a, testkit.AdminA, "backoffice", "admin", "")
+	_, gula := post(t, a, testkit.GuestA, "backoffice", general, "Gula habis", "link-gula-key-0")
+	url := "https://tea-office.pages.dev/tenant-a/chats/" + general + "?m=" + gula.ID
+
+	_, m := post(t, a, testkit.AdminA, "backoffice", vip, "see this "+url, "link-to-vip-key-1")
+	if m.Body != "see this" || m.Forward == nil || !m.Forward.Linked || m.Forward.Body != "Gula habis" || m.Forward.MessageID != gula.ID {
+		t.Fatalf("linked: %q %+v", m.Body, m.Forward)
+	}
+	// The link alone is enough to post.
+	if _, m := post(t, a, testkit.AdminA, "backoffice", vip, url, "link-alone-key-2"); m.Body != "" || m.Forward == nil {
+		t.Errorf("link alone: %q %+v", m.Body, m.Forward)
+	}
+
+	// Guest A pastes a link to VIP, which they cannot read: it stays text.
+	_, secret := post(t, a, testkit.AdminA, "backoffice", vip, "Gaji naik", "link-secret-key-3")
+	vipURL := "https://tea-office.pages.dev/tenant-a/chats/" + vip + "?m=" + secret.ID
+	if _, m := post(t, a, testkit.GuestA, "backoffice", general, vipURL, "link-refused-key-4"); m.Body != vipURL || m.Forward != nil {
+		t.Errorf("a link they cannot read: %q %+v", m.Body, m.Forward)
+	}
+}

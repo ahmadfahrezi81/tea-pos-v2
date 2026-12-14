@@ -159,6 +159,31 @@ export function useDeleteEntry(id: string) {
     );
 }
 
+export function useFinanceCheck(id: string) {
+    const tenant = useSlug();
+    return $api.useQuery(
+        "get",
+        "/tenants/{tenant}/finance/checks/{id}",
+        { params: { path: { tenant, id } } },
+        { enabled: !!tenant && !!id, staleTime: STALE.WARM },
+    );
+}
+
+export function useDeleteCheck(id: string) {
+    const tenant = useSlug();
+    const refetch = useRefetchFinance();
+    return useApiMutation<unknown, object>(
+        async (_, headers) => {
+            const res = await api.DELETE("/tenants/{tenant}/finance/checks/{id}", {
+                params: { path: { tenant, id } },
+                headers,
+            });
+            if (res.error) throw res.error;
+        },
+        { onSuccess: refetch },
+    );
+}
+
 /** A balance check: each place's count, and what explains a gap. */
 export function useSaveCheck() {
     const tenant = useSlug();

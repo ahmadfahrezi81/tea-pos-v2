@@ -79,4 +79,47 @@ func TestSettlePayout(t *testing.T) {
 	if n := count(t, pool, `SELECT count(*) FROM tenant_activity_logs WHERE type = 'payroll_payout_updated'`); n != 2 {
 		t.Errorf("activity: %d", n)
 	}
+
+	// Its payment set right (task 108): a new amount keeps the one before; the screenshot stays when left out.
+	change := func(id, body string) int {
+		return c.write(http.MethodPut, "/payouts/"+id+"/payment", body, nil)
+	}
+	if s := change("00000000-0000-0000-9b01-00000000000a", `{"sent":56000,"notes":"Rounded up"}`); s != 204 {
+		t.Fatalf("change payment: %d", s)
+	}
+	var before int64
+	var proofURL string
+	var edited bool
+	if err := pool.QueryRow(ctx, `SELECT total_pay::bigint, amount_before::bigint, notes, payment_proof_url, paid_by::text, payment_edited_at IS NOT NULL
+		FROM payroll_payouts WHERE id = '00000000-0000-0000-9b01-00000000000a'`).Scan(&sent, &before, &notes, &proofURL, &by, &edited); err != nil {
+		t.Fatal(err)
+	}
+	if sent != 56000 || before != 15000 || notes != "Rounded up" || proofURL == "" || by != testkit.AdminA || !edited {
+		t.Errorf("changed payment: sent %d, before %d, %q, proof %q, by %s, edited %v", sent, before, notes, proofURL, by, edited)
+	}
+	if n := count(t, pool, `SELECT payout_pay('00000000-0000-0000-9b01-00000000000a')`); n != 56000 {
+		t.Errorf("Finance reads the new amount: %d", n)
+	}
+	// VIP hears it, in the week's thread.
+	if n := count(t, pool, `SELECT count(*) FROM chat_messages WHERE event_type = 'payout_changed' AND in_thread
+		AND body LIKE '%Rp 15.000 → Rp 56.000%'`); n != 1 {
+		t.Errorf("changed line in VIP's thread: %d, want 1", n)
+	}
+	// Changed again: the first amount recorded stays beside it.
+	if s := change("00000000-0000-0000-9b01-00000000000a", `{"sent":55000}`); s != 204 {
+		t.Fatalf("change again: %d", s)
+	}
+	if n := count(t, pool, `SELECT amount_before::bigint FROM payroll_payouts WHERE id = '00000000-0000-0000-9b01-00000000000a'`); n != 15000 {
+		t.Errorf("first amount kept: %d", n)
+	}
+	// Only a paid payout; another tenant's screenshot is refused.
+	if s := change("00000000-0000-0000-9b09-00000000000a", `{"sent":1000}`); s != http.StatusNotFound {
+		t.Errorf("change a payout that isn't there: %d", s)
+	}
+	if s := change("00000000-0000-0000-9b02-00000000000a", `{"sent":1000}`); s != http.StatusUnprocessableEntity {
+		t.Errorf("unpaid payout changed: %d", s)
+	}
+	if s := change("00000000-0000-0000-9b01-00000000000a", `{"sent":1000,"paymentProofUrl":"https://supabase.test/storage/v1/object/public/payroll-proofs/00000000-0000-0000-0000-00000000000b/x.webp"}`); s != http.StatusBadRequest {
+		t.Errorf("another tenant's proof: %d", s)
+	}
 }
