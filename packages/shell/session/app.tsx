@@ -42,12 +42,12 @@ export function createAppRouter<TRouteTree extends AnyRoute>(routeTree: TRouteTr
     });
 }
 
-/** Opened straight onto an inner screen: its parents go under it, so every back walks up (task 099). */
-async function stackParents(router: ReturnType<typeof createAppRouter>) {
-    const state = window.history.state as { __TSR_index?: number } | null;
-    if (state?.__TSR_index) return;
+type AppRouter = ReturnType<typeof createAppRouter>;
+
+/** A screen's parents, top first: what back walks through from it. */
+function parents(router: AppRouter, pathname: string): string[] {
     const chain: string[] = [];
-    let path = location.pathname;
+    let path = pathname;
     for (let i = 0; i < 8; i++) {
         const [routes] = router.getMatchedRoutes(path);
         const parent = routes.findLast((r) => r.options.staticData?.shell)?.options.staticData
@@ -56,14 +56,36 @@ async function stackParents(router: ReturnType<typeof createAppRouter>) {
         path = parent.startsWith(".") ? up(path, parent) : parent;
         chain.unshift(path);
     }
-    if (!chain.length) return;
-    chain.push(location.pathname + location.search + location.hash);
-    for (const [i, p] of chain.entries()) {
-        if (i === 0) router.history.replace(p);
+    return chain;
+}
+
+/** Pushes each path as its own entry, the first replacing the current one if asked. */
+async function stack(router: AppRouter, paths: string[], replaceFirst: boolean) {
+    for (const [i, p] of paths.entries()) {
+        if (i === 0 && replaceFirst) router.history.replace(p);
         else router.history.push(p);
         // The history merges changes made in one tick into one entry.
         await new Promise<void>((r) => queueMicrotask(r));
     }
+}
+
+/** Opened straight onto an inner screen: its parents go under it, so every back walks up (task 099). */
+async function stackParents(router: AppRouter) {
+    const state = window.history.state as { __TSR_index?: number } | null;
+    if (state?.__TSR_index) return;
+    const chain = parents(router, location.pathname);
+    if (!chain.length) return;
+    await stack(router, [...chain, location.pathname + location.search + location.hash], true);
+}
+
+/** A notification tapped while the app is open: the parents the current screen lacks go under
+ * the chat, so the phone's back swipe walks up like the header's back (task 109). */
+function openFromNotification(router: AppRouter, to: URL) {
+    const target = to.pathname + to.search;
+    if (target === location.pathname + location.search) return;
+    const chain = parents(router, to.pathname);
+    const here = chain.indexOf(location.pathname);
+    void stack(router, [...chain.slice(here + 1), target], false);
 }
 
 /** `?screen` in the address (any build) turns on the screen check for the visit (task 073). */
@@ -78,7 +100,7 @@ function screenCheckWanted(): boolean {
 }
 
 /** Loads the active language only, then draws the app. */
-export async function startApp(router: ReturnType<typeof createAppRouter>, app: AppConfig) {
+export async function startApp(router: AppRouter, app: AppConfig) {
     await stackParents(router);
     // A screen that is ready on first draw (sign-in, not found) lifts the splash at once.
     const offRendered = router.subscribe("onRendered", () => {
@@ -93,7 +115,7 @@ export async function startApp(router: ReturnType<typeof createAppRouter>, app: 
         const data = event.data as { type?: string; url?: string } | null;
         if (data?.type !== "OPEN" || !data.url) return;
         const to = new URL(data.url, location.origin);
-        if (to.origin === location.origin) void router.navigate({ href: to.pathname + to.search });
+        if (to.origin === location.origin) openFromNotification(router, to);
     });
     whenIdle(
         () =>
