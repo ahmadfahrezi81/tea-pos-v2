@@ -27,6 +27,7 @@ import {
     Image as ImageIcon,
     MessagesSquare,
     Plus,
+    Smile,
     SendHorizontal,
     X,
 } from "lucide-react";
@@ -55,6 +56,9 @@ import { withMentions } from "./mentions";
 import { PhotoGrid, Photos } from "./photos";
 import { Reactions, toggleReaction } from "./reactions";
 import { draftKey, readDraft, saveDraft } from "./draft";
+import { Emoji, withEmoji } from "./emoji/Emoji";
+import { EmojiPicker } from "./emoji/Picker";
+import { noteUsed } from "./emoji/used";
 import {
     patchMessage,
     useChannel,
@@ -969,7 +973,7 @@ function Message({
                             {q.author || t("chat.system")}
                         </span>
                         <span className={`line-clamp-2 text-gray-600 ${q.deleted ? "italic" : ""}`}>
-                            {q.deleted ? t("chat.deleted") : q.body || t("chat.photo")}
+                            {q.deleted ? t("chat.deleted") : withEmoji(q.body || t("chat.photo"))}
                         </span>
                     </span>
                 </button>
@@ -1150,6 +1154,11 @@ function Composer({
     const gallery = useRef<HTMLInputElement>(null);
     const [adding, setAdding] = useState(false);
     const [caret, setCaret] = useState(0);
+    // The emoji button's picker, and where its pick goes (the caret when it opened).
+    const [picking, setPicking] = useState(false);
+    const pickAt = useRef(0);
+    // The picker's names, fetched on the first : typed (task 110).
+    const [names, setNames] = useState<typeof import("./emoji/names") | null>(null);
     // A message chosen for editing puts its text in the box, once.
     const [shownEdit, setShownEdit] = useState<string | null>(null);
     if ((editing?.id ?? null) !== shownEdit) {
@@ -1182,6 +1191,25 @@ function Composer({
               ]
                   .filter((x) => x.name.toLowerCase().includes(asked.toLowerCase()))
                   .slice(0, 5);
+    // : and two letters or more, up to the caret: the emoji it could be, as Slack.
+    const colon = /(?:^|\s):([a-z0-9_+-]{2,30})$/i.exec(text.slice(0, caret))?.[1];
+    useEffect(() => {
+        if (colon !== undefined && !names) void import("./emoji/names").then(setNames);
+    }, [colon, names]);
+    const emojiFound = colon && names && !asked ? names.matching(colon, 6) : [];
+    // Puts text in place of the caret's last `cut` characters, and the caret after it.
+    const insert = (add: string, at: number, cut = 0) => {
+        const next = text.slice(0, at - cut) + add + text.slice(at);
+        const to = at - cut + add.length;
+        setText(next);
+        setCaret(to);
+        box.current?.focus();
+        requestAnimationFrame(() => box.current?.setSelectionRange(to, to));
+    };
+    const putEmoji = (e: string, cut = 0) => {
+        noteUsed(e);
+        insert(`${e} `, cut ? caret : pickAt.current, cut);
+    };
     const mention = (name: string) => {
         const start = text.slice(0, caret).lastIndexOf("@");
         const next = `${text.slice(0, start)}@${name} ${text.slice(caret)}`;
@@ -1285,6 +1313,23 @@ function Composer({
                         ))}
                     </div>
                 )}
+                {emojiFound.length > 0 && (
+                    <div className="absolute inset-x-1 bottom-full z-20 mb-1 overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-black/5">
+                        {emojiFound.map((e) => (
+                            <button
+                                key={e}
+                                onPointerDown={(ev) => ev.preventDefault()}
+                                onClick={() => putEmoji(e, colon!.length + 1)}
+                                className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2 text-left last:border-b-0 active:bg-slate-100"
+                            >
+                                <Emoji e={e} className="size-7" />
+                                <span className="truncate text-[15px] text-gray-900">
+                                    :{names!.SHORT.find((x) => x.e === e)!.n[0]}:
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                )}
                 {down && (
                     <button
                         data-down
@@ -1323,7 +1368,7 @@ function Composer({
                                             {t("chat.editing")}
                                         </span>
                                         <span className="line-clamp-1 text-gray-600">
-                                            {editing.body}
+                                            {withEmoji(editing.body)}
                                         </span>
                                     </span>
                                     <button
@@ -1446,6 +1491,20 @@ function Composer({
                                     </button>
                                     <button
                                         onPointerDown={(e) => e.preventDefault()}
+                                        onClick={() => {
+                                            pickAt.current =
+                                                document.activeElement === box.current
+                                                    ? caret
+                                                    : text.length;
+                                            setPicking(true);
+                                        }}
+                                        aria-label={t("chat.addEmoji")}
+                                        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-700 active:opacity-60"
+                                    >
+                                        <Smile size={20} />
+                                    </button>
+                                    <button
+                                        onPointerDown={(e) => e.preventDefault()}
                                         onClick={atSign}
                                         aria-label={t("chat.mention")}
                                         className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-700 active:opacity-60"
@@ -1467,6 +1526,11 @@ function Composer({
                                     </button>
                                 </div>
                             </div>
+                            <EmojiPicker
+                                open={picking}
+                                onClose={() => setPicking(false)}
+                                onPick={(e) => putEmoji(e)}
+                            />
                             <Sheet
                                 open={adding}
                                 onClose={() => setAdding(false)}

@@ -380,8 +380,8 @@ type ChatReactionInput struct {
 	Tenant string `path:"tenant"`
 	ID     string `path:"id" format:"uuid"`
 	Msg    string `path:"message" format:"uuid"`
-	// The six reactions (RFC: Chat (v2)).
-	Emoji string `path:"emoji" enum:"👍,❤️,😂,😮,😢,✅"`
+	// One of the emoji the picker offers (packages/chat/emoji/short.json, task 110).
+	Emoji string `path:"emoji" maxLength:"32"`
 }
 
 type EditChatMessageInput struct {

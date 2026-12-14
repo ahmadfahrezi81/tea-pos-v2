@@ -252,6 +252,7 @@
         "too_many_requests": "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.",
         "unauthorized": "Masuk untuk melanjutkan.",
         "unknown_app": "Buka halaman masuk dari aplikasi.",
+        "unknown_emoji": "Emoji itu tidak bisa jadi reaksi",
         "bad_range": "Pilih rentang tanggal yang lebih pendek.",
         "period_not_found": "Periode gaji itu belum ada.",
         "person_not_found": "Orang ini tidak ada di sini.",

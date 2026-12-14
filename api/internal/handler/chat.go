@@ -39,6 +39,7 @@ var (
 	errNotYourMessage  = httpx.New(http.StatusForbidden, "not_your_message", "Only its author or a chat admin can delete it")
 	errNotAuthor       = httpx.New(http.StatusForbidden, "not_author", "Only its author can edit it")
 	errEditClosed      = httpx.New(http.StatusUnprocessableEntity, "edit_closed", "A message can be edited for 15 minutes")
+	errUnknownEmoji    = httpx.New(http.StatusUnprocessableEntity, "unknown_emoji", "That emoji cannot be a reaction")
 )
 
 // editWindow: a message can be edited this long after it is sent (RFC: Chat (v2)).
@@ -576,6 +577,10 @@ func registerChat(api huma.API, d Deps) {
 			if m.DeletedAt.Valid {
 				return nil, errMessageNotFound
 			}
+			// Taking one back needs no check: an old one can always go.
+			if add && !reactionEmoji[in.Emoji] {
+				return nil, errUnknownEmoji
+			}
 			p := store.AddChatReactionParams{MessageID: m.ID, UserID: caller.UserID, Emoji: in.Emoji}
 			if add {
 				err = d.Queries.AddChatReaction(ctx, p)
@@ -594,7 +599,7 @@ func registerChat(api huma.API, d Deps) {
 	}
 	route(api, huma.Operation{
 		OperationID: "addChatReaction", Method: http.MethodPut, Path: "/tenants/{tenant}/chat/channels/{id}/messages/{message}/reactions/{emoji}",
-		Summary: "React to a message with one of the six; twice is once", Tags: []string{"chat"}, DefaultStatus: http.StatusNoContent,
+		Summary: "React to a message with one of the picker's emoji; twice is once", Tags: []string{"chat"}, DefaultStatus: http.StatusNoContent,
 	}, chatAccess.Repeatable(), react(true))
 	route(api, huma.Operation{
 		OperationID: "removeChatReaction", Method: http.MethodDelete, Path: "/tenants/{tenant}/chat/channels/{id}/messages/{message}/reactions/{emoji}",

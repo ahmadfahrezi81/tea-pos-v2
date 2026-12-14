@@ -1776,6 +1776,7 @@ components:
             - too_much_explained
             - unauthorized
             - unknown_app
+            - unknown_emoji
           examples:
             - day_already_closed
           type: string
@@ -5421,13 +5422,7 @@ paths:
           name: emoji
           required: true
           schema:
-            enum:
-              - 👍
-              - ❤️
-              - 😂
-              - 😮
-              - 😢
-              - ✅
+            maxLength: 32
             type: string
       responses:
         "204":
@@ -5471,13 +5466,7 @@ paths:
           name: emoji
           required: true
           schema:
-            enum:
-              - 👍
-              - ❤️
-              - 😂
-              - 😮
-              - 😢
-              - ✅
+            maxLength: 32
             type: string
       responses:
         "204":
@@ -5488,7 +5477,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Error
-      summary: React to a message with one of the six; twice is once
+      summary: React to a message with one of the picker's emoji; twice is once
       tags:
         - chat
       x-access:

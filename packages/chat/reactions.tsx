@@ -6,9 +6,12 @@ import { toast } from "@tea-pos/ui/toast";
 import type { QueryClient } from "@tanstack/react-query";
 import { useT } from "@tea-pos/i18n/react";
 import { SmilePlus } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
-import { EMOJI } from "./labels";
+import { Emoji } from "./emoji/Emoji";
+import { EmojiPicker } from "./emoji/Picker";
+import { QuickRow } from "./emoji/QuickRow";
+import { noteUsed } from "./emoji/used";
 import { patchMessage, type ChatMessage } from "./queries";
 
 type Reaction = NonNullable<ChatMessage["reactions"]>[number];
@@ -39,11 +42,12 @@ export async function toggleReaction(
               )
             : [...rs, { emoji, mine: true, names: [myName] }];
     };
+    if (!mine) noteUsed(emoji);
     const undo = patchMessage(queryClient, tenant, m.id, (x) => ({
         ...x,
         reactions: next(x.reactions ?? undefined),
     }));
-    const path = { tenant, id: channel, message: m.id, emoji: emoji as (typeof EMOJI)[number] };
+    const path = { tenant, id: channel, message: m.id, emoji };
     const { error } = mine
         ? await api.DELETE(
               "/tenants/{tenant}/chat/channels/{id}/messages/{message}/reactions/{emoji}",
@@ -77,7 +81,7 @@ function Chip({ r, onWho }: { r: Reaction; onWho: (emoji: string) => void }) {
             onClick={() => onWho(r.emoji)}
             className={`flex h-8 select-none items-center gap-1 rounded-full px-2.5 text-[16px] leading-none [-webkit-touch-callout:none] active:opacity-70 ${look}`}
         >
-            <span>{r.emoji}</span>
+            <Emoji e={r.emoji} />
             {r.names.length > 1 && (
                 <span className="text-[14px] font-semibold tabular-nums">{r.names.length}</span>
             )}
@@ -176,7 +180,7 @@ function WhoReacted({
                 mine: r.mine && name === myName,
             })),
         );
-    const tab = (key: string, label: string) => (
+    const tab = (key: string, label: ReactNode) => (
         <button
             key={key}
             onClick={() => setOnly(key)}
@@ -190,7 +194,14 @@ function WhoReacted({
             <div className="chat pb-4">
                 <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-2">
                     {tab("", `${t("chat.all")} ${total}`)}
-                    {reactions.map((r) => tab(r.emoji, `${r.emoji} ${r.names.length}`))}
+                    {reactions.map((r) =>
+                        tab(
+                            r.emoji,
+                            <>
+                                <Emoji e={r.emoji} /> {r.names.length}
+                            </>,
+                        ),
+                    )}
                 </div>
                 {rows.map((x) => (
                     <button
@@ -210,7 +221,7 @@ function WhoReacted({
                                 </span>
                             )}
                         </span>
-                        <span className="text-[22px]">{x.emoji}</span>
+                        <Emoji e={x.emoji} className="size-7" />
                     </button>
                 ))}
             </div>
@@ -218,7 +229,7 @@ function WhoReacted({
     );
 }
 
-/** The add-reaction button's own sheet, as Slack's: only the six reactions (task 080). */
+/** The add-reaction button's own sheet, as Slack's: the quick row, and + for every emoji. */
 function ReactionSheet({
     reactions,
     onPick,
@@ -230,6 +241,7 @@ function ReactionSheet({
 }) {
     const t = useT();
     const [open, setOpen] = useState(true);
+    const [picking, setPicking] = useState(false);
     const close = (then?: () => void) => {
         setOpen(false);
         setTimeout(() => {
@@ -238,28 +250,33 @@ function ReactionSheet({
         }, 200);
     };
     return (
-        <Drawer
-            open={open}
-            onClose={() => close()}
-            label={t("chat.addReaction")}
-            className="px-4 pt-5 pb-4"
-        >
-            <DrawerHandle />
-            <div className="flex justify-between pt-2">
-                {EMOJI.map((e) => {
-                    const on = !!reactions.find((r) => r.emoji === e)?.mine;
-                    return (
-                        <button
-                            key={e}
-                            onClick={() => close(() => onPick(e))}
-                            aria-pressed={on}
-                            className={`flex size-12 items-center justify-center rounded-full text-[26px] transition-transform active:scale-90 ${on ? "bg-brand/15 ring-1 ring-brand/40" : "bg-slate-100"}`}
-                        >
-                            {e}
-                        </button>
-                    );
-                })}
-            </div>
-        </Drawer>
+        <>
+            <Drawer
+                open={open}
+                onClose={() => close()}
+                label={t("chat.addReaction")}
+                className="px-4 pt-5 pb-4"
+            >
+                <DrawerHandle />
+                <div className="pt-2">
+                    <QuickRow
+                        isMine={(e) => !!reactions.find((r) => r.emoji === e)?.mine}
+                        onPick={(e) => close(() => onPick(e))}
+                        onMore={() => {
+                            setOpen(false);
+                            setPicking(true);
+                        }}
+                    />
+                </div>
+            </Drawer>
+            <EmojiPicker
+                open={picking}
+                onClose={() => {
+                    setPicking(false);
+                    setTimeout(onClose, 200);
+                }}
+                onPick={onPick}
+            />
+        </>
     );
 }
