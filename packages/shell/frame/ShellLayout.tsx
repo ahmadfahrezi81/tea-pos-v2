@@ -54,14 +54,16 @@ function ShellLayout({ tabs }: { tabs: AppTab[] }) {
     // screens would remount them, and each mount asks /me again (a loop seen on 2026-11-04).
     const [shown, setShown] = useState(false);
     const ready = shown || (painted && (me.data !== undefined || me.isError));
+    const shutOut = !!me.data?.shut;
     if (ready && !shown) setShown(true);
     useEffect(() => {
         if (!ready) return;
         // For app_ready (events.ts): drawn from the phone's copy when that copy is older than this load.
         globalThis.__readyMe ??=
             me.dataUpdatedAt > 0 && me.dataUpdatedAt < performance.timeOrigin ? "saved" : "network";
-        hideSplash();
-    }, [ready, me.dataUpdatedAt]);
+        // The shut-out page is fetched first; it lifts the splash itself, so no blank page between.
+        if (!shutOut) hideSplash();
+    }, [ready, me.dataUpdatedAt, shutOut]);
     const maintenance = useMaintenanceWatch(me.refetch);
     useErrorToasts();
     // No profile, saved or answered: the screens would be blank, so say so and offer a retry.

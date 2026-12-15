@@ -5,10 +5,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { useEffect, useState } from "react";
 
+import { hideSplash } from "../lib/splash";
 import { useApp } from "../session/AppContext";
 import { signOut } from "../session/session";
 
-/** How often the code page asks whether an admin let them in yet. */
+/** How often the page asks whether an admin let them in, or back in, yet. */
 const CHECK_MS = 10_000;
 
 /**
@@ -36,15 +37,15 @@ export default function ShutOutScreen({ me }: { me: Me }) {
                 ? Math.max(new Date(q.state.data.until).getTime() - Date.now(), 1000)
                 : false,
     });
+    useEffect(hideSplash, []);
     useEffect(() => {
-        if (!join) return;
-        // Let in: /me comes back with a business, and the app opens.
+        // Let in: /me comes back without `shut`, and the app opens.
         const id = setInterval(
             () => void queryClient.invalidateQueries({ queryKey: ME_KEY }),
             CHECK_MS,
         );
         return () => clearInterval(id);
-    }, [join, queryClient]);
+    }, [queryClient]);
 
     const title =
         me.shut === "join"

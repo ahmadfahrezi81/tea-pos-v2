@@ -111,6 +111,8 @@ func registerJoin(api huma.API, d Deps) {
 			if err := q.ActivateUser(ctx, found.ID); err != nil {
 				return nil, err
 			}
+			// Their session was looked up shut out: Go checks again on their next request.
+			d.Sessions.ForgetUser(found.ID)
 			p, err = person(ctx, q, caller.TenantID, found.ID.String())
 			if err != nil {
 				return nil, err
