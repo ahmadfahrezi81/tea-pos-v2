@@ -649,6 +649,12 @@ type UserAppAccess struct {
 	UpdatedAt pgtype.Timestamptz
 }
 
+type UserJoinCode struct {
+	UserID    pgtype.UUID
+	Code      string
+	ExpiresAt pgtype.Timestamptz
+}
+
 type UserStoreAssignment struct {
 	ID        pgtype.UUID
 	UserID    pgtype.UUID

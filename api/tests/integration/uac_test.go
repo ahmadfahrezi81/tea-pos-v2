@@ -69,9 +69,9 @@ func TestUac(t *testing.T) {
 	if role != "ADMIN" {
 		t.Errorf("role %s, want ADMIN", role)
 	}
-	// Turned off: no stores (v1 shows nothing), out of the tenant at once.
+	// Turned off: no stores (v1 shows nothing), out of the tenant at once, still signed in (task 111).
 	seller := testkit.Session(a.SignIn(t, testkit.SellerA, "seller"))
-	// Used once first, so Go holds the session in memory: turning off must still end it at once.
+	// Used once first, so Go holds the session in memory: turning off must still apply at once.
 	if r := a.Request(t, http.MethodGet, "/me", "seller", seller); r.StatusCode != 200 {
 		t.Fatalf("before: %d", r.StatusCode)
 	}
@@ -82,14 +82,12 @@ func TestUac(t *testing.T) {
 	if role != "USER" || stores != 0 {
 		t.Errorf("off: role %s, %d stores; want USER, 0", role, stores)
 	}
-	// In no tenant any more: signed out everywhere at once, so the next request is a 401.
-	if r := a.Request(t, http.MethodGet, "/tenants/tenant-a/weather", "seller", seller); r.StatusCode != 401 {
-		t.Errorf("turned off, next request: %d, want 401", r.StatusCode)
+	// Refused at once, but signed in: their phone shows the turned-off page.
+	if r := a.Request(t, http.MethodGet, "/tenants/tenant-a/weather", "seller", seller); r.StatusCode != 403 {
+		t.Errorf("turned off, next request: %d, want 403", r.StatusCode)
 	}
-	var left int
-	_ = pool.QueryRow(ctx, `SELECT count(*) FROM sessions WHERE user_id = $1`, testkit.SellerA).Scan(&left)
-	if left != 0 {
-		t.Errorf("turned off: %d sessions left, want 0", left)
+	if m := getMeWith(t, a, seller.Value, "seller"); m.Shut != "off" {
+		t.Errorf("turned off: shut %q, want off", m.Shut)
 	}
 	// v1's seller app reads users.status, and turning back on restores it.
 	var status string

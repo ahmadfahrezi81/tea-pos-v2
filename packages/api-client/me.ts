@@ -21,18 +21,14 @@ async function fetchMe(): Promise<Me> {
     globalThis.__me = undefined;
     const response = early ? await early : null;
     if (response?.ok) return (await response.json()) as Me;
-    if (response?.status === 401) {
+    // Someone this app shuts out still gets /me, with why (me.shut); only a session of another app is refused.
+    const signIn = () => {
         window.location.assign("/login");
-        throw new Error("not signed in");
-    }
-    // Signed in, but Go refuses this user in this app (inactive, no access) and has ended the session.
-    const refused = () => {
-        window.location.assign("/login?error=not_allowed");
-        return new Error("not_allowed");
+        return new Error("not signed in");
     };
-    if (response?.status === 403) throw refused();
+    if (response?.status === 401 || response?.status === 403) throw signIn();
     const { data, error } = await api.GET("/me", { signal: AbortSignal.timeout(ME_TIMEOUT_MS) });
-    if (error?.code === "not_allowed") throw refused();
+    if (error?.code === "not_signed_in" || error?.code === "not_allowed") throw signIn();
     if (error) throw new Error(error.code ?? "me failed");
     return data;
 }

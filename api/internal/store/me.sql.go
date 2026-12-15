@@ -12,7 +12,7 @@ import (
 )
 
 const getMe = `-- name: GetMe :one
-SELECT id, email, full_name, role, avatar_url, preferred_language, phone_number, created_at FROM users WHERE id = $1
+SELECT id, email, full_name, role, status, avatar_url, preferred_language, phone_number, created_at FROM users WHERE id = $1
 `
 
 type GetMeRow struct {
@@ -20,6 +20,7 @@ type GetMeRow struct {
 	Email             string
 	FullName          string
 	Role              string
+	Status            string
 	AvatarUrl         pgtype.Text
 	PreferredLanguage string
 	PhoneNumber       pgtype.Text
@@ -34,41 +35,13 @@ func (q *Queries) GetMe(ctx context.Context, id pgtype.UUID) (GetMeRow, error) {
 		&i.Email,
 		&i.FullName,
 		&i.Role,
+		&i.Status,
 		&i.AvatarUrl,
 		&i.PreferredLanguage,
 		&i.PhoneNumber,
 		&i.CreatedAt,
 	)
 	return i, err
-}
-
-const listAskedTenants = `-- name: ListAskedTenants :many
-SELECT DISTINCT t.slug
-FROM tenant_access_requests r
-JOIN tenants t ON t.id = r.tenant_id
-WHERE r.user_id = $1 AND r.status IN ('pending', 'blocked')
-ORDER BY t.slug
-`
-
-// The tenants the user asked to join and is still waiting on (blocked looks the same to them).
-func (q *Queries) ListAskedTenants(ctx context.Context, userID pgtype.UUID) ([]string, error) {
-	rows, err := q.db.Query(ctx, listAskedTenants, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var slug string
-		if err := rows.Scan(&slug); err != nil {
-			return nil, err
-		}
-		items = append(items, slug)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const listAssignedStores = `-- name: ListAssignedStores :many

@@ -21,7 +21,7 @@ func TestCenterApp(t *testing.T) {
 	}
 
 	// Nobody has it by users.role.
-	if s := status(testkit.AdminA, "/me"); s != http.StatusForbidden {
+	if s := status(testkit.AdminA, "/tenants/tenant-a/tasks"); s != http.StatusForbidden {
 		t.Errorf("an ADMIN without Center: %d", s)
 	}
 	if s := status(testkit.SellerA, "/tenants/tenant-a/tasks"); s != http.StatusForbidden {

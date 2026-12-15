@@ -1,7 +1,5 @@
 {
     "uac": {
-        "waiting": "Waiting",
-        "askedAt": "asked {when}",
         "owner": "Owner",
         "inactive": "Inactive",
         "apps": "Apps",
@@ -26,12 +24,6 @@
         "ownerNote": "The owner always keeps full access.",
         "noPeople": "Nobody here yet.",
         "noAccess": "No access",
-        "approve": "Let in",
-        "approveTitle": "Let {name} in?",
-        "reject": "Reject",
-        "block": "Block",
-        "blockNote": "Reject: they can ask again. Block: their later asks are dropped, and they aren't told.",
-        "requestGone": "This request was already answered.",
         "search": "Search people...",
         "noStores": "No stores",
         "status": "Status",
@@ -47,10 +39,6 @@
         "centerMemberHint": "Cooks, records stock, counts cash",
         "centerAdminHint": "Also fixes entries and items",
         "noteTitle": "Takes effect at once",
-        "rejectTitle": "Reject {name}?",
-        "rejectBody": "They can ask again.",
-        "blockTitle": "Block {name}?",
-        "blockBody": "Their later asks are dropped, and they aren't told.",
         "storesActive": "Real stores",
         "storesFake": "Demo stores",
         "storesInactive": "Shut down stores",
@@ -64,7 +52,7 @@
         "nClaims": "{n} claims",
         "perCup": "{rate}/cup",
         "offTitle": "Turn {name} off?",
-        "offBody": "They lose every app and store here. Their sales and pay stay.",
+        "offBody": "They lose every app and store here, and their phone says their account is turned off. Their sales and pay stay.",
         "onTitle": "Turn {name} back on?",
         "onBody": "They start with no apps or stores: pick them next.",
         "confirmTitle": "Save {name}'s changes?",
@@ -86,6 +74,12 @@
         "chatVipHint": "The VIP badge and the VIP chat",
         "groupChats": "Group chats",
         "noGroupChats": "No group chats",
-        "archived": "Archived"
+        "archived": "Archived",
+        "addPerson": "Add person",
+        "codeLabel": "Code on their phone",
+        "codeHint": "They see it after signing in. It lasts a day.",
+        "letIn": "Let in",
+        "letInTitle": "Let {name} in?",
+        "done": "Done"
     }
 }

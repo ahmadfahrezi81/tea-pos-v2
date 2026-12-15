@@ -9,7 +9,7 @@ type Me struct {
 	User    MeUser          `json:"user"`
 	Tenants []MeTenant      `json:"tenants" nullable:"false" doc:"Empty when the user belongs to no tenant"`
 	Flags   map[string]bool `json:"flags" nullable:"false" doc:"The feature flags on for this user (rules on role and app); a store's own are on the store"`
-	Asked   []string        `json:"asked" nullable:"false" doc:"Slugs of the tenants the user asked to join, still waiting"`
+	Shut    string          `json:"shut,omitempty" enum:"join,off,app" doc:"Why this app lets them in no further: join (in no tenant: show the join code), off (turned off), app (no level in this app); empty when in"`
 }
 
 type MeUser struct {
