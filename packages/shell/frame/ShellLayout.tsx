@@ -2,7 +2,7 @@ import { useMe } from "@tea-pos/api-client/me";
 import { useMaintenance } from "@tea-pos/api-client/status";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { MessageKey } from "@tea-pos/i18n";
 import { ToastHost } from "@tea-pos/ui/toast";
@@ -14,6 +14,7 @@ import { MoreHorizontal, type LucideIcon } from "lucide-react";
 
 import { avatar } from "@tea-pos/ui/avatarUrl";
 import { BootScreen } from "../screens/BootScreen";
+import { ShutOutScreen } from "../screens/ShutOutScreen";
 import { MobileShell } from "./MobileShell";
 import type { Tab } from "./routes";
 import { TenantProvider, useSlug, useTenant } from "../session/tenant";
@@ -41,9 +42,6 @@ export interface AppTab {
     chat?: true;
 }
 
-// Seen by someone this app lets in no further, so kept out of everyone else's first screen.
-const ShutOutScreen = lazy(() => import("../screens/ShutOutScreen"));
-
 /** The layout route every app's screens sit in, with the app's tabs. */
 function ShellLayout({ tabs }: { tabs: AppTab[] }) {
     // Ready once /me is known (saved on the phone or answered) and the shell has painted under the splash.
@@ -54,16 +52,14 @@ function ShellLayout({ tabs }: { tabs: AppTab[] }) {
     // screens would remount them, and each mount asks /me again (a loop seen on 2026-11-04).
     const [shown, setShown] = useState(false);
     const ready = shown || (painted && (me.data !== undefined || me.isError));
-    const shutOut = !!me.data?.shut;
     if (ready && !shown) setShown(true);
     useEffect(() => {
         if (!ready) return;
         // For app_ready (events.ts): drawn from the phone's copy when that copy is older than this load.
         globalThis.__readyMe ??=
             me.dataUpdatedAt > 0 && me.dataUpdatedAt < performance.timeOrigin ? "saved" : "network";
-        // The shut-out page is fetched first; it lifts the splash itself, so no blank page between.
-        if (!shutOut) hideSplash();
-    }, [ready, me.dataUpdatedAt, shutOut]);
+        hideSplash();
+    }, [ready, me.dataUpdatedAt]);
     const maintenance = useMaintenanceWatch(me.refetch);
     useErrorToasts();
     // No profile, saved or answered: the screens would be blank, so say so and offer a retry.
@@ -90,9 +86,7 @@ function ShellLayout({ tabs }: { tabs: AppTab[] }) {
     if (me.data?.shut)
         return (
             <>
-                <Suspense>
-                    <ShutOutScreen me={me.data} />
-                </Suspense>
+                <ShutOutScreen me={me.data} />
                 <ToastHost />
                 <ErrorSheetHost />
             </>

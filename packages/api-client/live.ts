@@ -32,9 +32,10 @@ const ME_KEY: QueryKey = ["me"];
 const CLOSE_AFTER_HIDDEN_MS = 60_000;
 const MAX_RETRY_MS = 30_000;
 
-/** The topics the user may watch: their own, their tenants', the stores /me lists. */
+/** The topics the user may watch: their own, their tenants', the stores /me lists; shut out, their own. */
 function topicsOf(me: Me | undefined): string[] {
     if (!me) return [];
+    if (me.shut) return [`user:${me.user.id}`];
     return [
         `user:${me.user.id}`,
         ...me.tenants.flatMap((t) => [`tenant:${t.id}`, ...t.stores.map((s) => `store:${s.id}`)]),
@@ -54,6 +55,8 @@ export function startLive(queryClient: QueryClient, onGap: () => void) {
     let retryTimer = 0;
     let hiddenTimer = 0;
     let hadGap = false;
+    // The hub fixes what a socket may watch when it opens: let in or shut out (task 111), open again.
+    let openedShut = false;
 
     const me = () => queryClient.getQueryData<Me>(ME_KEY);
 
@@ -92,11 +95,11 @@ export function startLive(queryClient: QueryClient, onGap: () => void) {
     };
 
     const open = () => {
-        // Shut out (task 111): the hub refuses them; their page asks /me instead, and opens it once let in.
-        if (socket || document.visibilityState !== "visible" || !me() || me()?.shut) return;
+        if (socket || document.visibilityState !== "visible" || !me()) return;
         const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/realtime`;
         const s = new WebSocket(url);
         socket = s;
+        openedShut = !!me()?.shut;
         s.onopen = () => {
             retryMs = 1000;
             watching = new Set();
@@ -137,6 +140,10 @@ export function startLive(queryClient: QueryClient, onGap: () => void) {
     // /me arriving (or changing: a new store) opens the socket or changes its topics.
     queryClient.getQueryCache().subscribe((event) => {
         if (event.query.queryKey[0] !== ME_KEY[0] || event.type !== "updated") return;
+        if (socket && !!me()?.shut !== openedShut) {
+            socket.close();
+            socket = null;
+        }
         if (socket) sync();
         else open();
     });

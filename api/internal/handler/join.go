@@ -18,7 +18,6 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/idem"
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/realtime"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
 
@@ -68,12 +67,8 @@ func registerJoin(api huma.API, d Deps) {
 		return nil, errors.New("join code: five clashes in a row")
 	})
 
-	op := func(id, method, path, summary string) huma.Operation {
-		return huma.Operation{OperationID: id, Method: method, Path: "/tenants/{tenant}/uac" + path, Summary: summary, Tags: []string{"uac"}}
-	}
-
 	// Rate limited: six numbers are few, so nobody tries them all.
-	route(api, op("findJoinCode", http.MethodPost, "/people/find", "The person showing this code, before letting them in"),
+	route(api, uacOp("findJoinCode", http.MethodPost, "/people/find", "The person showing this code, before letting them in"),
 		uacAdmin.Repeatable().RateLimit(),
 		func(ctx context.Context, in *contract.FindJoinCodeInput) (*contract.JoinPersonOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
@@ -86,7 +81,7 @@ func registerJoin(api huma.API, d Deps) {
 			}}, nil
 		})
 
-	route(api, op("addUacPerson", http.MethodPost, "/people", "Let the person showing this code in, with these levels and stores"),
+	route(api, uacOp("addUacPerson", http.MethodPost, "/people", "Let the person showing this code in, with these levels and stores"),
 		uacWrite.RateLimit(),
 		func(ctx context.Context, in *contract.AddUacPersonInput) (*contract.UacPersonOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
@@ -98,28 +93,22 @@ func registerJoin(api huma.API, d Deps) {
 			if err := q.AddMember(ctx, store.AddMemberParams{TenantID: caller.TenantID, UserID: found.ID}); err != nil {
 				return nil, err
 			}
-			p, err := person(ctx, q, caller.TenantID, found.ID.String())
-			if err != nil {
-				return nil, err
-			}
 			change := in.Body.UacPersonChange
 			change.Active = true
-			if _, err := setPerson(ctx, q, caller, p, change); err != nil {
+			// Not yet a member: no owner, no stores, nothing else setPerson reads.
+			if _, err := setPerson(ctx, q, caller, store.ListTenantPeopleRow{ID: found.ID}, change); err != nil {
 				return nil, err
 			}
 			// A new account becomes active, so v1 lets them in too.
 			if err := q.ActivateUser(ctx, found.ID); err != nil {
 				return nil, err
 			}
-			// Their session was looked up shut out: Go checks again on their next request.
-			d.Sessions.ForgetUser(found.ID)
-			p, err = person(ctx, q, caller.TenantID, found.ID.String())
+			// setPerson told their phone too: the code page opens the app.
+			p, err := person(ctx, q, caller.TenantID, found.ID.String())
 			if err != nil {
 				return nil, err
 			}
-			// Their code page moves on by itself (setPerson told the tenant).
-			err = realtime.Announce(ctx, q, realtime.Event{Topic: realtime.UserTopic(found.ID.String()), Kind: accessChanged, ID: found.ID.String()})
-			return &contract.UacPersonOutput{Body: uacPerson(p)}, err
+			return &contract.UacPersonOutput{Body: uacPerson(p)}, nil
 		})
 }
 

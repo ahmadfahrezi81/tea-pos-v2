@@ -1,59 +1,55 @@
-import { api } from "@tea-pos/api-client";
+import { $api } from "@tea-pos/api-client";
 import { ME_KEY, type Me } from "@tea-pos/api-client/me";
 import { useT } from "@tea-pos/i18n/react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Avatar } from "@tea-pos/ui/Avatar";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
-import { hideSplash } from "../lib/splash";
+import { LogOutButton } from "../frame/Settings";
 import { useApp } from "../session/AppContext";
 import { signOut } from "../session/session";
 
-/** How often the page asks whether an admin let them in, or back in, yet. */
-const CHECK_MS = 10_000;
+/** Being let in reaches the page over the live socket; this asks too, in case the socket is down. */
+const CHECK_MS = 30_000;
+/** At most this often a new code: a phone's clock ahead of Go's would otherwise ask every second. */
+const NEW_CODE_MIN_MS = 60_000;
 
 /**
  * Signed in, but this app lets them in no further (task 111): in no business they show their code
  * to the owner, who types it in UAC; turned off, or with no level in this app, they ask their manager.
- * Sign out is always there; nobody is sent back to sign in.
+ * Log Out is always there; nobody is sent back to sign in.
  */
-export default function ShutOutScreen({ me }: { me: Me }) {
+export function ShutOutScreen({ me }: { me: Me }) {
     const t = useT();
     const app = useApp();
     const queryClient = useQueryClient();
-    const [leaving, setLeaving] = useState(false);
     const join = me.shut === "join";
-    const code = useQuery({
-        queryKey: ["join-code"],
-        enabled: join,
-        queryFn: async () => {
-            const { data, error } = await api.GET("/join-code");
-            if (error) throw error;
-            return data;
+    const code = $api.useQuery(
+        "get",
+        "/join-code",
+        {},
+        {
+            enabled: join,
+            // A new code once this one runs out.
+            refetchInterval: (q) =>
+                q.state.data
+                    ? Math.max(new Date(q.state.data.until).getTime() - Date.now(), NEW_CODE_MIN_MS)
+                    : false,
         },
-        // A new code once this one runs out.
-        refetchInterval: (q) =>
-            q.state.data
-                ? Math.max(new Date(q.state.data.until).getTime() - Date.now(), 1000)
-                : false,
-    });
-    useEffect(hideSplash, []);
+    );
     useEffect(() => {
-        // Let in: /me comes back without `shut`, and the app opens.
-        const id = setInterval(
-            () => void queryClient.invalidateQueries({ queryKey: ME_KEY }),
-            CHECK_MS,
-        );
+        const id = setInterval(() => {
+            if (document.visibilityState === "visible")
+                void queryClient.invalidateQueries({ queryKey: ME_KEY });
+        }, CHECK_MS);
         return () => clearInterval(id);
     }, [queryClient]);
 
-    const title =
-        me.shut === "join"
-            ? t("shell.joinTitle")
-            : me.shut === "off"
-              ? t("shell.offTitle")
-              : t("shell.appTitle").replace("{app}", app.name);
-    const body = me.shut === "join" ? t("shell.joinBody") : t("shell.askManager");
+    const title = join
+        ? t("shell.joinTitle")
+        : me.shut === "off"
+          ? t("shell.offTitle")
+          : t("shell.appTitle").replace("{app}", app.name);
     const digits = code.data?.code;
     return (
         <div className="flex min-h-svh flex-col bg-gray-50 px-5 pt-[calc(env(safe-area-inset-top)+2rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
@@ -69,7 +65,9 @@ export default function ShutOutScreen({ me }: { me: Me }) {
                 </div>
                 <div className="space-y-4 rounded-2xl bg-white p-6 text-center">
                     <p className="text-xl font-bold text-gray-900">{title}</p>
-                    <p className="text-[15px] text-gray-700">{body}</p>
+                    <p className="text-[15px] text-gray-700">
+                        {join ? t("shell.joinBody") : t("shell.askManager")}
+                    </p>
                     {join && (
                         <p
                             aria-label={digits}
@@ -79,17 +77,11 @@ export default function ShutOutScreen({ me }: { me: Me }) {
                         </p>
                     )}
                 </div>
-                <div className="mt-auto">
-                    <button
-                        onClick={() => {
-                            setLeaving(true);
-                            void signOut(queryClient);
-                        }}
-                        disabled={leaving}
-                        className="w-full rounded-2xl bg-white py-4 text-[17px] font-semibold text-gray-900 ring-1 ring-gray-200 active:bg-gray-100 disabled:opacity-60"
-                    >
-                        {t("common.logout")}
-                    </button>
+                <div className="mt-auto flex justify-center">
+                    <LogOutButton
+                        label={t("common.logout")}
+                        onClick={() => void signOut(queryClient)}
+                    />
                 </div>
             </div>
         </div>

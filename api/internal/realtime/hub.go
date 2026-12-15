@@ -203,14 +203,17 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	app := middleware.App(ctx)
-	if session.App != app || !auth.Allowed(app, session.Role, session.Status, session.Apps) {
+	if session.App != app {
 		httpx.Write(w, errNotAllowed)
 		return
 	}
-	allowed, err := h.allowedTopics(ctx, session.UserID, app)
-	if err != nil {
-		failed(ctx, w, "realtime: topics", err)
-		return
+	// Someone shut out hears only their own topic: being let in reaches their page at once (task 111).
+	allowed := map[string]bool{UserTopic(session.UserID.String()): true}
+	if auth.Allowed(app, session.Role, session.Status, session.Apps) {
+		if allowed, err = h.allowedTopics(ctx, session.UserID, app); err != nil {
+			failed(ctx, w, "realtime: topics", err)
+			return
+		}
 	}
 	middleware.InfoFrom(ctx).SetCaller(session.UserID.String(), "")
 

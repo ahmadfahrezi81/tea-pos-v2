@@ -31,7 +31,9 @@ import { useState, type ReactNode } from "react";
 import { SessionsCard } from "./Sessions";
 import { useClaimTypes, useCommissionTypes, usePayWrite, writes } from "../pay/pay";
 import {
+    appsSummary,
     storeGroups,
+    storesSummary,
     useSetChatGroups,
     useSetDetails,
     useSetPerson,
@@ -99,8 +101,6 @@ export function PersonPage({ userId }: { userId: string }) {
     const access = canWrite && !p.owner && p.active;
     // Their stores are for the owner alone to change.
     const storesOpen = canWrite && p.active && (!p.owner || owner);
-    const level = (app: keyof typeof LEVELS) =>
-        `${t(APP_LABEL[app])}: ${t(`uac.${p.access[app] || "none"}` as MessageKey)}`;
     const row = (
         part: Part,
         icon: ReactNode,
@@ -124,14 +124,12 @@ export function PersonPage({ userId }: { userId: string }) {
         <div className="space-y-4">
             <HeaderTitle>{p.name}</HeaderTitle>
 
-            <div className="bg-white rounded-2xl p-3 flex items-center gap-3">
-                <Avatar url={p.avatarUrl} size={48} />
-                <div className="flex-1 min-w-0 text-sm text-gray-900">
-                    <p className="text-lg font-semibold leading-tight truncate">{p.name}</p>
-                    <p className="truncate">{p.email}</p>
-                    {p.since && <p className="truncate">{formatLongDate(p.since, locale)}</p>}
-                </div>
-            </div>
+            <PersonCard
+                avatarUrl={p.avatarUrl}
+                name={p.name}
+                email={p.email}
+                since={p.since && formatLongDate(p.since, locale)}
+            />
             {p.owner && <p className="px-1 text-sm text-gray-900">{t("uac.ownerNote")}</p>}
             {!p.active && <Callout>{t("uac.offNote")}</Callout>}
 
@@ -148,17 +146,14 @@ export function PersonPage({ userId }: { userId: string }) {
                     "apps",
                     <LayoutGrid {...rowIcon} />,
                     t("uac.apps"),
-                    APPS.map(level).join(" · "),
+                    appsSummary(t, p.access),
                     access,
                 )}
                 {row(
                     "stores",
                     <Store {...rowIcon} />,
                     t("uac.stores"),
-                    stores
-                        .filter((s) => p.storeIds.includes(s.id))
-                        .map((s) => s.name)
-                        .join(", ") || t("uac.noStores"),
+                    storesSummary(t, stores, p.storeIds),
                     storesOpen,
                 )}
                 {/* Beside Stores, as the RFC's screen 7: their store chats follow Stores, these are picked. */}
@@ -217,6 +212,30 @@ export function PersonPage({ userId }: { userId: string }) {
             </section>
 
             {canWrite && <SessionsCard person={p} />}
+        </div>
+    );
+}
+
+/** Who someone is, at the top of their page and of Add person. */
+export function PersonCard({
+    avatarUrl,
+    name,
+    email,
+    since,
+}: {
+    avatarUrl?: string;
+    name: string;
+    email: string;
+    since?: string;
+}) {
+    return (
+        <div className="bg-white rounded-2xl p-3 flex items-center gap-3">
+            <Avatar url={avatarUrl} size={48} />
+            <div className="flex-1 min-w-0 text-sm text-gray-900">
+                <p className="text-lg font-semibold leading-tight truncate">{name}</p>
+                <p className="truncate">{email}</p>
+                {since && <p className="truncate">{since}</p>}
+            </div>
         </div>
     );
 }

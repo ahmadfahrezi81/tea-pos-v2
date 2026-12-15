@@ -36,7 +36,10 @@ func registerMe(api huma.API, d Deps) {
 		)
 		wg.Go(func() { me, errs[0] = d.Queries.GetMe(ctx, caller.UserID) })
 		wg.Go(func() { tenants, errs[1] = d.Queries.ListUserTenants(ctx, caller.UserID) })
-		wg.Go(func() { stores, errs[2] = listStores(ctx, d.Queries, caller) })
+		// Their page shows no stores.
+		if !caller.ShutOut {
+			wg.Go(func() { stores, errs[2] = listStores(ctx, d.Queries, caller) })
+		}
 		wg.Wait()
 		for _, err := range errs {
 			if err != nil {
@@ -108,7 +111,7 @@ func registerMe(api huma.API, d Deps) {
 // join code; turned off, or with no level in this app, they ask their manager.
 func shutReason(shutOut bool, status string, tenants int) string {
 	switch {
-	case !shutOut && tenants > 0:
+	case !shutOut:
 		return ""
 	case status == "inactive":
 		return "off"

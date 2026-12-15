@@ -34,12 +34,14 @@ var (
 // AccessChanged: someone's levels, stores or status changed; UAC refetches, and their app reloads /me.
 const accessChanged = "access"
 
-func registerUac(api huma.API, d Deps) {
-	op := func(id, method, path, summary string) huma.Operation {
-		return huma.Operation{OperationID: id, Method: method, Path: "/tenants/{tenant}/uac" + path, Summary: summary, Tags: []string{"uac"}}
-	}
+// uacOp is a UAC route under /tenants/{tenant}/uac.
+func uacOp(id, method, path, summary string) huma.Operation {
+	return huma.Operation{OperationID: id, Method: method, Path: "/tenants/{tenant}/uac" + path, Summary: summary, Tags: []string{"uac"}}
+}
 
-	route(api, op("getUac", http.MethodGet, "", "Everyone in the tenant, with their levels per app"), uacAccess,
+func registerUac(api huma.API, d Deps) {
+
+	route(api, uacOp("getUac", http.MethodGet, "", "Everyone in the tenant, with their levels per app"), uacAccess,
 		func(ctx context.Context, _ *contract.TenantInput) (*contract.UacOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			people, err := d.Queries.ListTenantPeople(ctx, store.ListTenantPeopleParams{TenantID: caller.TenantID})
@@ -54,7 +56,7 @@ func registerUac(api huma.API, d Deps) {
 			return out, nil
 		})
 
-	route(api, op("getUacPerson", http.MethodGet, "/people/{userId}", "One person: their levels per app, stores and status"), uacAccess,
+	route(api, uacOp("getUacPerson", http.MethodGet, "/people/{userId}", "One person: their levels per app, stores and status"), uacAccess,
 		func(ctx context.Context, in *contract.UacPersonInput) (*contract.UacPersonOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			p, err := person(ctx, d.Queries, caller.TenantID, in.UserID)
@@ -66,7 +68,7 @@ func registerUac(api huma.API, d Deps) {
 			return &contract.UacPersonOutput{Body: out}, nil
 		})
 
-	route(api, op("setUacPerson", http.MethodPut, "/people/{userId}", "Set a person's levels per app, stores and status, at once"), uacWrite,
+	route(api, uacOp("setUacPerson", http.MethodPut, "/people/{userId}", "Set a person's levels per app, stores and status, at once"), uacWrite,
 		func(ctx context.Context, in *contract.SetUacPersonInput) (*contract.UacPersonOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			p, err := person(ctx, d.Queries, caller.TenantID, in.UserID)
@@ -97,7 +99,7 @@ func registerUac(api huma.API, d Deps) {
 			return &contract.UacPersonOutput{Body: uacPerson(p)}, nil
 		})
 
-	route(api, op("setUacDetails", http.MethodPut, "/people/{userId}/details", "Change a person's name and phone"), uacWrite,
+	route(api, uacOp("setUacDetails", http.MethodPut, "/people/{userId}/details", "Change a person's name and phone"), uacWrite,
 		func(ctx context.Context, in *contract.SetUacDetailsInput) (*contract.UacPersonOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			q := idem.Queries(ctx, d.Queries)
@@ -126,7 +128,7 @@ func registerUac(api huma.API, d Deps) {
 			return &contract.UacPersonOutput{Body: uacPerson(p)}, nil
 		})
 
-	logout := op("logoutUacPerson", http.MethodPost, "/people/{userId}/logout", "Sign a person out of every app on every phone")
+	logout := uacOp("logoutUacPerson", http.MethodPost, "/people/{userId}/logout", "Sign a person out of every app on every phone")
 	logout.DefaultStatus = http.StatusNoContent
 	route(api, logout, uacWrite,
 		func(ctx context.Context, in *contract.UacLogoutInput) (*struct{}, error) {
@@ -146,7 +148,7 @@ func registerUac(api huma.API, d Deps) {
 			return nil, realtime.Announce(ctx, q, realtime.Event{Topic: realtime.UserTopic(p.ID.String()), Kind: realtime.SignedOut})
 		})
 
-	route(api, op("getUacSessions", http.MethodGet, "/people/{userId}/sessions", "Where a person is signed in: each phone or computer, in each app"), uacAdmin,
+	route(api, uacOp("getUacSessions", http.MethodGet, "/people/{userId}/sessions", "Where a person is signed in: each phone or computer, in each app"), uacAdmin,
 		func(ctx context.Context, in *contract.UacPersonInput) (*contract.UacSessionsOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			p, err := person(ctx, d.Queries, caller.TenantID, in.UserID)
@@ -170,7 +172,7 @@ func registerUac(api huma.API, d Deps) {
 			return out, nil
 		})
 
-	end := op("endUacSession", http.MethodDelete, "/people/{userId}/sessions/{sessionId}", "Sign a person out of one phone or computer")
+	end := uacOp("endUacSession", http.MethodDelete, "/people/{userId}/sessions/{sessionId}", "Sign a person out of one phone or computer")
 	end.DefaultStatus = http.StatusNoContent
 	route(api, end, uacAdmin.Repeatable(),
 		func(ctx context.Context, in *contract.EndUacSessionInput) (*struct{}, error) {

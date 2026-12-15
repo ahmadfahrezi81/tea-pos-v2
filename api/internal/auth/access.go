@@ -158,12 +158,8 @@ type Membership struct {
 
 // Allowed reports whether a user may use app at all: some tenant gives them a level there (apps,
 // from their level rows), or, with no rows at all, users.role does. Seller also turns away
-// accounts not active. Someone new (pending, in no app yet) is let in to show their join code:
-// every tenant route still refuses them. Anyone else not allowed is ShutOut.
+// accounts not active. Anyone not allowed, someone new included, is ShutOut (task 111).
 func Allowed(app, role, status string, apps []string) bool {
-	if status == "pending" && len(apps) == 0 {
-		return true
-	}
 	in := slices.Contains(apps, app)
 	// users.role still speaks for seller and backoffice until someone has a row in either.
 	if !slices.ContainsFunc(apps, func(a string) bool { return a == "seller" || a == "backoffice" }) {

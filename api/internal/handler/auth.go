@@ -2,14 +2,12 @@ package handler
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
@@ -98,22 +96,19 @@ func registerAuth(api huma.API, d Deps) {
 		if err := id.Scan(user.ID); err != nil {
 			return fail("sign_in_failed", "bad user id")
 		}
-		_, err = d.Queries.GetUserForSignIn(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			// Someone new gets an empty account: they show their join code until an admin lets them in.
-			name := user.Metadata.FullName
-			if name == "" {
-				name = user.Email
-			}
-			err = d.Queries.CreatePendingUser(ctx, store.CreatePendingUserParams{
-				ID: id, Email: user.Email, FullName: name,
-				AvatarUrl: pgtype.Text{String: user.Metadata.AvatarURL, Valid: user.Metadata.AvatarURL != ""},
-			})
+		// Someone new gets an empty account (kept as it is if they have one): anyone gets in, and one
+		// the app does not let in sees why, with their join code or a way out (task 111).
+		name := user.Metadata.FullName
+		if name == "" {
+			name = user.Email
 		}
+		err = d.Queries.CreatePendingUser(ctx, store.CreatePendingUserParams{
+			ID: id, Email: user.Email, FullName: name,
+			AvatarUrl: pgtype.Text{String: user.Metadata.AvatarURL, Valid: user.Metadata.AvatarURL != ""},
+		})
 		if err != nil {
 			return fail("sign_in_failed", "user: "+err.Error())
 		}
-		// Anyone gets in; one the app does not let in sees why, and their way out (task 111).
 		if avatar := user.Metadata.AvatarURL; avatar != "" {
 			if err := d.Queries.SetUserAvatar(ctx, store.SetUserAvatarParams{ID: id, AvatarUrl: pgtype.Text{String: avatar, Valid: true}}); err != nil {
 				slog.WarnContext(ctx, "avatar sync", "err", err)

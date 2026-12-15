@@ -1,6 +1,4 @@
-import type { MessageKey } from "@tea-pos/i18n";
 import { useT } from "@tea-pos/i18n/react";
-import { Avatar } from "@tea-pos/ui/Avatar";
 import { Panel } from "@tea-pos/ui/Panel";
 import { FormFooter } from "@tea-pos/shell/FormFooter";
 import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
@@ -10,8 +8,8 @@ import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { LayoutGrid, Store } from "lucide-react";
 import { useState } from "react";
 
-import { AppLevels, StoreChecks } from "./PersonPage";
-import { APP_LABEL, APPS, useAddPerson, useFindByCode, type Change } from "./uac";
+import { AppLevels, PersonCard, StoreChecks } from "./PersonPage";
+import { appsSummary, storesSummary, useAddPerson, useFindByCode, type Change } from "./uac";
 
 /**
  * Adding someone (task 111): type the code on their phone, see who it is, then set their apps and
@@ -57,8 +55,6 @@ export function AddPersonPage() {
         );
     }
 
-    const level = (app: (typeof APPS)[number]) =>
-        `${t(APP_LABEL[app])}: ${t(`uac.${change.access[app] || "none"}` as MessageKey)}`;
     return (
         <div className="space-y-4">
             <label className="block space-y-2 rounded-2xl bg-white p-4">
@@ -79,32 +75,19 @@ export function AddPersonPage() {
 
             {found && (
                 <>
-                    <div className="flex items-center gap-3 rounded-2xl bg-white p-3">
-                        <Avatar url={found.avatarUrl} size={48} />
-                        <div className="min-w-0 flex-1 text-sm text-gray-900">
-                            <p className="truncate text-lg font-semibold leading-tight">
-                                {found.name}
-                            </p>
-                            <p className="truncate">{found.email}</p>
-                        </div>
-                    </div>
+                    <PersonCard avatarUrl={found.avatarUrl} name={found.name} email={found.email} />
                     <SettingsGroup>
                         <SettingsRow
                             icon={<LayoutGrid {...rowIcon} />}
                             label={t("uac.apps")}
-                            sublabel={APPS.map(level).join(" · ")}
+                            sublabel={appsSummary(t, change.access)}
                             to={`/${slug}/uac/add`}
                             search={{ part: "apps" }}
                         />
                         <SettingsRow
                             icon={<Store {...rowIcon} />}
                             label={t("uac.stores")}
-                            sublabel={
-                                stores
-                                    .filter((s) => change.storeIds.includes(s.id))
-                                    .map((s) => s.name)
-                                    .join(", ") || t("uac.noStores")
-                            }
+                            sublabel={storesSummary(t, stores, change.storeIds)}
                             to={`/${slug}/uac/add`}
                             search={{ part: "stores" }}
                         />

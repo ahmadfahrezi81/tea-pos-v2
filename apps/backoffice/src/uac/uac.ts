@@ -9,6 +9,23 @@ import type { components } from "@tea-pos/api-client";
 export type Person = components["schemas"]["UacPerson"];
 export type Change = components["schemas"]["UacPersonChange"];
 
+/** The Apps row's line: each app's level. */
+export const appsSummary = (t: (key: MessageKey) => string, access: Change["access"]) =>
+    APPS.map(
+        (app) => `${t(APP_LABEL[app])}: ${t(`uac.${access[app] || "none"}` as MessageKey)}`,
+    ).join(" · ");
+
+/** The Stores row's line: the picked stores' names, or No stores. */
+export const storesSummary = (
+    t: (key: MessageKey) => string,
+    stores: { id: string; name: string }[],
+    ids: string[],
+) =>
+    stores
+        .filter((s) => ids.includes(s.id))
+        .map((s) => s.name)
+        .join(", ") || t("uac.noStores");
+
 /** Everyone in the tenant; refetched when anyone's access changes. */
 export function useUac() {
     const tenant = useSlug();
@@ -155,7 +172,7 @@ export function useFindByCode() {
 export function useAddPerson() {
     const tenant = useSlug();
     const queryClient = useQueryClient();
-    return useApiMutation<unknown, Change & { code: string }>(
+    return useApiMutation<Person, Change & { code: string }>(
         async (body, headers) => {
             const res = await api.POST("/tenants/{tenant}/uac/people", {
                 params: { path: { tenant } },
@@ -165,7 +182,18 @@ export function useAddPerson() {
             if (res.error) throw res.error;
             return res.data;
         },
-        { onSuccess: () => refetchUac(queryClient) },
+        {
+            onSuccess: (person) => {
+                // Their page opens next: drawn at once from this answer (a new person has no bank yet).
+                queryClient.setQueryData(
+                    $api.queryOptions("get", "/tenants/{tenant}/uac/people/{userId}", {
+                        params: { path: { tenant, userId: person.id } },
+                    }).queryKey,
+                    person,
+                );
+                refetchUac(queryClient);
+            },
+        },
     );
 }
 
