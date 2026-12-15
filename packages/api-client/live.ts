@@ -141,6 +141,8 @@ export function startLive(queryClient: QueryClient, onGap: () => void) {
     queryClient.getQueryCache().subscribe((event) => {
         if (event.query.queryKey[0] !== ME_KEY[0] || event.type !== "updated") return;
         if (socket && !!me()?.shut !== openedShut) {
+            // Ours, not a lost signal: no retry, no gap to fill.
+            socket.onclose = null;
             socket.close();
             socket = null;
         }

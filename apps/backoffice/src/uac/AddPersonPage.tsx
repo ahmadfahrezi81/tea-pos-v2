@@ -6,7 +6,7 @@ import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
 import { useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { LayoutGrid, Store } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { AppLevels, PersonCard, StoreChecks } from "./PersonPage";
 import { appsSummary, storesSummary, useAddPerson, useFindByCode, type Change } from "./uac";
@@ -32,6 +32,11 @@ export function AddPersonPage() {
     });
     const set = (next: Partial<Change>) => setChange((c) => ({ ...c, ...next }));
     const found = find.data;
+    // After a reload the draft is gone: a left-over ?part= would open a sub page on the next code.
+    useEffect(() => {
+        if (part && !find.data && !find.isPending)
+            void navigate({ to: ".", search: {}, replace: true });
+    }, [part, find.data, find.isPending, navigate]);
 
     const type = (raw: string) => {
         const next = raw.replace(/\D/g, "").slice(0, 6);

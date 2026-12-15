@@ -207,6 +207,14 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		httpx.Write(w, errNotAllowed)
 		return
 	}
+	if !auth.Allowed(app, session.Role, session.Status, session.Apps) {
+		// Shut out as cached: read it again, so a socket reopened just after being let in gets all its topics.
+		h.sessions.Forget(cookie.Value)
+		if session, _, err = h.sessions.Lookup(ctx, cookie.Value); err != nil {
+			failed(ctx, w, "realtime: session lookup", err)
+			return
+		}
+	}
 	// Someone shut out hears only their own topic: being let in reaches their page at once (task 111).
 	allowed := map[string]bool{UserTopic(session.UserID.String()): true}
 	if auth.Allowed(app, session.Role, session.Status, session.Apps) {
