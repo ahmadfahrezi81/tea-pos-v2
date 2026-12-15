@@ -1,6 +1,6 @@
 # Task 111 — Joining a business with a code
 
-**Status: planned 2026-12-15, waiting on the owner's review.**
+**Status: in progress 2026-12-15: built on `feat/join-code`; integration and e2e tests pass; not yet tried on a phone.**
 
 ## The goal
 
@@ -13,7 +13,7 @@ A new person signs in, sees a 6-number code and Sign out; the owner types the co
     - `GET /join-code` (`auth.SignedIn`): the caller's code, a new one when there is none or it has run out (24 hours). 6 numbers from `crypto/rand`, unique among codes not run out.
     - `POST /tenants/{tenant}/uac/people/find` (`uacWrite`, `.RateLimit()`, a few tries a minute): `{code}` → the person (name, email, photo) or `code_not_found`; `already_member` when they are in this business.
     - `POST /tenants/{tenant}/uac/people` (`uacWrite`, `.Idempotent()`): `{code, levels, stores}` → in the business with those levels and stores (today's approve: `AddMember`, `ActivateUser` so v1 lets them in, the levels, the stores), then `realtime.Announce` `access` on `user:<id>`. The code stays for its 24 hours (works once per business).
-2. **No more kicking out:** Go no longer ends the session of someone signed in without access (`internal/auth/middleware.go`, `end(errNotAllowed)`); every route but `/me`, `/join-code` and sign out still refuses them. `/me` answers 200 with what they may do: `access: "none" | "inactive" | "app"` beside today's fields. The 600-a-minute brake still ends a session.
+2. **No more kicking out:** Go no longer ends the session of someone signed in without access (`internal/auth/middleware.go`, `end(errNotAllowed)`); every route but `/me`, `/join-code`, sign out and `/events` (`auth.SignedIn.EvenShutOut()`) still refuses them. `/me` answers 200 with why, `shut: "join" | "off" | "app"`, empty when in. The 600-a-minute brake still ends a session.
 3. **The pages (shell, `packages/shell/screens/`), from `/me`:**
     - **In no business:** photo, name, email, the code (`482 913`, large), "Show this code to the owner. This page opens the app by itself once you're added.", **Sign out**. Replaces `GoToTenant`'s empty state.
     - **Turned off:** "Your account is turned off. Ask your manager if this is wrong." and **Sign out**.
