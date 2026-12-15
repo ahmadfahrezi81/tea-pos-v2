@@ -69,9 +69,13 @@ func TestTestSignIn_RefusesAnyoneElse(t *testing.T) {
 
 func TestTestSignIn_KeepsTheAppRules(t *testing.T) {
 	a := testkit.NewAPI(t, testkit.DB(t), "")
-	// A seller (USER) is not let into backoffice, as with Google.
+	// A seller (USER) in backoffice is signed in but shut out, as with Google (task 111).
 	resp := testSignIn(t, a, testkit.TestLoginKey, "seller@test-f.test", "backoffice")
-	if resp.StatusCode != http.StatusForbidden || code(t, resp) != "not_allowed" || sessionFrom(resp) != nil {
+	session := sessionFrom(resp)
+	if resp.StatusCode != http.StatusNoContent || session == nil {
 		t.Fatalf("status %d", resp.StatusCode)
+	}
+	if m := getMeWith(t, a, session.Value, "backoffice"); m.Shut != "app" {
+		t.Errorf("shut %q, want app", m.Shut)
 	}
 }

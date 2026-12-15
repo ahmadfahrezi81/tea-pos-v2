@@ -42,13 +42,7 @@ func registerTestLogin(api huma.API, d Deps) {
 		if err != nil || app == "" {
 			return nil, notFound
 		}
-		if !auth.Allowed(app, user.Role, user.Status, user.Apps) {
-			if user.Status != "active" {
-				return nil, errAccountOff
-			}
-			return nil, errNotInApp
-		}
-		token, err := d.Sessions.Create(ctx, user.ID, app, middleware.ClientIP(ctx), in.UserAgent)
+		token, err := d.Sessions.Create(ctx, user, app, middleware.ClientIP(ctx), in.UserAgent)
 		if err != nil {
 			return nil, err
 		}

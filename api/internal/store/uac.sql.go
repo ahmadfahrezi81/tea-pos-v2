@@ -43,153 +43,59 @@ func (q *Queries) AddMember(ctx context.Context, arg AddMemberParams) error {
 	return err
 }
 
-const askAccess = `-- name: AskAccess :many
-INSERT INTO tenant_access_requests (tenant_id, user_id)
-SELECT t.id, $1
-FROM tenants t
-WHERE t.slug = $2
-  AND NOT EXISTS (
-    SELECT 1 FROM user_tenant_assignments a
-    WHERE a.tenant_id = t.id AND a.user_id = $1 AND a.status = 'active'
-  )
-  AND NOT EXISTS (
-    SELECT 1 FROM tenant_access_requests r
-    WHERE r.tenant_id = t.id AND r.user_id = $1 AND r.status = 'blocked'
-  )
-ON CONFLICT DO NOTHING
-RETURNING tenant_id
+const findByJoinCode = `-- name: FindByJoinCode :one
+SELECT u.id, u.full_name, u.email, coalesce(u.avatar_url, '')::text AS avatar_url,
+    EXISTS (
+        SELECT 1 FROM user_tenant_assignments a
+        WHERE a.tenant_id = $1 AND a.user_id = u.id AND a.status = 'active'
+    )::bool AS member
+FROM user_join_codes c
+JOIN users u ON u.id = c.user_id
+WHERE c.code = $2 AND c.expires_at > now()
 `
 
-type AskAccessParams struct {
-	UserID pgtype.UUID
-	Slug   string
-}
-
-// One waiting request per person and tenant; nothing for a member already in, someone blocked
-// there, or a slug that is no tenant. Returns the tenant only when a request was made.
-func (q *Queries) AskAccess(ctx context.Context, arg AskAccessParams) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, askAccess, arg.UserID, arg.Slug)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []pgtype.UUID
-	for rows.Next() {
-		var tenant_id pgtype.UUID
-		if err := rows.Scan(&tenant_id); err != nil {
-			return nil, err
-		}
-		items = append(items, tenant_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const decideRequest = `-- name: DecideRequest :execrows
-UPDATE tenant_access_requests
-SET status = $1, decided_by = $2, decided_at = now()
-WHERE id = $3 AND tenant_id = $4 AND status = 'pending'
-`
-
-type DecideRequestParams struct {
-	Status    string
-	DecidedBy pgtype.UUID
-	ID        pgtype.UUID
-	TenantID  pgtype.UUID
-}
-
-func (q *Queries) DecideRequest(ctx context.Context, arg DecideRequestParams) (int64, error) {
-	result, err := q.db.Exec(ctx, decideRequest,
-		arg.Status,
-		arg.DecidedBy,
-		arg.ID,
-		arg.TenantID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const getPendingRequest = `-- name: GetPendingRequest :one
-SELECT r.id, r.user_id, u.full_name, u.email, COALESCE(u.avatar_url, '')::text AS avatar_url, r.created_at
-FROM tenant_access_requests r
-JOIN users u ON u.id = r.user_id
-WHERE r.id = $1 AND r.tenant_id = $2 AND r.status = 'pending'
-`
-
-type GetPendingRequestParams struct {
-	ID       pgtype.UUID
+type FindByJoinCodeParams struct {
 	TenantID pgtype.UUID
+	Code     string
 }
 
-type GetPendingRequestRow struct {
+type FindByJoinCodeRow struct {
 	ID        pgtype.UUID
-	UserID    pgtype.UUID
 	FullName  string
 	Email     string
 	AvatarUrl string
-	CreatedAt pgtype.Timestamptz
+	Member    bool
 }
 
-func (q *Queries) GetPendingRequest(ctx context.Context, arg GetPendingRequestParams) (GetPendingRequestRow, error) {
-	row := q.db.QueryRow(ctx, getPendingRequest, arg.ID, arg.TenantID)
-	var i GetPendingRequestRow
+// The person behind a code that still lasts, and whether they are already in this tenant.
+func (q *Queries) FindByJoinCode(ctx context.Context, arg FindByJoinCodeParams) (FindByJoinCodeRow, error) {
+	row := q.db.QueryRow(ctx, findByJoinCode, arg.TenantID, arg.Code)
+	var i FindByJoinCodeRow
 	err := row.Scan(
 		&i.ID,
-		&i.UserID,
 		&i.FullName,
 		&i.Email,
 		&i.AvatarUrl,
-		&i.CreatedAt,
+		&i.Member,
 	)
 	return i, err
 }
 
-const listPendingRequests = `-- name: ListPendingRequests :many
-SELECT r.id, r.user_id, r.created_at, u.full_name, u.email, COALESCE(u.avatar_url, '')::text AS avatar_url
-FROM tenant_access_requests r
-JOIN users u ON u.id = r.user_id
-WHERE r.tenant_id = $1 AND r.status = 'pending'
-ORDER BY r.created_at
+const getJoinCode = `-- name: GetJoinCode :one
+SELECT code, expires_at FROM user_join_codes WHERE user_id = $1 AND expires_at > now()
 `
 
-type ListPendingRequestsRow struct {
-	ID        pgtype.UUID
-	UserID    pgtype.UUID
-	CreatedAt pgtype.Timestamptz
-	FullName  string
-	Email     string
-	AvatarUrl string
+type GetJoinCodeRow struct {
+	Code      string
+	ExpiresAt pgtype.Timestamptz
 }
 
-func (q *Queries) ListPendingRequests(ctx context.Context, tenantID pgtype.UUID) ([]ListPendingRequestsRow, error) {
-	rows, err := q.db.Query(ctx, listPendingRequests, tenantID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListPendingRequestsRow
-	for rows.Next() {
-		var i ListPendingRequestsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.CreatedAt,
-			&i.FullName,
-			&i.Email,
-			&i.AvatarUrl,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+// The caller's code while it lasts.
+func (q *Queries) GetJoinCode(ctx context.Context, userID pgtype.UUID) (GetJoinCodeRow, error) {
+	row := q.db.QueryRow(ctx, getJoinCode, userID)
+	var i GetJoinCodeRow
+	err := row.Scan(&i.Code, &i.ExpiresAt)
+	return i, err
 }
 
 const listTenantPeople = `-- name: ListTenantPeople :many
@@ -340,6 +246,23 @@ func (q *Queries) SetAppAccess(ctx context.Context, arg SetAppAccessParams) erro
 		arg.App,
 		arg.Access,
 	)
+	return err
+}
+
+const setJoinCode = `-- name: SetJoinCode :exec
+INSERT INTO user_join_codes (user_id, code, expires_at) VALUES ($1, $2, $3)
+ON CONFLICT (user_id) DO UPDATE SET code = excluded.code, expires_at = excluded.expires_at
+`
+
+type SetJoinCodeParams struct {
+	UserID    pgtype.UUID
+	Code      string
+	ExpiresAt pgtype.Timestamptz
+}
+
+// A new code for the caller; one taken by anyone, even run out, fails unique and Go draws again.
+func (q *Queries) SetJoinCode(ctx context.Context, arg SetJoinCodeParams) error {
+	_, err := q.db.Exec(ctx, setJoinCode, arg.UserID, arg.Code, arg.ExpiresAt)
 	return err
 }
 

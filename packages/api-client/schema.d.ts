@@ -4,23 +4,6 @@
  */
 
 export interface paths {
-    "/access-requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ask a tenant to let the caller in */
-        post: operations["askAccess"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/callback": {
         parameters: {
             query?: never;
@@ -123,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/join-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's code, for an admin to let them in; a new one once it runs out */
+        get: operations["getJoinCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -130,7 +130,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The signed-in user, their tenants and stores, their flags and the tenants they asked to join */
+        /** The signed-in user, their tenants and stores, their flags, and why the app shuts them out if it does */
         get: operations["getMe"];
         put?: never;
         post?: never;
@@ -1579,10 +1579,44 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Requests waiting and everyone in the tenant, with their levels per app */
+        /** Everyone in the tenant, with their levels per app */
         get: operations["getUac"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/uac/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let the person showing this code in, with these levels and stores */
+        post: operations["addUacPerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/uac/people/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The person showing this code, before letting them in */
+        post: operations["findJoinCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1693,57 +1727,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/tenants/{tenant}/uac/requests/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One request waiting */
-        get: operations["getUacRequest"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tenants/{tenant}/uac/requests/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Let the person in with these levels and stores */
-        post: operations["approveUacRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tenants/{tenant}/uac/requests/{id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Turn a request down, or block the person's later asks too */
-        post: operations["rejectUacRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/tenants/{tenant}/weather": {
         parameters: {
             query?: never;
@@ -1765,16 +1748,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        AccessRequest: {
-            /** Format: date-time */
-            at: string;
-            avatarUrl?: string;
-            email: string;
-            /** Format: uuid */
-            id: string;
-            name: string;
-            /** Format: uuid */
-            userId: string;
+        AddUacPersonInputBody: {
+            /** @description Each app's level, or '' for none; only the levels each app offers */
+            access: components["schemas"]["MeAccess"];
+            active: boolean;
+            code: string;
+            /** @description Exactly these of the tenant's stores */
+            storeIds: string[];
         };
         AppEvent: {
             /**
@@ -1827,10 +1807,6 @@ export interface components {
             readyMs: number;
             /** @enum {string} */
             screen: "shell" | "signin" | "other";
-        };
-        AskAccessInputBody: {
-            /** @description The tenant's slug, from its address */
-            tenant: string;
         };
         Bank: {
             accountHolder?: string;
@@ -2581,7 +2557,7 @@ export interface components {
              * @example day_already_closed
              * @enum {string}
              */
-            code: "account_inactive" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "check_not_found" | "check_not_latest" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_closed" | "day_not_found" | "day_not_in_payout" | "day_too_old" | "edit_closed" | "entry_not_found" | "error" | "expense_not_found" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "note_needed" | "old_day_open" | "order_not_found" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_not_paid" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "product_not_sold" | "proof_required" | "request_not_found" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app" | "unknown_emoji";
+            code: "already_member" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "check_not_found" | "check_not_latest" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "code_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_closed" | "day_not_found" | "day_not_in_payout" | "day_too_old" | "edit_closed" | "entry_not_found" | "error" | "expense_not_found" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "note_needed" | "old_day_open" | "order_not_found" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_not_paid" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "product_not_sold" | "proof_required" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app" | "unknown_emoji";
             details?: string[] | null;
             /** @example The day is already closed */
             message: string;
@@ -2873,6 +2849,9 @@ export interface components {
              */
             total: number;
         };
+        FindJoinCodeInputBody: {
+            code: string;
+        };
         Fix: {
             note: string;
         };
@@ -2928,13 +2907,32 @@ export interface components {
              */
             unitPrice: number;
         };
+        JoinCode: {
+            /** @description Six numbers */
+            code: string;
+            /**
+             * Format: date-time
+             * @description After this the page asks for a new one
+             */
+            until: string;
+        };
+        JoinPerson: {
+            avatarUrl?: string;
+            email: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         Me: {
-            /** @description Slugs of the tenants the user asked to join, still waiting */
-            asked: string[];
             /** @description The feature flags on for this user (rules on role and app); a store's own are on the store */
             flags: {
                 [key: string]: boolean;
             };
+            /**
+             * @description Why this app lets them in no further: join (in no tenant: show the join code), off (turned off), app (no level in this app); empty when in
+             * @enum {string}
+             */
+            shut?: "join" | "off" | "app";
             /** @description Empty when the user belongs to no tenant */
             tenants: components["schemas"]["MeTenant"][];
             user: components["schemas"]["MeUser"];
@@ -3491,10 +3489,6 @@ export interface components {
              */
             thread?: string;
         };
-        RejectRequestInputBody: {
-            /** @description Also drop this person's later asks, quietly */
-            block: boolean;
-        };
         ReleaseNote: {
             apps: string[];
             lines: {
@@ -3905,8 +3899,6 @@ export interface components {
         UacOutputBody: {
             /** @description Active first, then by name */
             people: components["schemas"]["UacPerson"][];
-            /** @description Waiting, oldest first */
-            requests: components["schemas"]["AccessRequest"][];
         };
         UacPerson: {
             access: components["schemas"]["MeAccess"];
@@ -4054,37 +4046,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    askAccess: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AskAccessInputBody"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
     finishSignIn: {
         parameters: {
             query?: {
@@ -4257,6 +4218,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getJoinCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinCode"];
                 };
             };
             /** @description Error */
@@ -7851,6 +7841,76 @@ export interface operations {
             };
         };
     };
+    addUacPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddUacPersonInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UacPerson"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    findJoinCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindJoinCodeInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinPerson"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getUacPerson: {
         parameters: {
             query?: never;
@@ -8097,108 +8157,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    getUacRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenant: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccessRequest"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    approveUacRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenant: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UacPersonChange"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UacPerson"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    rejectUacRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenant: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RejectRequestInputBody"];
-            };
-        };
         responses: {
             /** @description No Content */
             204: {

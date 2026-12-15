@@ -1,4 +1,4 @@
-import { formatMoney, formatRelative } from "@tea-pos/format";
+import { formatMoney } from "@tea-pos/format";
 import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { Avatar } from "@tea-pos/ui/Avatar";
@@ -7,7 +7,7 @@ import { FilterButton } from "@tea-pos/ui/FilterButton";
 import { Badge } from "@tea-pos/ui/Badge";
 import { SearchBox } from "@tea-pos/ui/SearchBox";
 import { useSearchParam, useSearchText, useSetSearch } from "@tea-pos/shell/searchParam";
-import { useSlug } from "@tea-pos/shell/tenant";
+import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -20,12 +20,14 @@ import {
 } from "./PeopleFilter";
 import { APP_LABEL, APPS, useUac, type Person } from "./uac";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
-import { SectionLabel } from "@tea-pos/ui/SectionLabel";
+import { Sheet, SheetMenu } from "@tea-pos/ui/Sheet";
+import { HeaderActions } from "@tea-pos/shell/HeaderActions";
+import { UserPlus } from "lucide-react";
 
 /**
- * UAC's home, as the old Staff Payroll Info list: requests waiting on top, then everyone by importance and A to Z,
+ * UAC's home, as the old Staff Payroll Info list: everyone by importance and A to Z,
  * searchable and filtered by app and level; each row says what the person reaches in each app;
- * How access works at the bottom.
+ * How access works at the bottom. ⋯ holds Add person (task 111).
  */
 export function UacHome() {
     const t = useT();
@@ -52,38 +54,28 @@ export function UacHome() {
             inactive: f.inactive ? "1" : "",
         });
     const [filtering, setFiltering] = useState(false);
+    const [menu, setMenu] = useState(false);
+    const { canWrite } = useAccess();
     const q = search.trim().toLowerCase();
     const people = (data?.people ?? [])
         .filter((p) => matches(filter, p) && (!q || p.name.toLowerCase().includes(q)))
         .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, locale));
     return (
         <div className="space-y-3">
-            {data && data.requests.length > 0 && (
-                <section className="space-y-2">
-                    <SectionLabel>
-                        {t("uac.waiting")} ({data.requests.length})
-                    </SectionLabel>
-                    <ListCard>
-                        {data.requests.map((r) => (
-                            <ListRow
-                                key={r.id}
-                                onClick={() =>
-                                    void navigate({
-                                        to: "/$tenant/uac/requests/$id",
-                                        params: { tenant: slug, id: r.id },
-                                    })
-                                }
-                                leading={<Avatar url={r.avatarUrl} />}
-                                title={r.name}
-                                subtitle={t("uac.askedAt").replace(
-                                    "{when}",
-                                    formatRelative(r.at, locale),
-                                )}
-                            />
-                        ))}
-                    </ListCard>
-                </section>
-            )}
+            <HeaderActions actions={[{ kind: "more", onClick: () => setMenu(true) }]} />
+            <Sheet open={menu} onClose={() => setMenu(false)} title={t("shell.moreActions")}>
+                <SheetMenu
+                    onDone={() => setMenu(false)}
+                    rows={[
+                        canWrite && {
+                            icon: UserPlus,
+                            label: t("uac.addPerson"),
+                            onClick: () =>
+                                void navigate({ to: "/$tenant/uac/add", params: { tenant: slug } }),
+                        },
+                    ]}
+                />
+            </Sheet>
             <div className="flex gap-2">
                 <div className="flex-1 min-w-0">
                     <SearchBox

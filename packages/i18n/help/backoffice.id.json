@@ -141,12 +141,12 @@
                 ]
             },
             {
-                "id": "requests",
-                "title": "Permintaan bergabung",
+                "id": "add-person",
+                "title": "Menambah orang",
                 "points": [
-                    "Orang yang membuka aplikasi di sini tanpa akses bisa minta bergabung.",
-                    "Permintaannya menunggu di atas UAC.",
-                    "Admin menerima (dengan level dan toko) atau menolaknya."
+                    "Mereka pasang aplikasi dan masuk dengan Google: muncul kode 6 angka.",
+                    "Di UAC, ketuk ⋯ di atas, lalu Tambah orang, dan ketik kodenya.",
+                    "Pilih aplikasi dan toko mereka, lalu ketuk Izinkan masuk: HP mereka membuka aplikasi sendiri."
                 ]
             }
         ]

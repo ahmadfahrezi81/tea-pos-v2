@@ -13,7 +13,13 @@ import (
 
 func getMe(t *testing.T, a *testkit.API, userID, app string) contract.Me {
 	t.Helper()
-	resp := a.Request(t, http.MethodGet, "/me", app, testkit.Session(a.SignIn(t, userID, app)))
+	return getMeWith(t, a, a.SignIn(t, userID, app), app)
+}
+
+// getMeWith is /me on a session already made.
+func getMeWith(t *testing.T, a *testkit.API, token, app string) contract.Me {
+	t.Helper()
+	resp := a.Request(t, http.MethodGet, "/me", app, testkit.Session(token))
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status %d, code %q", resp.StatusCode, code(t, resp))
 	}

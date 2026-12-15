@@ -32,7 +32,10 @@ type Caller struct {
 	ChatLevel Level
 	// Areas: the caller's level in each backoffice area there (tasks, finance).
 	Areas map[string]Level
-	token string
+	// ShutOut: signed in, but this app is not theirs (in no tenant here, turned off, no level):
+	// only routes marked EvenShutOut reach them, to show why and offer a way out.
+	ShutOut bool
+	token   string
 }
 
 type callerKey struct{}
@@ -105,20 +108,17 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 			return
 		}
 
-		// Ended with the cookie on the same answer: any build of the app, old ones too, then gets a
-		// 401 and goes to sign in, instead of asking again for ever.
-		end := func(e *httpx.Error) {
+		if !perSession.Allow(session.ID.String()) {
+			slog.ErrorContext(ctx.Context(), "session too fast, signed out",
+				"user", session.UserID.String(), "app", session.App, "path", ctx.URL().Path)
+			// Ended with the cookie on the same answer: any build of the app, old ones too, then
+			// gets a 401 and goes to sign in, instead of asking again for ever.
 			if err := sessions.Delete(ctx.Context(), cookie.Value); err != nil {
 				logLookup(ctx.Context(), "end session", err)
 			}
 			c := Cookie("", 0, secure(ctx))
 			ctx.AppendHeader("Set-Cookie", c.String())
-			write(ctx, e)
-		}
-		if !perSession.Allow(session.ID.String()) {
-			slog.ErrorContext(ctx.Context(), "session too fast, signed out",
-				"user", session.UserID.String(), "app", session.App, "path", ctx.URL().Path)
-			end(errTooMany)
+			write(ctx, errTooMany)
 			return
 		}
 
@@ -127,15 +127,28 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 			write(ctx, errNotAllowed)
 			return
 		}
-		// Made inactive or out of this app since signing in: nothing this session asks can work.
-		if !Allowed(app, session.Role, session.Status, session.Apps) {
-			slog.InfoContext(ctx.Context(), "session no longer allowed, signed out",
-				"user", session.UserID.String(), "app", app)
-			end(errNotAllowed)
+		// Not this app's, or no longer: the session stays (the app shows why, task 111), but only
+		// what that page needs answers.
+		shut := !Allowed(app, session.Role, session.Status, session.Apps)
+		if shut && access.ShutOutToo {
+			// Shut out as cached: read it again, so being let in shows on their next ask, and the
+			// fresh copy serves the rest of the app at once.
+			sessions.Forget(cookie.Value)
+			if session, _, err = sessions.Lookup(ctx.Context(), cookie.Value); errors.Is(err, ErrNoSession) {
+				write(ctx, errNotSignedIn)
+				return
+			} else if err != nil {
+				lookupFailed(ctx, "session lookup", err)
+				return
+			}
+			shut = !Allowed(app, session.Role, session.Status, session.Apps)
+		}
+		if shut && (!access.ShutOutToo || access.Tenant) {
+			write(ctx, errNotAllowed)
 			return
 		}
 
-		caller := Caller{UserID: session.UserID, Role: session.Role, App: app, token: cookie.Value}
+		caller := Caller{UserID: session.UserID, Role: session.Role, App: app, ShutOut: shut, token: cookie.Value}
 		info := middleware.InfoFrom(ctx.Context())
 		info.SetCaller(caller.UserID.String(), "")
 		if access.Tenant {

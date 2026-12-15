@@ -141,12 +141,12 @@
                 ]
             },
             {
-                "id": "requests",
-                "title": "Requests to join",
+                "id": "add-person",
+                "title": "Adding someone",
                 "points": [
-                    "Someone who opens an app here without access can ask to join.",
-                    "Their request waits at the top of UAC.",
-                    "An admin lets them in (with levels and stores) or rejects it."
+                    "They install the app and sign in with Google: they see a 6-number code.",
+                    "In UAC, tap ⋯ at the top, then Add person, and type their code.",
+                    "Pick their apps and stores, then tap Let in: their phone opens the app by itself."
                 ]
             }
         ]

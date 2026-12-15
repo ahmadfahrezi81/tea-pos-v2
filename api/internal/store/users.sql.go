@@ -37,11 +37,7 @@ func (q *Queries) CreatePendingUser(ctx context.Context, arg CreatePendingUserPa
 }
 
 const getTestUser = `-- name: GetTestUser :one
-SELECT u.id, u.role, u.status, coalesce(ARRAY(
-        SELECT x.app FROM user_app_access x WHERE x.user_id = u.id AND x.app IN ('seller', 'backoffice', 'center')
-        -- An owner is a Center admin without a row.
-        UNION SELECT 'center' FROM tenants o WHERE o.owner_id = u.id
-    ), '{}')::text[] AS apps
+SELECT u.id
 FROM users u
 WHERE u.email = $1
   AND EXISTS (
@@ -54,52 +50,12 @@ WHERE u.email = $1
   )
 `
 
-type GetTestUserRow struct {
-	ID     pgtype.UUID
-	Role   string
-	Status string
-	Apps   []string
-}
-
 // Only users who belong to test tenants alone (slug test-...): the staging test sign-in reaches no one else.
-func (q *Queries) GetTestUser(ctx context.Context, email string) (GetTestUserRow, error) {
+func (q *Queries) GetTestUser(ctx context.Context, email string) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, getTestUser, email)
-	var i GetTestUserRow
-	err := row.Scan(
-		&i.ID,
-		&i.Role,
-		&i.Status,
-		&i.Apps,
-	)
-	return i, err
-}
-
-const getUserForSignIn = `-- name: GetUserForSignIn :one
-SELECT u.id, u.role, u.status, coalesce(ARRAY(
-        SELECT x.app FROM user_app_access x WHERE x.user_id = u.id AND x.app IN ('seller', 'backoffice', 'center')
-        -- An owner is a Center admin without a row.
-        UNION SELECT 'center' FROM tenants o WHERE o.owner_id = u.id
-    ), '{}')::text[] AS apps
-FROM users u WHERE u.id = $1
-`
-
-type GetUserForSignInRow struct {
-	ID     pgtype.UUID
-	Role   string
-	Status string
-	Apps   []string
-}
-
-func (q *Queries) GetUserForSignIn(ctx context.Context, id pgtype.UUID) (GetUserForSignInRow, error) {
-	row := q.db.QueryRow(ctx, getUserForSignIn, id)
-	var i GetUserForSignInRow
-	err := row.Scan(
-		&i.ID,
-		&i.Role,
-		&i.Status,
-		&i.Apps,
-	)
-	return i, err
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const getUserTenant = `-- name: GetUserTenant :one

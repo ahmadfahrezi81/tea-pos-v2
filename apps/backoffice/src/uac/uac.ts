@@ -9,7 +9,24 @@ import type { components } from "@tea-pos/api-client";
 export type Person = components["schemas"]["UacPerson"];
 export type Change = components["schemas"]["UacPersonChange"];
 
-/** Requests waiting and everyone in the tenant; refetched when anyone's access changes. */
+/** The Apps row's line: each app's level. */
+export const appsSummary = (t: (key: MessageKey) => string, access: Change["access"]) =>
+    APPS.map(
+        (app) => `${t(APP_LABEL[app])}: ${t(`uac.${access[app] || "none"}` as MessageKey)}`,
+    ).join(" · ");
+
+/** The Stores row's line: the picked stores' names, or No stores. */
+export const storesSummary = (
+    t: (key: MessageKey) => string,
+    stores: { id: string; name: string }[],
+    ids: string[],
+) =>
+    stores
+        .filter((s) => ids.includes(s.id))
+        .map((s) => s.name)
+        .join(", ") || t("uac.noStores");
+
+/** Everyone in the tenant; refetched when anyone's access changes. */
 export function useUac() {
     const tenant = useSlug();
     return $api.useQuery(
@@ -130,54 +147,53 @@ export function useLogoutPerson(userId: string) {
     );
 }
 
-export function useUacRequest(id: string) {
-    const tenant = useSlug();
-    return $api.useQuery(
-        "get",
-        "/tenants/{tenant}/uac/requests/{id}",
-        { params: { path: { tenant, id } } },
-        { enabled: !!tenant, staleTime: STALE.QUICK, retry: false, meta: { live: ["access"] } },
-    );
-}
-
 const refetchUac = (queryClient: ReturnType<typeof useQueryClient>) =>
     void queryClient.invalidateQueries({
         predicate: (q) => String(q.queryKey[1] ?? "").includes("/uac"),
     });
 
-/** Lets the person in with these levels and stores; they become a member at once. */
-export function useApprove(id: string) {
+/** Who is showing this code on their phone (task 111). */
+export function useFindByCode() {
     const tenant = useSlug();
-    const queryClient = useQueryClient();
-    return useApiMutation<unknown, Change>(
+    return useApiMutation<components["schemas"]["JoinPerson"], { code: string }>(
         async (body, headers) => {
-            const res = await api.POST("/tenants/{tenant}/uac/requests/{id}/approve", {
-                params: { path: { tenant, id } },
+            const res = await api.POST("/tenants/{tenant}/uac/people/find", {
+                params: { path: { tenant } },
                 body,
                 headers,
             });
             if (res.error) throw res.error;
             return res.data;
         },
-        { onSuccess: () => refetchUac(queryClient) },
     );
 }
 
-/** Turns a request down; `block` also drops the person's later asks. */
-export function useReject(id: string) {
+/** Lets the person showing this code in, with these levels and stores. */
+export function useAddPerson() {
     const tenant = useSlug();
     const queryClient = useQueryClient();
-    return useApiMutation<unknown, { block: boolean }>(
+    return useApiMutation<Person, Change & { code: string }>(
         async (body, headers) => {
-            const res = await api.POST("/tenants/{tenant}/uac/requests/{id}/reject", {
-                params: { path: { tenant, id } },
+            const res = await api.POST("/tenants/{tenant}/uac/people", {
+                params: { path: { tenant } },
                 body,
                 headers,
             });
             if (res.error) throw res.error;
-            return null;
+            return res.data;
         },
-        { onSuccess: () => refetchUac(queryClient) },
+        {
+            onSuccess: (person) => {
+                // Their page opens next: drawn at once from this answer (a new person has no bank yet).
+                queryClient.setQueryData(
+                    $api.queryOptions("get", "/tenants/{tenant}/uac/people/{userId}", {
+                        params: { path: { tenant, userId: person.id } },
+                    }).queryKey,
+                    person,
+                );
+                refetchUac(queryClient);
+            },
+        },
     );
 }
 
