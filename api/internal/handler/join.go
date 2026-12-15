@@ -96,7 +96,7 @@ func registerJoin(api huma.API, d Deps) {
 			change := in.Body.UacPersonChange
 			change.Active = true
 			// Not yet a member: no owner, no stores, nothing else setPerson reads.
-			if _, err := setPerson(ctx, q, caller, store.ListTenantPeopleRow{ID: found.ID}, change); err != nil {
+			if err := setPerson(ctx, q, caller, store.ListTenantPeopleRow{ID: found.ID}, change); err != nil {
 				return nil, err
 			}
 			// A new account becomes active, so v1 lets them in too.

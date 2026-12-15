@@ -76,22 +76,12 @@ func registerUac(api huma.API, d Deps) {
 				return nil, err
 			}
 			q := idem.Queries(ctx, d.Queries)
-			off, err := setPerson(ctx, q, caller, p, in.Body)
-			if err != nil {
+			if err := setPerson(ctx, q, caller, p, in.Body); err != nil {
 				return nil, err
 			}
-			if off {
-				// In no tenant any more: signed out everywhere at once, as Log out does.
-				if err := d.Sessions.DeleteAll(ctx, p.ID); err != nil {
-					return nil, err
-				}
-				if err := realtime.Announce(ctx, q, realtime.Event{Topic: realtime.UserTopic(p.ID.String()), Kind: realtime.SignedOut}); err != nil {
-					return nil, err
-				}
-			} else {
-				// A level removed: Go checks it on their next request, not a minute later.
-				d.Sessions.ForgetUser(p.ID)
-			}
+			// Go checks their access again on their next request, not a minute later. Turned off,
+			// they stay signed in and their phone shows why (task 111); Sessions signs them out.
+			d.Sessions.ForgetUser(p.ID)
 			p, err = person(ctx, q, caller.TenantID, in.UserID)
 			if err != nil {
 				return nil, err
@@ -218,7 +208,7 @@ func person(ctx context.Context, q *store.Queries, tenant pgtype.UUID, userID st
 // setPerson writes everything about one person on q (the write's transaction), checked first:
 // levels the apps offer, the tenant's own stores, the owner untouched, nobody turning themselves off.
 // off: no tenant has them active any more, so nothing they are signed in to can work.
-func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p store.ListTenantPeopleRow, c contract.UacPersonChange) (off bool, err error) {
+func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p store.ListTenantPeopleRow, c contract.UacPersonChange) error {
 	if !c.Active {
 		// Off is off: None in every app and no stores, also after turning them back on.
 		c.Access, c.StoreIDs = contract.MeAccess{}, nil
@@ -229,10 +219,10 @@ func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p stor
 			c.Access.Seller = string(auth.Member)
 		}
 		if !c.Active || c.Access.Seller != string(auth.Member) || c.Access.Backoffice != string(auth.Admin) {
-			return false, errOwnerKept
+			return errOwnerKept
 		}
 		if p.ID != caller.UserID && !sameStores(p.StoreIds, c.StoreIDs) {
-			return false, errOwnerKept
+			return errOwnerKept
 		}
 	}
 	levels := map[string]string{
@@ -241,22 +231,22 @@ func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p stor
 	}
 	for app, level := range levels {
 		if level != "" && !slices.Contains(auth.Levels[app], auth.Level(level)) {
-			return false, errBadLevel
+			return errBadLevel
 		}
 	}
 	if p.ID == caller.UserID && !c.Active {
-		return false, errNotYourself
+		return errNotYourself
 	}
 	ids := make([]pgtype.UUID, len(c.StoreIDs))
 	for i, s := range c.StoreIDs {
 		if err := ids[i].Scan(s); err != nil {
-			return false, errNotAStore
+			return errNotAStore
 		}
 	}
 	if n, err := q.CountTenantStores(ctx, store.CountTenantStoresParams{TenantID: caller.TenantID, Ids: ids}); err != nil {
-		return false, err
+		return err
 	} else if int(n) != len(uniq(c.StoreIDs)) {
-		return false, errStoreNotFound
+		return errStoreNotFound
 	}
 
 	for app, level := range levels {
@@ -264,12 +254,12 @@ func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p stor
 		if level == "" {
 			err := q.RemoveAppAccess(ctx, store.RemoveAppAccessParams{TenantID: key.TenantID, UserID: key.UserID, App: app})
 			if err != nil {
-				return false, err
+				return err
 			}
 			continue
 		}
 		if err := q.SetAppAccess(ctx, key); err != nil {
-			return false, err
+			return err
 		}
 	}
 	status := "active"
@@ -278,19 +268,18 @@ func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p stor
 		status = "inactive"
 	}
 	if _, err := q.SetMembershipStatus(ctx, store.SetMembershipStatusParams{TenantID: caller.TenantID, UserID: p.ID, Status: status}); err != nil {
-		return false, err
+		return err
 	}
 	if err := q.SetUserStores(ctx, store.SetUserStoresParams{TenantID: caller.TenantID, UserID: p.ID, StoreIds: ids}); err != nil {
-		return false, err
+		return err
 	}
 	if err := q.SyncUserRole(ctx, p.ID); err != nil {
-		return false, err
+		return err
 	}
-	synced, err := q.SyncUserStatus(ctx, p.ID)
-	if err != nil {
-		return false, err
+	if _, err := q.SyncUserStatus(ctx, p.ID); err != nil {
+		return err
 	}
-	return slices.Contains(synced, "inactive"), announcePerson(ctx, q, caller, p.ID)
+	return announcePerson(ctx, q, caller, p.ID)
 }
 
 func sameStores(have []pgtype.UUID, want []string) bool {

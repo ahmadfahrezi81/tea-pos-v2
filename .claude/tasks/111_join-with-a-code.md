@@ -27,7 +27,7 @@ A new person signs in, sees a 6-number code and Sign out; the owner types the co
 
 - A new Google account signs in on staging and sees its code; typing it in UAC shows that person; Let in opens their app without signing in again (tried in the iPhone simulator and an Android emulator).
 - A code that ran out, a wrong code, or too many tries are refused; a code works in this business once.
-- Someone turned off, or with no level in an app, sees their page with Sign out, never the sign in screen; every other route still refuses them.
+- Someone turned off, or with no level in an app, sees their page with Sign out, never the sign in screen; every other route still refuses them. Turning someone off in UAC keeps them signed in (decided 2026-12-15); their Sessions in UAC signs them out everywhere.
 - Nothing of the request flow is left (`pnpm lint` includes knip and staticcheck), and the permission test covers the new routes.
 - Integration tests for the code (new, ran out, wrong, rate limit, already in) and for the shut-out `/me`; `pnpm lint`, `pnpm typecheck`, `pnpm test` pass.
 
