@@ -9,7 +9,7 @@ import type { components } from "@tea-pos/api-client";
 export type Person = components["schemas"]["UacPerson"];
 export type Change = components["schemas"]["UacPersonChange"];
 
-/** Requests waiting and everyone in the tenant; refetched when anyone's access changes. */
+/** Everyone in the tenant; refetched when anyone's access changes. */
 export function useUac() {
     const tenant = useSlug();
     return $api.useQuery(
@@ -130,52 +130,40 @@ export function useLogoutPerson(userId: string) {
     );
 }
 
-export function useUacRequest(id: string) {
-    const tenant = useSlug();
-    return $api.useQuery(
-        "get",
-        "/tenants/{tenant}/uac/requests/{id}",
-        { params: { path: { tenant, id } } },
-        { enabled: !!tenant, staleTime: STALE.QUICK, retry: false, meta: { live: ["access"] } },
-    );
-}
-
 const refetchUac = (queryClient: ReturnType<typeof useQueryClient>) =>
     void queryClient.invalidateQueries({
         predicate: (q) => String(q.queryKey[1] ?? "").includes("/uac"),
     });
 
-/** Lets the person in with these levels and stores; they become a member at once. */
-export function useApprove(id: string) {
+/** Who is showing this code on their phone (task 111). */
+export function useFindByCode() {
     const tenant = useSlug();
-    const queryClient = useQueryClient();
-    return useApiMutation<unknown, Change>(
+    return useApiMutation<components["schemas"]["JoinPerson"], { code: string }>(
         async (body, headers) => {
-            const res = await api.POST("/tenants/{tenant}/uac/requests/{id}/approve", {
-                params: { path: { tenant, id } },
+            const res = await api.POST("/tenants/{tenant}/uac/people/find", {
+                params: { path: { tenant } },
                 body,
                 headers,
             });
             if (res.error) throw res.error;
             return res.data;
         },
-        { onSuccess: () => refetchUac(queryClient) },
     );
 }
 
-/** Turns a request down; `block` also drops the person's later asks. */
-export function useReject(id: string) {
+/** Lets the person showing this code in, with these levels and stores. */
+export function useAddPerson() {
     const tenant = useSlug();
     const queryClient = useQueryClient();
-    return useApiMutation<unknown, { block: boolean }>(
+    return useApiMutation<unknown, Change & { code: string }>(
         async (body, headers) => {
-            const res = await api.POST("/tenants/{tenant}/uac/requests/{id}/reject", {
-                params: { path: { tenant, id } },
+            const res = await api.POST("/tenants/{tenant}/uac/people", {
+                params: { path: { tenant } },
                 body,
                 headers,
             });
             if (res.error) throw res.error;
-            return null;
+            return res.data;
         },
         { onSuccess: () => refetchUac(queryClient) },
     );

@@ -1,7 +1,5 @@
 {
     "uac": {
-        "waiting": "Menunggu",
-        "askedAt": "meminta {when}",
         "owner": "Pemilik",
         "inactive": "Nonaktif",
         "apps": "Aplikasi",
@@ -26,12 +24,6 @@
         "ownerNote": "Pemilik selalu punya akses penuh.",
         "noPeople": "Belum ada siapa pun.",
         "noAccess": "Tanpa akses",
-        "approve": "Izinkan masuk",
-        "approveTitle": "Izinkan {name} masuk?",
-        "reject": "Tolak",
-        "block": "Blokir",
-        "blockNote": "Tolak: mereka bisa meminta lagi. Blokir: permintaan berikutnya diabaikan, tanpa pemberitahuan.",
-        "requestGone": "Permintaan ini sudah dijawab.",
         "search": "Cari orang...",
         "noStores": "Tidak ada toko",
         "status": "Status",
@@ -47,10 +39,6 @@
         "centerMemberHint": "Masak, catat stok, hitung uang",
         "centerAdminHint": "Juga memperbaiki catatan dan barang",
         "noteTitle": "Langsung berlaku",
-        "rejectTitle": "Tolak {name}?",
-        "rejectBody": "Mereka bisa meminta lagi.",
-        "blockTitle": "Blokir {name}?",
-        "blockBody": "Permintaan berikutnya diabaikan, dan mereka tidak diberi tahu.",
         "storesActive": "Toko asli",
         "storesFake": "Toko demo",
         "storesInactive": "Toko berhenti",
@@ -86,6 +74,11 @@
         "chatVipHint": "Lencana VIP dan chat VIP",
         "groupChats": "Grup chat",
         "noGroupChats": "Tidak ada grup chat",
-        "archived": "Diarsipkan"
+        "archived": "Diarsipkan",
+        "addPerson": "Tambah orang",
+        "codeLabel": "Kode di HP mereka",
+        "codeHint": "Muncul setelah mereka masuk. Berlaku satu hari.",
+        "letIn": "Izinkan masuk",
+        "letInTitle": "Izinkan {name} masuk?"
     }
 }
