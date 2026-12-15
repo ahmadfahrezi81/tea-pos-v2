@@ -621,23 +621,21 @@ func registerChat(api huma.API, d Deps) {
 			if err != nil {
 				return nil, errBadReadTime
 			}
-			if now := time.Now(); at.After(now) {
-				at = now
-			}
-			until := pgtype.Timestamptz{Time: at, Valid: true}
+			// Capped at the database's now, not Go's: a message's time comes from the database's clock.
+			sent := pgtype.Timestamptz{Time: at, Valid: true}
 			if in.Body.Thread != "" {
-				return nil, readThread(ctx, d.Queries, caller, ch.ID, in.Body.Thread, until)
+				return nil, readThread(ctx, d.Queries, caller, ch.ID, in.Body.Thread, sent)
 			}
-			was, err := d.Queries.MarkChatRead(ctx, store.MarkChatReadParams{UserID: caller.UserID, ChannelID: ch.ID, At: until})
+			mark, err := d.Queries.MarkChatRead(ctx, store.MarkChatReadParams{UserID: caller.UserID, ChannelID: ch.ID, At: sent})
 			if err != nil {
 				return nil, err
 			}
-			if was.InfinityModifier == pgtype.Finite && !at.After(was.Time) {
+			if mark.Was.InfinityModifier == pgtype.Finite && !mark.Until.Time.After(mark.Was.Time) {
 				return nil, nil
 			}
 			// Only the people whose messages were just read: their Seen by changed.
 			authors, err := d.Queries.ChatAuthorsBetween(ctx, store.ChatAuthorsBetweenParams{
-				ChannelID: ch.ID, ReaderID: caller.UserID, After: was, Until: until,
+				ChannelID: ch.ID, ReaderID: caller.UserID, After: mark.Was, Until: mark.Until,
 			})
 			if err != nil {
 				return nil, err
@@ -684,7 +682,7 @@ func registerChatSeen(api huma.API, d Deps) {
 }
 
 // readThread moves the caller's mark in one thread; its repliers' Seen by changes.
-func readThread(ctx context.Context, q *store.Queries, caller auth.Caller, channel pgtype.UUID, id string, until pgtype.Timestamptz) error {
+func readThread(ctx context.Context, q *store.Queries, caller auth.Caller, channel pgtype.UUID, id string, at pgtype.Timestamptz) error {
 	root, err := chatMessageIn(ctx, q, channel, id)
 	if err != nil {
 		return err
@@ -692,15 +690,15 @@ func readThread(ctx context.Context, q *store.Queries, caller auth.Caller, chann
 	if root.InThread {
 		return errMessageNotFound
 	}
-	was, err := q.MarkChatThreadRead(ctx, store.MarkChatThreadReadParams{UserID: caller.UserID, RootID: root.ID, At: until})
+	mark, err := q.MarkChatThreadRead(ctx, store.MarkChatThreadReadParams{UserID: caller.UserID, RootID: root.ID, At: at})
 	if err != nil {
 		return err
 	}
-	if was.InfinityModifier == pgtype.Finite && !until.Time.After(was.Time) {
+	if mark.Was.InfinityModifier == pgtype.Finite && !mark.Until.Time.After(mark.Was.Time) {
 		return nil
 	}
 	authors, err := q.ThreadAuthorsBetween(ctx, store.ThreadAuthorsBetweenParams{
-		RootID: root.ID, ReaderID: caller.UserID, After: was, Until: until,
+		RootID: root.ID, ReaderID: caller.UserID, After: mark.Was, Until: mark.Until,
 	})
 	if err != nil {
 		return err

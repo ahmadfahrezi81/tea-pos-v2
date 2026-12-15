@@ -271,19 +271,22 @@ WHERE id = @id AND (last_message_at IS NULL OR last_message_at <= @at);
 
 -- name: MarkChatRead :one
 -- Moves how far someone has read, only ever forward, and logs a move for Seen by (task 109);
--- returns where it was before.
-WITH before AS (
+-- returns where it was before and the time stored, capped at the database's now (task 112).
+WITH mark AS (
+    SELECT LEAST(@at::timestamptz, now()) AS at
+), before AS (
     SELECT last_read_at FROM chat_reads WHERE user_id = @user_id AND channel_id = @channel_id
 ), logged AS (
     INSERT INTO chat_read_log (user_id, channel_id, read_to)
-    SELECT @user_id, @channel_id, @at::timestamptz
-    WHERE @at::timestamptz > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
+    SELECT @user_id, @channel_id, mark.at FROM mark
+    WHERE mark.at > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
 )
 INSERT INTO chat_reads (user_id, channel_id, last_read_at)
-VALUES (@user_id, @channel_id, @at)
+SELECT @user_id, @channel_id, mark.at FROM mark
 ON CONFLICT (user_id, channel_id) DO UPDATE
 SET last_read_at = GREATEST(chat_reads.last_read_at, excluded.last_read_at), updated_at = now()
-RETURNING (SELECT coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz))::timestamptz AS was;
+RETURNING (SELECT coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz))::timestamptz AS was,
+    (SELECT at FROM mark)::timestamptz AS until;
 
 -- name: ChatAuthorsBetween :many
 -- Whose messages someone has just read: the people whose Seen by changed.
@@ -581,19 +584,22 @@ LIMIT @lim;
 
 -- name: MarkChatThreadRead :one
 -- Moves how far someone has read a thread (task 105), only ever forward, and logs a move for
--- Seen by (task 109); returns where it was before.
-WITH before AS (
+-- Seen by (task 109); returns where it was before and the time stored, capped at the database's now (task 112).
+WITH mark AS (
+    SELECT LEAST(@at::timestamptz, now()) AS at
+), before AS (
     SELECT last_read_at FROM chat_thread_reads WHERE user_id = @user_id AND root_id = @root_id
 ), logged AS (
     INSERT INTO chat_read_log (user_id, channel_id, root_id, read_to)
-    SELECT @user_id, m.channel_id, m.id, @at::timestamptz FROM chat_messages m
-    WHERE m.id = @root_id AND @at::timestamptz > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
+    SELECT @user_id, m.channel_id, m.id, mark.at FROM chat_messages m, mark
+    WHERE m.id = @root_id AND mark.at > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
 )
 INSERT INTO chat_thread_reads (user_id, root_id, last_read_at)
-VALUES (@user_id, @root_id, @at)
+SELECT @user_id, @root_id, mark.at FROM mark
 ON CONFLICT (root_id, user_id) DO UPDATE
 SET last_read_at = GREATEST(chat_thread_reads.last_read_at, excluded.last_read_at), updated_at = now()
-RETURNING (SELECT coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz))::timestamptz AS was;
+RETURNING (SELECT coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz))::timestamptz AS was,
+    (SELECT at FROM mark)::timestamptz AS until;
 
 -- name: ThreadAuthorsBetween :many
 -- Whose replies someone has just read in a thread: the people whose Seen by changed.
