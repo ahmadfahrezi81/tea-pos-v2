@@ -551,7 +551,7 @@ function GroupChecks({
 }
 
 /** Each app's level, picked from a radio list; each level says what it means. */
-function AppLevels({ change, set, disabled }: Parameters<Fields>[0]) {
+export function AppLevels({ change, set, disabled }: Parameters<Fields>[0]) {
     const t = useT();
     return (
         <div className="space-y-3">
@@ -575,7 +575,7 @@ function AppLevels({ change, set, disabled }: Parameters<Fields>[0]) {
 }
 
 /** The tenant's stores by type, ticked. */
-function StoreChecks({ change, set, disabled }: Parameters<Fields>[0]) {
+export function StoreChecks({ change, set, disabled }: Parameters<Fields>[0]) {
     const t = useT();
     const stores = useTenant()?.tenant.stores ?? [];
     return (
@@ -600,20 +600,5 @@ function StoreChecks({ change, set, disabled }: Parameters<Fields>[0]) {
                 </section>
             ))}
         </div>
-    );
-}
-
-/** The level in each app and the stores, for a request. */
-export function AccessFields(props: Parameters<Fields>[0]) {
-    const t = useT();
-    return (
-        <>
-            <Panel title={t("uac.apps")}>
-                <AppLevels {...props} />
-            </Panel>
-            <Panel title={t("uac.stores")}>
-                <StoreChecks {...props} />
-            </Panel>
-        </>
     );
 }

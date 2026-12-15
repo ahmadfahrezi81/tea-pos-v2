@@ -79,6 +79,7 @@
         "codeLabel": "Kode di HP mereka",
         "codeHint": "Muncul setelah mereka masuk. Berlaku satu hari.",
         "letIn": "Izinkan masuk",
-        "letInTitle": "Izinkan {name} masuk?"
+        "letInTitle": "Izinkan {name} masuk?",
+        "done": "Selesai"
     }
 }

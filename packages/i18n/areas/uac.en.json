@@ -79,6 +79,7 @@
         "codeLabel": "Code on their phone",
         "codeHint": "They see it after signing in. It lasts a day.",
         "letIn": "Let in",
-        "letInTitle": "Let {name} in?"
+        "letInTitle": "Let {name} in?",
+        "done": "Done"
     }
 }
