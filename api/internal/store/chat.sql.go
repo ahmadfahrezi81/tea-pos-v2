@@ -1539,18 +1539,21 @@ func (q *Queries) ListUserChatGroups(ctx context.Context, arg ListUserChatGroups
 }
 
 const markChatRead = `-- name: MarkChatRead :one
-WITH before AS (
+WITH mark AS (
+    SELECT LEAST($3::timestamptz, now()) AS at
+), before AS (
     SELECT last_read_at FROM chat_reads WHERE user_id = $1 AND channel_id = $2
 ), logged AS (
     INSERT INTO chat_read_log (user_id, channel_id, read_to)
-    SELECT $1, $2, $3::timestamptz
-    WHERE $3::timestamptz > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
+    SELECT $1, $2, mark.at FROM mark
+    WHERE mark.at > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
 )
 INSERT INTO chat_reads (user_id, channel_id, last_read_at)
-VALUES ($1, $2, $3)
+SELECT $1, $2, mark.at FROM mark
 ON CONFLICT (user_id, channel_id) DO UPDATE
 SET last_read_at = GREATEST(chat_reads.last_read_at, excluded.last_read_at), updated_at = now()
-RETURNING (SELECT coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz))::timestamptz AS was
+RETURNING (SELECT coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz))::timestamptz AS was,
+    (SELECT at FROM mark)::timestamptz AS until
 `
 
 type MarkChatReadParams struct {
@@ -1559,28 +1562,36 @@ type MarkChatReadParams struct {
 	At        pgtype.Timestamptz
 }
 
+type MarkChatReadRow struct {
+	Was   pgtype.Timestamptz
+	Until pgtype.Timestamptz
+}
+
 // Moves how far someone has read, only ever forward, and logs a move for Seen by (task 109);
-// returns where it was before.
-func (q *Queries) MarkChatRead(ctx context.Context, arg MarkChatReadParams) (pgtype.Timestamptz, error) {
+// returns where it was before and the time stored, capped at the database's now (task 112).
+func (q *Queries) MarkChatRead(ctx context.Context, arg MarkChatReadParams) (MarkChatReadRow, error) {
 	row := q.db.QueryRow(ctx, markChatRead, arg.UserID, arg.ChannelID, arg.At)
-	var was pgtype.Timestamptz
-	err := row.Scan(&was)
-	return was, err
+	var i MarkChatReadRow
+	err := row.Scan(&i.Was, &i.Until)
+	return i, err
 }
 
 const markChatThreadRead = `-- name: MarkChatThreadRead :one
-WITH before AS (
+WITH mark AS (
+    SELECT LEAST($3::timestamptz, now()) AS at
+), before AS (
     SELECT last_read_at FROM chat_thread_reads WHERE user_id = $1 AND root_id = $2
 ), logged AS (
     INSERT INTO chat_read_log (user_id, channel_id, root_id, read_to)
-    SELECT $1, m.channel_id, m.id, $3::timestamptz FROM chat_messages m
-    WHERE m.id = $2 AND $3::timestamptz > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
+    SELECT $1, m.channel_id, m.id, mark.at FROM chat_messages m, mark
+    WHERE m.id = $2 AND mark.at > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
 )
 INSERT INTO chat_thread_reads (user_id, root_id, last_read_at)
-VALUES ($1, $2, $3)
+SELECT $1, $2, mark.at FROM mark
 ON CONFLICT (root_id, user_id) DO UPDATE
 SET last_read_at = GREATEST(chat_thread_reads.last_read_at, excluded.last_read_at), updated_at = now()
-RETURNING (SELECT coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz))::timestamptz AS was
+RETURNING (SELECT coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz))::timestamptz AS was,
+    (SELECT at FROM mark)::timestamptz AS until
 `
 
 type MarkChatThreadReadParams struct {
@@ -1589,13 +1600,18 @@ type MarkChatThreadReadParams struct {
 	At     pgtype.Timestamptz
 }
 
+type MarkChatThreadReadRow struct {
+	Was   pgtype.Timestamptz
+	Until pgtype.Timestamptz
+}
+
 // Moves how far someone has read a thread (task 105), only ever forward, and logs a move for
-// Seen by (task 109); returns where it was before.
-func (q *Queries) MarkChatThreadRead(ctx context.Context, arg MarkChatThreadReadParams) (pgtype.Timestamptz, error) {
+// Seen by (task 109); returns where it was before and the time stored, capped at the database's now (task 112).
+func (q *Queries) MarkChatThreadRead(ctx context.Context, arg MarkChatThreadReadParams) (MarkChatThreadReadRow, error) {
 	row := q.db.QueryRow(ctx, markChatThreadRead, arg.UserID, arg.RootID, arg.At)
-	var was pgtype.Timestamptz
-	err := row.Scan(&was)
-	return was, err
+	var i MarkChatThreadReadRow
+	err := row.Scan(&i.Was, &i.Until)
+	return i, err
 }
 
 const removeChatReaction = `-- name: RemoveChatReaction :exec
