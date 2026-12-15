@@ -2,13 +2,11 @@ package handler
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"slices"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
@@ -30,7 +28,6 @@ var (
 	errBadLevel       = httpx.New(http.StatusBadRequest, "bad_level", "That app does not offer that level")
 	errOwnerKept      = httpx.New(http.StatusUnprocessableEntity, "owner_kept", "The owner keeps full access: it cannot be lowered or turned off")
 	errNotYourself    = httpx.New(http.StatusUnprocessableEntity, "not_yourself", "You cannot turn yourself off")
-	errRequestGone    = httpx.NotFound("request_not_found", "No such request waiting")
 	errSessionGone    = httpx.NotFound("session_not_found", "That session has already ended")
 )
 
@@ -42,14 +39,10 @@ func registerUac(api huma.API, d Deps) {
 		return huma.Operation{OperationID: id, Method: method, Path: "/tenants/{tenant}/uac" + path, Summary: summary, Tags: []string{"uac"}}
 	}
 
-	route(api, op("getUac", http.MethodGet, "", "Requests waiting and everyone in the tenant, with their levels per app"), uacAccess,
+	route(api, op("getUac", http.MethodGet, "", "Everyone in the tenant, with their levels per app"), uacAccess,
 		func(ctx context.Context, _ *contract.TenantInput) (*contract.UacOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			people, err := d.Queries.ListTenantPeople(ctx, store.ListTenantPeopleParams{TenantID: caller.TenantID})
-			if err != nil {
-				return nil, err
-			}
-			requests, err := d.Queries.ListPendingRequests(ctx, caller.TenantID)
 			if err != nil {
 				return nil, err
 			}
@@ -57,13 +50,6 @@ func registerUac(api huma.API, d Deps) {
 			out.Body.People = make([]contract.UacPerson, len(people))
 			for i, p := range people {
 				out.Body.People[i] = uacPerson(p)
-			}
-			out.Body.Requests = make([]contract.AccessRequest, len(requests))
-			for i, r := range requests {
-				out.Body.Requests[i] = contract.AccessRequest{
-					ID: r.ID.String(), UserID: r.UserID.String(), Name: r.FullName, Email: r.Email,
-					AvatarURL: r.AvatarUrl, At: r.CreatedAt.Time,
-				}
 			}
 			return out, nil
 		})
@@ -210,110 +196,6 @@ func registerUac(api huma.API, d Deps) {
 			// The hub closes that session's sockets; their other phones check and stay signed in.
 			return nil, realtime.Announce(ctx, d.Queries, realtime.Event{Topic: realtime.UserTopic(p.ID.String()), Kind: realtime.SignedOut})
 		})
-
-	route(api, huma.Operation{
-		OperationID:   "askAccess",
-		Method:        http.MethodPost,
-		Path:          "/access-requests",
-		Summary:       "Ask a tenant to let the caller in",
-		Tags:          []string{"uac"},
-		DefaultStatus: http.StatusNoContent,
-	}, auth.SignedIn.RateLimit().Repeatable(), func(ctx context.Context, in *contract.AskAccessInput) (*struct{}, error) {
-		caller, _ := auth.CallerFrom(ctx)
-		// Always the same answer: a slug that is no tenant, or a blocked person, learns nothing.
-		made, err := d.Queries.AskAccess(ctx, store.AskAccessParams{UserID: caller.UserID, Slug: in.Body.Tenant})
-		if err != nil {
-			return nil, err
-		}
-		for _, tenant := range made {
-			if err := realtime.Announce(ctx, d.Queries, realtime.Event{Topic: realtime.TenantTopic(tenant.String()), Kind: accessChanged}); err != nil {
-				return nil, err
-			}
-		}
-		return nil, nil
-	})
-
-	route(api, op("getUacRequest", http.MethodGet, "/requests/{id}", "One request waiting"), uacAccess,
-		func(ctx context.Context, in *contract.UacRequestInput) (*contract.UacRequestOutput, error) {
-			caller, _ := auth.CallerFrom(ctx)
-			r, err := pendingRequest(ctx, d.Queries, caller.TenantID, in.ID)
-			if err != nil {
-				return nil, err
-			}
-			return &contract.UacRequestOutput{Body: contract.AccessRequest{
-				ID: r.ID.String(), UserID: r.UserID.String(), Name: r.FullName, Email: r.Email,
-				AvatarURL: r.AvatarUrl, At: r.CreatedAt.Time,
-			}}, nil
-		})
-
-	route(api, op("approveUacRequest", http.MethodPost, "/requests/{id}/approve", "Let the person in with these levels and stores"), uacWrite,
-		func(ctx context.Context, in *contract.ApproveRequestInput) (*contract.UacPersonOutput, error) {
-			caller, _ := auth.CallerFrom(ctx)
-			q := idem.Queries(ctx, d.Queries)
-			r, err := pendingRequest(ctx, q, caller.TenantID, in.ID)
-			if err != nil {
-				return nil, err
-			}
-			if err := q.AddMember(ctx, store.AddMemberParams{TenantID: caller.TenantID, UserID: r.UserID}); err != nil {
-				return nil, err
-			}
-			p, err := person(ctx, q, caller.TenantID, r.UserID.String())
-			if err != nil {
-				return nil, err
-			}
-			in.Body.Active = true
-			if _, err := setPerson(ctx, q, caller, p, in.Body); err != nil {
-				return nil, err
-			}
-			if _, err := q.DecideRequest(ctx, store.DecideRequestParams{ID: r.ID, TenantID: caller.TenantID, Status: "approved", DecidedBy: caller.UserID}); err != nil {
-				return nil, err
-			}
-			if err := q.ActivateUser(ctx, r.UserID); err != nil {
-				return nil, err
-			}
-			p, err = person(ctx, q, caller.TenantID, r.UserID.String())
-			if err != nil {
-				return nil, err
-			}
-			return &contract.UacPersonOutput{Body: uacPerson(p)}, nil
-		})
-
-	reject := op("rejectUacRequest", http.MethodPost, "/requests/{id}/reject", "Turn a request down, or block the person's later asks too")
-	reject.DefaultStatus = http.StatusNoContent
-	route(api, reject, uacWrite,
-		func(ctx context.Context, in *contract.RejectRequestInput) (*struct{}, error) {
-			caller, _ := auth.CallerFrom(ctx)
-			q := idem.Queries(ctx, d.Queries)
-			r, err := pendingRequest(ctx, q, caller.TenantID, in.ID)
-			if err != nil {
-				return nil, err
-			}
-			status := "rejected"
-			if in.Body.Block {
-				status = "blocked"
-			}
-			if _, err := q.DecideRequest(ctx, store.DecideRequestParams{ID: r.ID, TenantID: caller.TenantID, Status: status, DecidedBy: caller.UserID}); err != nil {
-				return nil, err
-			}
-			for _, topic := range []string{realtime.TenantTopic(caller.TenantID.String()), realtime.UserTopic(r.UserID.String())} {
-				if err := realtime.Announce(ctx, q, realtime.Event{Topic: topic, Kind: accessChanged, ID: r.UserID.String()}); err != nil {
-					return nil, err
-				}
-			}
-			return nil, nil
-		})
-}
-
-func pendingRequest(ctx context.Context, q *store.Queries, tenant pgtype.UUID, id string) (store.GetPendingRequestRow, error) {
-	rid, err := uuid(id, errRequestGone)
-	if err != nil {
-		return store.GetPendingRequestRow{}, err
-	}
-	r, err := q.GetPendingRequest(ctx, store.GetPendingRequestParams{ID: rid, TenantID: tenant})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return r, errRequestGone
-	}
-	return r, err
 }
 
 func person(ctx context.Context, q *store.Queries, tenant pgtype.UUID, userID string) (store.ListTenantPeopleRow, error) {

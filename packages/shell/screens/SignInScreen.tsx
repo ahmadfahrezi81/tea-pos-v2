@@ -8,8 +8,6 @@ import { useApp } from "../session/AppContext";
 // The codes the API sends back on /login?error=; anything else reads as a plain failure.
 const ERRORS: Record<string, MessageKey> = {
     sign_in_failed: "signIn.errors.signInFailed",
-    not_allowed: "signIn.errors.notAllowed",
-    account_inactive: "signIn.errors.accountInactive",
     too_many_requests: "signIn.errors.tooManyRequests",
 };
 

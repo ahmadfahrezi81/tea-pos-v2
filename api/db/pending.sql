@@ -534,3 +534,15 @@ WHERE author_type = 'system' AND event_type = 'pay_total'
 -- 20261214180731_chat_reaction_any_emoji.sql
 -- Reactions take any emoji the apps draw; Go checks which (task 110).
 ALTER TABLE public.chat_message_reactions DROP CONSTRAINT IF EXISTS chat_message_reactions_emoji_check;
+
+-- 20261215030811_user_join_codes.sql
+-- The code a person in no business shows the owner, who types it in UAC to let them in (task 111).
+-- A link, not business data: a new code replaces the old row.
+CREATE TABLE IF NOT EXISTS public.user_join_codes (
+    user_id uuid PRIMARY KEY REFERENCES public.users (id),
+    code text NOT NULL UNIQUE CHECK (code ~ '^[0-9]{6}$'),
+    expires_at timestamptz NOT NULL
+);
+
+-- Go is the only way in.
+ALTER TABLE public.user_join_codes ENABLE ROW LEVEL SECURITY;

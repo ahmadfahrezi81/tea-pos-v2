@@ -33,13 +33,6 @@ LEFT JOIN payroll_commission_configs c ON c.id = i.commission_config_id
 WHERE a.tenant_id = @tenant_id AND (sqlc.narg(user_id)::uuid IS NULL OR u.id = sqlc.narg(user_id))
 ORDER BY a.status, u.full_name;
 
--- name: ListPendingRequests :many
-SELECT r.id, r.user_id, r.created_at, u.full_name, u.email, COALESCE(u.avatar_url, '')::text AS avatar_url
-FROM tenant_access_requests r
-JOIN users u ON u.id = r.user_id
-WHERE r.tenant_id = @tenant_id AND r.status = 'pending'
-ORDER BY r.created_at;
-
 -- name: SetAppAccess :exec
 INSERT INTO user_app_access (tenant_id, user_id, app, access)
 VALUES (@tenant_id, @user_id, @app, @access)
@@ -90,35 +83,6 @@ WHERE u.id = @user_id AND u.status IN ('active', 'inactive')
 RETURNING u.status;
 
 
--- name: AskAccess :many
--- One waiting request per person and tenant; nothing for a member already in, someone blocked
--- there, or a slug that is no tenant. Returns the tenant only when a request was made.
-INSERT INTO tenant_access_requests (tenant_id, user_id)
-SELECT t.id, @user_id
-FROM tenants t
-WHERE t.slug = @slug
-  AND NOT EXISTS (
-    SELECT 1 FROM user_tenant_assignments a
-    WHERE a.tenant_id = t.id AND a.user_id = @user_id AND a.status = 'active'
-  )
-  AND NOT EXISTS (
-    SELECT 1 FROM tenant_access_requests r
-    WHERE r.tenant_id = t.id AND r.user_id = @user_id AND r.status = 'blocked'
-  )
-ON CONFLICT DO NOTHING
-RETURNING tenant_id;
-
--- name: GetPendingRequest :one
-SELECT r.id, r.user_id, u.full_name, u.email, COALESCE(u.avatar_url, '')::text AS avatar_url, r.created_at
-FROM tenant_access_requests r
-JOIN users u ON u.id = r.user_id
-WHERE r.id = @id AND r.tenant_id = @tenant_id AND r.status = 'pending';
-
--- name: DecideRequest :execrows
-UPDATE tenant_access_requests
-SET status = @status, decided_by = @decided_by, decided_at = now()
-WHERE id = @id AND tenant_id = @tenant_id AND status = 'pending';
-
 -- name: AddMember :exec
 -- In the tenant, active; someone turned off before comes back on.
 WITH back AS (
@@ -133,3 +97,23 @@ WHERE NOT EXISTS (SELECT 1 FROM back);
 -- name: ActivateUser :exec
 -- A pending account let into a tenant is active, so v1 lets them in too.
 UPDATE users SET status = 'active', updated_at = now() WHERE id = $1 AND status = 'pending';
+
+-- name: GetJoinCode :one
+-- The caller's code while it lasts.
+SELECT code, expires_at FROM user_join_codes WHERE user_id = $1 AND expires_at > now();
+
+-- name: SetJoinCode :exec
+-- A new code for the caller; one taken by anyone, even run out, fails unique and Go draws again.
+INSERT INTO user_join_codes (user_id, code, expires_at) VALUES (@user_id, @code, @expires_at)
+ON CONFLICT (user_id) DO UPDATE SET code = excluded.code, expires_at = excluded.expires_at;
+
+-- name: FindByJoinCode :one
+-- The person behind a code that still lasts, and whether they are already in this tenant.
+SELECT u.id, u.full_name, u.email, coalesce(u.avatar_url, '')::text AS avatar_url,
+    EXISTS (
+        SELECT 1 FROM user_tenant_assignments a
+        WHERE a.tenant_id = @tenant_id AND a.user_id = u.id AND a.status = 'active'
+    )::bool AS member
+FROM user_join_codes c
+JOIN users u ON u.id = c.user_id
+WHERE c.code = @code AND c.expires_at > now();

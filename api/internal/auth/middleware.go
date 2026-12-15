@@ -32,7 +32,10 @@ type Caller struct {
 	ChatLevel Level
 	// Areas: the caller's level in each backoffice area there (tasks, finance).
 	Areas map[string]Level
-	token string
+	// ShutOut: signed in, but this app is not theirs (in no tenant here, turned off, no level):
+	// only routes marked EvenShutOut reach them, to show why and offer a way out.
+	ShutOut bool
+	token   string
 }
 
 type callerKey struct{}
@@ -127,15 +130,15 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 			write(ctx, errNotAllowed)
 			return
 		}
-		// Made inactive or out of this app since signing in: nothing this session asks can work.
-		if !Allowed(app, session.Role, session.Status, session.Apps) {
-			slog.InfoContext(ctx.Context(), "session no longer allowed, signed out",
-				"user", session.UserID.String(), "app", app)
-			end(errNotAllowed)
+		// Not this app's, or no longer: the session stays (the app shows why, task 111), but only
+		// what that page needs answers.
+		shut := !Allowed(app, session.Role, session.Status, session.Apps)
+		if shut && (!access.ShutOutToo || access.Tenant) {
+			write(ctx, errNotAllowed)
 			return
 		}
 
-		caller := Caller{UserID: session.UserID, Role: session.Role, App: app, token: cookie.Value}
+		caller := Caller{UserID: session.UserID, Role: session.Role, App: app, ShutOut: shut, token: cookie.Value}
 		info := middleware.InfoFrom(ctx.Context())
 		info.SetCaller(caller.UserID.String(), "")
 		if access.Tenant {

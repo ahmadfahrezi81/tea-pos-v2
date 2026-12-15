@@ -191,12 +191,22 @@ func TestMe_AdminSeesTheWholeTenantAndNoOther(t *testing.T) {
 	}
 }
 
+// Shut out, yet signed in: /me says why, and tenant routes refuse (task 111).
 func TestSignIn_AppRules(t *testing.T) {
-	if resp, body := newPhone(t, backoffice).signIn("seller@test-a.test"); resp.StatusCode != http.StatusForbidden || body["code"] != "not_allowed" {
-		t.Errorf("seller on backoffice: status %d %v", resp.StatusCode, body["code"])
-	}
-	if resp, body := newPhone(t, seller).signIn("inactive@test-a.test"); resp.StatusCode != http.StatusForbidden || body["code"] != "account_inactive" {
-		t.Errorf("inactive seller: status %d %v", resp.StatusCode, body["code"])
+	for _, c := range []struct {
+		base, email, shut string
+	}{
+		{backoffice, "seller@test-a.test", "app"},
+		{seller, "inactive@test-a.test", "off"},
+	} {
+		p := newPhone(t, c.base)
+		mustSignIn(t, p, c.email)
+		if m := p.me(); m.Shut != c.shut {
+			t.Errorf("%s: shut %q, want %q", c.email, m.Shut, c.shut)
+		}
+		if resp, _ := p.do(http.MethodGet, "/tenants/test-a/weather", "", nil); resp.StatusCode != http.StatusForbidden {
+			t.Errorf("%s on a tenant route: status %d", c.email, resp.StatusCode)
+		}
 	}
 }
 

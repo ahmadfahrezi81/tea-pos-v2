@@ -92,7 +92,8 @@ export function startLive(queryClient: QueryClient, onGap: () => void) {
     };
 
     const open = () => {
-        if (socket || document.visibilityState !== "visible" || !me()) return;
+        // Shut out (task 111): the hub refuses them; their page asks /me instead, and opens it once let in.
+        if (socket || document.visibilityState !== "visible" || !me() || me()?.shut) return;
         const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/realtime`;
         const s = new WebSocket(url);
         socket = s;

@@ -98,9 +98,9 @@ func registerAuth(api huma.API, d Deps) {
 		if err := id.Scan(user.ID); err != nil {
 			return fail("sign_in_failed", "bad user id")
 		}
-		row, err := d.Queries.GetUserForSignIn(ctx, id)
+		_, err = d.Queries.GetUserForSignIn(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
-			// Someone new gets an empty account: they can only ask a tenant to let them in.
+			// Someone new gets an empty account: they show their join code until an admin lets them in.
 			name := user.Metadata.FullName
 			if name == "" {
 				name = user.Email
@@ -109,19 +109,11 @@ func registerAuth(api huma.API, d Deps) {
 				ID: id, Email: user.Email, FullName: name,
 				AvatarUrl: pgtype.Text{String: user.Metadata.AvatarURL, Valid: user.Metadata.AvatarURL != ""},
 			})
-			if err == nil {
-				row, err = d.Queries.GetUserForSignIn(ctx, id)
-			}
 		}
 		if err != nil {
 			return fail("sign_in_failed", "user: "+err.Error())
 		}
-		if !auth.Allowed(app, row.Role, row.Status, row.Apps) {
-			if row.Status != "active" {
-				return fail(errAccountOff.Code, "status "+row.Status)
-			}
-			return fail(errNotAllowed.Code, "role "+row.Role)
-		}
+		// Anyone gets in; one the app does not let in sees why, and their way out (task 111).
 		if avatar := user.Metadata.AvatarURL; avatar != "" {
 			if err := d.Queries.SetUserAvatar(ctx, store.SetUserAvatarParams{ID: id, AvatarUrl: pgtype.Text{String: avatar, Valid: true}}); err != nil {
 				slog.WarnContext(ctx, "avatar sync", "err", err)
@@ -142,7 +134,7 @@ func registerAuth(api huma.API, d Deps) {
 		Summary:       "Sign out of this app on this phone",
 		Tags:          []string{"auth"},
 		DefaultStatus: http.StatusNoContent,
-	}, auth.SignedIn.Repeatable(), func(ctx context.Context, _ *struct{}) (*contract.LogoutOutput, error) {
+	}, auth.SignedIn.EvenShutOut().Repeatable(), func(ctx context.Context, _ *struct{}) (*contract.LogoutOutput, error) {
 		caller, _ := auth.CallerFrom(ctx)
 		if err := d.Sessions.Delete(ctx, caller.Token()); err != nil {
 			return nil, err
@@ -157,7 +149,7 @@ func registerAuth(api huma.API, d Deps) {
 		Summary:       "Sign out of every app on every phone",
 		Tags:          []string{"auth"},
 		DefaultStatus: http.StatusNoContent,
-	}, auth.SignedIn.Repeatable(), func(ctx context.Context, _ *struct{}) (*contract.LogoutOutput, error) {
+	}, auth.SignedIn.EvenShutOut().Repeatable(), func(ctx context.Context, _ *struct{}) (*contract.LogoutOutput, error) {
 		caller, _ := auth.CallerFrom(ctx)
 		if err := d.Sessions.DeleteAll(ctx, caller.UserID); err != nil {
 			return nil, err

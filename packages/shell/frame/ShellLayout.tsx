@@ -2,7 +2,7 @@ import { useMe } from "@tea-pos/api-client/me";
 import { useMaintenance } from "@tea-pos/api-client/status";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import type { MessageKey } from "@tea-pos/i18n";
 import { ToastHost } from "@tea-pos/ui/toast";
@@ -40,6 +40,9 @@ export interface AppTab {
     /** Chats: the unread count on it for someone with a chat level; anyone else sees no access. */
     chat?: true;
 }
+
+// Seen by someone this app lets in no further, so kept out of everyone else's first screen.
+const ShutOutScreen = lazy(() => import("../screens/ShutOutScreen"));
 
 /** The layout route every app's screens sit in, with the app's tabs. */
 function ShellLayout({ tabs }: { tabs: AppTab[] }) {
@@ -82,6 +85,16 @@ function ShellLayout({ tabs }: { tabs: AppTab[] }) {
                 at: new Date().toISOString(),
             });
     }, [timedOut]);
+    if (me.data?.shut)
+        return (
+            <>
+                <Suspense>
+                    <ShutOutScreen me={me.data} />
+                </Suspense>
+                <ToastHost />
+                <ErrorSheetHost />
+            </>
+        );
     return (
         <TenantProvider me={me.data}>
             <Frame tabs={tabs} ready={ready} avatarUrl={me.data?.user.avatarUrl} />
