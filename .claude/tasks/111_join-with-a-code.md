@@ -1,6 +1,6 @@
 # Task 111 — Joining a business with a code
 
-**Status: in progress 2026-12-15: built on `feat/join-code`; integration and e2e tests pass; not yet tried on a phone.**
+**Status: in review 2026-12-15: built on `feat/join-code`; integration and e2e tests pass; tried locally on a copy of staging (code page, let in over the live socket, turned off, turned back on); /simplify and /code-review done.**
 
 ## The goal
 
