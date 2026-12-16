@@ -1,0 +1,71 @@
+# Task 113 — Chat on a phone: testing with the owner
+
+**Status: started 2026-12-16; nothing tried yet. Updated after every item.**
+
+## The goal
+
+Most of chat is built. Try it as an installed app on a phone, for what only a real phone shows: the keyboard going up and down, the screen's height with it, going in and out of screens, sheets opening and closing, the scroll keeping its place. Find what jumps, flickers, closes by itself or feels off, and hone it down. Notifications come later, in their own round.
+
+## How
+
+- **Where:** the iPhone 17e simulator, with staging's Tea-Office (`tea-office-staging.lykostech.app`) added to the Home Screen as **Tea-Office Dev**, so it runs full screen like the real app. The simulator's on-screen keyboard is on (not the Mac's keyboard), so it opens and closes as on a phone.
+- **One item at a time:** Claude tries it on the simulator and shows a screenshot of anything odd; the owner tries it too and says OK or what is wrong. This file is updated after every item.
+- **Status per item:** **to try**, **problem** (what was seen, written below the item), **OK**.
+- **Problems** become rows in the Notion card "[Feedback] RFC: Owner feedback 2026-12-15, round 3", so fixes are planned in one place; a fix gets its own task file.
+- Later: the same check on an Android emulator set like the Galaxy M11 (see the Notion RFC "Phone test lab").
+
+## The items
+
+### The keyboard
+
+1. **Open a chat, tap the message box:** the keyboard comes up, the box sits right on it, the last message stays in view; nothing jumps or flashes.
+   - **Status: to try**
+2. **Close the keyboard** (tap the messages, scroll down, swipe it away): the box drops back to the bottom smoothly; no gap, no jump.
+   - **Status: to try**
+3. **Send with the keyboard up:** the message appears at the bottom, the keyboard stays up, typing can go on.
+   - **Status: to try**
+4. **A long message** (several lines): the box grows, the messages move up with it, and shrinks back after sending.
+   - **Status: to try**
+5. **Leave a chat with the keyboard up** (Back): the keyboard goes down, the chat list has no gap or wrong height; come back and nothing is left over.
+   - **Status: to try**
+
+### Emoji, mentions, the `:` list
+
+6. **The emoji button:** the picker opens, picking one keeps the keyboard up and the cursor in place (Notion round 3, item 1).
+   - **Status: to try**
+7. **The `:` list while typing:** it appears above the box, picking keeps the keyboard up.
+   - **Status: to try**
+8. **The @ list:** picking a person keeps the keyboard up and the words typed (Notion backlog: "picking a mention closes the keyboard").
+   - **Status: to try**
+
+### Reactions and the hold menu
+
+9. **Hold a message:** the menu opens without the page jumping; with the keyboard up, it goes down first or the menu fits above it.
+   - **Status: to try**
+10. **React:** the emoji show straight away (Notion round 3, item 2); the reaction appears on the message without the list moving.
+    - **Status: to try**
+
+### Moving around
+
+11. **Chat list to a chat and back, several times:** the same scroll place each time, no blank flash, no double animation.
+    - **Status: to try**
+12. **Open a thread, reply with the keyboard up, go back:** the chat is where it was.
+    - **Status: to try**
+13. **A message arrives while reading older ones:** the list does not jump; while at the bottom, it shows the new one.
+    - **Status: to try**
+14. **Sheets** (channel info, search, share, photo): open and close with and without the keyboard up; nothing stays stuck or half-height.
+    - **Status: to try**
+
+### Photos
+
+15. **Send a photo:** the picker, the preview and the sending state, with the keyboard up before and after.
+    - **Status: to try**
+
+## Done when
+
+Every item is OK, or its problem is written down and moved to Notion with a task to fix it.
+
+## Not in this task
+
+- Notifications (push), in a later round.
+- Fixes themselves: each gets its own task file.
