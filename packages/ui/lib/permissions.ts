@@ -20,6 +20,16 @@ export const isInstalled = () =>
     matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
+/**
+ * This page in Chrome itself (task 077): from an installed app, Samsung Internet or a chat app's tab.
+ * An intent address, so Android opens Chrome and not the app again.
+ */
+export function openInChrome() {
+    const { host, pathname, search, href } = location;
+    // Without Chrome, Android opens the address in the phone's own browser instead.
+    location.href = `intent://${host}${pathname}${search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(href)};end`;
+}
+
 /** Where the phone stands, without asking; "prompt" also when the browser cannot tell. */
 export async function permissionState(kind: PermissionKind): Promise<PermissionState> {
     if (kind === "notifications") {

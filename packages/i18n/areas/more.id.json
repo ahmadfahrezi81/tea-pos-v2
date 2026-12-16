@@ -20,6 +20,17 @@
         "unknown": "Tidak diketahui"
     },
     "moreRows": {
-        "settings": "Settings"
+        "settings": "Settings",
+        "getApps": "Dapatkan aplikasi"
+    },
+    "getApps": {
+        "title": "Dapatkan aplikasi",
+        "intro": "Kirim link untuk memasang aplikasi di HP mereka.",
+        "share": "Bagikan",
+        "copy": "Salin",
+        "copied": "Link disalin",
+        "seller": "Untuk penjual",
+        "backoffice": "Untuk kantor",
+        "center": "Untuk Center"
     }
 }

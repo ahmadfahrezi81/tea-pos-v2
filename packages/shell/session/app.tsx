@@ -19,6 +19,7 @@ import { AppUpdateProvider } from "../frame/update/AppUpdate";
 import { refreshAll } from "../frame/refresh/refreshAll";
 import { whenIdle } from "../lib/idle";
 import { savedUser } from "./session";
+import { catchInstallOffer } from "../lib/install";
 import { hideSplash } from "../lib/splash";
 import { trackFirstLoads } from "../lib/trackFirstLoads";
 import { API_CONTRACT } from "../lib/version";
@@ -101,6 +102,7 @@ function screenCheckWanted(): boolean {
 
 /** Loads the active language only, then draws the app. */
 export async function startApp(router: AppRouter, app: AppConfig) {
+    catchInstallOffer();
     await stackParents(router);
     // A screen that is ready on first draw (sign-in, not found) lifts the splash at once.
     const offRendered = router.subscribe("onRendered", () => {

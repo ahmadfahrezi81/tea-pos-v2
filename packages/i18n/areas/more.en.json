@@ -20,6 +20,17 @@
         "unknown": "Unknown"
     },
     "moreRows": {
-        "settings": "Settings"
+        "settings": "Settings",
+        "getApps": "Get the apps"
+    },
+    "getApps": {
+        "title": "Get the apps",
+        "intro": "Send someone the link to install an app on their phone.",
+        "share": "Share",
+        "copy": "Copy",
+        "copied": "Link copied",
+        "seller": "For sellers",
+        "backoffice": "For the office",
+        "center": "For the Center"
     }
 }

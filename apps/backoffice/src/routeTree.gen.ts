@@ -10,12 +10,14 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ShellRouteImport } from './routes/_shell'
+import { Route as InstallRouteImport } from './routes/install'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ShellIndexRouteImport } from './routes/_shell/index'
 import { Route as ShellTenantRouteImport } from './routes/_shell/$tenant'
 import { Route as ShellTenantIndexRouteImport } from './routes/_shell/$tenant/index'
 import { Route as ShellTenantAppInfoRouteImport } from './routes/_shell/$tenant/app-info'
 import { Route as ShellTenantFinanceRouteRouteImport } from './routes/_shell/$tenant/finance/route'
+import { Route as ShellTenantGetAppsRouteImport } from './routes/_shell/$tenant/get-apps'
 import { Route as ShellTenantHomeRouteImport } from './routes/_shell/$tenant/home'
 import { Route as ShellTenantMoreRouteImport } from './routes/_shell/$tenant/more'
 import { Route as ShellTenantSupplyRouteImport } from './routes/_shell/$tenant/supply'
@@ -104,6 +106,11 @@ const ShellRoute = ShellRouteImport.update({
   id: '/_shell',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InstallRoute = InstallRouteImport.update({
+  id: '/install',
+  path: '/install',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -132,6 +139,11 @@ const ShellTenantAppInfoRoute = ShellTenantAppInfoRouteImport.update({
 const ShellTenantFinanceRouteRoute = ShellTenantFinanceRouteRouteImport.update({
   id: '/finance',
   path: '/finance',
+  getParentRoute: () => ShellTenantRoute,
+} as any)
+const ShellTenantGetAppsRoute = ShellTenantGetAppsRouteImport.update({
+  id: '/get-apps',
+  path: '/get-apps',
   getParentRoute: () => ShellTenantRoute,
 } as any)
 const ShellTenantHomeRoute = ShellTenantHomeRouteImport.update({
@@ -613,11 +625,13 @@ const ShellTenantStoreStoreIdAnalyticsDaysDayIdOpeningRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof ShellIndexRoute
+  '/install': typeof InstallRoute
   '/login': typeof LoginRoute
   '/$tenant': typeof ShellTenantRouteWithChildren
   '/$tenant/finance': typeof ShellTenantFinanceRouteRouteWithChildren
   '/$tenant/tasks': typeof ShellTenantTasksRouteRouteWithChildren
   '/$tenant/app-info': typeof ShellTenantAppInfoRoute
+  '/$tenant/get-apps': typeof ShellTenantGetAppsRoute
   '/$tenant/home': typeof ShellTenantHomeRoute
   '/$tenant/more': typeof ShellTenantMoreRoute
   '/$tenant/supply': typeof ShellTenantSupplyRoute
@@ -703,9 +717,11 @@ export interface FileRoutesByFullPath {
   '/$tenant/store/$storeId/analytics/days/$dayId/': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdIndexRoute
 }
 export interface FileRoutesByTo {
+  '/install': typeof InstallRoute
   '/login': typeof LoginRoute
   '/': typeof ShellIndexRoute
   '/$tenant/app-info': typeof ShellTenantAppInfoRoute
+  '/$tenant/get-apps': typeof ShellTenantGetAppsRoute
   '/$tenant/home': typeof ShellTenantHomeRoute
   '/$tenant/more': typeof ShellTenantMoreRoute
   '/$tenant/supply': typeof ShellTenantSupplyRoute
@@ -793,12 +809,14 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_shell': typeof ShellRouteWithChildren
+  '/install': typeof InstallRoute
   '/login': typeof LoginRoute
   '/_shell/$tenant': typeof ShellTenantRouteWithChildren
   '/_shell/': typeof ShellIndexRoute
   '/_shell/$tenant/finance': typeof ShellTenantFinanceRouteRouteWithChildren
   '/_shell/$tenant/tasks': typeof ShellTenantTasksRouteRouteWithChildren
   '/_shell/$tenant/app-info': typeof ShellTenantAppInfoRoute
+  '/_shell/$tenant/get-apps': typeof ShellTenantGetAppsRoute
   '/_shell/$tenant/home': typeof ShellTenantHomeRoute
   '/_shell/$tenant/more': typeof ShellTenantMoreRoute
   '/_shell/$tenant/supply': typeof ShellTenantSupplyRoute
@@ -887,11 +905,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/install'
     | '/login'
     | '/$tenant'
     | '/$tenant/finance'
     | '/$tenant/tasks'
     | '/$tenant/app-info'
+    | '/$tenant/get-apps'
     | '/$tenant/home'
     | '/$tenant/more'
     | '/$tenant/supply'
@@ -977,9 +997,11 @@ export interface FileRouteTypes {
     | '/$tenant/store/$storeId/analytics/days/$dayId/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/install'
     | '/login'
     | '/'
     | '/$tenant/app-info'
+    | '/$tenant/get-apps'
     | '/$tenant/home'
     | '/$tenant/more'
     | '/$tenant/supply'
@@ -1066,12 +1088,14 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_shell'
+    | '/install'
     | '/login'
     | '/_shell/$tenant'
     | '/_shell/'
     | '/_shell/$tenant/finance'
     | '/_shell/$tenant/tasks'
     | '/_shell/$tenant/app-info'
+    | '/_shell/$tenant/get-apps'
     | '/_shell/$tenant/home'
     | '/_shell/$tenant/more'
     | '/_shell/$tenant/supply'
@@ -1159,6 +1183,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   ShellRoute: typeof ShellRouteWithChildren
+  InstallRoute: typeof InstallRoute
   LoginRoute: typeof LoginRoute
 }
 
@@ -1169,6 +1194,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof ShellRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/install': {
+      id: '/install'
+      path: '/install'
+      fullPath: '/install'
+      preLoaderRoute: typeof InstallRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -1211,6 +1243,13 @@ declare module '@tanstack/react-router' {
       path: '/finance'
       fullPath: '/$tenant/finance'
       preLoaderRoute: typeof ShellTenantFinanceRouteRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
+    '/_shell/$tenant/get-apps': {
+      id: '/_shell/$tenant/get-apps'
+      path: '/get-apps'
+      fullPath: '/$tenant/get-apps'
+      preLoaderRoute: typeof ShellTenantGetAppsRouteImport
       parentRoute: typeof ShellTenantRoute
     }
     '/_shell/$tenant/home': {
@@ -1852,6 +1891,7 @@ interface ShellTenantRouteChildren {
   ShellTenantFinanceRouteRoute: typeof ShellTenantFinanceRouteRouteWithChildren
   ShellTenantTasksRouteRoute: typeof ShellTenantTasksRouteRouteWithChildren
   ShellTenantAppInfoRoute: typeof ShellTenantAppInfoRoute
+  ShellTenantGetAppsRoute: typeof ShellTenantGetAppsRoute
   ShellTenantHomeRoute: typeof ShellTenantHomeRoute
   ShellTenantMoreRoute: typeof ShellTenantMoreRoute
   ShellTenantSupplyRoute: typeof ShellTenantSupplyRoute
@@ -1927,6 +1967,7 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantFinanceRouteRoute: ShellTenantFinanceRouteRouteWithChildren,
   ShellTenantTasksRouteRoute: ShellTenantTasksRouteRouteWithChildren,
   ShellTenantAppInfoRoute: ShellTenantAppInfoRoute,
+  ShellTenantGetAppsRoute: ShellTenantGetAppsRoute,
   ShellTenantHomeRoute: ShellTenantHomeRoute,
   ShellTenantMoreRoute: ShellTenantMoreRoute,
   ShellTenantSupplyRoute: ShellTenantSupplyRoute,
@@ -2038,6 +2079,7 @@ const ShellRouteWithChildren = ShellRoute._addFileChildren(ShellRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   ShellRoute: ShellRouteWithChildren,
+  InstallRoute: InstallRoute,
   LoginRoute: LoginRoute,
 }
 export const routeTree = rootRouteImport

@@ -1,6 +1,6 @@
 # Task 115 — Install the app in one tap
 
-**Status: approved 2026-12-16 with four cuts (below); in progress.**
+**Status: built 2026-12-16 (branch feat/115-install), checks pass locally; tested on staging after the PR merges.**
 
 ## The goal
 

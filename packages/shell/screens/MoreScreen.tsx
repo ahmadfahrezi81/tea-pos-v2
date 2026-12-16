@@ -1,11 +1,15 @@
 import { useT } from "@tea-pos/i18n/react";
-import { CircleHelp, Info, Ruler, ScrollText } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { isInstalled } from "@tea-pos/ui/permissions";
+import { CircleHelp, Info, Ruler, ScrollText, Smartphone } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { currentVersion, useAppUpdate, useUpdateState } from "../frame/update/AppUpdate";
 import { rowIcon, SettingsGroup, SettingsRow } from "../frame/Settings";
+import { InstallSteps } from "../frame/InstallCard";
+import { install, useInstall } from "../lib/install";
 import { UpdateNow } from "../frame/update/UpdateNow";
 import { useUpdateText } from "../frame/update/useUpdateText";
+import { useApp } from "../session/AppContext";
 import { useSlug } from "../session/tenant";
 import { APP_VERSION } from "../lib/version";
 
@@ -47,6 +51,7 @@ export function MoreScreen({
                         label={t("help.title")}
                     />
                 )}
+                <InstallRow />
                 {app}
                 <SettingsRow
                     to={`/${slug}/whats-new`}
@@ -71,5 +76,25 @@ export function MoreScreen({
             </SettingsGroup>
             {owner && <SettingsGroup title={t("more.owner")}>{owner}</SettingsGroup>}
         </div>
+    );
+}
+
+/** Only while the app runs in a browser, where the app has `install` (task 115). */
+function InstallRow() {
+    const t = useT();
+    const { install: offered, name } = useApp();
+    const state = useInstall();
+    const [steps, setSteps] = useState(false);
+    if (!offered || isInstalled()) return null;
+    return (
+        <>
+            <SettingsRow
+                onClick={() => (state === "ready" ? void install() : setSteps(true))}
+                icon={<Smartphone {...rowIcon} />}
+                label={t("install.button")}
+                sublabel={state === "done" ? t("install.done").replace("{app}", name) : undefined}
+            />
+            <InstallSteps open={steps} onClose={() => setSteps(false)} />
+        </>
     );
 }

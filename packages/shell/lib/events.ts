@@ -1,5 +1,6 @@
 import type { components } from "@tea-pos/api-client";
 import type { AnyRouter } from "@tanstack/react-router";
+import { isInstalled } from "@tea-pos/ui/permissions";
 
 type AppEvent = components["schemas"]["AppEvent"];
 type Device = components["schemas"]["Device"];
@@ -113,6 +114,8 @@ function network(): Device {
         rtt: c?.rtt,
         downlink: c?.downlink,
         saveData: c?.saveData,
+        // Who installed the app: the owner asks for those who still use a browser (task 115).
+        openedAs: isInstalled() ? "app" : "browser",
     };
 }
 

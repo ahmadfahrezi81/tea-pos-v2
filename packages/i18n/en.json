@@ -406,5 +406,22 @@
         "today": "Today",
         "nothing": "Nothing for you today",
         "nothingBody": "Your tasks for the day show here."
+    },
+    "install": {
+        "title": "Put the app on your phone. It opens full screen, like any app.",
+        "button": "Install app",
+        "done": "{app} is installed. Open it from your Home Screen.",
+        "already": "Already installed? Open it from your Home Screen.",
+        "stepsTitle": "Install the app",
+        "chromeEasiest": "Easiest: Chrome installs it in one tap.",
+        "or": "or",
+        "chrome1": "Tap ⋮ at the top right.",
+        "chrome2": "Tap Install app (or Add to Home screen).",
+        "chrome3": "Tap Install.",
+        "samsung1": "Tap ≡ at the bottom right.",
+        "samsung2": "Tap Add page to, then Home screen.",
+        "iphone1": "Tap Share (the square with an arrow) at the bottom of Safari. On a newer iPhone, tap ⋯ first.",
+        "iphone2": "Tap Add to Home Screen, then Add.",
+        "android": "Open your browser's menu, then tap Install app or Add to Home screen."
     }
 }
