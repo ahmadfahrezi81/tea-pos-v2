@@ -10,8 +10,7 @@ import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
-import { iPhone } from "@tea-pos/ui/iphone";
-import { cameraCameBackEmpty, openCamera } from "@tea-pos/ui/permissions";
+import { cameraCameBackEmpty, isIPhone, openCamera } from "@tea-pos/ui/permissions";
 import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
 import { Sheet, SheetChoice } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
@@ -49,7 +48,7 @@ import { hasScreen, RainCard, ScreenCard } from "./screens";
 import { BotBadge, SystemFace } from "./SystemFace";
 import { channelName, KIND_ICON, listTime } from "./labels";
 import { LinkCard } from "./links";
-import { doneTyping, sayTyping, stoppedTyping, useTyping } from "./typing";
+import { doneTyping, sayTyping, stoppedTyping, typingText, useTyping } from "./typing";
 import { forget, retry, send, snapshot, subscribe, type Pending } from "./outbox";
 import { FailedMenu, MessageMenu, useHold } from "./menu";
 import { ForwardCard } from "./forward";
@@ -1503,7 +1502,7 @@ function Composer({
                                         onPointerDown={(e) => e.preventDefault()}
                                         // iPhone's own photo menu already offers the camera: one menu, not two.
                                         onClick={() =>
-                                            iPhone() ? gallery.current?.click() : setAdding(true)
+                                            isIPhone() ? gallery.current?.click() : setAdding(true)
                                         }
                                         disabled={photos.length >= MAX_PHOTOS || !!editing}
                                         aria-label={t("chat.add")}
@@ -1680,23 +1679,17 @@ function Typing({ channelId, members }: { channelId: string; members: Member[] }
         .map((id) => members.find((m) => m.id === id))
         .filter((m): m is Member => !!m);
     if (who.length === 0) return null;
-    const names = who.map((m) => m.name.split(" ")[0]!);
-    const text =
-        names.length === 1
-            ? t("chat.typingOne").replace("{name}", names[0]!)
-            : names.length === 2
-              ? t("chat.typingTwo").replace("{a}", names[0]!).replace("{b}", names[1]!)
-              : t("chat.typingMany");
+    const text = typingText(t, who);
     return (
         // Over the box, as the connection's banner: the messages never move for it.
         <div
             role="status"
             data-typing
-            className="absolute inset-x-0 bottom-full flex animate-fade-in items-center gap-2 bg-white/95 px-4 py-1.5 text-sm text-gray-600"
+            className="absolute inset-x-0 bottom-full flex animate-fade-in items-center gap-2 bg-slate-100/95 px-4 py-1.5 text-sm text-gray-600"
         >
             <span className="flex shrink-0 -space-x-1.5" aria-hidden>
                 {who.slice(0, 3).map((m) => (
-                    <span key={m.id} className="rounded-full ring-2 ring-white">
+                    <span key={m.id} className="rounded-full ring-2 ring-slate-100">
                         <Avatar url={m.avatar} size={20} />
                     </span>
                 ))}

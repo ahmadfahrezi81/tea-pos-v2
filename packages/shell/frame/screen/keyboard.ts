@@ -1,4 +1,4 @@
-import { iPhone } from "@tea-pos/ui/iphone";
+import { isIPhone } from "@tea-pos/ui/permissions";
 import { useEffect } from "react";
 
 import { relocate, type Assisted, type Field } from "./assist";
@@ -71,7 +71,7 @@ function remember() {
 }
 
 /** The keyboard covers the page rather than shrinking it: before the first one, any iPhone. */
-const covers = () => (fakeMode ? fakeMode === "ios" : (memory.covers ?? iPhone()));
+const covers = () => (fakeMode ? fakeMode === "ios" : (memory.covers ?? isIPhone()));
 
 const frameEl = () => document.querySelector<HTMLElement>(".shell-frame");
 
@@ -227,7 +227,7 @@ export function useKeyboardState() {
             // iOS leaves a field alone when it is no lower than the middle of what stays visible.
             if ((r.top + r.bottom) / 2 <= after / 2 + 1) return;
             const top = frame.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
-            assisted = relocate(el as Field, top + 8 - r.top, !iPhone());
+            assisted = relocate(el as Field, top + 8 - r.top, !isIPhone());
             keyboardSeen = open;
             // The frame starts making room now, with the keyboard; its real height follows.
             if (!open) fit(after);
