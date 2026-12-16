@@ -1,6 +1,6 @@
 # Task 114 — Chat on a phone: the fixes
 
-**Status: on staging 2026-12-16 (PR #258). Walked in the iPhone simulator on staging's app: all pass but step 8 (tab scroll), fixed again in a second PR (see Results). Android not tried yet.**
+**Status: on staging 2026-12-16 (PRs #258, #260). Walked in the iPhone simulator on staging's app: all pass. Not yet seen: the typing line's room and the name in the list (need someone else typing), Android.**
 
 ## The goal
 
@@ -50,7 +50,7 @@ Each step is tried in the iPhone 17e simulator on a local build before the next 
 | 4 Tap only puts the keyboard away | Pass: no thread opened |
 | 5 Back after a search result | Pass: the result opens the chat at the message; one Back reaches the list; opening the chat again starts at the newest |
 | 6, 7 Bottom kept | Pass: a reaction on the last message stays in view |
-| 8 Tab scroll | **Fail**: Chats came back near the top, Home with a scroll it never had. The router set the place before the list rendered, so the short page cut it. Fixed with the shell's own memory per tab, set again each frame until the page is tall enough (`frame/tabScroll.ts`) |
+| 8 Tab scroll | **Fail**: Chats came back near the top, Home with a scroll it never had. The router set the place before the list rendered, so the short page cut it. Fixed with the shell's own memory per tab, set again each frame until the page is tall enough (`frame/tabScroll.ts`). After #260: **pass**, Chats → Home → Chats comes back where it was, Home at its top; a tap on the tab you are on goes to the top |
 | 9 One photo menu | Pass: only iPhone's menu (Photo Library, Take Photo, Choose Files) |
 | 10 Date pill | Pass: none on opening or sending; shows while dragging |
 | 11 Drag puts the keyboard away | Pass |
@@ -62,6 +62,7 @@ Seen in passing, not changed: "Zaki is typing…" sits over the last line of the
 - **The emoji sheet is grey**, its search box white, so the box stands out on an all-white chat.
 - **"Budi is typing…" over the box is grey.**
 - **The chat list says who is typing** ("Zaki is typing…"), not only "typing…": the channel's people are fetched only while someone types in it.
+- After #260: the emoji sheet is grey with a white search box (seen). The typing line, its room and the name in the list need someone else typing: not seen yet.
 - **As Slack, the typing line covers nothing:** while someone types, the messages leave a line of room under the newest one (`TypingRoom`), and a reader at the bottom stays at the bottom.
 
 ## Done when
