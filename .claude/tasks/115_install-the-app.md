@@ -19,8 +19,8 @@ A seller installs Tea-POS from one link, as easily as from the Play Store, and t
     - After `appinstalled`: "Done. Open Tea-POS from your Home Screen."
     - Already installed but opened in the browser: "Tea-POS is already on this phone" (`navigator.getInstalledRelatedApps`, with the manifest's `related_applications` pointing at itself; where the browser cannot tell, the card stays).
     - Never shown inside the installed app.
-4. **Where it shows:** the sign-in screen (`SignInScreen.tsx`), under the Google button, when `app.config.ts` has `install: true` (Tea-POS only).
-5. **The link:** `/install` in Tea-POS (`apps/seller/src/routes/install.tsx`), public: the card alone, big, with the app's name; signed in or not. Inside the installed app it goes to `/`.
+4. **The link:** `/install` in Tea-POS (`apps/seller/src/routes/install.tsx`), public: the card alone, big, with the app's name; signed in or not. Inside the installed app it goes to `/`. Not on the sign-in screen (owner, 2026-12-16: only signed-out people see it, and they come by the link).
+5. **Install app in More:** a row in the App group (`MoreScreen.tsx`), only when `isInstalled()` is false and `app.config.ts` has `install: true` (Tea-POS only); it opens the same card in a `Sheet`. For anyone who ends up using the app in a browser.
 
 ### What the owner sees (PostHog)
 
@@ -34,14 +34,15 @@ A seller installs Tea-POS from one link, as easily as from the Play Store, and t
 
 ### Words and notes
 
-10. The card's and sheet's words in the core (`en.json`, `id.json`: the sign-in screen is a first screen); Get the apps' words in the backoffice area. What's new in the same PR: Tea-Office "You can now share the app's install link from More"; Tea-POS "You can install the app from the sign-in screen".
+10. The card's and sheet's words in a new `install` area (loaded by `/install` and the More row); Get the apps' words in the backoffice area. What's new in the same PR: Tea-Office "You can now share the app's install link from More"; Tea-POS "You can install the app from More".
 
 ## Testing
 
 On staging's Tea-POS (`tea-pos-staging.lykostech.app`), after the PR merges:
 - **Android emulator through ADB**, every row of the RFC's "When it goes wrong": install, cancel then tap again, close mid-install, offline, already installed, Samsung Internet (installed in the emulator), opened from WhatsApp, the `/install` link, signed in after install.
 - **One real Samsung over USB** (ADB), the whole path from a WhatsApp message.
-- **iPhone simulator**: the steps sheet shows, and nothing shows inside the installed app.
+- **Only in the browser**: on the emulator and the iPhone simulator, the More row shows in the browser and not inside the installed app; `/install` inside the app goes to Home.
+- **iPhone simulator**: the steps sheet shows.
 - **Tea-Office** in the iPhone simulator: Share opens the share menu; Copy copies.
 - PostHog shows the install events under the right person.
 
@@ -62,4 +63,4 @@ On staging's Tea-POS (`tea-pos-staging.lykostech.app`), after the PR merges:
 
 - v1's block screen (RFC item 16): the v1 repo, after this is on production, when the owner says.
 - The Play Store and Chrome's `<install>` element (items 9, 11).
-- The card in Tea-Office and Tea-Center's own sign-in screens (`install: true` switches them on later).
+- The More row in Tea-Office and Tea-Center (`install: true` switches them on later).
