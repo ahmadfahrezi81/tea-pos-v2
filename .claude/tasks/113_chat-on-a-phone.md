@@ -19,20 +19,29 @@ Most of chat is built. Try it as an installed app on a phone, for what only a re
 ### The keyboard
 
 1. **Open a chat, tap the message box:** the keyboard comes up, the box sits right on it, the last message stays in view; nothing jumps or flashes.
-   - **Status: to try**
+   - **Status: OK** (2026-12-16, Claude on the simulator)
+   - The box sits on the keyboard and the last message stays in view, every time. Above the keyboard iOS adds its own form bar (˄ ˅ ✓), which a web app gets in Safari; Slack, being native, has none.
 2. **Close the keyboard** (tap the messages, scroll down, swipe it away): the box drops back to the bottom smoothly; no gap, no jump.
-   - **Status: to try**
+   - **Status: problem** (2026-12-16)
+   - **A tap on a message opens its thread** instead of only putting the keyboard away. A tap on empty space between messages does put it away. Slack and WhatsApp: with the keyboard up, the first tap only closes it.
+   - **Scrolling the messages does not put the keyboard away** (it stays up while scrolling up). In Slack and WhatsApp, dragging the messages down takes the keyboard down.
+   - The ✓ on iOS's bar closes it; the box drops to the bottom cleanly and the scroll place stays.
 3. **Send with the keyboard up:** the message appears at the bottom, the keyboard stays up, typing can go on.
-   - **Status: to try**
+   - **Status: problem** (2026-12-16)
+   - **Sending closes the keyboard**, every time (tried 3 times). The send button already stops the tap from taking focus (`onPointerDown` → `preventDefault` in `ChannelScreen.tsx`), but iOS still drops it: to look into (likely the box re-rendering, or iOS needing the touch itself stopped).
+   - The message does appear at the bottom at once; trailing empty lines are dropped.
 4. **A long message** (several lines): the box grows, the messages move up with it, and shrinks back after sending.
-   - **Status: to try**
+   - **Status: problem** (2026-12-16)
+   - **The box grows over the last messages** instead of pushing them up: with 4 lines, the newest messages are hidden behind it. After sending it shrinks back and the list is right again.
 5. **Leave a chat with the keyboard up** (Back): the keyboard goes down, the chat list has no gap or wrong height; come back and nothing is left over.
    - **Status: to try**
 
 ### Emoji, mentions, the `:` list
 
 6. **The emoji button:** the picker opens, picking one keeps the keyboard up and the cursor in place (Notion round 3, item 1).
-   - **Status: to try**
+   - **Status: OK, one note** (2026-12-16)
+   - The picker opens as a sheet in place of the keyboard; picking puts the emoji in and the keyboard comes straight back, cursor after it. So the keyboard goes down and up once per pick: fine, but not Slack's (Slack's picker sits where the keyboard was, with no bounce).
+   - **Owner: an emoji in the message box shows as the phone's own emoji, not the app's (Twemoji).** A plain text box can only draw the phone's font; showing Twemoji while typing needs a different kind of box (a rich text field), a bigger change. Sent messages do show Twemoji.
 7. **The `:` list while typing:** it appears above the box, picking keeps the keyboard up.
    - **Status: to try**
 8. **The @ list:** picking a person keeps the keyboard up and the words typed (Notion backlog: "picking a mention closes the keyboard").
