@@ -83,6 +83,14 @@ Most of chat is built. Try it as an installed app on a phone, for what only a re
     - **+ → Gallery asks twice on iPhone:** our Add sheet (Camera / Gallery), then iPhone's own menu (Photo Library / Take Photo / Choose Files). Android goes straight to the gallery.
     - The picker took about 3 seconds to show in the simulator. The photo shows above the box with an X; sending while scrolled up goes to the bottom, the photo shows at once with a clock, the clock goes, nothing jumps.
 
+## Also tried (2026-12-16)
+
+- **Edit a message:** the box fills with the words and the keyboard comes up at once; saving shows "(edited)" and closes the keyboard (as item 3). The message being edited can be far up, out of sight.
+- **Leave the app and come back** (Home, then the icon): the draft, the keyboard and the place are kept.
+- **A draft survives leaving the chat:** "Hi" was still in the box after going to the list and back. The chat list does not show it (WhatsApp shows "Draft: …").
+- **Back after a search jump goes in circles:** chat → Search → tap a result opens the chat again; Back then goes to Search (keyboard up), Back again to the chat, a third Back to the list.
+- Seen once, unclear: Laladon STG's unread 1 went away without opening it (maybe read on another device).
+
 ## Notes on testing
 
 - The simulator's "type text" tool does not reach the message box reliably (letters went missing); tapping the on-screen keys does. So typing is tested key by key, as a person would.
