@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { browserOf } from "./install";
+import { browserOf } from "@tea-pos/ui/permissions";
 
 const CHROME =
     "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
@@ -23,6 +23,6 @@ describe("browserOf", () => {
     it("counts an iPad as an iPhone only with a touch screen", () => {
         expect(browserOf(IPHONE, true)).toBe("iphone");
         expect(browserOf(IPAD, true)).toBe("iphone");
-        expect(browserOf(IPAD, false)).toBe("other");
+        expect(browserOf(IPAD, false)).toBe("android");
     });
 });

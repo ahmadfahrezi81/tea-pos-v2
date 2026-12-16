@@ -1,11 +1,11 @@
 import type { MessageKey } from "@tea-pos/i18n";
 import { useT } from "@tea-pos/i18n/react";
-import { isInstalled, openInChrome } from "@tea-pos/ui/permissions";
+import { browserOf, openInChrome, type Browser } from "@tea-pos/ui/permissions";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { CircleCheck } from "lucide-react";
 import { useState } from "react";
 
-import { browserOf, install, useInstall, type Browser } from "../lib/install";
+import { install, useInstall } from "../lib/install";
 import { useApp } from "../session/AppContext";
 
 const STEPS: Record<Browser, MessageKey[]> = {
@@ -13,7 +13,6 @@ const STEPS: Record<Browser, MessageKey[]> = {
     samsung: ["install.samsung1", "install.samsung2"],
     iphone: ["install.iphone1", "install.iphone2"],
     android: ["install.android"],
-    other: ["install.android"],
 };
 
 /** The install button: Chrome's dialog where it offers one, else this phone's steps (task 115). */
@@ -22,7 +21,7 @@ export function InstallCard() {
     const { name } = useApp();
     const state = useInstall();
     const [steps, setSteps] = useState(false);
-    if (state === "done" || isInstalled())
+    if (state === "done")
         return (
             <p className="flex items-start gap-2 text-[16px] text-gray-900">
                 <CircleCheck size={22} className="mt-0.5 shrink-0 text-green-600" />

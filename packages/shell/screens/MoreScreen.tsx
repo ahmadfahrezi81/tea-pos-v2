@@ -82,7 +82,7 @@ export function MoreScreen({
 /** Only while the app runs in a browser, where the app has `install` (task 115). */
 function InstallRow() {
     const t = useT();
-    const { install: offered, name } = useApp();
+    const { install: offered } = useApp();
     const state = useInstall();
     const [steps, setSteps] = useState(false);
     if (!offered || isInstalled()) return null;
@@ -91,8 +91,7 @@ function InstallRow() {
             <SettingsRow
                 onClick={() => (state === "ready" ? void install() : setSteps(true))}
                 icon={<Smartphone {...rowIcon} />}
-                label={t("install.button")}
-                sublabel={state === "done" ? t("install.done").replace("{app}", name) : undefined}
+                label={t("more.install")}
             />
             <InstallSteps open={steps} onClose={() => setSteps(false)} />
         </>

@@ -108,7 +108,8 @@
         "updateOffline": "Tidak ada koneksi. Coba lagi saat online.",
         "updateIsLatest": "Latest",
         "updateNow": "Update now",
-        "screenLab": "Screen lab"
+        "screenLab": "Screen lab",
+        "install": "Pasang aplikasi"
     },
     "whatsNew": {
         "title": "Yang Baru",
@@ -406,22 +407,5 @@
         "today": "Hari ini",
         "nothing": "Tidak ada tugas hari ini",
         "nothingBody": "Tugasmu hari ini muncul di sini."
-    },
-    "install": {
-        "title": "Pasang aplikasinya di HP kamu. Terbuka layar penuh, seperti aplikasi lain.",
-        "button": "Pasang aplikasi",
-        "done": "{app} sudah terpasang. Buka dari layar utama.",
-        "already": "Sudah terpasang? Buka dari layar utama.",
-        "stepsTitle": "Pasang aplikasi",
-        "chromeEasiest": "Paling mudah: Chrome memasangnya dengan satu ketukan.",
-        "or": "atau",
-        "chrome1": "Ketuk ⋮ di pojok kanan atas.",
-        "chrome2": "Ketuk Instal aplikasi (atau Tambahkan ke layar utama).",
-        "chrome3": "Ketuk Instal.",
-        "samsung1": "Ketuk ≡ di kanan bawah.",
-        "samsung2": "Ketuk Tambahkan halaman ke, lalu Layar Utama.",
-        "iphone1": "Ketuk Bagikan (kotak dengan panah) di bawah Safari. Di iPhone yang lebih baru, ketuk ⋯ dulu.",
-        "iphone2": "Ketuk Tambah ke Layar Utama, lalu Tambah.",
-        "android": "Buka menu browser, lalu ketuk Instal aplikasi atau Tambahkan ke layar utama."
     }
 }

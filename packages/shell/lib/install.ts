@@ -49,15 +49,3 @@ export async function install() {
         tell();
     }
 }
-
-export type Browser = "chrome" | "samsung" | "iphone" | "android" | "other";
-
-/** Whose menu the steps describe; android is any other Android browser or a chat app's tab. */
-export function browserOf(ua: string, touchScreen: boolean): Browser {
-    if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchScreen)) return "iphone";
-    if (!/Android/.test(ua)) return "other";
-    if (/SamsungBrowser/.test(ua)) return "samsung";
-    // Edge, Opera, Firefox and app webviews ("; wv)") are not Chrome, though most say Chrome.
-    if (/Chrome\//.test(ua) && !/EdgA|OPR|Firefox|; wv\)/.test(ua)) return "chrome";
-    return "android";
-}
