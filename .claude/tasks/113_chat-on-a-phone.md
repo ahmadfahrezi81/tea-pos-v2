@@ -54,7 +54,10 @@ Most of chat is built. Try it as an installed app on a phone, for what only a re
 9. **Hold a message:** the menu opens without the page jumping; with the keyboard up, it goes down first or the menu fits above it.
    - **Status: OK** (2026-12-16): with the keyboard up, holding a message puts the keyboard down and opens the menu (reactions, Reply / Forward / Copy, rows). A tap outside closes it; the keyboard stays down (as WhatsApp), the chat is at the bottom.
 10. **React:** the emoji show straight away (Notion round 3, item 2); the reaction appears on the message without the list moving.
-    - **Status: to try**
+    - **Status: problem** (2026-12-16)
+    - Hold, then ❤️: the reaction shows at once. But at the bottom of the chat, the new row pushed the last line ("I") under the box: the list did not stay at the bottom.
+    - ☺+ beside a reaction opens six quick emoji and +; + opens the full picker (round 3 item 2, already written down).
+    - **The picker's search hides behind the keyboard:** tap Search emoji and the keyboard covers the sheet below the search box; type "He" and the sheet gets shorter with fewer results and drops fully behind the keyboard, the search box too, so you type blind. Only after ✓ are the results seen. Picking one works and the chat stays at the bottom.
 
 ### Moving around
 
