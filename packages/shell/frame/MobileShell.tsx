@@ -108,7 +108,7 @@ export function MobileShell({
             }
             // A second tap on a screen still loading is the same navigation.
             if (path === router.state.location.pathname) return;
-            router.history.push(path);
+            router.history.push(path, { tab: true } as never);
         },
         [pathname, router],
     );

@@ -74,7 +74,8 @@ export function PickerView({
                     placeholder={t("chat.emojiSearch")}
                     clearLabel={t("common.close")}
                 />
-                <div className="max-h-[45vh] space-y-3 overflow-y-auto">
+                {/* One height whatever is found, so the sheet keeps its place; with the keyboard up, what fits above it. */}
+                <div className="h-[min(45vh,calc(var(--keyboard-fit,100vh)-9rem))] space-y-3 overflow-y-auto">
                     {found ? (
                         found.length ? (
                             grid(found)

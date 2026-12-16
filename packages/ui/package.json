@@ -25,6 +25,7 @@
         "./form/*": "./form/*.tsx",
         "./globals.css": "./styles/globals.css",
         "./icon": "./lib/icon.ts",
+        "./iphone": "./lib/iphone.ts",
         "./lazySheet": "./lib/lazySheet.tsx",
         "./ListRow": "./layout/ListRow.tsx",
         "./LoadMore": "./feedback/LoadMore.tsx",

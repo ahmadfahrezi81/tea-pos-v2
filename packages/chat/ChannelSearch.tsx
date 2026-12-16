@@ -15,6 +15,7 @@ import type { ReactNode } from "react";
 
 import { withEmoji } from "./emoji/Twemoji";
 import { listTime } from "./labels";
+import { backToMessage } from "./scroll";
 
 /**
  * Search inside one chat (task 099), as WhatsApp: the header is the search box, the matches a
@@ -88,11 +89,17 @@ export default function ChannelSearch({ channelId }: { channelId: string }) {
                                     {lit(m.body, q)}
                                 </span>
                             }
+                            // Back to the chat, not a new one on top: one back then reaches the list.
                             onClick={() =>
-                                void navigate({
-                                    to: `/${slug}/chats/${channelId}`,
-                                    search: { m: m.id } as never,
-                                })
+                                backToMessage(
+                                    channelId,
+                                    m.id,
+                                    () =>
+                                        void navigate({
+                                            to: `/${slug}/chats/${channelId}`,
+                                            search: { m: m.id } as never,
+                                        }),
+                                )
                             }
                         />
                     ))}

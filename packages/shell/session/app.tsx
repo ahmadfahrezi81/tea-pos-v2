@@ -37,6 +37,11 @@ export function createAppRouter<TRouteTree extends AnyRoute>(routeTree: TRouteTr
         scrollRestoration: ({ location }) =>
             !/\/chats\/[^/]+(\/thread\/[^/]+)?$/.test(location.pathname),
         scrollToTopSelectors: ["#shell-scroll"],
+        // A tab opened from the tab bar finds its place again, as native tab bars do.
+        getScrollRestorationKey: (location) =>
+            (location.state as { tab?: boolean }).tab
+                ? `tab:${location.pathname}`
+                : (location.state.__TSR_key ?? location.href),
         // events.ts loads after the first screen, off the startup path.
         defaultOnCatch: (error) => void import("../lib/events").then((m) => m.reportError(error)),
     });

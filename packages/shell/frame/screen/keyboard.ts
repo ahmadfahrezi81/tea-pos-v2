@@ -1,3 +1,4 @@
+import { iPhone } from "@tea-pos/ui/iphone";
 import { useEffect } from "react";
 
 import { relocate, type Assisted, type Field } from "./assist";
@@ -68,10 +69,6 @@ function remember() {
         // Learned again next time.
     }
 }
-
-const iPhone = () =>
-    /iP(hone|od|ad)/.test(navigator.userAgent) ||
-    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 /** The keyboard covers the page rather than shrinking it: before the first one, any iPhone. */
 const covers = () => (fakeMode ? fakeMode === "ios" : (memory.covers ?? iPhone()));
