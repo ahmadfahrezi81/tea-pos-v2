@@ -1,6 +1,6 @@
 # Task 114 — Chat on a phone: the fixes
 
-**Status: planned 2026-12-16, waiting on the owner's review.**
+**Status: built 2026-12-16 (owner: build it; test on staging, not a localhost build in the simulator). Send keeps the keyboard by focusing the box again in the same tap: the cause was not found from code. Waiting for staging to walk it.**
 
 ## The goal
 
