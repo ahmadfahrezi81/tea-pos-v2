@@ -273,8 +273,13 @@ export function takePlace(channel: string): Place | undefined {
 
 let asked: { channel: string; id: string } | undefined;
 
-/** A search result tapped: back to the chat under it, which opens at this message. */
-export function backToMessage(channel: string, id: string) {
+/**
+ * A search result tapped: back to the chat under it, which opens at this message. With nothing
+ * under the search (the app opened on it), `open` shows the chat instead.
+ */
+export function backToMessage(channel: string, id: string, open: () => void) {
+    const below = (window.history.state as { __TSR_index?: number } | null)?.__TSR_index;
+    if (!below) return open();
     asked = { channel, id };
     window.history.back();
 }

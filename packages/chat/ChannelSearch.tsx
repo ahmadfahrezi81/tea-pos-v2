@@ -9,6 +9,7 @@ import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
 import { LoadMore } from "@tea-pos/ui/LoadMore";
 import { SearchBox } from "@tea-pos/ui/SearchBox";
+import { useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -24,6 +25,7 @@ export default function ChannelSearch({ channelId }: { channelId: string }) {
     const t = useT();
     const locale = useLocale();
     const slug = useSlug();
+    const navigate = useNavigate();
     const [text, setText] = useSearchText();
     const q = text.trim();
     const ready = q.length >= 2;
@@ -88,7 +90,17 @@ export default function ChannelSearch({ channelId }: { channelId: string }) {
                                 </span>
                             }
                             // Back to the chat, not a new one on top: one back then reaches the list.
-                            onClick={() => backToMessage(channelId, m.id)}
+                            onClick={() =>
+                                backToMessage(
+                                    channelId,
+                                    m.id,
+                                    () =>
+                                        void navigate({
+                                            to: `/${slug}/chats/${channelId}`,
+                                            search: { m: m.id } as never,
+                                        }),
+                                )
+                            }
                         />
                     ))}
                 </ListCard>
