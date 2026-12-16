@@ -1,6 +1,6 @@
 # Task 113 — Chat on a phone: testing with the owner
 
-**Status: 2026-12-16: 1, 5, 6, 12 OK; 2, 3, 4, 11 problems written down; 7–10, 13–15 to try. Updated after every item.**
+**Status: 2026-12-16: tried on iPhone except 13 (needs a second person); problems written under each item. Updated after every item.**
 
 ## The goal
 
@@ -69,14 +69,19 @@ Most of chat is built. Try it as an installed app on a phone, for what only a re
 12. **Open a thread, reply with the keyboard up, go back:** the chat is where it was.
     - **Status: OK** (2026-12-16): back from a thread lands exactly where you were, scrolled up or at the bottom; a new reply shows "1 reply" under the message at once. Sending in the thread also closes the keyboard (item 3). After a fast scroll, the first tap on Back only stops the scroll (iOS does this everywhere).
 13. **A message arrives while reading older ones:** the list does not jump; while at the bottom, it shows the new one.
-    - **Status: to try**
+    - **Status: to try, needs a second person** sending into VIP while the simulator reads.
 14. **Sheets** (channel info, search, share, photo): open and close with and without the keyboard up; nothing stays stuck or half-height.
-    - **Status: to try**
+    - **Status: OK, three small notes** (2026-12-16)
+    - ⋯ with the keyboard up: Info opens as a page, keyboard down; back returns to the chat at the bottom. Photos load as grey boxes first, then fill in.
+    - **Photo viewer:** the strip above it (clock, battery) stays light over a black viewer; swiping down does nothing (the X works; photo apps also close on a swipe down).
+    - **Search** opens with no keyboard: one more tap on the box to type (a web app cannot open the keyboard by itself on a new screen). Results show as you type; tapping an old one jumps to it, with the ↓ button to come back.
 
 ### Photos
 
 15. **Send a photo:** the picker, the preview and the sending state, with the keyboard up before and after.
-    - **Status: to try**
+    - **Status: OK, one note** (2026-12-16)
+    - **+ → Gallery asks twice on iPhone:** our Add sheet (Camera / Gallery), then iPhone's own menu (Photo Library / Take Photo / Choose Files). Android goes straight to the gallery.
+    - The picker took about 3 seconds to show in the simulator. The photo shows above the box with an X; sending while scrolled up goes to the bottom, the photo shows at once with a clock, the clock goes, nothing jumps.
 
 ## Notes on testing
 
