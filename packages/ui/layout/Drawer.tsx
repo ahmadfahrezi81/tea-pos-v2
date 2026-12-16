@@ -76,16 +76,19 @@ export function Drawer({
     };
 
     return createPortal(
-        <div className="fixed inset-0 z-50 flex items-end" onClick={onClose}>
+        <div className="drawer-frame fixed inset-0 z-50 flex items-end" onClick={onClose}>
             <div
                 aria-hidden
                 className={`absolute inset-0 ${dim} ${leaving ? "animate-fade-out" : "animate-fade-in"}`}
             />
-            <div ref={wrapper} className="relative mx-auto w-full max-w-(--app-max-width)">
+            <div
+                ref={wrapper}
+                className="relative mx-auto flex max-h-full w-full max-w-(--app-max-width) flex-col"
+            >
                 <div
                     role="dialog"
                     aria-label={label}
-                    className={`overflow-x-hidden ${grey ? "bg-slate-100" : "bg-white"} rounded-t-2xl pb-[calc(env(safe-area-inset-bottom)*0.5)] ${leaving ? "animate-sheet-out" : "animate-sheet-in"}`}
+                    className={`overflow-x-hidden overflow-y-auto ${grey ? "bg-slate-100" : "bg-white"} rounded-t-2xl pb-[calc(env(safe-area-inset-bottom)*0.5)] ${leaving ? "animate-sheet-out" : "animate-sheet-in"}`}
                     onClick={(e) => e.stopPropagation()}
                     onPointerDown={startDrag}
                 >

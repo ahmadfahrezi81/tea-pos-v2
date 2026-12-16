@@ -332,7 +332,16 @@ a,
 :root[data-keyboard-fit="open"] .shell-frame {
     height: var(--keyboard-fit);
 }
+/* A sheet is outside the frame: it sits on the keyboard too, so a field in it stays in sight. */
+:root[data-keyboard-fit] .drawer-frame {
+    transition: height 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:root[data-keyboard-fit="open"] .drawer-frame {
+    bottom: auto;
+    height: var(--keyboard-fit);
+}
 @media (prefers-reduced-motion: reduce) {
+    :root[data-keyboard-fit] .drawer-frame,
     :root[data-keyboard-fit] .shell-frame {
         transition: none;
     }
