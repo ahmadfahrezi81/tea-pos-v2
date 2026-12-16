@@ -460,8 +460,14 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     onClose={() => setSeenOf(null)}
                 />
             )}
+            {!root && <TypingRoom channelId={channelId} />}
         </div>
     );
+}
+
+/** As Slack: room under the newest message for "Budi is typing…", so it covers nothing; at the bottom the list stays there. */
+function TypingRoom({ channelId }: { channelId: string }) {
+    return useTyping(channelId).length > 0 ? <div aria-hidden className="h-8" /> : null;
 }
 
 /**
@@ -1681,7 +1687,7 @@ function Typing({ channelId, members }: { channelId: string; members: Member[] }
     if (who.length === 0) return null;
     const text = typingText(t, who);
     return (
-        // Over the box, as the connection's banner: the messages never move for it.
+        // Over the box; the messages leave room for it (TypingRoom).
         <div
             role="status"
             data-typing

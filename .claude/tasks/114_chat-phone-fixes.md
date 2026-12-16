@@ -57,6 +57,13 @@ Each step is tried in the iPhone 17e simulator on a local build before the next 
 
 Seen in passing, not changed: "Zaki is typing…" sits over the last line of the newest message (by design, task 101: the messages never move for it).
 
+## Owner's feedback on staging (2026-12-16)
+
+- **The emoji sheet is grey**, its search box white, so the box stands out on an all-white chat.
+- **"Budi is typing…" over the box is grey.**
+- **The chat list says who is typing** ("Zaki is typing…"), not only "typing…": the channel's people are fetched only while someone types in it.
+- **As Slack, the typing line covers nothing:** while someone types, the messages leave a line of room under the newest one (`TypingRoom`), and a reader at the bottom stays at the bottom.
+
 ## Done when
 
 - In the iPhone simulator: three messages sent in a row without the keyboard going down; typing "Hi @Zaki Abd :smi" shows the emoji list; the picker's search and its results stay in sight while typing; a tap on a message with the keyboard up only puts it away.
