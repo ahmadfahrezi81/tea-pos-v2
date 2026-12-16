@@ -1,5 +1,6 @@
 import { api } from "@tea-pos/api-client";
 import { onLive } from "@tea-pos/api-client/live";
+import type { MessageKey } from "@tea-pos/i18n";
 import { useSyncExternalStore } from "react";
 
 /** A phone says it is typing at most this often; the others show it this long after the last. */
@@ -63,4 +64,14 @@ export function sayTyping(tenant: string, channel: string) {
 /** After sending, the next keystroke says typing again at once. */
 export function doneTyping(channel: string) {
     lastSent.delete(channel);
+}
+
+/** "Budi is typing…", "Budi and Sari are typing…", or several: first names only. */
+export function typingText(t: (key: MessageKey) => string, who: { name: string }[]): string {
+    const names = who.map((m) => m.name.split(" ")[0]!);
+    if (names.length === 0) return t("chat.typing");
+    if (names.length === 1) return t("chat.typingOne").replace("{name}", names[0]!);
+    if (names.length === 2)
+        return t("chat.typingTwo").replace("{a}", names[0]!).replace("{b}", names[1]!);
+    return t("chat.typingMany");
 }

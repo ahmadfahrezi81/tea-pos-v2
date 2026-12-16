@@ -63,6 +63,7 @@ export function PickerView({
             open={open}
             onClose={() => close()}
             label={t("chat.addEmoji")}
+            grey
             className="px-4 pt-5 pb-4"
         >
             <DrawerHandle />
