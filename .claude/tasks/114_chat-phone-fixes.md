@@ -1,6 +1,6 @@
 # Task 114 — Chat on a phone: the fixes
 
-**Status: on staging 2026-12-16 (PRs #258, #260). Walked in the iPhone simulator on staging's app: all pass. Not yet seen: the typing line's room and the name in the list (need someone else typing), Android.**
+**Status: on staging 2026-12-16 (PRs #258, #260). Walked in the iPhone simulator on staging's app, the owner typing from a second phone: all pass. Android not tried yet.**
 
 ## The goal
 
@@ -62,7 +62,7 @@ Seen in passing, not changed: "Zaki is typing…" sits over the last line of the
 - **The emoji sheet is grey**, its search box white, so the box stands out on an all-white chat.
 - **"Budi is typing…" over the box is grey.**
 - **The chat list says who is typing** ("Zaki is typing…"), not only "typing…": the channel's people are fetched only while someone types in it.
-- After #260: the emoji sheet is grey with a white search box (seen). The typing line, its room and the name in the list need someone else typing: not seen yet.
+- After #260: the emoji sheet is grey with a white search box (seen). With the owner typing from a second phone: the grey "Zaki is typing…" line sits in its own room, the reaction under the last message fully in sight; the chat list says "Zaki is typing…". Seen in passing: "Slow connection" stayed on through it (the simulator's network, or worth a look).
 - **As Slack, the typing line covers nothing:** while someone types, the messages leave a line of room under the newest one (`TypingRoom`), and a reader at the bottom stays at the bottom.
 
 ## Done when
