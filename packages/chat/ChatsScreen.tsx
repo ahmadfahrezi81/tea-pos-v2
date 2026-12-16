@@ -19,7 +19,8 @@ import { ActivityList, useActivityUnread } from "./ActivityList";
 import { eventText } from "./events";
 import { useChatAdmin, useFollow } from "./groups";
 import { channelName, KIND_ICON, listTime } from "./labels";
-import { useTyping } from "./typing";
+import { useChannel } from "./queries";
+import { typingText, useTyping } from "./typing";
 import { withEmoji } from "./emoji/Twemoji";
 
 /** The Chats tab: the caller's channels, the newest message first (RFC: Chat (v2), screen 1). */
@@ -228,7 +229,8 @@ function ChannelRow({ channel: c }: { channel: ChatChannel }) {
     const slug = useSlug();
     const navigate = useNavigate();
     const Icon = KIND_ICON[c.kind];
-    const typing = useTyping(c.id).length > 0;
+    const typers = useTyping(c.id);
+    const typing = typers.length > 0;
     const locale = useLocale();
     const unread = c.mine && c.unread > 0;
     return (
@@ -265,7 +267,11 @@ function ChannelRow({ channel: c }: { channel: ChatChannel }) {
                     <span
                         className={`line-clamp-2 self-start text-sm leading-5 break-words whitespace-normal ${typing ? "font-normal text-brand" : unread ? "font-semibold text-gray-900" : "font-normal text-gray-600"}`}
                     >
-                        {typing ? t("chat.typing") : withEmoji(lastLine(c, t, locale))}
+                        {typing ? (
+                            <TypingWho channelId={c.id} ids={typers} />
+                        ) : (
+                            withEmoji(lastLine(c, t, locale))
+                        )}
                     </span>
                     <span className="flex h-5 justify-end self-start">
                         {unread && (
@@ -322,5 +328,15 @@ function NoAccess() {
             icon={Lock}
             className="min-h-full py-24"
         />
+    );
+}
+
+/** Who is typing, by name: the channel's people are fetched only while someone types in it. */
+function TypingWho({ channelId, ids }: { channelId: string; ids: string[] }) {
+    const t = useT();
+    const members = useChannel(useSlug(), channelId).data?.members ?? [];
+    return typingText(
+        t,
+        ids.flatMap((id) => members.filter((m) => m.id === id)),
     );
 }

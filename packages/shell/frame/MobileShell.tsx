@@ -20,6 +20,7 @@ import { ComeBackRefresh } from "./refresh/ComeBackRefresh";
 import { refreshGate } from "./refresh/refreshGate";
 import { isSubPage, up, type Tab } from "./routes";
 import { useKeyboardState } from "./screen/keyboard";
+import { leaveTab, returnToTab } from "./tabScroll";
 import { useStandaloneViewportHeight } from "./useStandaloneViewportHeight";
 
 /** Pull distance, after resistance, at which letting go refreshes. */
@@ -108,7 +109,14 @@ export function MobileShell({
             }
             // A second tap on a screen still loading is the same navigation.
             if (path === router.state.location.pathname) return;
-            router.history.push(path, { tab: true } as never);
+            leaveTab(pathname, scrollContainerRef.current);
+            // After the router's own scroll to the top for a new screen.
+            const off = router.subscribe("onRendered", () => {
+                off();
+                if (router.state.location.pathname === path)
+                    returnToTab(path, scrollContainerRef.current);
+            });
+            router.history.push(path);
         },
         [pathname, router],
     );

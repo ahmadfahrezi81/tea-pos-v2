@@ -1,6 +1,6 @@
 # Task 114 — Chat on a phone: the fixes
 
-**Status: built 2026-12-16 (owner: build it; test on staging, not a localhost build in the simulator). Send keeps the keyboard by focusing the box again in the same tap: the cause was not found from code. Waiting for staging to walk it.**
+**Status: on staging 2026-12-16 (PR #258). Walked in the iPhone simulator on staging's app: all pass but step 8 (tab scroll), fixed again in a second PR (see Results). Android not tried yet.**
 
 ## The goal
 
@@ -39,6 +39,30 @@ Each step is tried in the iPhone 17e simulator on a local build before the next 
 
 12. **What's new** (backoffice, chat): "Sending a message keeps the keyboard open." / "The emoji search is no longer hidden by the keyboard." / "Type : after a mention to find an emoji." Indonesian the same, as people say it.
 13. Walk task 113's items 1–15 again on the simulator and write each result there.
+
+## Results (iPhone 17e simulator, staging's Tea-Office, 2026-12-16)
+
+| Step | Result |
+| --- | --- |
+| 1 Send keeps the keyboard | Pass: sent, keyboard stayed up, the new message above the box |
+| 2 `:` after a mention | Pass: "@Zaki Abd :sm" shows the emoji list |
+| 3 Sheets on the keyboard | Pass: the picker's search sits on the keyboard; with "Cat" its height stays the same; picking puts the emoji in the box and the keyboard comes back |
+| 4 Tap only puts the keyboard away | Pass: no thread opened |
+| 5 Back after a search result | Pass: the result opens the chat at the message; one Back reaches the list; opening the chat again starts at the newest |
+| 6, 7 Bottom kept | Pass: a reaction on the last message stays in view |
+| 8 Tab scroll | **Fail**: Chats came back near the top, Home with a scroll it never had. The router set the place before the list rendered, so the short page cut it. Fixed with the shell's own memory per tab, set again each frame until the page is tall enough (`frame/tabScroll.ts`) |
+| 9 One photo menu | Pass: only iPhone's menu (Photo Library, Take Photo, Choose Files) |
+| 10 Date pill | Pass: none on opening or sending; shows while dragging |
+| 11 Drag puts the keyboard away | Pass |
+
+Seen in passing, not changed: "Zaki is typing…" sits over the last line of the newest message (by design, task 101: the messages never move for it).
+
+## Owner's feedback on staging (2026-12-16)
+
+- **The emoji sheet is grey**, its search box white, so the box stands out on an all-white chat.
+- **"Budi is typing…" over the box is grey.**
+- **The chat list says who is typing** ("Zaki is typing…"), not only "typing…": the channel's people are fetched only while someone types in it.
+- **As Slack, the typing line covers nothing:** while someone types, the messages leave a line of room under the newest one (`TypingRoom`), and a reader at the bottom stays at the bottom.
 
 ## Done when
 
