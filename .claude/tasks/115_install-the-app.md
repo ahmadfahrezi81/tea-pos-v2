@@ -39,8 +39,8 @@ A seller installs Tea-POS from one link, as easily as from the Play Store, and t
 ## Testing
 
 On staging's Tea-POS (`tea-pos-staging.lykostech.app`), after the PR merges:
-- **Android emulator through ADB**, every row of the RFC's "When it goes wrong": install, cancel then tap again, close mid-install, offline, already installed, Samsung Internet (installed in the emulator), opened from WhatsApp, the `/install` link, signed in after install.
-- **One real Samsung over USB** (ADB), the whole path from a WhatsApp message.
+- **Android emulator through ADB**, the link opened straight in Chrome (`adb shell am start -a android.intent.action.VIEW -d <link>`), no WhatsApp (owner, 2026-12-16: the point is that it installs): install, cancel then tap again, close mid-install, offline, already installed, signed in after install. Samsung Internet only if its APK installs in the emulator.
+- **A real Samsung, if one is at hand** (ADB over USB): the link from a WhatsApp message. Otherwise the first seller's install is the check.
 - **Only in the browser**: on the emulator and the iPhone simulator, the More row shows in the browser and not inside the installed app; `/install` inside the app goes to Home.
 - **iPhone simulator**: the steps sheet shows.
 - **Tea-Office** in the iPhone simulator: Share opens the share menu; Copy copies.
