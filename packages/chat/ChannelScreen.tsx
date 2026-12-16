@@ -10,6 +10,7 @@ import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
+import { iPhone } from "@tea-pos/ui/iphone";
 import { cameraCameBackEmpty, openCamera } from "@tea-pos/ui/permissions";
 import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
 import { Sheet, SheetChoice } from "@tea-pos/ui/Sheet";
@@ -41,6 +42,7 @@ import {
     type ReactNode,
 } from "react";
 
+import { askedEmoji, askedName } from "./asking";
 import { ChannelHeader } from "./ChannelInfo";
 import { eventText, weatherRecap, weatherSummary } from "./events";
 import { hasScreen, RainCard, ScreenCard } from "./screens";
@@ -71,6 +73,7 @@ import {
     goToMessage,
     rememberPlace,
     repaint,
+    takeAsked,
     takePlace,
     useChannelScroll,
     useEarlier,
@@ -173,7 +176,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     const [sentHere, setSentHere] = useState(0);
     // Opened from Activity: at that message, once.
     const [jump] = useSearchParam("m");
-    const [jumpTo] = useState(jump);
+    const [jumpTo] = useState(() => takeAsked(channelId) || jump);
 
     const ready = !!channel && !!thread.data;
     const firstNew = root
@@ -235,6 +238,24 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
         // As WhatsApp: a tap on the messages puts the keyboard away.
         <div
             className="pb-2"
+            onPointerDownCapture={(e) => {
+                if (!e.currentTarget.contains(e.target as Node)) return;
+                typingAtTap = document.activeElement instanceof HTMLTextAreaElement;
+            }}
+            // A finger dragging the messages down (reading back) puts the keyboard away too.
+            onTouchStart={(e) => {
+                dragFrom = e.touches[0]?.clientY ?? 0;
+            }}
+            onTouchMove={(e) => {
+                const a = document.activeElement;
+                // Not a drag in the box or a sheet (React passes their touches up from portals).
+                if (!e.currentTarget.contains(e.target as Node)) return;
+                if (
+                    a instanceof HTMLTextAreaElement &&
+                    (e.touches[0]?.clientY ?? 0) - dragFrom > 12
+                )
+                    a.blur();
+            }}
             onClick={(e) => {
                 // React passes clicks up from portals (the box, sheets): only the messages' own count.
                 if (!e.currentTarget.contains(e.target as Node)) return;
@@ -516,9 +537,15 @@ function DayLine({ at }: { at: string }) {
     );
 }
 
+/** Whether the box had the keyboard when this tap began: iOS takes the focus away before the click. */
+let typingAtTap = false;
+/** Where the finger on the messages started. */
+let dragFrom = 0;
+
 /**
  * As WhatsApp: while scrolling, the day of the messages at the top floats over them, and fades
- * a moment after the scrolling stops; hidden where that day's own line is already in sight.
+ * a moment after the scrolling stops; hidden where that day's own line is already in sight. Only
+ * for the person's own scroll: the app's (opening, sending, the keyboard) would leave it over names.
  */
 function FloatingDay() {
     const t = useT();
@@ -529,7 +556,18 @@ function FloatingDay() {
         const s = document.getElementById("shell-scroll");
         if (!s) return;
         let timer = 0;
+        let byHand = false;
+        const hand = () => {
+            byHand = true;
+            // A tap that scrolls nothing: the app's next scroll is not the person's.
+            clearTimeout(timer);
+            timer = window.setTimeout(() => {
+                setShown(false);
+                byHand = false;
+            }, 1000);
+        };
         const onScroll = () => {
+            if (!byHand) return;
             const top = s.getBoundingClientRect().top;
             const lineAtTop = [...s.querySelectorAll("[data-day]")].some((d) => {
                 const r = d.getBoundingClientRect();
@@ -541,10 +579,17 @@ function FloatingDay() {
             setAt(first?.dataset.at ?? "");
             setShown(!!first && !lineAtTop);
             clearTimeout(timer);
-            timer = window.setTimeout(() => setShown(false), 1000);
+            timer = window.setTimeout(() => {
+                setShown(false);
+                byHand = false;
+            }, 1000);
         };
+        s.addEventListener("touchstart", hand, { passive: true });
+        s.addEventListener("wheel", hand, { passive: true });
         s.addEventListener("scroll", onScroll, { passive: true });
         return () => {
+            s.removeEventListener("touchstart", hand);
+            s.removeEventListener("wheel", hand);
             s.removeEventListener("scroll", onScroll);
             clearTimeout(timer);
         };
@@ -751,12 +796,7 @@ function Row({
             onClick={(e) => {
                 // With the keyboard up, a tap only puts it away (the screen's own handler); a tap in
                 // a portal (a photo's full preview, a sheet) is not on the row.
-                if (
-                    !onTap ||
-                    document.activeElement instanceof HTMLTextAreaElement ||
-                    !e.currentTarget.contains(e.target as Node)
-                )
-                    return;
+                if (!onTap || typingAtTap || !e.currentTarget.contains(e.target as Node)) return;
                 const inner = (e.target as Element).closest("button, a, img, input");
                 if (inner && e.currentTarget.contains(inner)) return;
                 onTap();
@@ -1179,8 +1219,7 @@ function Composer({
     const ready = editing
         ? body !== "" && body.length <= MAX_LENGTH
         : (body !== "" || photos.length > 0) && body.length <= MAX_LENGTH;
-    // @ and what follows it, up to the caret: the names it could be.
-    const asked = /(?:^|\s)@([^@\n]{0,30})$/.exec(text.slice(0, caret))?.[1];
+    const asked = askedName(text.slice(0, caret), [...members.map((x) => x.name), "everyone"]);
     const suggestions: { name: string; avatar?: string }[] =
         asked === undefined
             ? []
@@ -1191,8 +1230,7 @@ function Composer({
               ]
                   .filter((x) => x.name.toLowerCase().includes(asked.toLowerCase()))
                   .slice(0, 5);
-    // : and two letters or more, up to the caret: the emoji it could be, as Slack.
-    const colon = /(?:^|\s):([a-z0-9_+-]{2,30})$/i.exec(text.slice(0, caret))?.[1];
+    const colon = askedEmoji(text.slice(0, caret));
     useEffect(() => {
         if (colon !== undefined && !names) void import("./emoji/names").then(setNames);
     }, [colon, names]);
@@ -1243,6 +1281,12 @@ function Composer({
             }
         },
     );
+    // As Slack: the keyboard stays up after sending. In the tap itself, so iOS allows it.
+    const typingAtSend = useRef(false);
+    const keepKeyboard = () => {
+        if (typingAtSend.current) box.current?.focus();
+        typingAtSend.current = false;
+    };
     const submit = () => {
         if (!ready) return;
         if (editing) {
@@ -1250,6 +1294,7 @@ function Composer({
             onSent();
             setText("");
             if (box.current) box.current.style.height = "";
+            keepKeyboard();
             return;
         }
         send(
@@ -1266,6 +1311,7 @@ function Composer({
         setText("");
         doneTyping(channelId);
         if (box.current) box.current.style.height = "";
+        keepKeyboard();
     };
     const pick = (files: FileList | null) => {
         const chosen = [...(files ?? [])]
@@ -1455,7 +1501,10 @@ function Composer({
                                 <div className="flex items-center gap-1.5">
                                     <button
                                         onPointerDown={(e) => e.preventDefault()}
-                                        onClick={() => setAdding(true)}
+                                        // iPhone's own photo menu already offers the camera: one menu, not two.
+                                        onClick={() =>
+                                            iPhone() ? gallery.current?.click() : setAdding(true)
+                                        }
                                         disabled={photos.length >= MAX_PHOTOS || !!editing}
                                         aria-label={t("chat.add")}
                                         className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-700 disabled:opacity-40 active:opacity-60"
@@ -1485,7 +1534,11 @@ function Composer({
                                         <AtSign size={19} />
                                     </button>
                                     <button
-                                        onPointerDown={(e) => e.preventDefault()}
+                                        onPointerDown={(e) => {
+                                            e.preventDefault();
+                                            typingAtSend.current =
+                                                document.activeElement === box.current;
+                                        }}
                                         onClick={submit}
                                         disabled={!ready}
                                         aria-label={t("chat.send")}

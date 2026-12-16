@@ -9,12 +9,12 @@ import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
 import { LoadMore } from "@tea-pos/ui/LoadMore";
 import { SearchBox } from "@tea-pos/ui/SearchBox";
-import { useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { withEmoji } from "./emoji/Twemoji";
 import { listTime } from "./labels";
+import { backToMessage } from "./scroll";
 
 /**
  * Search inside one chat (task 099), as WhatsApp: the header is the search box, the matches a
@@ -24,7 +24,6 @@ export default function ChannelSearch({ channelId }: { channelId: string }) {
     const t = useT();
     const locale = useLocale();
     const slug = useSlug();
-    const navigate = useNavigate();
     const [text, setText] = useSearchText();
     const q = text.trim();
     const ready = q.length >= 2;
@@ -88,12 +87,8 @@ export default function ChannelSearch({ channelId }: { channelId: string }) {
                                     {lit(m.body, q)}
                                 </span>
                             }
-                            onClick={() =>
-                                void navigate({
-                                    to: `/${slug}/chats/${channelId}`,
-                                    search: { m: m.id } as never,
-                                })
-                            }
+                            // Back to the chat, not a new one on top: one back then reaches the list.
+                            onClick={() => backToMessage(channelId, m.id)}
                         />
                     ))}
                 </ListCard>

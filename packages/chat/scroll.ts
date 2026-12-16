@@ -113,7 +113,8 @@ export function useChannelScroll({
         };
         // Where the reader is now: a channel opened at its first unread is not at the bottom.
         onScroll();
-        // The page shrinking for the keyboard keeps the newest message in view, as chat apps do.
+        // The page shrinking for the keyboard or a growing box, or a message growing (a reaction),
+        // keeps the newest message in view, as chat apps do.
         let observed = false;
         const resized = new ResizeObserver(() => {
             // The first call only reports the size it started at: nothing moved.
@@ -122,11 +123,14 @@ export function useChannelScroll({
                 height = s.clientHeight;
                 return;
             }
+            const own = s.clientHeight !== height;
             height = s.clientHeight;
-            if (atBottom) s.scrollTop = s.scrollHeight;
+            // Content growing before the chat is placed is its first load, not a reaction.
+            if (atBottom && (own || opened.current)) s.scrollTop = s.scrollHeight;
         });
         s.addEventListener("scroll", onScroll, { passive: true });
         resized.observe(s);
+        for (const c of s.children) resized.observe(c);
         return () => {
             s.removeEventListener("scroll", onScroll);
             resized.disconnect();
@@ -265,6 +269,21 @@ export function takePlace(channel: string): Place | undefined {
     const p = (window.history.state as { chatPlace?: Place & { channel: string } } | null)
         ?.chatPlace;
     return p?.channel === channel ? { id: p.id, top: p.top } : undefined;
+}
+
+let asked: { channel: string; id: string } | undefined;
+
+/** A search result tapped: back to the chat under it, which opens at this message. */
+export function backToMessage(channel: string, id: string) {
+    asked = { channel, id };
+    window.history.back();
+}
+
+/** The message a search asked this chat to open at, once. */
+export function takeAsked(channel: string): string | undefined {
+    const a = asked;
+    asked = undefined;
+    return a?.channel === channel ? a.id : undefined;
 }
 
 /**
