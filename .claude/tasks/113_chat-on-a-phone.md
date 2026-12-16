@@ -43,14 +43,16 @@ Most of chat is built. Try it as an installed app on a phone, for what only a re
    - The picker opens as a sheet in place of the keyboard; picking puts the emoji in and the keyboard comes straight back, cursor after it. So the keyboard goes down and up once per pick: fine, but not Slack's (Slack's picker sits where the keyboard was, with no bounce).
    - **Owner: an emoji in the message box shows as the phone's own emoji, not the app's (Twemoji).** A plain text box can only draw the phone's font; showing Twemoji while typing needs a different kind of box (a rich text field), a bigger change. Sent messages do show Twemoji.
 7. **The `:` list while typing:** it appears above the box, picking keeps the keyboard up.
-   - **Status: to try**
+   - **Status: problem** (2026-12-16)
+   - On its own it works: `:smi` shows six emoji above the box, picking puts 😄 in and the keyboard stays up.
+   - **After a mention it never shows:** "Hi @Zaki Abd :smi" gives no list. Anything up to 30 letters after an @ still counts as asking for a name (`asked` in `ChannelScreen.tsx`), and the emoji list hides while a name is asked. Not phone-only.
 8. **The @ list:** picking a person keeps the keyboard up and the words typed (Notion backlog: "picking a mention closes the keyboard").
-   - **Status: to try**
+   - **Status: OK** (2026-12-16): "Hi @" shows Zaki Abd and @everyone above the box; picking writes "@Zaki Abd " in green, the keyboard stays up, "Hi" is kept. The backlog card's problem did not happen here.
 
 ### Reactions and the hold menu
 
 9. **Hold a message:** the menu opens without the page jumping; with the keyboard up, it goes down first or the menu fits above it.
-   - **Status: to try**
+   - **Status: OK** (2026-12-16): with the keyboard up, holding a message puts the keyboard down and opens the menu (reactions, Reply / Forward / Copy, rows). A tap outside closes it; the keyboard stays down (as WhatsApp), the chat is at the bottom.
 10. **React:** the emoji show straight away (Notion round 3, item 2); the reaction appears on the message without the list moving.
     - **Status: to try**
 
