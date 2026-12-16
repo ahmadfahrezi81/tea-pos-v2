@@ -1,6 +1,6 @@
 # Task 113 — Chat on a phone: testing with the owner
 
-**Status: started 2026-12-16; nothing tried yet. Updated after every item.**
+**Status: 2026-12-16: 1, 5, 6, 12 OK; 2, 3, 4, 11 problems written down; 7–10, 13–15 to try. Updated after every item.**
 
 ## The goal
 
@@ -34,7 +34,7 @@ Most of chat is built. Try it as an installed app on a phone, for what only a re
    - **Status: problem** (2026-12-16)
    - **The box grows over the last messages** instead of pushing them up: with 4 lines, the newest messages are hidden behind it. After sending it shrinks back and the list is right again.
 5. **Leave a chat with the keyboard up** (Back): the keyboard goes down, the chat list has no gap or wrong height; come back and nothing is left over.
-   - **Status: to try**
+   - **Status: OK** (2026-12-16): the list comes back at full height, no gap.
 
 ### Emoji, mentions, the `:` list
 
@@ -57,9 +57,12 @@ Most of chat is built. Try it as an installed app on a phone, for what only a re
 ### Moving around
 
 11. **Chat list to a chat and back, several times:** the same scroll place each time, no blank flash, no double animation.
-    - **Status: to try**
+    - **Status: problem, small** (2026-12-16)
+    - Reopening a chat from the list opens it at the newest message, not where you were (as Slack; fine).
+    - **Switching tabs (Chats → Home → Chats) puts the chat list back at the top.** On iPhone, a tab keeps its scroll; only tapping the tab you are already on goes to the top.
+    - **The floating day pill covers words:** at the top of a scrolled chat it sits over the first message's name and time ("Yesterday" over "@Zaki Abd … butt", "18 Nov" over a line), and in a short thread it shows even when nothing is scrolled ("Today" over "Goody Danny"). WhatsApp's pill also floats over content, but hides when the list is still and is not shown when everything fits.
 12. **Open a thread, reply with the keyboard up, go back:** the chat is where it was.
-    - **Status: to try**
+    - **Status: OK** (2026-12-16): back from a thread lands exactly where you were, scrolled up or at the bottom; a new reply shows "1 reply" under the message at once. Sending in the thread also closes the keyboard (item 3). After a fast scroll, the first tap on Back only stops the scroll (iOS does this everywhere).
 13. **A message arrives while reading older ones:** the list does not jump; while at the bottom, it shows the new one.
     - **Status: to try**
 14. **Sheets** (channel info, search, share, photo): open and close with and without the keyboard up; nothing stays stuck or half-height.
@@ -69,6 +72,10 @@ Most of chat is built. Try it as an installed app on a phone, for what only a re
 
 15. **Send a photo:** the picker, the preview and the sending state, with the keyboard up before and after.
     - **Status: to try**
+
+## Notes on testing
+
+- The simulator's "type text" tool does not reach the message box reliably (letters went missing); tapping the on-screen keys does. So typing is tested key by key, as a person would.
 
 ## Done when
 
