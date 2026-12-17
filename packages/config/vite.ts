@@ -328,17 +328,22 @@ function versionFile(app: AppConfig): Plugin {
     };
 }
 
+// Which database a laptop's Go reads, by its port (scripts/dev.sh, scripts/local-db.sh); staging's has none.
+const DATABASE: Record<string, string> = { "8081": "_prod", "8090": "_localdb" };
+
 /**
- * Both apps on localhost share cookies across ports, so signing in to one signed the other out.
- * Locally only, the browser keeps `session_<app>`; Go still reads and writes `session`.
+ * Both apps on localhost share cookies across ports, so signing in to one signed the other out;
+ * so did staging's, production's and the local copy's database (task 125). Locally only, the
+ * browser keeps `session_<app>[_prod|_localdb]`; Go still reads and writes `session`.
  */
 function ownCookie(app: AppConfig) {
-    const name = `session_${app.id}`;
+    const port = process.env.API_ORIGIN ? new URL(process.env.API_ORIGIN).port : "";
+    const name = `session_${app.id}${DATABASE[port] ?? ""}`;
     return {
         toGo: (cookie: string | undefined) => {
             const parts = (cookie ?? "").split(/;\s*/).filter(Boolean);
             const mine = parts.find((c) => c.startsWith(`${name}=`));
-            const rest = parts.filter((c) => !/^session(_[a-z]+)?=/.test(c));
+            const rest = parts.filter((c) => !/^session(_[a-z]+)*=/.test(c));
             if (mine) rest.push(`session=${mine.slice(name.length + 1)}`);
             return rest.join("; ");
         },
