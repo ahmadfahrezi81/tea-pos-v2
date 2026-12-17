@@ -59,5 +59,5 @@ log info "uploaded" ",\"key\":\"$key.dump\""
 
 step=finish
 hc "" "key=$key.dump bytes=$bytes"
-record true done "$bytes"
+record true "done" "$bytes"
 log info "backup done" ",\"bytes\":$bytes"
