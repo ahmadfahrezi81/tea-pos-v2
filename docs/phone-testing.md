@@ -27,6 +27,7 @@ pnpm android open <link>    a link or seller / office / center in Chrome
 pnpm android shot [file]    screenshot; prints the file
 pnpm android tap <words>    tap what says <words>; or tap <x> <y>
 pnpm android type <text>    type into the focused field
+pnpm android show           the phone in a normal window, kept on top (needs scrcpy)
 pnpm android back | home    the phone's buttons
 pnpm android apps           installed web apps
 pnpm android uninstall      remove them, to install again
@@ -38,7 +39,7 @@ pnpm android fresh          cold restart, when it hangs
 
 ### Setting it up (once, the owner)
 
-1. `brew install --cask android-studio`, open it, pick **Standard** setup.
+1. `brew install --cask android-studio scrcpy`, open Android Studio, pick **Standard** setup. (scrcpy shows the phone in a window that snaps beside the editor; the emulator's own window does not.)
 2. In Android Studio: **Settings → Android SDK → SDK Tools**, tick **Android SDK Command-line Tools**, Apply.
 3. `pnpm android`: it makes the `tea-pos` phone and starts it (a few minutes the first time).
 4. In the phone: open Chrome once and accept its first screen; sign in to a Google account if the install asks for one.

@@ -117,6 +117,14 @@ cmd="${1:-start}"
 shift || true
 case "$cmd" in
 start) start ;;
+show)
+    on
+    command -v scrcpy >/dev/null || die "brew install scrcpy"
+    # A normal Mac window (resize, snap beside the editor, on top), unlike the emulator's own.
+    ADB="$ADB" nohup scrcpy -e --always-on-top --window-title "tea-pos" --max-size 1200 --stay-awake \
+        >"${TMPDIR:-/tmp}/tea-pos-scrcpy.log" 2>&1 &
+    echo "showing tea-pos in its own window"
+    ;;
 stop)
     on
     adb emu kill >/dev/null
@@ -182,6 +190,7 @@ pnpm android open <link>    a link or seller / office / center in Chrome
 pnpm android shot [file]    screenshot; prints the file
 pnpm android tap <words>    tap what says <words>; or tap <x> <y>
 pnpm android type <text>    type into the focused field
+pnpm android show           the phone in a normal window, kept on top (needs scrcpy)
 pnpm android back | home    the phone's buttons
 pnpm android apps           installed web apps
 pnpm android uninstall      remove them, to install again
