@@ -1,6 +1,13 @@
 # Task 122 — Day totals match their orders (v1's old days, and a nightly check)
 
-**Status: planned 2026-12-17, waiting on the owner's review.**
+**Status: in progress 2026-12-17 (branch `feat/developer-channel`): the migration is written and checked; it runs on production with the next release.**
+
+## Checked before the PR
+
+- On a local database with the schema and fixtures: orders with no day get a closed day on their local date (UTC+7), a closed day with gone orders is counted again, counted cash, expected cash and variance stay, an open day is left alone, a second run changes nothing.
+- On production, read only: 361 orders on 73 dates have no day (Aug 2025 to May 2026), 31 closed days differ from their orders; once both are fixed, no month of the two real stores differs between Orders and Analytics.
+- Expected cash and variance are kept as they were (the owner: money may be slightly off), so no day gets a made-up variance.
+- The nightly check is the `developer` job of task 123 (08:00 WIB, the past 7 days).
 
 ## The goal
 
@@ -53,9 +60,6 @@ A read-only query (kept in this file once written, run with the Supabase plugin 
 - Each sale adds to the totals in the database (`total_orders = total_orders + 1`); closing counts them again from the orders; a day correction (task 106) counts them again.
 - Orders are only soft deleted; a person who has orders can't be deleted (`store_orders.user_id` has no cascade).
 
-## Open questions
-
-- **Expected cash on the days with gone orders:** follow the close's formula (shows a variance: more cash than sales), or keep the old expected cash so the variance stays 0?
 
 ## Done when
 
