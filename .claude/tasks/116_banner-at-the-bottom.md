@@ -1,6 +1,6 @@
 # Task 116 — The connection banner at the very bottom
 
-**Status: built 2026-12-17; check on the iPhone simulator after it reaches staging.**
+**Status: done 2026-12-17 (PR #266); on staging, Android (Tea-Seller, airplane mode, What's New): the banner sits at the very bottom.**
 
 ## The goal
 
