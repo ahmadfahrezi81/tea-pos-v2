@@ -53,7 +53,7 @@ import { LinkCard } from "./links";
 import { doneTyping, sayTyping, stoppedTyping, typingText, useTyping } from "./typing";
 import { forget, retry, send, snapshot, subscribe, type Pending } from "./outbox";
 import { FailedMenu, MessageMenu, useHold } from "./menu";
-import { ForwardCard } from "./forward";
+import { ForwardCard, LinkPreview, messageLinkIn } from "./forward";
 import ShareSheet from "./ShareSheet";
 import { withMentions } from "./mentions";
 import { PhotoGrid, Photos } from "./photos";
@@ -1230,6 +1230,9 @@ function Composer({
         if (el?.value) el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
     }, []);
     const body = text.trim();
+    // A pasted message link's preview (task 124), unless dropped with ✕.
+    const pasted = editing ? "" : messageLinkIn(text);
+    const [dropped, setDropped] = useState("");
     const ready = editing
         ? body !== "" && body.length <= MAX_LENGTH
         : (body !== "" || photos.length > 0) && body.length <= MAX_LENGTH;
@@ -1318,7 +1321,9 @@ function Composer({
             body,
             photos.map((p) => p.file),
             thread,
+            !!pasted && dropped === pasted,
         );
+        setDropped("");
         onSent();
         photos.forEach((p) => URL.revokeObjectURL(p.url));
         setPhotos([]);
@@ -1416,6 +1421,9 @@ function Composer({
                                         <X size={18} />
                                     </button>
                                 </div>
+                            )}
+                            {pasted && dropped !== pasted && (
+                                <LinkPreview link={pasted} onDrop={() => setDropped(pasted)} />
                             )}
                             {photos.length > 0 && (
                                 <div className="flex gap-2 pb-2">

@@ -15,6 +15,8 @@ export interface Pending {
     photos: OutPhoto[];
     /** The thread it replies in: its first message (task 079). */
     thread?: string;
+    /** Its pasted message link stays text: the preview was dropped (task 124). */
+    noPreview?: boolean;
 }
 
 /** A photo on its way: the phone's own copy shows at once; uploaded once, kept across retries. */
@@ -103,6 +105,7 @@ async function attempt(queryClient: QueryClient, tenant: string, p: Pending) {
                         body: p.body,
                         photos: photos.length ? photos : undefined,
                         thread: p.thread,
+                        noPreview: p.noPreview || undefined,
                     },
                 },
             );
@@ -130,9 +133,11 @@ export function send(
     body: string,
     files: Blob[] = [],
     thread?: string,
+    noPreview?: boolean,
 ) {
     const p: Pending = {
         thread,
+        noPreview,
         key: crypto.randomUUID(),
         channel,
         body,

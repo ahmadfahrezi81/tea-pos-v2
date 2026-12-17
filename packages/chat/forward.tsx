@@ -1,12 +1,12 @@
-import type { components } from "@tea-pos/api-client";
+import { $api, type components } from "@tea-pos/api-client";
 import { formatDateTime } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { ImagePreview } from "@tea-pos/ui/ImagePreview";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Forward, Link2 } from "lucide-react";
-import { useState } from "react";
+import { ChevronRight, Forward, Link2, X } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { eventText } from "./events";
 import { channelName, KIND_ICON } from "./labels";
@@ -111,6 +111,50 @@ export function ForwardCard({ fw }: { fw: ChatForward }) {
                     title={t("chat.photo")}
                 />
             )}
+        </div>
+    );
+}
+
+// A message's link as Copy link writes it (Go's messageLink, handler/chat_forward.go).
+const MESSAGE_LINK =
+    /https?:\/\/[^\s/]+\/[a-z0-9-]+\/chats\/[0-9a-f-]{36}(?:\/thread\/[0-9a-f-]{36})?\?m=[0-9a-f-]{36}/;
+
+/** The first message link in a text, or "". */
+export function messageLinkIn(text: string): string {
+    return text.includes("?m=") ? (MESSAGE_LINK.exec(text)?.[0] ?? "") : "";
+}
+
+/**
+ * A pasted message link's card above the message box, as Slack's (task 124): the same card
+ * sending gives; ✕ sends the link as text. Nothing for a link the person can't read.
+ */
+export function LinkPreview({ link, onDrop }: { link: string; onDrop: () => void }) {
+    const t = useT();
+    const slug = useSlug();
+    // Asked once typing stops, not on every letter.
+    const [asked, setAsked] = useState("");
+    useEffect(() => {
+        const id = setTimeout(() => setAsked(link), 300);
+        return () => clearTimeout(id);
+    }, [link]);
+    const { data } = $api.useQuery(
+        "get",
+        "/tenants/{tenant}/chat/preview",
+        { params: { path: { tenant: slug }, query: { link: asked } } },
+        { enabled: !!asked && asked === link, staleTime: Infinity, retry: false },
+    );
+    if (!data || asked !== link) return null;
+    return (
+        <div className="relative -mt-1.5 mb-1.5 max-h-40 overflow-hidden pr-8">
+            <ForwardCard fw={data} />
+            <button
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={onDrop}
+                aria-label={t("common.close")}
+                className="absolute right-0 top-1.5 flex size-8 items-center justify-center rounded-full text-gray-600 active:opacity-60"
+            >
+                <X size={18} />
+            </button>
         </div>
     );
 }
