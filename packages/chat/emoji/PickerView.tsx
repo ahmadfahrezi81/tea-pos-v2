@@ -47,6 +47,7 @@ export function PickerView({
                     key={e}
                     // A tap keeps the focus where it is, so the keyboard stays.
                     onPointerDown={(ev) => keepKeyboard && ev.preventDefault()}
+                    onMouseDown={(ev) => keepKeyboard && ev.preventDefault()}
                     onClick={() => close(() => onPick(e))}
                     aria-label={e}
                     className="flex aspect-square items-center justify-center rounded-xl active:bg-slate-100"

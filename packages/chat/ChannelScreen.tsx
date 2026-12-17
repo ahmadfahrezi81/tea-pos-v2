@@ -1518,6 +1518,8 @@ function Composer({
                                     </button>
                                     <button
                                         onPointerDown={(e) => e.preventDefault()}
+                                        // iOS moves the focus on mouse down, not pointer down.
+                                        onMouseDown={(e) => e.preventDefault()}
                                         onClick={() => {
                                             pickAt.current =
                                                 document.activeElement === box.current
