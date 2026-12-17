@@ -1,6 +1,6 @@
 # Task 110 — Chat: emoji drawn by the app, the same on every phone
 
-**Status: approved 2026-12-15 (owner: build it, with the typing line, one PR); in progress.**
+**Status: done 2026-12-15 (PR #255, tested on phones in 114 and 116-119).**
 
 ## The goal
 
