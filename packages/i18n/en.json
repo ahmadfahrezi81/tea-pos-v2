@@ -108,7 +108,8 @@
         "updateOffline": "No connection. Try again when you are online.",
         "updateIsLatest": "Latest",
         "updateNow": "Update now",
-        "screenLab": "Screen lab"
+        "screenLab": "Screen lab",
+        "install": "Install app"
     },
     "whatsNew": {
         "title": "What's New",

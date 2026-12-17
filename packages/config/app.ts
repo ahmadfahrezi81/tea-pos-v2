@@ -24,6 +24,8 @@ export interface AppConfig {
      * "all" looks at stores and also offers All stores, its default (backoffice).
      */
     stores: "one" | "all";
+    /** More offers Install app while it runs in a browser (task 115). */
+    install?: boolean;
 }
 
 export const defineApp = (app: AppConfig) => app;

@@ -16,6 +16,7 @@
         "./FormFooter": "./frame/FormFooter.tsx",
         "./HeaderActions": "./frame/HeaderActions.tsx",
         "./HomeScreen": "./screens/HomeScreen.tsx",
+        "./InstallScreen": "./screens/InstallScreen.tsx",
         "./LanguageScreen": "./screens/LanguageScreen.tsx",
         "./LoadFailed": "./screens/LoadFailed.tsx",
         "./FilterSheet": "./frame/FilterSheet.tsx",

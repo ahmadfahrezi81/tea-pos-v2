@@ -2491,6 +2491,11 @@ export interface components {
              * @example 4g
              */
             net?: string;
+            /**
+             * @description From the Home Screen icon (installed) or a browser tab
+             * @enum {string}
+             */
+            openedAs?: "app" | "browser";
             osVersion?: string;
             /**
              * Format: int64

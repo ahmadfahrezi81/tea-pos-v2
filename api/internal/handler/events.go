@@ -58,6 +58,7 @@ func registerEvents(api huma.API, d Deps) {
 		put("model", dev.Model, dev.Model != "")
 		// The client hint is exact; the user agent's Android version is frozen at 10.
 		put("$os_version", dev.OSVersion, dev.OSVersion != "")
+		put("opened_as", dev.OpenedAs, dev.OpenedAs != "")
 
 		now := time.Now()
 		for _, e := range in.Body.Events {

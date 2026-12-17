@@ -108,7 +108,8 @@
         "updateOffline": "Tidak ada koneksi. Coba lagi saat online.",
         "updateIsLatest": "Latest",
         "updateNow": "Update now",
-        "screenLab": "Screen lab"
+        "screenLab": "Screen lab",
+        "install": "Pasang aplikasi"
     },
     "whatsNew": {
         "title": "Yang Baru",

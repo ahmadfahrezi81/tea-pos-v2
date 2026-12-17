@@ -15,4 +15,5 @@ export default defineApp({
     },
     locales: ["en", "id"],
     stores: "one",
+    install: true,
 });

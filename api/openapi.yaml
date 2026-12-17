@@ -1567,6 +1567,12 @@ components:
             - 4g
           maxLength: 10
           type: string
+        openedAs:
+          description: From the Home Screen icon (installed) or a browser tab
+          enum:
+            - app
+            - browser
+          type: string
         osVersion:
           maxLength: 20
           type: string
