@@ -1,5 +1,6 @@
 // Background jobs and v2's cron (River): the job kinds and schedules are in internal/jobs.
-// `worker -once weather` runs the weather once for every store area and exits (by hand).
+// `worker -once weather` runs the weather once for every store area and exits (by hand);
+// `worker -once developer` posts the morning's Developer cards now (task 123).
 package main
 
 import (
@@ -12,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/config"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/platform"
@@ -23,7 +25,7 @@ import (
 )
 
 func main() {
-	once := flag.String("once", "", "run one job now and exit: weather")
+	once := flag.String("once", "", "run one job now and exit: weather or developer")
 	flag.Parse()
 
 	cfg, err := config.Load()
@@ -60,6 +62,13 @@ func main() {
 	case "weather":
 		if err := fetcher.Run(ctx, time.Now(), true); err != nil {
 			slog.Error("weather", "err", err)
+			os.Exit(1)
+		}
+		return
+	case "developer":
+		events := chatevent.Poster{Pool: db}
+		if err := events.Developer(ctx, time.Now(), cfg.Env == "prod"); err != nil {
+			slog.Error("developer", "err", err)
 			os.Exit(1)
 		}
 		return

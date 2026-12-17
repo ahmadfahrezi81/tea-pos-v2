@@ -546,3 +546,62 @@ CREATE TABLE IF NOT EXISTS public.user_join_codes (
 
 -- Go is the only way in.
 ALTER TABLE public.user_join_codes ENABLE ROW LEVEL SECURITY;
+
+-- 20261217155847_chat_owner_channel.sql
+-- Task 123: Developer, a channel only the tenant's owner is in. Additive: a wider check, an index.
+ALTER TABLE public.chat_channels DROP CONSTRAINT IF EXISTS chat_channels_kind_check;
+ALTER TABLE public.chat_channels ADD CONSTRAINT chat_channels_kind_check
+    CHECK (kind IN ('general', 'store', 'group', 'admin', 'personal', 'owner'));
+CREATE UNIQUE INDEX IF NOT EXISTS chat_channels_owner ON public.chat_channels (tenant_id) WHERE kind = 'owner';
+
+-- 20261217160156_backup_runs.sql
+-- Task 123: each nightly backup writes how it went, so the morning check can tell the owner
+-- when one failed or never ran. Additive: a new table nothing else reads.
+CREATE TABLE IF NOT EXISTS public.backup_runs (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at timestamptz NOT NULL DEFAULT now(),
+    ok boolean NOT NULL,
+    step text NOT NULL DEFAULT '',
+    bytes bigint NOT NULL DEFAULT 0
+);
+ALTER TABLE public.backup_runs ENABLE ROW LEVEL SECURITY;
+
+-- 20261217160717_day_totals_match_orders.sql
+-- Task 122: every closed day agrees with its orders, so a store's Orders and Analytics show the
+-- same orders and cups. Fixes what v1 left (orders with no day, orders gone from closed days).
+-- Counted cash, expected cash and variance stay as they were: they are what was in the drawer.
+-- Running it twice changes nothing.
+
+-- 1. A closed day for each store and local date (UTC+7) whose orders have no day.
+INSERT INTO public.store_daily_summaries (store_id, tenant_id, opened_by, closed_by, date, created_at, closed_at, notes)
+SELECT o.store_id, o.tenant_id,
+    (array_agg(o.user_id ORDER BY o.created_at))[1],
+    (array_agg(o.user_id ORDER BY o.created_at))[1],
+    (o.created_at + interval '7 hours')::date,
+    min(o.created_at), max(o.created_at),
+    'Added by task 122: orders with no day'
+FROM public.store_orders o
+WHERE o.daily_summary_id IS NULL AND o.deleted_at IS NULL
+GROUP BY o.store_id, o.tenant_id, (o.created_at + interval '7 hours')::date
+ON CONFLICT (store_id, date) DO NOTHING;
+
+-- 2. Each such order joins its store's day of that date.
+UPDATE public.store_orders o SET daily_summary_id = d.id
+FROM public.store_daily_summaries d
+WHERE o.daily_summary_id IS NULL AND o.deleted_at IS NULL
+  AND d.store_id = o.store_id AND d.date = (o.created_at + interval '7 hours')::date;
+
+-- 3. Every closed day's orders, cups and sales counted again from its orders.
+WITH counted AS (
+    SELECT d.id,
+        (SELECT count(*) FROM public.store_orders o WHERE o.daily_summary_id = d.id AND o.deleted_at IS NULL)::int AS orders,
+        (SELECT coalesce(sum(i.quantity), 0) FROM public.store_order_items i JOIN public.store_orders o ON o.id = i.order_id
+            WHERE o.daily_summary_id = d.id AND o.deleted_at IS NULL)::int AS cups,
+        (SELECT coalesce(sum(o.total_amount), 0) FROM public.store_orders o WHERE o.daily_summary_id = d.id AND o.deleted_at IS NULL)::int AS sales
+    FROM public.store_daily_summaries d
+    WHERE d.closed_at IS NOT NULL
+)
+UPDATE public.store_daily_summaries d
+SET total_orders = c.orders, total_cups = c.cups, total_sales = c.sales
+FROM counted c
+WHERE c.id = d.id AND (d.total_orders, d.total_cups, d.total_sales) IS DISTINCT FROM (c.orders, c.cups, c.sales);

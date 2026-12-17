@@ -64,6 +64,14 @@ type AuthUser struct {
 	Email pgtype.Text
 }
 
+type BackupRun struct {
+	ID    int64
+	At    pgtype.Timestamptz
+	Ok    bool
+	Step  string
+	Bytes int64
+}
+
 type ChatChannel struct {
 	ID                  pgtype.UUID
 	TenantID            pgtype.UUID
@@ -383,6 +391,13 @@ type Session struct {
 	ExpiresAt  pgtype.Timestamptz
 	Ip         pgtype.Text
 	UserAgent  pgtype.Text
+}
+
+type StorageObject struct {
+	ID       pgtype.UUID
+	BucketID pgtype.Text
+	Name     pgtype.Text
+	Metadata []byte
 }
 
 type Store struct {

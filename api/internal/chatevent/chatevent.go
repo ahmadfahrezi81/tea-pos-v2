@@ -61,6 +61,9 @@ func VIP() Where                        { return Where{Kind: "admin"} }
 func Store(id pgtype.UUID) Where        { return Where{Kind: "store", Store: id} }
 func Notifications(u pgtype.UUID) Where { return Where{Kind: "personal", User: u} }
 
+// Developer: the tenant's owner only (task 123).
+func Developer() Where { return Where{Kind: "owner"} }
+
 // Event is one message of the app's own.
 type Event struct {
 	Tenant pgtype.UUID

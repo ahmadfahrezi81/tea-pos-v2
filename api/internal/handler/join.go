@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"net/http"
 	"time"
@@ -15,9 +16,11 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/idem"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
 
@@ -61,6 +64,12 @@ func registerJoin(api huma.API, d Deps) {
 			}
 			if err != nil {
 				return nil, err
+			}
+			// The owner hears someone waits (task 123); a failed post never holds back the code.
+			if err := pgx.BeginFunc(ctx, d.DB, func(tx pgx.Tx) error {
+				return chatevent.JoinWaiting(ctx, tx, jobs.ChatPushQueue(d.Jobs), caller.UserID)
+			}); err != nil {
+				slog.ErrorContext(ctx, "join waiting", "err", err)
 			}
 			return &contract.JoinCodeOutput{Body: contract.JoinCode{Code: code, Until: until}}, nil
 		}

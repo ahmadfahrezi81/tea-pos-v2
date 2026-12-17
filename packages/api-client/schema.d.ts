@@ -502,6 +502,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/chat/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A pasted message link's card, before it is sent */
+        get: operations["previewChatLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/days": {
         parameters: {
             query?: never;
@@ -1838,7 +1855,7 @@ export interface components {
             /** Format: uuid */
             channelId: string;
             /** @enum {string} */
-            channelKind: "general" | "store" | "group" | "admin" | "personal";
+            channelKind: "general" | "store" | "group" | "admin" | "personal" | "owner";
             channelName?: string;
             clientKey?: string;
             data?: {
@@ -1899,7 +1916,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "general" | "store" | "group" | "admin" | "personal";
+            kind: "general" | "store" | "group" | "admin" | "personal" | "owner";
             last?: components["schemas"]["ChatPreview"];
             /** Format: date-time */
             lastAt?: string;
@@ -1930,7 +1947,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "general" | "store" | "group" | "admin" | "personal";
+            kind: "general" | "store" | "group" | "admin" | "personal" | "owner";
             last?: components["schemas"]["ChatPreview"];
             /** Format: date-time */
             lastAt?: string;
@@ -1970,7 +1987,7 @@ export interface components {
             /** Format: uuid */
             channelId: string;
             /** @enum {string} */
-            channelKind: "general" | "store" | "group" | "admin" | "personal";
+            channelKind: "general" | "store" | "group" | "admin" | "personal" | "owner";
             channelName?: string;
             data?: {
                 [key: string]: unknown;
@@ -3426,6 +3443,8 @@ export interface components {
             forward?: components["schemas"]["ChatForwardInput"];
             /** @description A backoffice screen shared here; the text may then be empty */
             link?: components["schemas"]["ChatLinkInput"];
+            /** @description A pasted message link stays text, without its card */
+            noPreview?: boolean;
             photos?: components["schemas"]["ChatPhotoInput"][] | null;
             /**
              * Format: uuid
@@ -5144,6 +5163,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatPeopleOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewChatLink: {
+        parameters: {
+            query?: {
+                /** @description A message's link, as Copy link writes it */
+                link?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatForward"];
                 };
             };
             /** @description Error */

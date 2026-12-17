@@ -23,6 +23,7 @@ import {
     Camera,
     CircleAlert,
     Clock,
+    Code,
     EllipsisVertical,
     Image as ImageIcon,
     MessagesSquare,
@@ -43,6 +44,7 @@ import {
 
 import { askedEmoji, askedName } from "./asking";
 import { ChannelHeader } from "./ChannelInfo";
+import { DevCard } from "./developer";
 import { eventText, weatherRecap, weatherSummary } from "./events";
 import { hasScreen, RainCard, ScreenCard } from "./screens";
 import { BotBadge, SystemFace } from "./SystemFace";
@@ -51,7 +53,7 @@ import { LinkCard } from "./links";
 import { doneTyping, sayTyping, stoppedTyping, typingText, useTyping } from "./typing";
 import { forget, retry, send, snapshot, subscribe, type Pending } from "./outbox";
 import { FailedMenu, MessageMenu, useHold } from "./menu";
-import { ForwardCard } from "./forward";
+import { ForwardCard, LinkPreview, messageLinkIn } from "./forward";
 import ShareSheet from "./ShareSheet";
 import { withMentions } from "./mentions";
 import { PhotoGrid, Photos } from "./photos";
@@ -280,7 +282,13 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 <EmptyState
                     title={t("chat.noMessages")}
                     body={t(channel.readOnly ? "chat.noMessagesInbox" : "chat.noMessagesSub")}
-                    icon={channel.kind === "personal" ? Bell : MessagesSquare}
+                    icon={
+                        channel.kind === "personal"
+                            ? Bell
+                            : channel.kind === "owner"
+                              ? Code
+                              : MessagesSquare
+                    }
                     className="py-16"
                 />
             )}
@@ -946,6 +954,7 @@ function Message({
                     {m.mentions?.includes("everyone") && <>{withMentions("@everyone", [])} </>}
                     {eventText(m, t, locale)}
                 </p>
+                {m.event?.startsWith("dev_") && <DevCard m={m} />}
                 {/* Everyone paid: a plain line, its period's card is the thread's first message. */}
                 {m.link && hasScreen(m.link) && m.event !== "pay_all_paid" && (
                     <div className="mt-1.5">
@@ -1192,6 +1201,13 @@ function Composer({
     const queryClient = useQueryClient();
     const draft = draftKey(me, channelId, thread);
     const [text, setText] = useState(() => readDraft(draft));
+    // A pasted message link shows as "Name in Chat" in the text, as Slack's, its card above
+    // (task 124); sent as the link.
+    const [linked, setLinked] = useState<{ url: string; label: string } | null>(null);
+    const named = linked && text.includes(linked.label) ? linked : null;
+    const withLink = (s: string) => (named ? s.replace(named.label, named.url) : s);
+    // A link put back as text (✕): sent as text, never taken out again.
+    const [dropped, setDropped] = useState("");
     const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
     const box = useRef<HTMLTextAreaElement>(null);
     const lit = useRef<HTMLDivElement>(null);
@@ -1213,17 +1229,20 @@ function Composer({
     }
     // Kept as typed, so leaving the chat or closing the app loses nothing; an edit is not a draft.
     useEffect(() => {
-        if (!editing) saveDraft(draft, text);
-    }, [draft, editing, text]);
-    // A kept draft opens at its height.
-    useEffect(() => {
+        if (!editing) saveDraft(draft, named ? text.replace(named.label, named.url) : text);
+    }, [draft, editing, text, named]);
+    // The box grows with its text, up to about five lines: as typed, a kept draft, a link taken out or put back.
+    useLayoutEffect(() => {
         const el = box.current;
-        if (el?.value) el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-    }, []);
+        if (!el) return;
+        el.style.height = "";
+        if (el.value) el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+    }, [text]);
     const body = text.trim();
+    const pasted = editing ? "" : messageLinkIn(text);
     const ready = editing
         ? body !== "" && body.length <= MAX_LENGTH
-        : (body !== "" || photos.length > 0) && body.length <= MAX_LENGTH;
+        : (body !== "" || photos.length > 0) && withLink(body).length <= MAX_LENGTH;
     const asked = askedName(text.slice(0, caret), [...members.map((x) => x.name), "everyone"]);
     const suggestions: { name: string; avatar?: string }[] =
         asked === undefined
@@ -1298,7 +1317,6 @@ function Composer({
             if (body !== editing.body) saveEdit.mutate({ m: editing, text: body });
             onSent();
             setText("");
-            if (box.current) box.current.style.height = "";
             keepKeyboard();
             return;
         }
@@ -1306,16 +1324,18 @@ function Composer({
             queryClient,
             slug,
             channelId,
-            body,
+            withLink(body),
             photos.map((p) => p.file),
             thread,
+            !!dropped && body.includes(dropped),
         );
+        setDropped("");
         onSent();
         photos.forEach((p) => URL.revokeObjectURL(p.url));
         setPhotos([]);
         setText("");
+        setLinked(null);
         doneTyping(channelId);
-        if (box.current) box.current.style.height = "";
         keepKeyboard();
     };
     const pick = (files: FileList | null) => {
@@ -1375,7 +1395,7 @@ function Composer({
                         <p className="py-2 text-center text-sm text-gray-600">
                             {closed ??
                                 t(
-                                    kind === "personal"
+                                    kind === "personal" || kind === "owner"
                                         ? "chat.readOnly"
                                         : kind === "group"
                                           ? "chat.archivedGroup"
@@ -1407,6 +1427,23 @@ function Composer({
                                         <X size={18} />
                                     </button>
                                 </div>
+                            )}
+                            {(named || (pasted && pasted !== dropped)) && (
+                                <LinkPreview
+                                    link={named?.url ?? pasted}
+                                    // Its address becomes who wrote it and where, lit in the text.
+                                    onFound={(label) => {
+                                        if (named || !text.includes(pasted)) return;
+                                        setLinked({ url: pasted, label });
+                                        setText(text.replace(pasted, label));
+                                    }}
+                                    onDrop={() => {
+                                        const url = named?.url ?? pasted;
+                                        setDropped(url);
+                                        setLinked(null);
+                                        if (named) setText(text.replace(named.label, url));
+                                    }}
+                                />
                             )}
                             {photos.length > 0 && (
                                 <div className="flex gap-2 pb-2">
@@ -1445,11 +1482,31 @@ function Composer({
                                         aria-hidden
                                         className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-1 py-2.5 text-[16px] leading-5 text-gray-900"
                                     >
-                                        {withMentions(
-                                            text,
-                                            members.map((x) => x.name),
-                                            true,
-                                        )}
+                                        {named
+                                            ? text.split(named.label).flatMap((part, i) => [
+                                                  ...(i
+                                                      ? [
+                                                            <span
+                                                                key={`l${i}`}
+                                                                className="text-brand [-webkit-text-stroke:0.7px_currentColor]"
+                                                            >
+                                                                {named.label}
+                                                            </span>,
+                                                        ]
+                                                      : []),
+                                                  <Fragment key={`t${i}`}>
+                                                      {withMentions(
+                                                          part,
+                                                          members.map((x) => x.name),
+                                                          true,
+                                                      )}
+                                                  </Fragment>,
+                                              ])
+                                            : withMentions(
+                                                  text,
+                                                  members.map((x) => x.name),
+                                                  true,
+                                              )}
                                         {"\u200b"}
                                     </div>
                                     <textarea
@@ -1468,9 +1525,6 @@ function Composer({
                                             setCaret(e.target.selectionStart);
                                             if (!thread && e.target.value.trim())
                                                 sayTyping(slug, channelId);
-                                            // Grows with the text, up to about five lines.
-                                            e.target.style.height = "auto";
-                                            e.target.style.height = `${Math.min(e.target.scrollHeight, 128)}px`;
                                         }}
                                         placeholder={
                                             thread

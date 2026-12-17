@@ -1,12 +1,12 @@
-import type { components } from "@tea-pos/api-client";
+import { $api, type components } from "@tea-pos/api-client";
 import { formatDateTime } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { ImagePreview } from "@tea-pos/ui/ImagePreview";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Forward, Link2 } from "lucide-react";
-import { useState } from "react";
+import { ChevronRight, Forward, Link2, X } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { eventText } from "./events";
 import { channelName, KIND_ICON } from "./labels";
@@ -111,6 +111,63 @@ export function ForwardCard({ fw }: { fw: ChatForward }) {
                     title={t("chat.photo")}
                 />
             )}
+        </div>
+    );
+}
+
+// A message's link as Copy link writes it (Go's messageLink, handler/chat_forward.go).
+const MESSAGE_LINK =
+    /https?:\/\/[^\s/]+\/[a-z0-9-]+\/chats\/[0-9a-f-]{36}(?:\/thread\/[0-9a-f-]{36})?\?m=[0-9a-f-]{36}/;
+
+/** The first message link in a text, or "". */
+export function messageLinkIn(text: string): string {
+    return text.includes("?m=") ? (MESSAGE_LINK.exec(text)?.[0] ?? "") : "";
+}
+
+/**
+ * A pasted message link's card above the message box (task 124): the card sending gives, ✕ on
+ * its top-right corner. onFound gets "Name in Chat" for the text; nothing for a link the person
+ * can't read.
+ */
+export function LinkPreview({
+    link,
+    onFound,
+    onDrop,
+}: {
+    link: string;
+    onFound: (label: string) => void;
+    onDrop: () => void;
+}) {
+    const t = useT();
+    const slug = useSlug();
+    const { data } = $api.useQuery(
+        "get",
+        "/tenants/{tenant}/chat/preview",
+        { params: { path: { tenant: slug }, query: { link } } },
+        { staleTime: Infinity, retry: false },
+    );
+    const label = data
+        ? t("chat.linkLabel")
+              .replace("{name}", data.author || t("chat.system"))
+              .replace("{chat}", channelName({ kind: data.channelKind, name: data.channelName }, t))
+        : "";
+    useEffect(() => {
+        if (label) onFound(label);
+    }, [label, onFound]);
+    if (!data) return null;
+    return (
+        <div className="relative mb-1.5">
+            <div className="-mt-1.5 max-h-40 overflow-hidden">
+                <ForwardCard fw={data} />
+            </div>
+            <button
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={onDrop}
+                aria-label={t("common.close")}
+                className="absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-gray-900/80 text-white active:opacity-70"
+            >
+                <X size={15} strokeWidth={3} />
+            </button>
         </div>
     );
 }

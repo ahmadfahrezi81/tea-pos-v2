@@ -449,3 +449,38 @@ func TestChatUnreadTotal(t *testing.T) {
 		t.Errorf("Admin A after reading: %d, want 0", n)
 	}
 }
+
+// TestChatDeveloper: the morning's checks land in the owner's Developer once each (task 123).
+func TestChatDeveloper(t *testing.T) {
+	pool := testkit.DB(t)
+	execT(t, pool, `UPDATE tenants SET owner_id = $1 WHERE id = $2`, testkit.AdminA, tenantA)
+	execT(t, pool, `INSERT INTO public.tenant_products (id, tenant_id, name, price) VALUES ($1, $2, 'Tea', 8000)`, teaA, tenantA)
+	// Sunday still open; Saturday closed with 5 orders saved and 1 found.
+	execT(t, pool, `INSERT INTO public.store_daily_summaries (store_id, tenant_id, opened_by, date)
+		VALUES ($1, $2, $3, '2026-10-04')`, storeACentral, tenantA, testkit.SellerA)
+	execT(t, pool, `INSERT INTO public.store_daily_summaries (id, store_id, tenant_id, opened_by, date, closed_at, total_orders, total_cups)
+		VALUES ('00000000-0000-0000-0d03-00000000000a', $1, $2, $3, '2026-10-03', '2026-10-03 15:00', 5, 9)`,
+		storeACentral, tenantA, testkit.SellerA)
+	execT(t, pool, `WITH o AS (INSERT INTO public.store_orders (store_id, user_id, total_amount, tenant_id, daily_summary_id)
+		VALUES ($1, $2, 16000, $3, '00000000-0000-0000-0d03-00000000000a') RETURNING id)
+		INSERT INTO public.store_order_items (order_id, product_id, quantity, unit_price, total_price, tenant_id)
+		SELECT id, $4, 2, 8000, 16000, $3 FROM o`, storeACentral, testkit.SellerA, tenantA, teaA)
+
+	p := chatevent.Poster{Pool: pool}
+	monday := time.Date(2026, 10, 5, 8, 0, 0, 0, domain.WIB)
+	for range 2 {
+		if err := p.Developer(context.Background(), monday, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, kind := range []string{chatevent.DevDayOpen, chatevent.DevTotalsOff, chatevent.DevBackup, chatevent.DevSupabase} {
+		if n := count(t, pool, `SELECT count(*) FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id
+			WHERE m.event_type = $1 AND c.kind = 'owner' AND c.tenant_id = $2`, kind, tenantA); n != 1 {
+			t.Errorf("%s: %d, want 1", kind, n)
+		}
+	}
+	if n := count(t, pool, `SELECT count(*) FROM chat_messages WHERE event_type LIKE 'dev_%' AND channel_id NOT IN (
+		SELECT id FROM chat_channels WHERE kind = 'owner')`); n != 0 {
+		t.Errorf("%d Developer cards outside Developer", n)
+	}
+}

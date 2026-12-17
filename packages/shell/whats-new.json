@@ -1,28 +1,22 @@
 [
     {
         "version": "2026.12.14",
-        "date": "2026-12-15",
+        "date": "2026-12-17",
         "apps": ["backoffice"],
         "lines": {
             "en": [
-                "Emoji in chat look the same on every phone.",
                 "You can react with any emoji: tap + beside the quick ones.",
-                "Type : and a name to find an emoji, or tap the smiley beside +.",
-                "Who is typing now shows their photo.",
                 "To add someone, open People, tap ⋯, and type the code shown on their phone.",
-                "Someone without access now sees why, with a Log Out button.",
-                "Chat on a phone is smoother: the keyboard stays up after sending, and emoji search stays in sight.",
-                "Send someone an app to install: More → Get the apps, then Share to WhatsApp."
+                "Send someone an app to install: More → Get the apps, then Share to WhatsApp.",
+                "Orders and Analytics now show the same orders and cups for every day.",
+                "A pasted chat link now shows who wrote it and where."
             ],
             "id": [
-                "Emoji di chat sekarang terlihat sama di semua HP.",
                 "Kamu bisa memberi reaksi dengan emoji apa saja: ketuk + di samping yang cepat.",
-                "Ketik : dan namanya untuk mencari emoji, atau ketuk ikon senyum di samping +.",
-                "Yang sedang mengetik sekarang tampil dengan fotonya.",
                 "Untuk menambah orang, buka People, ketuk ⋯, lalu ketik kode yang muncul di HP mereka.",
-                "Orang yang belum punya akses sekarang melihat alasannya, dengan tombol Log Out.",
-                "Chat di HP lebih lancar: keyboard tetap terbuka setelah kirim, dan pencarian emoji tidak tertutup.",
-                "Kirim aplikasi untuk dipasang: More → Dapatkan aplikasi, lalu Bagikan ke WhatsApp."
+                "Kirim aplikasi untuk dipasang: More → Dapatkan aplikasi, lalu Bagikan ke WhatsApp.",
+                "Orders dan Analytics sekarang menunjukkan jumlah order dan cups yang sama untuk setiap hari.",
+                "Link chat yang ditempel sekarang menunjukkan siapa yang menulis dan di mana."
             ]
         }
     },

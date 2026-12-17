@@ -10,7 +10,7 @@ type ChatChannelsOutput struct {
 
 type ChatChannel struct {
 	ID   string `json:"id" format:"uuid"`
-	Kind string `json:"kind" enum:"general,store,group,admin,personal"`
+	Kind string `json:"kind" enum:"general,store,group,admin,personal,owner"`
 	// A store's name, or a group's; the others show a translated label from the kind.
 	Name     string       `json:"name,omitempty"`
 	ReadOnly bool         `json:"readOnly" doc:"Nobody posts: Notifications, or a store no longer open"`
@@ -114,7 +114,7 @@ type ChatMessage struct {
 // ChatForward is the card of a forwarded message: what it said when forwarded, and where it is.
 type ChatForward struct {
 	ChannelID   string         `json:"channelId" format:"uuid"`
-	ChannelKind string         `json:"channelKind" enum:"general,store,group,admin,personal"`
+	ChannelKind string         `json:"channelKind" enum:"general,store,group,admin,personal,owner"`
 	ChannelName string         `json:"channelName,omitempty"`
 	MessageID   string         `json:"messageId" format:"uuid"`
 	Root        string         `json:"root,omitempty" format:"uuid" doc:"Its thread's first message, when it was a reply in one"`
@@ -267,7 +267,19 @@ type PostChatMessageInput struct {
 		Thread  string            `json:"thread,omitempty" format:"uuid" doc:"A reply in this message's thread: it stays there, not in the chat (task 079)"`
 		Link    *ChatLinkInput    `json:"link,omitempty" doc:"A backoffice screen shared here; the text may then be empty"`
 		Forward *ChatForwardInput `json:"forward,omitempty" doc:"A message forwarded here, from a chat the sender reads; the text may then be empty (task 089)"`
+		// The sender dropped the pasted link's preview (task 124): the link stays text.
+		NoPreview bool `json:"noPreview,omitempty" doc:"A pasted message link stays text, without its card"`
 	}
+}
+
+// ChatPreviewInput is a pasted message link, for its preview above the message box (task 124).
+type ChatPreviewInput struct {
+	Tenant string `path:"tenant"`
+	Link   string `query:"link" maxLength:"500" doc:"A message's link, as Copy link writes it"`
+}
+
+type ChatPreviewOutput struct {
+	Body ChatForward
 }
 
 // ChatForwardInput is the message to forward and its chat.
@@ -299,7 +311,7 @@ type ChatActivityOutput struct {
 type ChatActivity struct {
 	ChatMessage
 	ChannelID   string               `json:"channelId" format:"uuid"`
-	ChannelKind string               `json:"channelKind" enum:"general,store,group,admin,personal"`
+	ChannelKind string               `json:"channelKind" enum:"general,store,group,admin,personal,owner"`
 	ChannelName string               `json:"channelName,omitempty"`
 	Unread      bool                 `json:"unread"`
 	ToMe        bool                 `json:"toMe,omitempty" doc:"A reply to one of the caller's messages"`

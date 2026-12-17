@@ -12,12 +12,20 @@ hc() { # path [body]; a failed ping must not fail the backup
         --data-raw "${2:-}" "$HC_PING_URL$1" || log warn "healthchecks ping failed"
 }
 
+# How the night went, for the owner's morning check (task 123); never fails the backup.
+record() { # ok step bytes
+    psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -c \
+        "INSERT INTO public.backup_runs (ok, step, bytes) VALUES ($1, '$2', $3)" ||
+        log warn "backup_runs insert failed"
+}
+
 step=start
 on_error() {
     # A failure inside $(...) also fails the line around it: report once, from the main shell.
     [[ $BASHPID == "$$" ]] || exit "$1"
     log error "backup failed" ",\"step\":\"$step\",\"exit\":$1"
     hc /fail "step=$step exit=$1"
+    record false "$step" 0
     exit "$1"
 }
 trap 'on_error $?' ERR
@@ -51,4 +59,5 @@ log info "uploaded" ",\"key\":\"$key.dump\""
 
 step=finish
 hc "" "key=$key.dump bytes=$bytes"
+record true "done" "$bytes"
 log info "backup done" ",\"bytes\":$bytes"
