@@ -156,6 +156,7 @@ export function LinkPreview({ link, onDrop }: { link: string; onDrop: () => void
         if (isError) onDrop();
     }, [isError, onDrop]);
     const where = data ? channelName({ kind: data.channelKind, name: data.channelName }, t) : "";
+    const Where = KIND_ICON[data?.channelKind ?? "general"];
     const text = data ? (data.event ? eventText(data, t, locale) : data.body) : "";
     return (
         <div className="relative mb-2 mt-1">
@@ -165,16 +166,21 @@ export function LinkPreview({ link, onDrop }: { link: string; onDrop: () => void
                         <Link2 size={18} />
                     </span>
                 ) : data.event ? (
-                    <SystemFace size={32} />
+                    <SystemFace size={36} />
                 ) : (
-                    <Avatar url={data.avatar} size={32} />
+                    <Avatar url={data.avatar} size={36} />
                 )}
                 <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 items-baseline gap-1.5 text-[14px] leading-5">
                         <span className="truncate font-bold text-gray-900">
                             {data ? data.author || t("chat.system") : t("chat.linkedMessage")}
                         </span>
-                        {where && <span className="shrink-0 text-gray-600">{where}</span>}
+                        {data && where && (
+                            <span className="flex min-w-0 shrink items-center gap-0.5 text-gray-600">
+                                <Where size={13} strokeWidth={2.5} className="shrink-0" />
+                                <span className="truncate">{where}</span>
+                            </span>
+                        )}
                     </span>
                     {text && (
                         <span className="block truncate text-[14px] leading-5 text-gray-700">
