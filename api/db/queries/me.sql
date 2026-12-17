@@ -1,5 +1,5 @@
 -- name: GetMe :one
-SELECT id, email, full_name, role, avatar_url, preferred_language, phone_number, created_at FROM users WHERE id = $1;
+SELECT id, email, full_name, role, status, avatar_url, preferred_language, phone_number, created_at FROM users WHERE id = $1;
 
 -- name: ListUserTenants :many
 -- The tenants the user is an active member of, with what auth.LevelIn reads.
@@ -67,10 +67,3 @@ UPDATE users SET
     updated_at = now()
 WHERE id = @id;
 
--- name: ListAskedTenants :many
--- The tenants the user asked to join and is still waiting on (blocked looks the same to them).
-SELECT DISTINCT t.slug
-FROM tenant_access_requests r
-JOIN tenants t ON t.id = r.tenant_id
-WHERE r.user_id = $1 AND r.status IN ('pending', 'blocked')
-ORDER BY t.slug;

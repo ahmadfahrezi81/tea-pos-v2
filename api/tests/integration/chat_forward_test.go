@@ -5,6 +5,7 @@ package integration
 import (
 	"encoding/json"
 	"net/http"
+	neturl "net/url"
 	"testing"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
@@ -98,5 +99,18 @@ func TestChatMessageLink(t *testing.T) {
 	vipURL := "https://tea-office.pages.dev/tenant-a/chats/" + vip + "?m=" + secret.ID
 	if _, m := post(t, a, testkit.GuestA, "backoffice", general, vipURL, "link-refused-key-4"); m.Body != vipURL || m.Forward != nil {
 		t.Errorf("a link they cannot read: %q %+v", m.Body, m.Forward)
+	}
+
+	// Its preview in the box (task 124): the same card for one they read, not found for VIP's.
+	preview := func(user, link string) *http.Response {
+		return a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/preview?link="+neturl.QueryEscape(link), "backoffice", testkit.Session(a.SignIn(t, user, "backoffice")))
+	}
+	resp := preview(testkit.AdminA, url)
+	var fw contract.ChatForward
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&fw) != nil || fw.Body != "Gula habis" || !fw.Linked {
+		t.Errorf("preview: %d %+v", resp.StatusCode, fw)
+	}
+	if resp := preview(testkit.GuestA, vipURL); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("preview of VIP for a guest: %d", resp.StatusCode)
 	}
 }

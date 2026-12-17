@@ -1,29 +1,27 @@
 components:
   schemas:
-    AccessRequest:
+    AddUacPersonInputBody:
       additionalProperties: false
       properties:
-        at:
-          format: date-time
+        access:
+          $ref: "#/components/schemas/MeAccess"
+          description: Each app's level, or '' for none; only the levels each app offers
+        active:
+          type: boolean
+        code:
+          pattern: ^[0-9]{6}$
           type: string
-        avatarUrl:
-          type: string
-        email:
-          type: string
-        id:
-          format: uuid
-          type: string
-        name:
-          type: string
-        userId:
-          format: uuid
-          type: string
+        storeIds:
+          description: Exactly these of the tenant's stores
+          items:
+            type: string
+          maxItems: 100
+          type: array
       required:
-        - id
-        - userId
-        - name
-        - email
-        - at
+        - code
+        - access
+        - storeIds
+        - active
       type: object
     AppEvent:
       additionalProperties: false
@@ -121,17 +119,6 @@ components:
         - screen
         - hidden
       type: object
-    AskAccessInputBody:
-      additionalProperties: false
-      properties:
-        tenant:
-          description: The tenant's slug, from its address
-          maxLength: 100
-          minLength: 1
-          type: string
-      required:
-        - tenant
-      type: object
     Bank:
       additionalProperties: false
       properties:
@@ -187,6 +174,7 @@ components:
             - group
             - admin
             - personal
+            - owner
           type: string
         channelName:
           type: string
@@ -318,6 +306,7 @@ components:
             - group
             - admin
             - personal
+            - owner
           type: string
         last:
           $ref: "#/components/schemas/ChatPreview"
@@ -375,6 +364,7 @@ components:
             - group
             - admin
             - personal
+            - owner
           type: string
         last:
           $ref: "#/components/schemas/ChatPreview"
@@ -455,6 +445,7 @@ components:
             - group
             - admin
             - personal
+            - owner
           type: string
         channelName:
           type: string
@@ -1580,6 +1571,12 @@ components:
             - 4g
           maxLength: 10
           type: string
+        openedAs:
+          description: From the Home Screen icon (installed) or a browser tab
+          enum:
+            - app
+            - browser
+          type: string
         osVersion:
           maxLength: 20
           type: string
@@ -1682,7 +1679,7 @@ components:
       properties:
         code:
           enum:
-            - account_inactive
+            - already_member
             - app_too_old
             - auto_needs_hours
             - bad_claim_code
@@ -1711,6 +1708,7 @@ components:
             - claim_not_found
             - claim_too_old
             - claim_type_not_found
+            - code_not_found
             - commission_not_found
             - commission_type_not_found
             - conflict
@@ -1758,7 +1756,6 @@ components:
             - product_changed
             - product_not_sold
             - proof_required
-            - request_not_found
             - route_not_found
             - session_not_found
             - session_taken
@@ -1776,6 +1773,7 @@ components:
             - too_much_explained
             - unauthorized
             - unknown_app
+            - unknown_emoji
           examples:
             - day_already_closed
           type: string
@@ -2284,6 +2282,15 @@ components:
         - date
         - total
       type: object
+    FindJoinCodeInputBody:
+      additionalProperties: false
+      properties:
+        code:
+          pattern: ^[0-9]{6}$
+          type: string
+      required:
+        - code
+      type: object
     Fix:
       additionalProperties: false
       properties:
@@ -2440,19 +2447,53 @@ components:
         - quantity
         - unitPrice
       type: object
+    JoinCode:
+      additionalProperties: false
+      properties:
+        code:
+          description: Six numbers
+          pattern: ^[0-9]{6}$
+          type: string
+        until:
+          description: After this the page asks for a new one
+          format: date-time
+          type: string
+      required:
+        - code
+        - until
+      type: object
+    JoinPerson:
+      additionalProperties: false
+      properties:
+        avatarUrl:
+          type: string
+        email:
+          type: string
+        id:
+          format: uuid
+          type: string
+        name:
+          type: string
+      required:
+        - id
+        - name
+        - email
+      type: object
     Me:
       additionalProperties: false
       properties:
-        asked:
-          description: Slugs of the tenants the user asked to join, still waiting
-          items:
-            type: string
-          type: array
         flags:
           additionalProperties:
             type: boolean
           description: The feature flags on for this user (rules on role and app); a store's own are on the store
           type: object
+        shut:
+          description: "Why this app lets them in no further: join (in no tenant: show the join code), off (turned off), app (no level in this app); empty when in"
+          enum:
+            - join
+            - "off"
+            - app
+          type: string
         tenants:
           description: Empty when the user belongs to no tenant
           items:
@@ -2464,7 +2505,6 @@ components:
         - user
         - tenants
         - flags
-        - asked
       type: object
     MeAccess:
       additionalProperties: false
@@ -3412,6 +3452,9 @@ components:
         link:
           $ref: "#/components/schemas/ChatLinkInput"
           description: A backoffice screen shared here; the text may then be empty
+        noPreview:
+          description: A pasted message link stays text, without its card
+          type: boolean
         photos:
           items:
             $ref: "#/components/schemas/ChatPhotoInput"
@@ -3537,15 +3580,6 @@ components:
           type: string
       required:
         - at
-      type: object
-    RejectRequestInputBody:
-      additionalProperties: false
-      properties:
-        block:
-          description: Also drop this person's later asks, quietly
-          type: boolean
-      required:
-        - block
       type: object
     ReleaseNote:
       additionalProperties: false
@@ -4325,13 +4359,7 @@ components:
           items:
             $ref: "#/components/schemas/UacPerson"
           type: array
-        requests:
-          description: Waiting, oldest first
-          items:
-            $ref: "#/components/schemas/AccessRequest"
-          type: array
       required:
-        - requests
         - people
       type: object
     UacPerson:
@@ -4624,31 +4652,6 @@ info:
   version: dev
 openapi: 3.1.0
 paths:
-  /access-requests:
-    post:
-      operationId: askAccess
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AskAccessInputBody"
-        required: true
-      responses:
-        "204":
-          description: No Content
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Error
-      summary: Ask a tenant to let the caller in
-      tags:
-        - uac
-      x-access:
-        rateLimited: true
-        repeatable: true
-        signedIn: true
   /auth/callback:
     get:
       operationId: finishSignIn
@@ -4743,6 +4746,7 @@ paths:
         - auth
       x-access:
         repeatable: true
+        shutOutToo: true
         signedIn: true
   /auth/logout-everywhere:
     post:
@@ -4765,6 +4769,7 @@ paths:
         - auth
       x-access:
         repeatable: true
+        shutOutToo: true
         signedIn: true
   /events:
     post:
@@ -4794,6 +4799,7 @@ paths:
         - system
       x-access:
         repeatable: true
+        shutOutToo: true
         signedIn: true
   /health:
     get:
@@ -4816,6 +4822,28 @@ paths:
         - system
       x-access:
         public: true
+  /join-code:
+    get:
+      operationId: getJoinCode
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JoinCode"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: The caller's code, for an admin to let them in; a new one once it runs out
+      tags:
+        - me
+      x-access:
+        shutOutToo: true
+        signedIn: true
   /me:
     get:
       operationId: getMe
@@ -4832,10 +4860,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Error
-      summary: The signed-in user, their tenants and stores, their flags and the tenants they asked to join
+      summary: The signed-in user, their tenants and stores, their flags, and why the app shuts them out if it does
       tags:
         - me
       x-access:
+        shutOutToo: true
         signedIn: true
     patch:
       operationId: patchMe
@@ -5421,13 +5450,7 @@ paths:
           name: emoji
           required: true
           schema:
-            enum:
-              - 👍
-              - ❤️
-              - 😂
-              - 😮
-              - 😢
-              - ✅
+            maxLength: 32
             type: string
       responses:
         "204":
@@ -5471,13 +5494,7 @@ paths:
           name: emoji
           required: true
           schema:
-            enum:
-              - 👍
-              - ❤️
-              - 😂
-              - 😮
-              - 😢
-              - ✅
+            maxLength: 32
             type: string
       responses:
         "204":
@@ -5488,7 +5505,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Error
-      summary: React to a message with one of the six; twice is once
+      summary: React to a message with one of the picker's emoji; twice is once
       tags:
         - chat
       x-access:
@@ -5873,6 +5890,44 @@ paths:
       x-access:
         app: chat
         level: admin
+        tenant: true
+        signedIn: true
+  /tenants/{tenant}/chat/preview:
+    get:
+      operationId: previewChatLink
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - description: A message's link, as Copy link writes it
+          explode: false
+          in: query
+          name: link
+          schema:
+            description: A message's link, as Copy link writes it
+            maxLength: 500
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatForward"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: A pasted message link's card, before it is sent
+      tags:
+        - chat
+      x-access:
+        app: chat
+        level: member
         tenant: true
         signedIn: true
   /tenants/{tenant}/days:
@@ -9033,13 +9088,89 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Error
-      summary: Requests waiting and everyone in the tenant, with their levels per app
+      summary: Everyone in the tenant, with their levels per app
       tags:
         - uac
       x-access:
         app: backoffice
         level: guest
         tenant: true
+        signedIn: true
+  /tenants/{tenant}/uac/people:
+    post:
+      operationId: addUacPerson
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddUacPersonInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UacPerson"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Let the person showing this code in, with these levels and stores
+      tags:
+        - uac
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        rateLimited: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/uac/people/find:
+    post:
+      operationId: findJoinCode
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindJoinCodeInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JoinPerson"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: The person showing this code, before letting them in
+      tags:
+        - uac
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        rateLimited: true
+        repeatable: true
         signedIn: true
   /tenants/{tenant}/uac/people/{userId}:
     get:
@@ -9347,124 +9478,6 @@ paths:
         level: admin
         tenant: true
         repeatable: true
-        signedIn: true
-  /tenants/{tenant}/uac/requests/{id}:
-    get:
-      operationId: getUacRequest
-      parameters:
-        - in: path
-          name: tenant
-          required: true
-          schema:
-            type: string
-        - in: path
-          name: id
-          required: true
-          schema:
-            format: uuid
-            type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AccessRequest"
-          description: OK
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Error
-      summary: One request waiting
-      tags:
-        - uac
-      x-access:
-        app: backoffice
-        level: guest
-        tenant: true
-        signedIn: true
-  /tenants/{tenant}/uac/requests/{id}/approve:
-    post:
-      operationId: approveUacRequest
-      parameters:
-        - in: path
-          name: tenant
-          required: true
-          schema:
-            type: string
-        - in: path
-          name: id
-          required: true
-          schema:
-            format: uuid
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UacPersonChange"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/UacPerson"
-          description: OK
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Error
-      summary: Let the person in with these levels and stores
-      tags:
-        - uac
-      x-access:
-        app: backoffice
-        level: admin
-        tenant: true
-        idempotent: true
-        signedIn: true
-  /tenants/{tenant}/uac/requests/{id}/reject:
-    post:
-      operationId: rejectUacRequest
-      parameters:
-        - in: path
-          name: tenant
-          required: true
-          schema:
-            type: string
-        - in: path
-          name: id
-          required: true
-          schema:
-            format: uuid
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RejectRequestInputBody"
-        required: true
-      responses:
-        "204":
-          description: No Content
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Error
-      summary: Turn a request down, or block the person's later asks too
-      tags:
-        - uac
-      x-access:
-        app: backoffice
-        level: admin
-        tenant: true
-        idempotent: true
         signedIn: true
   /tenants/{tenant}/weather:
     get:

@@ -157,21 +157,24 @@ func TestAccess_SessionInUseIsRenewed(t *testing.T) {
 	}
 }
 
-// A session Go no longer serves ends on that answer, cookie and all: the next ask is a 401 every
-// build of the app sends to sign in, instead of a 403 it asks again for ever.
-func TestAccess_RefusedSessionEnds(t *testing.T) {
+// Someone the app shuts out stays signed in (task 111): /me says why, sign out works, everything
+// else refuses without ending the session.
+func TestAccess_ShutOutStaysSignedIn(t *testing.T) {
 	pool := testkit.DB(t)
 	api := testkit.NewAPI(t, pool, "")
 	token := api.SignIn(t, testkit.InactiveA, "seller")
-	resp := api.Request(t, http.MethodGet, "/me", "seller", testkit.Session(token))
+	resp := api.Request(t, http.MethodGet, "/tenants/tenant-a/weather", "seller", testkit.Session(token))
 	if resp.StatusCode != 403 || code(t, resp) != "not_allowed" {
-		t.Fatalf("inactive: status %d, want 403 not_allowed", resp.StatusCode)
+		t.Fatalf("inactive on a tenant route: status %d, want 403 not_allowed", resp.StatusCode)
 	}
-	if !cleared(resp) {
-		t.Error("the refusal did not clear the cookie")
+	if cleared(resp) {
+		t.Error("the refusal ended the session")
 	}
-	if resp := api.Request(t, http.MethodGet, "/me", "seller", testkit.Session(token)); resp.StatusCode != 401 {
-		t.Errorf("asked again: status %d, want 401", resp.StatusCode)
+	if m := getMeWith(t, api, token, "seller"); m.Shut != "off" {
+		t.Errorf("shut %q, want off", m.Shut)
+	}
+	if resp := api.Request(t, http.MethodPost, "/auth/logout", "seller", testkit.Session(token)); resp.StatusCode != 204 {
+		t.Errorf("sign out: status %d, want 204", resp.StatusCode)
 	}
 }
 

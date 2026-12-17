@@ -5,21 +5,11 @@ import {
     isInstalled,
     isIPhone,
     isSamsungInternet,
+    openInChrome,
     type PermissionHelp,
     type PermissionKind,
 } from "@tea-pos/ui/permissions";
 import { Sheet } from "@tea-pos/ui/Sheet";
-
-/**
- * The backup when the question never shows (task 077): this page in Chrome itself, where Chrome
- * asks in its address bar (an installed app has none). Same site, so allowing it there allows the
- * app too. An intent address, so Android opens Chrome and not the app again.
- */
-function openInChrome() {
-    const { host, pathname, search, href } = location;
-    // Without Chrome, Android opens the address in the phone's own browser instead.
-    location.href = `intent://${host}${pathname}${search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(href)};end`;
-}
 
 /** The steps per phone and permission; each ends with trying again. */
 const STEPS: Record<"android" | "iphone" | "samsung", Record<PermissionKind, MessageKey[]>> = {

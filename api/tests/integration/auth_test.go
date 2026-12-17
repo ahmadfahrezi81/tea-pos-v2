@@ -120,29 +120,39 @@ func TestSignIn_GoogleToSessionToSignOut(t *testing.T) {
 
 func TestSignIn_Refusals(t *testing.T) {
 	pool := testkit.DB(t)
-	cases := []struct {
-		name, user, app, code, want string
-	}{
-		{"a seller in backoffice", testkit.SellerA, "backoffice", "good-code", "not_allowed"},
-		{"an inactive seller", testkit.InactiveA, "seller", "good-code", "account_inactive"},
-		{"a driver in seller", testkit.DriverA, "seller", "good-code", "not_allowed"},
-		{"a code Supabase rejects", testkit.SellerA, "seller", "bad-code", "sign_in_failed"},
+	api := testkit.NewAPI(t, pool, fakeSupabase(t, testkit.SellerA).URL)
+	resp := signInThroughGoogle(t, api, "seller", "bad-code")
+	if got := resp.Header.Get("Location"); got != "/login?error=sign_in_failed" {
+		t.Errorf("Location = %q, want error sign_in_failed", got)
+	}
+	if cookie(resp, "session") != nil {
+		t.Error("refused, yet a session cookie was set")
+	}
+}
+
+// Anyone Google signs in gets in (task 111); one the app shuts out sees why on /me.
+func TestSignIn_ShutOutGetsIn(t *testing.T) {
+	pool := testkit.DB(t)
+	cases := []struct{ name, user, app, shut string }{
+		{"a seller in backoffice", testkit.SellerA, "backoffice", "app"},
+		{"an inactive seller", testkit.InactiveA, "seller", "off"},
+		{"a driver in seller", testkit.DriverA, "seller", "app"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			api := testkit.NewAPI(t, pool, fakeSupabase(t, tc.user).URL)
-			resp := signInThroughGoogle(t, api, tc.app, tc.code)
-			if got := resp.Header.Get("Location"); got != "/login?error="+tc.want {
-				t.Errorf("Location = %q, want error %s", got, tc.want)
+			session := cookie(signInThroughGoogle(t, api, tc.app, "good-code"), "session")
+			if session == nil {
+				t.Fatal("no session cookie")
 			}
-			if cookie(resp, "session") != nil {
-				t.Error("refused, yet a session cookie was set")
+			if m := getMeWith(t, api, session.Value, tc.app); m.Shut != tc.shut {
+				t.Errorf("shut %q, want %q", m.Shut, tc.shut)
 			}
 		})
 	}
 }
 
-// Someone new gets an empty account (pending, no tenant): signed in, only to ask for access.
+// Someone new gets an empty account (pending, no tenant): signed in, only to show their join code.
 func TestSignIn_NewAccountIsPending(t *testing.T) {
 	pool := testkit.DB(t)
 	const id = "00000000-0000-0000-0009-000000000009"

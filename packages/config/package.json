@@ -17,6 +17,7 @@
         "@tailwindcss/vite": "4.3.5",
         "@tanstack/router-plugin": "1.170.0",
         "@tea-pos/i18n": "workspace:*",
+        "@twemoji/svg": "15.0.0",
         "@vitejs/plugin-react": "6.3.1",
         "babel-plugin-react-compiler": "1.0.0",
         "vite-plugin-pwa": "2.0.0",

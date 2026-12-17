@@ -165,8 +165,72 @@ export function eventText(
                 .filter(Boolean)
                 .join(" · ");
         }
+        case "dev_join":
+            return t("chat.evDevJoin");
+        case "dev_backup":
+            return t(
+                d?.step === "never"
+                    ? "chat.evDevBackupNever"
+                    : d?.step === "late"
+                      ? "chat.evDevBackupLate"
+                      : "chat.evDevBackupFailed",
+            );
+        case "dev_day_open":
+            return t("chat.evDevDayOpen");
+        case "dev_totals_off":
+            return t("chat.evDevTotalsOff");
+        case "dev_supabase":
+            return t("chat.evDevSupabase");
     }
     return m.body || m.event || "";
+}
+
+const bytes = (n: number) =>
+    n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`;
+
+/**
+ * A Developer card's lines under its title (task 123), label and value; undefined for any
+ * other message.
+ */
+export function devRows(
+    m: { event?: string; data?: Data },
+    t: T,
+    locale: Locale,
+): [string, string][] | undefined {
+    const d = m.data;
+    const oc = (orders: unknown, cups: unknown) =>
+        t("chat.devOrdersCups")
+            .replace("{orders}", formatCount(num(orders)))
+            .replace("{cups}", formatCount(num(cups)));
+    switch (m.event) {
+        case "dev_join":
+            return [
+                [t("chat.devName"), str(d?.name)],
+                [t("chat.devEmail"), str(d?.email)],
+            ];
+        case "dev_backup": {
+            const rows: [string, string][] = [];
+            if (!["never", "late"].includes(str(d?.step)))
+                rows.push([t("chat.devStep"), str(d?.step)]);
+            if (d?.lastOk)
+                rows.push([t("chat.devLastOk"), formatCalendarDay(str(d.lastOk), locale, "short")]);
+            return rows;
+        }
+        // The day's own card under it shows its store, date and who opened it.
+        case "dev_day_open":
+            return [];
+        case "dev_totals_off":
+            return [
+                [t("chat.devSaved"), oc(d?.savedOrders, d?.savedCups)],
+                [t("chat.devFound"), oc(d?.orders, d?.cups)],
+            ];
+        case "dev_supabase":
+            return [
+                [t("chat.devDatabase"), bytes(num(d?.db))],
+                [t("chat.devFiles"), bytes(num(d?.files))],
+            ];
+    }
+    return undefined;
 }
 
 /** Today's weather card's rain, under its title: when, and how likely (task 082). */

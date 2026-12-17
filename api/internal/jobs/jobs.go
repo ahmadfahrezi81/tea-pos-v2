@@ -89,6 +89,9 @@ var Schedules = []Schedule{
 		Args: func(string) river.JobArgs { return DaySummaryArgs{} }},
 	{ID: "pay_total", Production: At{8, 0}, Staging: At{8, 0},
 		Args: func(string) river.JobArgs { return PayTotalArgs{} }},
+	// The owner's Developer channel (task 123): the morning's checks, Mondays the usage.
+	{ID: "developer", Production: At{8, 0}, Staging: At{8, 0},
+		Args: func(env string) river.JobArgs { return DeveloperArgs{Backups: env == "prod"} }},
 	{ID: "release", Production: At{9, 0}, Staging: At{9, 0}, OnStart: true,
 		Args: func(string) river.JobArgs { return ReleaseArgs{} }},
 }
@@ -105,6 +108,7 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 	river.AddWorker(workers, &WeatherWorker{Fetcher: d.Weather, Events: events})
 	river.AddWorker(workers, &DaySummaryWorker{Events: events})
 	river.AddWorker(workers, &PayTotalWorker{Events: events})
+	river.AddWorker(workers, &DeveloperWorker{Events: events})
 	release := &ReleaseWorker{Events: events}
 	if env == "prod" {
 		release.Apps = prodApps
@@ -195,6 +199,22 @@ type PayTotalWorker struct {
 
 func (w *PayTotalWorker) Work(ctx context.Context, _ *river.Job[PayTotalArgs]) error {
 	return w.Events.PayTotals(ctx, time.Now())
+}
+
+// DeveloperArgs posts the morning's checks to the owner's Developer; Backups where there is one (prod).
+type DeveloperArgs struct {
+	Backups bool `json:"backups"`
+}
+
+func (DeveloperArgs) Kind() string { return "developer" }
+
+type DeveloperWorker struct {
+	river.WorkerDefaults[DeveloperArgs]
+	Events chatevent.Poster
+}
+
+func (w *DeveloperWorker) Work(ctx context.Context, j *river.Job[DeveloperArgs]) error {
+	return w.Events.Developer(ctx, time.Now(), j.Args.Backups)
 }
 
 // CleanupArgs drops what is only kept for a while: Idempotency-Keys after 24 hours (017e).

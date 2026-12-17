@@ -52,4 +52,5 @@ type Device struct {
 	Cores        int     `json:"cores,omitempty"`
 	Model        string  `json:"model,omitempty" maxLength:"60" example:"SM-M115F" doc:"Android Chrome's client hints"`
 	OSVersion    string  `json:"osVersion,omitempty" maxLength:"20"`
+	OpenedAs     string  `json:"openedAs,omitempty" enum:"app,browser" doc:"From the Home Screen icon (installed) or a browser tab"`
 }

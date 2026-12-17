@@ -17,6 +17,7 @@ import { eventText } from "./events";
 import { BotBadge, SystemFace } from "./SystemFace";
 import { channelName, KIND_ICON, listTime } from "./labels";
 import { linkLabel } from "./links";
+import { withEmoji } from "./emoji/Twemoji";
 
 type Activity = components["schemas"]["ChatActivity"];
 
@@ -196,7 +197,7 @@ function ActivityRow({ a }: { a: Activity }) {
                                 <BotBadge />
                             </span>
                         ) : a.reacted ? (
-                            `${a.reacted.names.join(", ")} ${a.reacted.emojis.join("")}`
+                            withEmoji(`${a.reacted.names.join(", ")} ${a.reacted.emojis.join("")}`)
                         ) : (
                             a.author
                         )}
@@ -213,7 +214,7 @@ function ActivityRow({ a }: { a: Activity }) {
                 </span>
                 <span className="mt-0.5 flex items-start gap-3">
                     <span className="min-w-0 flex-1 line-clamp-3 text-[15px] leading-5 text-gray-900 whitespace-pre-wrap break-words">
-                        {a.body || !a.photos?.length ? text : t("chat.photo")}
+                        {a.body || !a.photos?.length ? withEmoji(text) : t("chat.photo")}
                     </span>
                     {/* A photo shows as itself, small, as the seller's activity log. */}
                     {!a.deleted && !!a.photos?.length && (

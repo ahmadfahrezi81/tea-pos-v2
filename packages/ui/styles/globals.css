@@ -325,6 +325,18 @@ a,
     padding-bottom: 0;
 }
 
+/* iPhone on iOS 26 or later only (iOS-only touch-callout, and anchor-name from Safari 26): a slimmer tab bar
+   beside the system's own, the words still clear of the home line. Android and older iPhones keep it as it was (task 119). */
+@supports (-webkit-touch-callout: none) and (anchor-name: --tab) {
+    .tab-bar .tab-item {
+        padding-top: 0.375rem;
+        padding-bottom: 0.25rem;
+    }
+    .shell-footer:has(> .tab-bar) {
+        padding-bottom: calc(env(safe-area-inset-bottom) * 0.6);
+    }
+}
+
 /* Where the keyboard covers the page (the iPhone before Safari 27.3), the frame takes the visible height, sliding with the keyboard. */
 :root[data-keyboard-fit] .shell-frame {
     transition: height 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -332,7 +344,16 @@ a,
 :root[data-keyboard-fit="open"] .shell-frame {
     height: var(--keyboard-fit);
 }
+/* A sheet is outside the frame: it sits on the keyboard too, so a field in it stays in sight. */
+:root[data-keyboard-fit] .drawer-frame {
+    transition: height 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:root[data-keyboard-fit="open"] .drawer-frame {
+    bottom: auto;
+    height: var(--keyboard-fit);
+}
 @media (prefers-reduced-motion: reduce) {
+    :root[data-keyboard-fit] .drawer-frame,
     :root[data-keyboard-fit] .shell-frame {
         transition: none;
     }

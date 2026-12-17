@@ -4,18 +4,8 @@ import "time"
 
 type UacOutput struct {
 	Body struct {
-		Requests []AccessRequest `json:"requests" nullable:"false" doc:"Waiting, oldest first"`
-		People   []UacPerson     `json:"people" nullable:"false" doc:"Active first, then by name"`
+		People []UacPerson `json:"people" nullable:"false" doc:"Active first, then by name"`
 	}
-}
-
-type AccessRequest struct {
-	ID        string    `json:"id" format:"uuid"`
-	UserID    string    `json:"userId" format:"uuid"`
-	Name      string    `json:"name"`
-	Email     string    `json:"email"`
-	AvatarURL string    `json:"avatarUrl,omitempty"`
-	At        time.Time `json:"at"`
 }
 
 type UacPerson struct {
@@ -98,33 +88,40 @@ type SetUacDetailsInput struct {
 	}
 }
 
-// AskAccessInput asks a tenant, by the slug in its address, to let the caller in.
-type AskAccessInput struct {
-	Body struct {
-		Tenant string `json:"tenant" minLength:"1" maxLength:"100" doc:"The tenant's slug, from its address"`
+// JoinCode is what someone in no business shows the owner (task 111).
+type JoinCode struct {
+	Code  string    `json:"code" pattern:"^[0-9]{6}$" doc:"Six numbers"`
+	Until time.Time `json:"until" doc:"After this the page asks for a new one"`
+}
+
+type JoinCodeOutput struct {
+	Body JoinCode
+}
+
+type FindJoinCodeInput struct {
+	Tenant string `path:"tenant"`
+	Body   struct {
+		Code string `json:"code" pattern:"^[0-9]{6}$"`
 	}
 }
 
-type UacRequestInput struct {
-	Tenant string `path:"tenant"`
-	ID     string `path:"id" format:"uuid"`
+// JoinPerson is who is showing a code: enough to know it is the right person.
+type JoinPerson struct {
+	ID        string `json:"id" format:"uuid"`
+	Name      string `json:"name"`
+	Email     string `json:"email"`
+	AvatarURL string `json:"avatarUrl,omitempty"`
 }
 
-type UacRequestOutput struct {
-	Body AccessRequest
+type JoinPersonOutput struct {
+	Body JoinPerson
 }
 
-// ApproveRequestInput lets the person in with these levels and stores, in one transaction.
-type ApproveRequestInput struct {
+// AddUacPersonInput lets the person showing the code in with these levels and stores, in one transaction.
+type AddUacPersonInput struct {
 	Tenant string `path:"tenant"`
-	ID     string `path:"id" format:"uuid"`
-	Body   UacPersonChange
-}
-
-type RejectRequestInput struct {
-	Tenant string `path:"tenant"`
-	ID     string `path:"id" format:"uuid"`
 	Body   struct {
-		Block bool `json:"block" doc:"Also drop this person's later asks, quietly"`
+		Code string `json:"code" pattern:"^[0-9]{6}$"`
+		UacPersonChange
 	}
 }

@@ -39,6 +39,7 @@ var (
 	errNotYourMessage  = httpx.New(http.StatusForbidden, "not_your_message", "Only its author or a chat admin can delete it")
 	errNotAuthor       = httpx.New(http.StatusForbidden, "not_author", "Only its author can edit it")
 	errEditClosed      = httpx.New(http.StatusUnprocessableEntity, "edit_closed", "A message can be edited for 15 minutes")
+	errUnknownEmoji    = httpx.New(http.StatusUnprocessableEntity, "unknown_emoji", "That emoji cannot be a reaction")
 )
 
 // editWindow: a message can be edited this long after it is sent (RFC: Chat (v2)).
@@ -185,6 +186,30 @@ func registerChat(api huma.API, d Deps) {
 			return out, attachExtras(ctx, d, out.Body.Items, caller.UserID)
 		})
 
+	// What sending this link would show (task 124): the same card, or not found.
+	route(api, op("previewChatLink", http.MethodGet, "/preview", "A pasted message link's card, before it is sent"), chatAccess,
+		func(ctx context.Context, in *contract.ChatPreviewInput) (*contract.ChatPreviewOutput, error) {
+			caller, _ := auth.CallerFrom(ctx)
+			_, ref, ok := messageLinkIn(in.Link)
+			if !ok {
+				return nil, errMessageNotFound
+			}
+			c, err := forwardFrom(ctx, d.Queries, caller, &ref)
+			if err != nil {
+				return nil, err
+			}
+			c.Linked = true
+			meta, err := messageMetadata(nil, c)
+			if err != nil {
+				return nil, err
+			}
+			items := []contract.ChatMessage{{Forward: forwardOf(meta)}}
+			if err := fillForwards(ctx, d.Files, d.Queries, caller, items); err != nil {
+				return nil, err
+			}
+			return &contract.ChatPreviewOutput{Body: *items[0].Forward}, nil
+		})
+
 	route(api, op("searchChatMessages", http.MethodGet, "/channels/{id}/search", "A chat's messages holding the words, newest first"), chatAccess,
 		func(ctx context.Context, in *contract.ChatSearchInput) (*contract.ChatSearchOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
@@ -294,7 +319,7 @@ func registerChat(api huma.API, d Deps) {
 				if fw, err = forwardFrom(ctx, q, caller, in.Body.Forward); err != nil {
 					return nil, err
 				}
-			} else if url, ref, ok := messageLinkIn(body); ok {
+			} else if url, ref, ok := messageLinkIn(body); ok && !in.Body.NoPreview {
 				// A pasted link to a message the sender may read becomes its card (task 108); otherwise it stays text.
 				c, err := forwardFrom(ctx, q, caller, &ref)
 				switch {
@@ -576,6 +601,10 @@ func registerChat(api huma.API, d Deps) {
 			if m.DeletedAt.Valid {
 				return nil, errMessageNotFound
 			}
+			// Taking one back needs no check: an old one can always go.
+			if add && !reactionEmoji[in.Emoji] {
+				return nil, errUnknownEmoji
+			}
 			p := store.AddChatReactionParams{MessageID: m.ID, UserID: caller.UserID, Emoji: in.Emoji}
 			if add {
 				err = d.Queries.AddChatReaction(ctx, p)
@@ -594,7 +623,7 @@ func registerChat(api huma.API, d Deps) {
 	}
 	route(api, huma.Operation{
 		OperationID: "addChatReaction", Method: http.MethodPut, Path: "/tenants/{tenant}/chat/channels/{id}/messages/{message}/reactions/{emoji}",
-		Summary: "React to a message with one of the six; twice is once", Tags: []string{"chat"}, DefaultStatus: http.StatusNoContent,
+		Summary: "React to a message with one of the picker's emoji; twice is once", Tags: []string{"chat"}, DefaultStatus: http.StatusNoContent,
 	}, chatAccess.Repeatable(), react(true))
 	route(api, huma.Operation{
 		OperationID: "removeChatReaction", Method: http.MethodDelete, Path: "/tenants/{tenant}/chat/channels/{id}/messages/{message}/reactions/{emoji}",
@@ -616,23 +645,21 @@ func registerChat(api huma.API, d Deps) {
 			if err != nil {
 				return nil, errBadReadTime
 			}
-			if now := time.Now(); at.After(now) {
-				at = now
-			}
-			until := pgtype.Timestamptz{Time: at, Valid: true}
+			// Capped at the database's now, not Go's: a message's time comes from the database's clock.
+			sent := pgtype.Timestamptz{Time: at, Valid: true}
 			if in.Body.Thread != "" {
-				return nil, readThread(ctx, d.Queries, caller, ch.ID, in.Body.Thread, until)
+				return nil, readThread(ctx, d.Queries, caller, ch.ID, in.Body.Thread, sent)
 			}
-			was, err := d.Queries.MarkChatRead(ctx, store.MarkChatReadParams{UserID: caller.UserID, ChannelID: ch.ID, At: until})
+			mark, err := d.Queries.MarkChatRead(ctx, store.MarkChatReadParams{UserID: caller.UserID, ChannelID: ch.ID, At: sent})
 			if err != nil {
 				return nil, err
 			}
-			if was.InfinityModifier == pgtype.Finite && !at.After(was.Time) {
+			if mark.Was.InfinityModifier == pgtype.Finite && !mark.Until.Time.After(mark.Was.Time) {
 				return nil, nil
 			}
 			// Only the people whose messages were just read: their Seen by changed.
 			authors, err := d.Queries.ChatAuthorsBetween(ctx, store.ChatAuthorsBetweenParams{
-				ChannelID: ch.ID, ReaderID: caller.UserID, After: was, Until: until,
+				ChannelID: ch.ID, ReaderID: caller.UserID, After: mark.Was, Until: mark.Until,
 			})
 			if err != nil {
 				return nil, err
@@ -679,7 +706,7 @@ func registerChatSeen(api huma.API, d Deps) {
 }
 
 // readThread moves the caller's mark in one thread; its repliers' Seen by changes.
-func readThread(ctx context.Context, q *store.Queries, caller auth.Caller, channel pgtype.UUID, id string, until pgtype.Timestamptz) error {
+func readThread(ctx context.Context, q *store.Queries, caller auth.Caller, channel pgtype.UUID, id string, at pgtype.Timestamptz) error {
 	root, err := chatMessageIn(ctx, q, channel, id)
 	if err != nil {
 		return err
@@ -687,15 +714,15 @@ func readThread(ctx context.Context, q *store.Queries, caller auth.Caller, chann
 	if root.InThread {
 		return errMessageNotFound
 	}
-	was, err := q.MarkChatThreadRead(ctx, store.MarkChatThreadReadParams{UserID: caller.UserID, RootID: root.ID, At: until})
+	mark, err := q.MarkChatThreadRead(ctx, store.MarkChatThreadReadParams{UserID: caller.UserID, RootID: root.ID, At: at})
 	if err != nil {
 		return err
 	}
-	if was.InfinityModifier == pgtype.Finite && !until.Time.After(was.Time) {
+	if mark.Was.InfinityModifier == pgtype.Finite && !mark.Until.Time.After(mark.Was.Time) {
 		return nil
 	}
 	authors, err := q.ThreadAuthorsBetween(ctx, store.ThreadAuthorsBetweenParams{
-		RootID: root.ID, ReaderID: caller.UserID, After: was, Until: until,
+		RootID: root.ID, ReaderID: caller.UserID, After: mark.Was, Until: mark.Until,
 	})
 	if err != nil {
 		return err
@@ -769,9 +796,9 @@ func chatMessageIn(ctx context.Context, q *store.Queries, channel pgtype.UUID, i
 	return m, err
 }
 
-// readOnly: the system's inbox, a store no longer open, or an archived group; its history stays readable.
+// readOnly: the system's inboxes (Notifications, Developer), a store no longer open, or an archived group; its history stays readable.
 func readOnly(kind, storeStatus string, archived bool) bool {
-	return kind == "personal" || (kind == "store" && storeStatus == "inactive") || archived
+	return kind == "personal" || kind == "owner" || (kind == "store" && storeStatus == "inactive") || archived
 }
 
 func data(raw []byte) map[string]any {

@@ -1,6 +1,6 @@
 # Task 109 — Owner's feedback, 2026-12-14 round 2: Seen by, Insight months, back from a notification, History rows
 
-**Status: built 2026-12-14 (owner: "do all of them in the RFC"); lint, typecheck, unit and integration tests pass. Item 3 reproduced on production in the iPhone simulator (a test notification shown from Safari's Web Inspector; back went to Tasks, not Chats) and fixed; the fix checked in Chromium. Review: the read log is written inside the two read-mark queries (a reply now logs too), one index; History and People share one filter sheet (`@tea-pos/shell/FilterSheet`). PR into staging opened 2026-12-14.**
+**Status: done 2026-12-14 (#252), released in 2026.12.13. Item 3 reproduced on production in the iPhone simulator (back went to Tasks, not Chats) and fixed; the fix checked in Chromium. The RFC's emoji item is not decided: its own card.**
 
 ## The goal
 

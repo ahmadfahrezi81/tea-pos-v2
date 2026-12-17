@@ -295,3 +295,23 @@ func TestChatSeenFirstTime(t *testing.T) {
 		t.Error("second message not seen after reading it")
 	}
 }
+
+// A read time ahead of the database's clock is capped at its now: a later message stays unread (task 112).
+func TestChatReadFutureCapped(t *testing.T) {
+	pool := testkit.DB(t)
+	giveChat(t, pool, testkit.SellerA, "member")
+	giveChat(t, pool, testkit.GuestA, "member")
+	a := testkit.NewAPI(t, pool, "")
+	general := channelOf(t, a, testkit.SellerA, "seller", "general", "")
+	post(t, a, testkit.SellerA, "seller", general, "Pagi", "future-cap-0")
+	resp := a.Send(t, http.MethodPost, "/tenants/tenant-a/chat/channels/"+general+"/read", "backoffice", `{"at":"2099-01-01T00:00:00Z"}`, nil, testkit.Session(a.SignIn(t, testkit.GuestA, "backoffice")))
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("read: %d", resp.StatusCode)
+	}
+	post(t, a, testkit.SellerA, "seller", general, "Siang", "future-cap-1")
+	for _, c := range chatChannels(t, a, testkit.GuestA, "backoffice") {
+		if c.ID == general && c.Unread != 1 {
+			t.Errorf("Guest A's unread after a future read: %d, want 1", c.Unread)
+		}
+	}
+}

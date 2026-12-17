@@ -20,6 +20,7 @@ import { ComeBackRefresh } from "./refresh/ComeBackRefresh";
 import { refreshGate } from "./refresh/refreshGate";
 import { isSubPage, up, type Tab } from "./routes";
 import { useKeyboardState } from "./screen/keyboard";
+import { leaveTab, returnToTab } from "./tabScroll";
 import { useStandaloneViewportHeight } from "./useStandaloneViewportHeight";
 
 /** Pull distance, after resistance, at which letting go refreshes. */
@@ -108,6 +109,13 @@ export function MobileShell({
             }
             // A second tap on a screen still loading is the same navigation.
             if (path === router.state.location.pathname) return;
+            leaveTab(pathname, scrollContainerRef.current);
+            // After the router's own scroll to the top for a new screen.
+            const off = router.subscribe("onRendered", () => {
+                off();
+                if (router.state.location.pathname === path)
+                    returnToTab(path, scrollContainerRef.current);
+            });
             router.history.push(path);
         },
         [pathname, router],
@@ -447,9 +455,9 @@ export function MobileShell({
                         </main>
 
                         {/* Page slot, route CTA, the connection banner, then tabs; white only when something is in it.
-                            The banner sits over the tabs, so the safe area below stays the tabs' and it stays thin. */}
+                            Over the tabs the safe area stays the tabs'; without tabs the banner takes it (task 116). */}
                         <footer
-                            className={`shell-footer shrink-0 ${currentIsSubPage ? "pb-[calc(env(safe-area-inset-bottom)*0.75)]" : "pb-[env(safe-area-inset-bottom)]"} [&:has(>:not(:empty))]:bg-white [&:has(>.is-occupied)]:bg-white`}
+                            className={`shell-footer shrink-0 ${currentIsSubPage ? "pb-[calc(env(safe-area-inset-bottom)*0.75)]" : "pb-[env(safe-area-inset-bottom)]"} [&:has(>[data-edge])]:pb-0 [&:has(>:not(:empty))]:bg-white [&:has(>.is-occupied)]:bg-white`}
                         >
                             <div ref={setFooterSlotEl} />
                             {footerCtaLabel && (
@@ -462,7 +470,7 @@ export function MobileShell({
                                     </button>
                                 </div>
                             )}
-                            <OfflineBanner />
+                            <OfflineBanner edge={currentIsSubPage || tabs.length === 0} />
                             {!currentIsSubPage && tabs.length > 0 && (
                                 <MobileFooterNav
                                     tabs={resolvedTabs}

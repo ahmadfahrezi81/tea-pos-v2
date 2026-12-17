@@ -21,24 +21,25 @@ func registerMe(api huma.API, d Deps) {
 		OperationID: "getMe",
 		Method:      http.MethodGet,
 		Path:        "/me",
-		Summary:     "The signed-in user, their tenants and stores, their flags and the tenants they asked to join",
+		Summary:     "The signed-in user, their tenants and stores, their flags, and why the app shuts them out if it does",
 		Tags:        []string{"me"},
-	}, auth.SignedIn, func(ctx context.Context, _ *struct{}) (*contract.MeOutput, error) {
+	}, auth.SignedIn.EvenShutOut(), func(ctx context.Context, _ *struct{}) (*contract.MeOutput, error) {
 		caller, _ := auth.CallerFrom(ctx)
 
-		// Four small reads, side by side: one round trip of waiting instead of four.
+		// Three small reads, side by side: one round trip of waiting instead of three.
 		var (
 			wg      sync.WaitGroup
 			me      store.GetMeRow
 			tenants []store.ListUserTenantsRow
 			stores  []store.ListAssignedStoresRow
-			asked   []string
-			errs    [4]error
+			errs    [3]error
 		)
 		wg.Go(func() { me, errs[0] = d.Queries.GetMe(ctx, caller.UserID) })
 		wg.Go(func() { tenants, errs[1] = d.Queries.ListUserTenants(ctx, caller.UserID) })
-		wg.Go(func() { stores, errs[2] = listStores(ctx, d.Queries, caller) })
-		wg.Go(func() { asked, errs[3] = d.Queries.ListAskedTenants(ctx, caller.UserID) })
+		// Their page shows no stores.
+		if !caller.ShutOut {
+			wg.Go(func() { stores, errs[2] = listStores(ctx, d.Queries, caller) })
+		}
 		wg.Wait()
 		for _, err := range errs {
 			if err != nil {
@@ -59,7 +60,7 @@ func registerMe(api huma.API, d Deps) {
 			},
 			Tenants: make([]contract.MeTenant, 0, len(tenants)),
 			Flags:   d.Flags.All(caller.UserID.String(), auth.FlagProps(caller)),
-			Asked:   append([]string{}, asked...),
+			Shut:    shutReason(caller.ShutOut, me.Status, len(tenants)),
 		}}
 		byTenant := map[string][]contract.MeStore{}
 		for _, s := range stores {
@@ -104,6 +105,20 @@ func registerMe(api huma.API, d Deps) {
 		}
 		return out, nil
 	})
+}
+
+// shutReason is why the app lets someone in no further (task 111): in no tenant they show their
+// join code; turned off, or with no level in this app, they ask their manager.
+func shutReason(shutOut bool, status string, tenants int) string {
+	switch {
+	case !shutOut:
+		return ""
+	case status == "inactive":
+		return "off"
+	case tenants == 0:
+		return "join"
+	}
+	return "app"
 }
 
 var errBlankName = httpx.New(http.StatusBadRequest, "blank_name", "A name cannot be blank")

@@ -46,7 +46,6 @@
     },
     "home": {
         "title": "Home",
-        "noTenant": "You're signed in, but not part of a business yet. Open the link the owner sent you to ask for access.",
         "storeStatus": {
             "inactive": "Inactive",
             "fake": "Demo"
@@ -109,7 +108,8 @@
         "updateOffline": "No connection. Try again when you are online.",
         "updateIsLatest": "Latest",
         "updateNow": "Update now",
-        "screenLab": "Screen lab"
+        "screenLab": "Screen lab",
+        "install": "Install app"
     },
     "whatsNew": {
         "title": "What's New",
@@ -162,10 +162,6 @@
             "noteTitle": "What this changes",
             "noteBody": "Payroll already recorded stays as it is. This applies from here on, to days closed and claims submitted after you save."
         },
-        "noAccessTitle": "No access yet",
-        "noAccessBody": "Ask to join this business. An admin will let you in.",
-        "requestAccess": "Request access",
-        "requestSent": "Request sent. You'll get in once an admin approves it.",
         "updating": "Updating {app}",
         "updateDownloading": "Downloading update",
         "updateDone": "Updated. Restarting…",
@@ -177,7 +173,12 @@
         "date": "Date",
         "month": "Month",
         "underDev": "Under development",
-        "underDevBody": "This part is being built. It shows here once it is ready."
+        "underDevBody": "This part is being built. It shows here once it is ready.",
+        "joinTitle": "Almost there",
+        "joinBody": "Show this code to the owner. This page opens the app by itself once you're added.",
+        "offTitle": "Your account is turned off",
+        "appTitle": "You can't use {app} yet",
+        "askManager": "Ask your manager if this is wrong."
     },
     "signIn": {
         "google": "Continue with Google",
@@ -193,8 +194,6 @@
         "terms": "Terms",
         "errors": {
             "signInFailed": "Sign-in did not finish. Please try again.",
-            "notAllowed": "This account cannot use this app. Ask your manager if this is wrong.",
-            "accountInactive": "This account is not active. Ask your manager.",
             "tooManyRequests": "Too many attempts. Wait a minute and try again."
         }
     },
@@ -203,7 +202,8 @@
         "app": "App",
         "server": "Server",
         "build": "Build",
-        "outdated": "Outdated"
+        "outdated": "Outdated",
+        "emojiCredit": "Emoji: Twemoji, © Twitter, Inc. and others,"
     },
     "errors": {
         "message_not_found": "That message was not found",
@@ -214,7 +214,6 @@
         "blank_message": "Write something first",
         "chat_too_fast": "Too many messages. Wait a moment.",
         "channel_not_found": "That chat was not found",
-        "account_inactive": "This account isn't active. Ask the owner.",
         "app_too_old": "This version is too old. Updating…",
         "bad_request": "Something in this form isn't right.",
         "conflict": "This changed meanwhile. Refresh and try again.",
@@ -251,6 +250,7 @@
         "too_many_requests": "Too many tries. Wait a minute and try again.",
         "unauthorized": "Sign in to continue.",
         "unknown_app": "Open sign-in from the app.",
+        "unknown_emoji": "That emoji cannot be a reaction",
         "bad_range": "Pick a shorter range of dates.",
         "period_not_found": "That pay period doesn't exist yet.",
         "person_not_found": "No such person here.",
@@ -272,7 +272,6 @@
         "payout_pending_review": "Every commission and claim must be reviewed first.",
         "proof_required": "Paying needs the transfer screenshot.",
         "bad_proof": "That screenshot was not uploaded as this business's payroll proof.",
-        "request_not_found": "That request was already answered.",
         "blank_name": "A name cannot be blank",
         "bad_photo": "That photo did not upload properly. Take it again.",
         "claim_not_eligible": "You cannot submit this claim.",
@@ -302,7 +301,9 @@
         "note_needed": "Say in a few words what happened",
         "order_not_found": "That order was not found, or was deleted already",
         "expense_not_found": "That expense was not found, or was removed already",
-        "product_not_sold": "That product is no longer sold"
+        "product_not_sold": "That product is no longer sold",
+        "code_not_found": "No one is showing that code. Check the numbers, or ask for a new code.",
+        "already_member": "That person is already in this business."
     },
     "store": {
         "week": "Week",

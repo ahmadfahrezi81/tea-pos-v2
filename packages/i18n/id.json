@@ -46,7 +46,6 @@
     },
     "home": {
         "title": "Home",
-        "noTenant": "Kamu sudah masuk, tapi belum terdaftar di usaha mana pun. Buka tautan dari pemilik untuk meminta akses.",
         "storeStatus": {
             "inactive": "Tidak aktif",
             "fake": "Demo"
@@ -109,7 +108,8 @@
         "updateOffline": "Tidak ada koneksi. Coba lagi saat online.",
         "updateIsLatest": "Latest",
         "updateNow": "Update now",
-        "screenLab": "Screen lab"
+        "screenLab": "Screen lab",
+        "install": "Pasang aplikasi"
     },
     "whatsNew": {
         "title": "Yang Baru",
@@ -162,10 +162,6 @@
             "noteTitle": "Yang berubah",
             "noteBody": "Gaji yang sudah tercatat tetap. Ini berlaku mulai sekarang, untuk hari yang ditutup dan klaim yang diajukan setelah disimpan."
         },
-        "noAccessTitle": "Belum punya akses",
-        "noAccessBody": "Minta bergabung ke usaha ini. Admin akan mengizinkanmu masuk.",
-        "requestAccess": "Minta akses",
-        "requestSent": "Permintaan terkirim. Kamu bisa masuk setelah admin menyetujuinya.",
         "updating": "Sedang update {app}",
         "updateDownloading": "Mengunduh update",
         "updateDone": "Selesai. Memulai ulang…",
@@ -177,7 +173,12 @@
         "date": "Tanggal",
         "month": "Bulan",
         "underDev": "Sedang dibuat",
-        "underDevBody": "Bagian ini sedang dibuat. Muncul di sini begitu siap."
+        "underDevBody": "Bagian ini sedang dibuat. Muncul di sini begitu siap.",
+        "joinTitle": "Sebentar lagi",
+        "joinBody": "Tunjukkan kode ini ke pemilik. Halaman ini akan membuka aplikasi sendiri setelah kamu ditambahkan.",
+        "offTitle": "Akunmu dinonaktifkan",
+        "appTitle": "Kamu belum bisa memakai {app}",
+        "askManager": "Tanyakan ke manajer jika ini keliru."
     },
     "signIn": {
         "google": "Lanjutkan dengan Google",
@@ -193,8 +194,6 @@
         "terms": "Ketentuan",
         "errors": {
             "signInFailed": "Gagal masuk. Silakan coba lagi.",
-            "notAllowed": "Akun ini tidak bisa memakai aplikasi ini. Tanyakan ke manajer jika ini keliru.",
-            "accountInactive": "Akun ini tidak aktif. Tanyakan ke manajer.",
             "tooManyRequests": "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi."
         }
     },
@@ -203,7 +202,8 @@
         "app": "Aplikasi",
         "server": "Server",
         "build": "Build",
-        "outdated": "Perlu update"
+        "outdated": "Perlu update",
+        "emojiCredit": "Emoji: Twemoji, © Twitter, Inc. dan lainnya,"
     },
     "errors": {
         "message_not_found": "Pesan itu tidak ditemukan",
@@ -214,7 +214,6 @@
         "blank_message": "Tulis sesuatu dulu",
         "chat_too_fast": "Terlalu banyak pesan. Tunggu sebentar.",
         "channel_not_found": "Chat itu tidak ditemukan",
-        "account_inactive": "Akun ini tidak aktif. Hubungi pemilik.",
         "app_too_old": "Versi ini terlalu lama. Sedang update…",
         "bad_request": "Ada yang belum benar di formulir ini.",
         "conflict": "Ini sudah berubah. Refresh dan coba lagi.",
@@ -251,6 +250,7 @@
         "too_many_requests": "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.",
         "unauthorized": "Masuk untuk melanjutkan.",
         "unknown_app": "Buka halaman masuk dari aplikasi.",
+        "unknown_emoji": "Emoji itu tidak bisa jadi reaksi",
         "bad_range": "Pilih rentang tanggal yang lebih pendek.",
         "period_not_found": "Periode gaji itu belum ada.",
         "person_not_found": "Orang ini tidak ada di sini.",
@@ -272,7 +272,6 @@
         "payout_pending_review": "Semua komisi dan klaim harus ditinjau dulu.",
         "proof_required": "Membayar butuh tangkapan layar transfer.",
         "bad_proof": "Tangkapan layar itu bukan bukti gaji usaha ini.",
-        "request_not_found": "Permintaan itu sudah dijawab.",
         "blank_name": "Nama tidak boleh kosong",
         "bad_photo": "Foto gagal di-upload. Ambil lagi.",
         "claim_not_eligible": "Kamu tidak bisa mengajukan klaim ini.",
@@ -302,7 +301,9 @@
         "note_needed": "Tulis singkat apa yang terjadi",
         "order_not_found": "Pesanan tidak ditemukan, atau sudah dihapus",
         "expense_not_found": "Pengeluaran tidak ditemukan, atau sudah dihapus",
-        "product_not_sold": "Produk itu sudah tidak dijual"
+        "product_not_sold": "Produk itu sudah tidak dijual",
+        "code_not_found": "Tidak ada yang menunjukkan kode itu. Cek angkanya, atau minta kode baru.",
+        "already_member": "Orang itu sudah ada di bisnis ini."
     },
     "store": {
         "week": "Week",

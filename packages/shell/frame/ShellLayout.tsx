@@ -14,6 +14,7 @@ import { MoreHorizontal, type LucideIcon } from "lucide-react";
 
 import { avatar } from "@tea-pos/ui/avatarUrl";
 import { BootScreen } from "../screens/BootScreen";
+import { ShutOutScreen } from "../screens/ShutOutScreen";
 import { MobileShell } from "./MobileShell";
 import type { Tab } from "./routes";
 import { TenantProvider, useSlug, useTenant } from "../session/tenant";
@@ -82,6 +83,14 @@ function ShellLayout({ tabs }: { tabs: AppTab[] }) {
                 at: new Date().toISOString(),
             });
     }, [timedOut]);
+    if (me.data?.shut)
+        return (
+            <>
+                <ShutOutScreen me={me.data} />
+                <ToastHost />
+                <ErrorSheetHost />
+            </>
+        );
     return (
         <TenantProvider me={me.data}>
             <Frame tabs={tabs} ready={ready} avatarUrl={me.data?.user.avatarUrl} />

@@ -25,6 +25,9 @@ type Access struct {
 	SavedOnce bool `json:"idempotent,omitempty"`
 	// Repeatable writes are harmless to repeat (signing out, a language, a signed address).
 	SafeToRepeat bool `json:"repeatable,omitempty"`
+	// ShutOutToo routes also answer someone signed in whom the app does not let in (/me, sign out,
+	// their join code); never a tenant route.
+	ShutOutToo bool `json:"shutOutToo,omitempty"`
 }
 
 var (
@@ -40,10 +43,11 @@ func Area(area string, level Level) Access {
 	return Access{App: "backoffice", Area: area, Level: level, Tenant: true}
 }
 
-func (a Access) InTenant() Access   { a.Tenant = true; return a }
-func (a Access) RateLimit() Access  { a.RateLimited = true; return a }
-func (a Access) Idempotent() Access { a.SavedOnce = true; return a }
-func (a Access) Repeatable() Access { a.SafeToRepeat = true; return a }
+func (a Access) InTenant() Access    { a.Tenant = true; return a }
+func (a Access) RateLimit() Access   { a.RateLimited = true; return a }
+func (a Access) Idempotent() Access  { a.SavedOnce = true; return a }
+func (a Access) Repeatable() Access  { a.SafeToRepeat = true; return a }
+func (a Access) EvenShutOut() Access { a.ShutOutToo = true; return a }
 
 // MarshalJSON names a signed-in route as such in the spec, rather than an empty object.
 func (a Access) MarshalJSON() ([]byte, error) {
@@ -154,12 +158,8 @@ type Membership struct {
 
 // Allowed reports whether a user may use app at all: some tenant gives them a level there (apps,
 // from their level rows), or, with no rows at all, users.role does. Seller also turns away
-// accounts not active. Someone new (pending, in no app yet) may sign in only to ask for access:
-// every tenant route still refuses them.
+// accounts not active. Anyone not allowed, someone new included, is ShutOut (task 111).
 func Allowed(app, role, status string, apps []string) bool {
-	if status == "pending" && len(apps) == 0 {
-		return true
-	}
 	in := slices.Contains(apps, app)
 	// users.role still speaks for seller and backoffice until someone has a row in either.
 	if !slices.ContainsFunc(apps, func(a string) bool { return a == "seller" || a == "backoffice" }) {

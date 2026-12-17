@@ -13,7 +13,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { withEmoji } from "./emoji/Twemoji";
 import { listTime } from "./labels";
+import { backToMessage } from "./scroll";
 
 /**
  * Search inside one chat (task 099), as WhatsApp: the header is the search box, the matches a
@@ -87,11 +89,17 @@ export default function ChannelSearch({ channelId }: { channelId: string }) {
                                     {lit(m.body, q)}
                                 </span>
                             }
+                            // Back to the chat, not a new one on top: one back then reaches the list.
                             onClick={() =>
-                                void navigate({
-                                    to: `/${slug}/chats/${channelId}`,
-                                    search: { m: m.id } as never,
-                                })
+                                backToMessage(
+                                    channelId,
+                                    m.id,
+                                    () =>
+                                        void navigate({
+                                            to: `/${slug}/chats/${channelId}`,
+                                            search: { m: m.id } as never,
+                                        }),
+                                )
                             }
                         />
                     ))}
@@ -116,14 +124,14 @@ function lit(text: string, q: string): ReactNode {
     const out: ReactNode[] = [];
     let last = 0;
     for (let at = lower.indexOf(needle); at !== -1; at = lower.indexOf(needle, last)) {
-        if (at > last) out.push(text.slice(last, at));
+        if (at > last) out.push(withEmoji(text.slice(last, at), `t${last}`));
         out.push(
             <b key={at} className="font-bold text-gray-900">
-                {text.slice(at, at + needle.length)}
+                {withEmoji(text.slice(at, at + needle.length))}
             </b>,
         );
         last = at + needle.length;
     }
-    out.push(text.slice(last));
+    out.push(withEmoji(text.slice(last), `t${last}`));
     return out;
 }

@@ -26,7 +26,7 @@ func registerEvents(api huma.API, d Deps) {
 		Summary:       "Errors, page views and open times from an app, for PostHog",
 		Tags:          []string{"system"},
 		DefaultStatus: http.StatusNoContent,
-	}, auth.SignedIn.Repeatable(), func(ctx context.Context, in *contract.EventsInput) (*struct{}, error) {
+	}, auth.SignedIn.EvenShutOut().Repeatable(), func(ctx context.Context, in *contract.EventsInput) (*struct{}, error) {
 		caller, _ := auth.CallerFrom(ctx)
 		user := caller.UserID.String()
 		origin := middleware.AppOrigin(ctx)
@@ -58,6 +58,7 @@ func registerEvents(api huma.API, d Deps) {
 		put("model", dev.Model, dev.Model != "")
 		// The client hint is exact; the user agent's Android version is frozen at 10.
 		put("$os_version", dev.OSVersion, dev.OSVersion != "")
+		put("opened_as", dev.OpenedAs, dev.OpenedAs != "")
 
 		now := time.Now()
 		for _, e := range in.Body.Events {

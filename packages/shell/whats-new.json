@@ -1,5 +1,26 @@
 [
     {
+        "version": "2026.12.14",
+        "date": "2026-12-17",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "You can react with any emoji: tap + beside the quick ones.",
+                "To add someone, open People, tap ⋯, and type the code shown on their phone.",
+                "Send someone an app to install: More → Get the apps, then Share to WhatsApp.",
+                "Orders and Analytics now show the same orders and cups for every day.",
+                "A pasted chat link now shows who wrote it and where."
+            ],
+            "id": [
+                "Kamu bisa memberi reaksi dengan emoji apa saja: ketuk + di samping yang cepat.",
+                "Untuk menambah orang, buka People, ketuk ⋯, lalu ketik kode yang muncul di HP mereka.",
+                "Kirim aplikasi untuk dipasang: More → Dapatkan aplikasi, lalu Bagikan ke WhatsApp.",
+                "Orders dan Analytics sekarang menunjukkan jumlah order dan cups yang sama untuk setiap hari.",
+                "Link chat yang ditempel sekarang menunjukkan siapa yang menulis dan di mana."
+            ]
+        }
+    },
+    {
         "version": "2026.12.13",
         "date": "2026-12-14",
         "apps": ["backoffice"],

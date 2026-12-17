@@ -2,14 +2,16 @@
     "$schema": "https://unpkg.com/knip@6/schema.json",
     "workspaces": {
         ".": {
-            "entry": ["docs/benchmark.js"]
+            "entry": ["docs/benchmark.js", "scripts/android-web.mjs"],
+            "ignoreDependencies": ["@twemoji/svg"]
         },
         "apps/*": {
             "entry": ["functions/**/*.ts"],
             "ignoreDependencies": ["workbox-window"]
         },
         "packages/config": {
-            "entry": ["sw.ts"]
+            "entry": ["sw.ts"],
+            "ignoreDependencies": ["@twemoji/svg"]
         }
     },
     "ignoreBinaries": ["go", "gofmt", "diff", "infisical"],

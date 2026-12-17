@@ -1,7 +1,7 @@
 -- Chat (RFC: Chat (v2)). Who is in a channel is decided here, the same way in every query:
 -- an active member of the tenant with a chat level (the owner always), and by kind: everyone for
--- general, chat admins for admin, the person for personal, whoever works the store for a store's,
--- the people picked for a group. A chat admin may open any channel but someone's Notifications;
+-- general, chat admins for admin, the person for personal, the tenant's owner for owner (Developer), whoever works the store for a store's,
+-- the people picked for a group. A chat admin may open any channel but someone's Notifications or Developer;
 -- one they follow counts as theirs for badges, Activity and pushes (task 070).
 
 -- name: EnsureChatChannels :exec
@@ -12,6 +12,7 @@ WITH want AS (
     SELECT 'general'::text AS kind, NULL::uuid AS store_id, NULL::uuid AS user_id
     UNION SELECT 'personal', NULL, @user_id::uuid
     UNION SELECT 'admin', NULL, NULL WHERE @chat_vip::bool
+    UNION SELECT 'owner', NULL, NULL WHERE EXISTS (SELECT 1 FROM tenants WHERE id = @tenant_id AND owner_id = @user_id)
     UNION
     SELECT 'store', s.id, NULL
     FROM stores s
@@ -40,6 +41,7 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name,
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id
+        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = @user_id)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
         ELSE false
@@ -68,6 +70,7 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name,
             WHEN 'general' THEN true
             WHEN 'admin' THEN t.owner_id = ma.user_id OR mx.access IN ('vip', 'admin')
             WHEN 'personal' THEN ma.user_id = c.user_id
+            WHEN 'owner' THEN t.owner_id = ma.user_id
             WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = ma.user_id)
             WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = ma.user_id)
             ELSE false
@@ -87,6 +90,7 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name,
                     WHEN 'general' THEN true
                     WHEN 'admin' THEN t.owner_id = ma.user_id OR mx.access IN ('vip', 'admin')
                     WHEN 'personal' THEN ma.user_id = c.user_id
+                    WHEN 'owner' THEN t.owner_id = ma.user_id
                     WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = ma.user_id)
                     WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = ma.user_id)
                     ELSE false
@@ -115,11 +119,12 @@ WHERE c.tenant_id = @tenant_id AND s.deleted_at IS NULL AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id
+        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = @user_id)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
         ELSE false
     END
-    OR (@chat_admin::bool AND c.kind <> 'personal'))
+    OR (@chat_admin::bool AND c.kind NOT IN ('personal', 'owner')))
 ORDER BY c.last_message_at DESC NULLS LAST, c.kind, 3;
 
 -- name: GetChatChannel :one
@@ -130,6 +135,7 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name, coalesce(s.stat
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id
+        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = @user_id)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
         ELSE false
@@ -142,11 +148,12 @@ WHERE c.id = @id AND c.tenant_id = @tenant_id AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id
+        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = @user_id)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
         ELSE false
     END
-    OR (@chat_admin::bool AND c.kind <> 'personal'));
+    OR (@chat_admin::bool AND c.kind NOT IN ('personal', 'owner')));
 
 -- name: ListChatMembers :many
 -- Everyone in a channel, with how far they have read: Seen by, Not yet, and who to tell. A chat
@@ -158,6 +165,7 @@ SELECT u.id, u.full_name, coalesce(u.avatar_url, '')::text AS avatar_url, r.last
         WHEN 'general' THEN true
         WHEN 'admin' THEN t.owner_id = a.user_id OR x.access IN ('vip', 'admin')
         WHEN 'personal' THEN a.user_id = c.user_id
+        WHEN 'owner' THEN t.owner_id = a.user_id
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = a.user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = a.user_id)
         ELSE false
@@ -174,10 +182,11 @@ WHERE c.id = @channel_id
     WHEN 'general' THEN true
     WHEN 'admin' THEN t.owner_id = a.user_id OR x.access IN ('vip', 'admin')
     WHEN 'personal' THEN a.user_id = c.user_id
+    WHEN 'owner' THEN t.owner_id = a.user_id
     WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = a.user_id)
     WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = a.user_id)
     ELSE false
-  END OR (r.followed_at IS NOT NULL AND c.kind <> 'personal' AND (t.owner_id = a.user_id OR x.access = 'admin')))
+  END OR (r.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner') AND (t.owner_id = a.user_id OR x.access = 'admin')))
 ORDER BY u.full_name;
 
 -- name: ListChatMessages :many
@@ -271,19 +280,22 @@ WHERE id = @id AND (last_message_at IS NULL OR last_message_at <= @at);
 
 -- name: MarkChatRead :one
 -- Moves how far someone has read, only ever forward, and logs a move for Seen by (task 109);
--- returns where it was before.
-WITH before AS (
+-- returns where it was before and the time stored, capped at the database's now (task 112).
+WITH mark AS (
+    SELECT LEAST(@at::timestamptz, now()) AS at
+), before AS (
     SELECT last_read_at FROM chat_reads WHERE user_id = @user_id AND channel_id = @channel_id
 ), logged AS (
     INSERT INTO chat_read_log (user_id, channel_id, read_to)
-    SELECT @user_id, @channel_id, @at::timestamptz
-    WHERE @at::timestamptz > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
+    SELECT @user_id, @channel_id, mark.at FROM mark
+    WHERE mark.at > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
 )
 INSERT INTO chat_reads (user_id, channel_id, last_read_at)
-VALUES (@user_id, @channel_id, @at)
+SELECT @user_id, @channel_id, mark.at FROM mark
 ON CONFLICT (user_id, channel_id) DO UPDATE
 SET last_read_at = GREATEST(chat_reads.last_read_at, excluded.last_read_at), updated_at = now()
-RETURNING (SELECT coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz))::timestamptz AS was;
+RETURNING (SELECT coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz))::timestamptz AS was,
+    (SELECT at FROM mark)::timestamptz AS until;
 
 -- name: ChatAuthorsBetween :many
 -- Whose messages someone has just read: the people whose Seen by changed.
@@ -336,10 +348,11 @@ WITH chans AS (
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id
+        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = @user_id)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
         ELSE false
-      END OR (@chat_admin::bool AND cr.followed_at IS NOT NULL AND c.kind <> 'personal'))
+      END OR (@chat_admin::bool AND cr.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner')))
 ),
 reacted AS (
     SELECT r.message_id, max(r.created_at) AS at, array_agg(DISTINCT r.emoji)::text[] AS emojis,
@@ -415,10 +428,11 @@ SELECT count(*)::int FROM (
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id
+        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = @user_id)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
         ELSE false
-      END OR (@chat_admin::bool AND cr.followed_at IS NOT NULL AND c.kind <> 'personal'))
+      END OR (@chat_admin::bool AND cr.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner')))
     LIMIT 100
 ) a;
 
@@ -581,19 +595,22 @@ LIMIT @lim;
 
 -- name: MarkChatThreadRead :one
 -- Moves how far someone has read a thread (task 105), only ever forward, and logs a move for
--- Seen by (task 109); returns where it was before.
-WITH before AS (
+-- Seen by (task 109); returns where it was before and the time stored, capped at the database's now (task 112).
+WITH mark AS (
+    SELECT LEAST(@at::timestamptz, now()) AS at
+), before AS (
     SELECT last_read_at FROM chat_thread_reads WHERE user_id = @user_id AND root_id = @root_id
 ), logged AS (
     INSERT INTO chat_read_log (user_id, channel_id, root_id, read_to)
-    SELECT @user_id, m.channel_id, m.id, @at::timestamptz FROM chat_messages m
-    WHERE m.id = @root_id AND @at::timestamptz > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
+    SELECT @user_id, m.channel_id, m.id, mark.at FROM chat_messages m, mark
+    WHERE m.id = @root_id AND mark.at > coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz)
 )
 INSERT INTO chat_thread_reads (user_id, root_id, last_read_at)
-VALUES (@user_id, @root_id, @at)
+SELECT @user_id, @root_id, mark.at FROM mark
 ON CONFLICT (root_id, user_id) DO UPDATE
 SET last_read_at = GREATEST(chat_thread_reads.last_read_at, excluded.last_read_at), updated_at = now()
-RETURNING (SELECT coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz))::timestamptz AS was;
+RETURNING (SELECT coalesce((SELECT last_read_at FROM before), '-infinity'::timestamptz))::timestamptz AS was,
+    (SELECT at FROM mark)::timestamptz AS until;
 
 -- name: ThreadAuthorsBetween :many
 -- Whose replies someone has just read in a thread: the people whose Seen by changed.

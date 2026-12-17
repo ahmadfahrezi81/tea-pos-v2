@@ -10,12 +10,14 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ShellRouteImport } from './routes/_shell'
+import { Route as InstallRouteImport } from './routes/install'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ShellIndexRouteImport } from './routes/_shell/index'
 import { Route as ShellTenantRouteImport } from './routes/_shell/$tenant'
 import { Route as ShellTenantIndexRouteImport } from './routes/_shell/$tenant/index'
 import { Route as ShellTenantAppInfoRouteImport } from './routes/_shell/$tenant/app-info'
 import { Route as ShellTenantFinanceRouteRouteImport } from './routes/_shell/$tenant/finance/route'
+import { Route as ShellTenantGetAppsRouteImport } from './routes/_shell/$tenant/get-apps'
 import { Route as ShellTenantHomeRouteImport } from './routes/_shell/$tenant/home'
 import { Route as ShellTenantMoreRouteImport } from './routes/_shell/$tenant/more'
 import { Route as ShellTenantSupplyRouteImport } from './routes/_shell/$tenant/supply'
@@ -49,6 +51,7 @@ import { Route as ShellTenantTasksIndexRouteImport } from './routes/_shell/$tena
 import { Route as ShellTenantTasksAddRouteImport } from './routes/_shell/$tenant/tasks/add'
 import { Route as ShellTenantTasksAllRouteImport } from './routes/_shell/$tenant/tasks/all'
 import { Route as ShellTenantUacIndexRouteImport } from './routes/_shell/$tenant/uac/index'
+import { Route as ShellTenantUacAddRouteImport } from './routes/_shell/$tenant/uac/add'
 import { Route as ShellTenantChatsChannelIdInfoRouteImport } from './routes/_shell/$tenant/chats/$channelId_.info'
 import { Route as ShellTenantChatsChannelIdNameRouteImport } from './routes/_shell/$tenant/chats/$channelId_.name'
 import { Route as ShellTenantChatsChannelIdSearchRouteImport } from './routes/_shell/$tenant/chats/$channelId_.search'
@@ -73,7 +76,6 @@ import { Route as ShellTenantUacUserIdDetailsRouteImport } from './routes/_shell
 import { Route as ShellTenantUacUserIdGroupChatsRouteImport } from './routes/_shell/$tenant/uac/$userId/group-chats'
 import { Route as ShellTenantUacUserIdSessionsRouteImport } from './routes/_shell/$tenant/uac/$userId/sessions'
 import { Route as ShellTenantUacUserIdStoresRouteImport } from './routes/_shell/$tenant/uac/$userId/stores'
-import { Route as ShellTenantUacRequestsIdRouteImport } from './routes/_shell/$tenant/uac/requests/$id'
 import { Route as ShellTenantChatsChannelIdInfoMembersRouteImport } from './routes/_shell/$tenant/chats/$channelId_.info_.members'
 import { Route as ShellTenantChatsChannelIdInfoPhotosRouteImport } from './routes/_shell/$tenant/chats/$channelId_.info_.photos'
 import { Route as ShellTenantChatsChannelIdInfoSharedRouteImport } from './routes/_shell/$tenant/chats/$channelId_.info_.shared'
@@ -104,6 +106,11 @@ const ShellRoute = ShellRouteImport.update({
   id: '/_shell',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InstallRoute = InstallRouteImport.update({
+  id: '/install',
+  path: '/install',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -132,6 +139,11 @@ const ShellTenantAppInfoRoute = ShellTenantAppInfoRouteImport.update({
 const ShellTenantFinanceRouteRoute = ShellTenantFinanceRouteRouteImport.update({
   id: '/finance',
   path: '/finance',
+  getParentRoute: () => ShellTenantRoute,
+} as any)
+const ShellTenantGetAppsRoute = ShellTenantGetAppsRouteImport.update({
+  id: '/get-apps',
+  path: '/get-apps',
   getParentRoute: () => ShellTenantRoute,
 } as any)
 const ShellTenantHomeRoute = ShellTenantHomeRouteImport.update({
@@ -312,6 +324,11 @@ const ShellTenantUacIndexRoute = ShellTenantUacIndexRouteImport.update({
   path: '/uac/',
   getParentRoute: () => ShellTenantRoute,
 } as any)
+const ShellTenantUacAddRoute = ShellTenantUacAddRouteImport.update({
+  id: '/uac/add',
+  path: '/uac/add',
+  getParentRoute: () => ShellTenantRoute,
+} as any)
 const ShellTenantChatsChannelIdInfoRoute =
   ShellTenantChatsChannelIdInfoRouteImport.update({
     id: '/chats/$channelId_/info',
@@ -453,12 +470,6 @@ const ShellTenantUacUserIdStoresRoute =
   ShellTenantUacUserIdStoresRouteImport.update({
     id: '/uac/$userId/stores',
     path: '/uac/$userId/stores',
-    getParentRoute: () => ShellTenantRoute,
-  } as any)
-const ShellTenantUacRequestsIdRoute =
-  ShellTenantUacRequestsIdRouteImport.update({
-    id: '/uac/requests/$id',
-    path: '/uac/requests/$id',
     getParentRoute: () => ShellTenantRoute,
   } as any)
 const ShellTenantChatsChannelIdInfoMembersRoute =
@@ -614,11 +625,13 @@ const ShellTenantStoreStoreIdAnalyticsDaysDayIdOpeningRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof ShellIndexRoute
+  '/install': typeof InstallRoute
   '/login': typeof LoginRoute
   '/$tenant': typeof ShellTenantRouteWithChildren
   '/$tenant/finance': typeof ShellTenantFinanceRouteRouteWithChildren
   '/$tenant/tasks': typeof ShellTenantTasksRouteRouteWithChildren
   '/$tenant/app-info': typeof ShellTenantAppInfoRoute
+  '/$tenant/get-apps': typeof ShellTenantGetAppsRoute
   '/$tenant/home': typeof ShellTenantHomeRoute
   '/$tenant/more': typeof ShellTenantMoreRoute
   '/$tenant/supply': typeof ShellTenantSupplyRoute
@@ -641,6 +654,7 @@ export interface FileRoutesByFullPath {
   '/$tenant/stores/routine': typeof ShellTenantStoresRoutineRoute
   '/$tenant/tasks/add': typeof ShellTenantTasksAddRoute
   '/$tenant/tasks/all': typeof ShellTenantTasksAllRoute
+  '/$tenant/uac/add': typeof ShellTenantUacAddRoute
   '/$tenant/account/': typeof ShellTenantAccountIndexRoute
   '/$tenant/chats/': typeof ShellTenantChatsIndexRoute
   '/$tenant/finance/': typeof ShellTenantFinanceIndexRoute
@@ -670,7 +684,6 @@ export interface FileRoutesByFullPath {
   '/$tenant/uac/$userId/group-chats': typeof ShellTenantUacUserIdGroupChatsRoute
   '/$tenant/uac/$userId/sessions': typeof ShellTenantUacUserIdSessionsRoute
   '/$tenant/uac/$userId/stores': typeof ShellTenantUacUserIdStoresRoute
-  '/$tenant/uac/requests/$id': typeof ShellTenantUacRequestsIdRoute
   '/$tenant/pay/$start/': typeof ShellTenantPayStartIndexRoute
   '/$tenant/pay/settings/': typeof ShellTenantPaySettingsIndexRoute
   '/$tenant/store/$storeId/': typeof ShellTenantStoreStoreIdIndexRoute
@@ -704,9 +717,11 @@ export interface FileRoutesByFullPath {
   '/$tenant/store/$storeId/analytics/days/$dayId/': typeof ShellTenantStoreStoreIdAnalyticsDaysDayIdIndexRoute
 }
 export interface FileRoutesByTo {
+  '/install': typeof InstallRoute
   '/login': typeof LoginRoute
   '/': typeof ShellIndexRoute
   '/$tenant/app-info': typeof ShellTenantAppInfoRoute
+  '/$tenant/get-apps': typeof ShellTenantGetAppsRoute
   '/$tenant/home': typeof ShellTenantHomeRoute
   '/$tenant/more': typeof ShellTenantMoreRoute
   '/$tenant/supply': typeof ShellTenantSupplyRoute
@@ -729,6 +744,7 @@ export interface FileRoutesByTo {
   '/$tenant/stores/routine': typeof ShellTenantStoresRoutineRoute
   '/$tenant/tasks/add': typeof ShellTenantTasksAddRoute
   '/$tenant/tasks/all': typeof ShellTenantTasksAllRoute
+  '/$tenant/uac/add': typeof ShellTenantUacAddRoute
   '/$tenant/account': typeof ShellTenantAccountIndexRoute
   '/$tenant/chats': typeof ShellTenantChatsIndexRoute
   '/$tenant/finance': typeof ShellTenantFinanceIndexRoute
@@ -758,7 +774,6 @@ export interface FileRoutesByTo {
   '/$tenant/uac/$userId/group-chats': typeof ShellTenantUacUserIdGroupChatsRoute
   '/$tenant/uac/$userId/sessions': typeof ShellTenantUacUserIdSessionsRoute
   '/$tenant/uac/$userId/stores': typeof ShellTenantUacUserIdStoresRoute
-  '/$tenant/uac/requests/$id': typeof ShellTenantUacRequestsIdRoute
   '/$tenant/pay/$start': typeof ShellTenantPayStartIndexRoute
   '/$tenant/pay/settings': typeof ShellTenantPaySettingsIndexRoute
   '/$tenant/store/$storeId': typeof ShellTenantStoreStoreIdIndexRoute
@@ -794,12 +809,14 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_shell': typeof ShellRouteWithChildren
+  '/install': typeof InstallRoute
   '/login': typeof LoginRoute
   '/_shell/$tenant': typeof ShellTenantRouteWithChildren
   '/_shell/': typeof ShellIndexRoute
   '/_shell/$tenant/finance': typeof ShellTenantFinanceRouteRouteWithChildren
   '/_shell/$tenant/tasks': typeof ShellTenantTasksRouteRouteWithChildren
   '/_shell/$tenant/app-info': typeof ShellTenantAppInfoRoute
+  '/_shell/$tenant/get-apps': typeof ShellTenantGetAppsRoute
   '/_shell/$tenant/home': typeof ShellTenantHomeRoute
   '/_shell/$tenant/more': typeof ShellTenantMoreRoute
   '/_shell/$tenant/supply': typeof ShellTenantSupplyRoute
@@ -822,6 +839,7 @@ export interface FileRoutesById {
   '/_shell/$tenant/stores/routine': typeof ShellTenantStoresRoutineRoute
   '/_shell/$tenant/tasks/add': typeof ShellTenantTasksAddRoute
   '/_shell/$tenant/tasks/all': typeof ShellTenantTasksAllRoute
+  '/_shell/$tenant/uac/add': typeof ShellTenantUacAddRoute
   '/_shell/$tenant/account/': typeof ShellTenantAccountIndexRoute
   '/_shell/$tenant/chats/': typeof ShellTenantChatsIndexRoute
   '/_shell/$tenant/finance/': typeof ShellTenantFinanceIndexRoute
@@ -851,7 +869,6 @@ export interface FileRoutesById {
   '/_shell/$tenant/uac/$userId/group-chats': typeof ShellTenantUacUserIdGroupChatsRoute
   '/_shell/$tenant/uac/$userId/sessions': typeof ShellTenantUacUserIdSessionsRoute
   '/_shell/$tenant/uac/$userId/stores': typeof ShellTenantUacUserIdStoresRoute
-  '/_shell/$tenant/uac/requests/$id': typeof ShellTenantUacRequestsIdRoute
   '/_shell/$tenant/pay/$start/': typeof ShellTenantPayStartIndexRoute
   '/_shell/$tenant/pay/settings/': typeof ShellTenantPaySettingsIndexRoute
   '/_shell/$tenant/store/$storeId/': typeof ShellTenantStoreStoreIdIndexRoute
@@ -888,11 +905,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/install'
     | '/login'
     | '/$tenant'
     | '/$tenant/finance'
     | '/$tenant/tasks'
     | '/$tenant/app-info'
+    | '/$tenant/get-apps'
     | '/$tenant/home'
     | '/$tenant/more'
     | '/$tenant/supply'
@@ -915,6 +934,7 @@ export interface FileRouteTypes {
     | '/$tenant/stores/routine'
     | '/$tenant/tasks/add'
     | '/$tenant/tasks/all'
+    | '/$tenant/uac/add'
     | '/$tenant/account/'
     | '/$tenant/chats/'
     | '/$tenant/finance/'
@@ -944,7 +964,6 @@ export interface FileRouteTypes {
     | '/$tenant/uac/$userId/group-chats'
     | '/$tenant/uac/$userId/sessions'
     | '/$tenant/uac/$userId/stores'
-    | '/$tenant/uac/requests/$id'
     | '/$tenant/pay/$start/'
     | '/$tenant/pay/settings/'
     | '/$tenant/store/$storeId/'
@@ -978,9 +997,11 @@ export interface FileRouteTypes {
     | '/$tenant/store/$storeId/analytics/days/$dayId/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/install'
     | '/login'
     | '/'
     | '/$tenant/app-info'
+    | '/$tenant/get-apps'
     | '/$tenant/home'
     | '/$tenant/more'
     | '/$tenant/supply'
@@ -1003,6 +1024,7 @@ export interface FileRouteTypes {
     | '/$tenant/stores/routine'
     | '/$tenant/tasks/add'
     | '/$tenant/tasks/all'
+    | '/$tenant/uac/add'
     | '/$tenant/account'
     | '/$tenant/chats'
     | '/$tenant/finance'
@@ -1032,7 +1054,6 @@ export interface FileRouteTypes {
     | '/$tenant/uac/$userId/group-chats'
     | '/$tenant/uac/$userId/sessions'
     | '/$tenant/uac/$userId/stores'
-    | '/$tenant/uac/requests/$id'
     | '/$tenant/pay/$start'
     | '/$tenant/pay/settings'
     | '/$tenant/store/$storeId'
@@ -1067,12 +1088,14 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_shell'
+    | '/install'
     | '/login'
     | '/_shell/$tenant'
     | '/_shell/'
     | '/_shell/$tenant/finance'
     | '/_shell/$tenant/tasks'
     | '/_shell/$tenant/app-info'
+    | '/_shell/$tenant/get-apps'
     | '/_shell/$tenant/home'
     | '/_shell/$tenant/more'
     | '/_shell/$tenant/supply'
@@ -1095,6 +1118,7 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/stores/routine'
     | '/_shell/$tenant/tasks/add'
     | '/_shell/$tenant/tasks/all'
+    | '/_shell/$tenant/uac/add'
     | '/_shell/$tenant/account/'
     | '/_shell/$tenant/chats/'
     | '/_shell/$tenant/finance/'
@@ -1124,7 +1148,6 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/uac/$userId/group-chats'
     | '/_shell/$tenant/uac/$userId/sessions'
     | '/_shell/$tenant/uac/$userId/stores'
-    | '/_shell/$tenant/uac/requests/$id'
     | '/_shell/$tenant/pay/$start/'
     | '/_shell/$tenant/pay/settings/'
     | '/_shell/$tenant/store/$storeId/'
@@ -1160,6 +1183,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   ShellRoute: typeof ShellRouteWithChildren
+  InstallRoute: typeof InstallRoute
   LoginRoute: typeof LoginRoute
 }
 
@@ -1170,6 +1194,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof ShellRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/install': {
+      id: '/install'
+      path: '/install'
+      fullPath: '/install'
+      preLoaderRoute: typeof InstallRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -1212,6 +1243,13 @@ declare module '@tanstack/react-router' {
       path: '/finance'
       fullPath: '/$tenant/finance'
       preLoaderRoute: typeof ShellTenantFinanceRouteRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
+    '/_shell/$tenant/get-apps': {
+      id: '/_shell/$tenant/get-apps'
+      path: '/get-apps'
+      fullPath: '/$tenant/get-apps'
+      preLoaderRoute: typeof ShellTenantGetAppsRouteImport
       parentRoute: typeof ShellTenantRoute
     }
     '/_shell/$tenant/home': {
@@ -1445,6 +1483,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellTenantUacIndexRouteImport
       parentRoute: typeof ShellTenantRoute
     }
+    '/_shell/$tenant/uac/add': {
+      id: '/_shell/$tenant/uac/add'
+      path: '/uac/add'
+      fullPath: '/$tenant/uac/add'
+      preLoaderRoute: typeof ShellTenantUacAddRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
     '/_shell/$tenant/chats/$channelId_/info': {
       id: '/_shell/$tenant/chats/$channelId_/info'
       path: '/chats/$channelId/info'
@@ -1611,13 +1656,6 @@ declare module '@tanstack/react-router' {
       path: '/uac/$userId/stores'
       fullPath: '/$tenant/uac/$userId/stores'
       preLoaderRoute: typeof ShellTenantUacUserIdStoresRouteImport
-      parentRoute: typeof ShellTenantRoute
-    }
-    '/_shell/$tenant/uac/requests/$id': {
-      id: '/_shell/$tenant/uac/requests/$id'
-      path: '/uac/requests/$id'
-      fullPath: '/$tenant/uac/requests/$id'
-      preLoaderRoute: typeof ShellTenantUacRequestsIdRouteImport
       parentRoute: typeof ShellTenantRoute
     }
     '/_shell/$tenant/chats/$channelId_/info_/members': {
@@ -1853,6 +1891,7 @@ interface ShellTenantRouteChildren {
   ShellTenantFinanceRouteRoute: typeof ShellTenantFinanceRouteRouteWithChildren
   ShellTenantTasksRouteRoute: typeof ShellTenantTasksRouteRouteWithChildren
   ShellTenantAppInfoRoute: typeof ShellTenantAppInfoRoute
+  ShellTenantGetAppsRoute: typeof ShellTenantGetAppsRoute
   ShellTenantHomeRoute: typeof ShellTenantHomeRoute
   ShellTenantMoreRoute: typeof ShellTenantMoreRoute
   ShellTenantSupplyRoute: typeof ShellTenantSupplyRoute
@@ -1867,6 +1906,7 @@ interface ShellTenantRouteChildren {
   ShellTenantSettingsScheduleRoute: typeof ShellTenantSettingsScheduleRoute
   ShellTenantStoresAddRoute: typeof ShellTenantStoresAddRoute
   ShellTenantStoresRoutineRoute: typeof ShellTenantStoresRoutineRoute
+  ShellTenantUacAddRoute: typeof ShellTenantUacAddRoute
   ShellTenantAccountIndexRoute: typeof ShellTenantAccountIndexRoute
   ShellTenantChatsIndexRoute: typeof ShellTenantChatsIndexRoute
   ShellTenantHelpIndexRoute: typeof ShellTenantHelpIndexRoute
@@ -1890,7 +1930,6 @@ interface ShellTenantRouteChildren {
   ShellTenantUacUserIdGroupChatsRoute: typeof ShellTenantUacUserIdGroupChatsRoute
   ShellTenantUacUserIdSessionsRoute: typeof ShellTenantUacUserIdSessionsRoute
   ShellTenantUacUserIdStoresRoute: typeof ShellTenantUacUserIdStoresRoute
-  ShellTenantUacRequestsIdRoute: typeof ShellTenantUacRequestsIdRoute
   ShellTenantPayStartIndexRoute: typeof ShellTenantPayStartIndexRoute
   ShellTenantPaySettingsIndexRoute: typeof ShellTenantPaySettingsIndexRoute
   ShellTenantStoreStoreIdIndexRoute: typeof ShellTenantStoreStoreIdIndexRoute
@@ -1928,6 +1967,7 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantFinanceRouteRoute: ShellTenantFinanceRouteRouteWithChildren,
   ShellTenantTasksRouteRoute: ShellTenantTasksRouteRouteWithChildren,
   ShellTenantAppInfoRoute: ShellTenantAppInfoRoute,
+  ShellTenantGetAppsRoute: ShellTenantGetAppsRoute,
   ShellTenantHomeRoute: ShellTenantHomeRoute,
   ShellTenantMoreRoute: ShellTenantMoreRoute,
   ShellTenantSupplyRoute: ShellTenantSupplyRoute,
@@ -1942,6 +1982,7 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantSettingsScheduleRoute: ShellTenantSettingsScheduleRoute,
   ShellTenantStoresAddRoute: ShellTenantStoresAddRoute,
   ShellTenantStoresRoutineRoute: ShellTenantStoresRoutineRoute,
+  ShellTenantUacAddRoute: ShellTenantUacAddRoute,
   ShellTenantAccountIndexRoute: ShellTenantAccountIndexRoute,
   ShellTenantChatsIndexRoute: ShellTenantChatsIndexRoute,
   ShellTenantHelpIndexRoute: ShellTenantHelpIndexRoute,
@@ -1965,7 +2006,6 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantUacUserIdGroupChatsRoute: ShellTenantUacUserIdGroupChatsRoute,
   ShellTenantUacUserIdSessionsRoute: ShellTenantUacUserIdSessionsRoute,
   ShellTenantUacUserIdStoresRoute: ShellTenantUacUserIdStoresRoute,
-  ShellTenantUacRequestsIdRoute: ShellTenantUacRequestsIdRoute,
   ShellTenantPayStartIndexRoute: ShellTenantPayStartIndexRoute,
   ShellTenantPaySettingsIndexRoute: ShellTenantPaySettingsIndexRoute,
   ShellTenantStoreStoreIdIndexRoute: ShellTenantStoreStoreIdIndexRoute,
@@ -2039,6 +2079,7 @@ const ShellRouteWithChildren = ShellRoute._addFileChildren(ShellRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   ShellRoute: ShellRouteWithChildren,
+  InstallRoute: InstallRoute,
   LoginRoute: LoginRoute,
 }
 export const routeTree = rootRouteImport
