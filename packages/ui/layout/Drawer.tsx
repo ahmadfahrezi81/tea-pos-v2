@@ -1,7 +1,17 @@
-import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useRef } from "react";
+import {
+    type PointerEvent as ReactPointerEvent,
+    type ReactNode,
+    useEffect,
+    useEffectEvent,
+    useRef,
+} from "react";
 import { createPortal } from "react-dom";
 
 import { usePresence } from "../lib/motion";
+
+// Chrome's close signal (Android's Back), not yet in TypeScript's DOM types.
+declare const CloseWatcher:
+    (new () => { onclose: (() => void) | null; destroy(): void }) | undefined;
 
 /**
  * A panel up from the bottom over a dimmed page; a tap outside closes it. It slides in and,
@@ -46,6 +56,14 @@ export function Drawer({
         )
             el.blur();
     }, [open, keepKeyboard]);
+    // Android's Back closes the sheet on top, not the screen under it (task 120).
+    const close = useEffectEvent(onClose);
+    useEffect(() => {
+        if (!open || typeof CloseWatcher === "undefined") return;
+        const watcher = new CloseWatcher();
+        watcher.onclose = () => close();
+        return () => watcher.destroy();
+    }, [open]);
     if (!shown) return null;
 
     const startDrag = (e: ReactPointerEvent) => {
