@@ -41,8 +41,16 @@ Each is one `chatevent.Post(…, chatevent.Owner(), …)` in its own place; one 
 3. **A day left open:** "Cirata's day from yesterday is still open", at 08:00 WIB, for any store whose day before is not closed.
 4. **Day totals off:** the nightly check of task 122.
 5. **Costs, every Monday:** "Railway this month: $X so far, about $Y by month end. Supabase database 1.2 GB of 8 GB." From Railway's API (usage and estimated bill) and Supabase's management API. Owner's part: a Railway API token and a Supabase access token in Infisical (`prod`), declared in `.railway/railway.ts`.
+6. **The week in numbers, every Monday** (with the costs, one post): from PostHog's query API (HogQL), last week against the week before, per app:
+   ```
+   Last week (vs the week before)
+   Seller   6 people · 1,240 screens · opens in 1.8 s (2.1 s)
+   Office   2 people ·   310 screens · opens in 2.4 s (2.3 s)
+   Errors   14 (9): top "upload_failed" ×6
+   ```
+   People = distinct people with a page view; screens = page views; opens in = the median `app_ready`; errors = the errors Go sent. Owner's part: a PostHog personal API key (read only, this project) in Infisical (`prod`), declared in `.railway/railway.ts`.
 
-Not taken: a release-live line (General already gets What's new; a failed deploy already tags the owner on its PR), errors, loops and old app versions (noisy; maybe later), a weekly usage summary (PostHog shows it).
+Not taken: a release-live line (General already gets What's new; a failed deploy already tags the owner on its PR), errors as they happen, loops and old app versions (noisy; maybe later).
 
 ## Done when
 
