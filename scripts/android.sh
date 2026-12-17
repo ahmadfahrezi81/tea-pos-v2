@@ -9,6 +9,9 @@ EMULATOR="$SDK/emulator/emulator"
 SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
 AVDMANAGER="$SDK/cmdline-tools/latest/bin/avdmanager"
 LOG="${TMPDIR:-/tmp}/tea-pos-emulator.log"
+# sdkmanager needs Java; Android Studio brings its own.
+STUDIO_JAVA="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+[[ -z "${JAVA_HOME:-}" && -d "$STUDIO_JAVA" ]] && export JAVA_HOME="$STUDIO_JAVA"
 
 # -e: the emulator, even with a real phone plugged in.
 adb() { "$ADB" -e "$@"; }
@@ -48,13 +51,18 @@ wait_ready() {
 make_phone() {
     [[ -x "$SDKMANAGER" ]] ||
         die "first time only: in Android Studio, Settings → Android SDK → SDK Tools, tick Android SDK Command-line Tools, Apply."
-    local image
-    image=$("$SDKMANAGER" --list 2>/dev/null |
-        grep -oE 'system-images;android-[0-9]+;google_apis_playstore;arm64-v8a' |
-        sort -t- -k2 -n | tail -1)
+    local image dir
+    # The Google Play image Android Studio's setup already downloaded, else the newest offered.
+    dir=$(ls -d "$SDK"/system-images/*/google_apis_playstore/arm64-v8a 2>/dev/null | sort -V | tail -1)
+    if [[ -n "$dir" ]]; then
+        image="system-images;$(basename "$(dirname "$(dirname "$dir")")");google_apis_playstore;arm64-v8a"
+    else
+        image=$("$SDKMANAGER" --list 2>/dev/null |
+            grep -oE 'system-images;android-[0-9.]+;google_apis_playstore;arm64-v8a' |
+            sort -V | tail -1)
+    fi
     [[ -n "$image" ]] || die "no Google Play system image found"
     echo "making $AVD from $image (one time, a few minutes)"
-    yes | "$SDKMANAGER" --licenses >/dev/null || true
     "$SDKMANAGER" "$image" "platform-tools" "emulator"
     echo no | "$AVDMANAGER" create avd -n "$AVD" -k "$image" -d pixel_8
     # The Mac's keyboard types into the phone.
