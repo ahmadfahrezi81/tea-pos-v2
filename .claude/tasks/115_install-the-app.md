@@ -39,6 +39,7 @@ A seller installs Tea-POS from one link, as easily as from the Play Store, and t
 
 11. **One Android phone, driven from the terminal:** `scripts/android.sh` (`pnpm android <command>`): starts the one emulator `tea-pos` (Pixel 8, Google Play image; made by the script the first time) and waits until it is ready; opens a link in Chrome; screenshot; taps a button by its words; types; back; lists and uninstalls installed web apps; stops; restarts cold when it hangs.
 12. **How we test on phones:** `docs/phone-testing.md`: the one iPhone simulator (iPhone 17e) and the one Android emulator, staging only, who signs in, the commands. One line in CLAUDE.md points to it.
+13. **The phone in the browser pane** (owner, 2026-12-17): `pnpm android web` serves the emulator's screen at `http://localhost:5180` (`scripts/android-web.mjs`, Node only, no packages): the picture refreshes as fast as the phone can take screenshots; a click taps, a drag swipes, typing types, buttons for Back and Home. Port 5180: no sign-in happens on it, so 5173–5175 stay the apps'. In `.claude/launch.json` as `android`, so it opens beside the chat.
 
 ## Testing
 

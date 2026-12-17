@@ -29,6 +29,7 @@ pnpm android ui             what is on screen, as words and places
 pnpm android tap <words>    tap what says <words>; or tap <x> <y>
 pnpm android type <text>    type into the focused field
 pnpm android show           the phone in a normal window, kept on top (needs scrcpy)
+pnpm android web            the phone in a browser tab: http://localhost:5180
 pnpm android back | home    the phone's buttons
 pnpm android apps           installed web apps
 pnpm android uninstall      remove them, to install again
@@ -36,6 +37,7 @@ pnpm android stop           shut it
 pnpm android fresh          cold restart, when it hangs
 ```
 
+- **Beside the chat:** the browser pane's `android` server (`.claude/launch.json`, `pnpm android web`) shows the phone at `http://localhost:5180`: click to tap, drag to swipe, type to type. It refreshes as fast as the phone takes screenshots, a few times a second; for smooth scrolling use `show`. Port 5180 is only this page: no sign-in happens on it.
 - Look before tapping: `shot`, then read the picture. `tap` finds a button by its words; use `tap <x> <y>` only when the words are not on screen as text.
 
 ### Setting it up (once, the owner)

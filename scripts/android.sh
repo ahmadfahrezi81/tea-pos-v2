@@ -132,6 +132,10 @@ shift || true
 case "$cmd" in
 start) start ;;
 show) show ;;
+web)
+    # The screen in a browser tab (the browser pane: .claude/launch.json "android").
+    exec node "$(dirname "$0")/android-web.mjs"
+    ;;
 ui)
     # What is on screen, with where: for screens a screenshot cannot see (incognito).
     on
@@ -211,6 +215,7 @@ pnpm android ui             what is on screen, as words and places
 pnpm android tap <words>    tap what says <words>; or tap <x> <y>
 pnpm android type <text>    type into the focused field
 pnpm android show           the phone in a normal window, kept on top (needs scrcpy)
+pnpm android web            the phone in a browser tab: http://localhost:5180
 pnpm android back | home    the phone's buttons
 pnpm android apps           installed web apps
 pnpm android uninstall      remove them, to install again
