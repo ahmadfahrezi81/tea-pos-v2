@@ -15,6 +15,7 @@ export function Drawer({
     onClose,
     dim = "bg-black/60",
     grey = false,
+    keepKeyboard = false,
     className = "",
     label,
     children,
@@ -25,6 +26,8 @@ export function Drawer({
     dim?: string;
     /** The app's grey instead of white, for white cards inside (as a screen's). */
     grey?: boolean;
+    /** Leave the keyboard up: the sheet sits on it and fills the box (the emoji picker, task 118). */
+    keepKeyboard?: boolean;
     /** The panel's padding and spacing. */
     className?: string;
     label?: string;
@@ -34,7 +37,7 @@ export function Drawer({
     const wrapper = useRef<HTMLDivElement>(null);
     // As WhatsApp's attach sheet: the sheet replaces the keyboard, which would cover it.
     useEffect(() => {
-        if (!open) return;
+        if (!open || keepKeyboard) return;
         const el = document.activeElement;
         if (
             el instanceof HTMLElement &&
@@ -42,7 +45,7 @@ export function Drawer({
             !wrapper.current?.contains(el)
         )
             el.blur();
-    }, [open]);
+    }, [open, keepKeyboard]);
     if (!shown) return null;
 
     const startDrag = (e: ReactPointerEvent) => {
