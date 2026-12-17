@@ -35,6 +35,12 @@ A seller installs Tea-POS from one link, as easily as from the Play Store, and t
 
 10. The card's and sheet's words in a new `install` area (loaded by `/install` and the More row); Get the apps' words in the `more` area. What's new in the same PR, Tea-Office only: "Send someone an app to install: More → Get the apps, then Share to WhatsApp." No Tea-POS line: no seller uses v2 in a browser, so none would see the row.
 
+## Testing tools (owner, 2026-12-17)
+
+11. **One Android phone, driven from the terminal:** `scripts/android.sh` (`pnpm android <command>`): starts the one emulator `tea-pos` (Pixel 8, Google Play image; made by the script the first time) and waits until it is ready; opens a link in Chrome; screenshot; taps a button by its words; types; back; lists and uninstalls installed web apps; stops; restarts cold when it hangs.
+12. **How we test on phones:** `docs/phone-testing.md`: the one iPhone simulator (iPhone 17e) and the one Android emulator, staging only, who signs in, the commands. One line in CLAUDE.md points to it.
+13. **The phone in the browser pane** (owner, 2026-12-17): `pnpm android web` serves the emulator's screen at `http://localhost:5180` (`scripts/android-web.mjs`, Node only, no packages): the picture refreshes as fast as the phone can take screenshots; a click taps, a drag swipes, typing types, buttons for Back and Home. Port 5180: no sign-in happens on it, so 5173–5175 stay the apps'. In `.claude/launch.json` as `android`, so it opens beside the chat.
+
 ## Testing
 
 On staging's Tea-POS (`tea-pos-staging.lykostech.app`), after the PR merges:
@@ -44,6 +50,24 @@ On staging's Tea-POS (`tea-pos-staging.lykostech.app`), after the PR merges:
 - **iPhone simulator**: the steps sheet shows.
 - **Tea-Office** in the iPhone simulator: Share opens the share menu; Copy copies.
 - PostHog shows `opened_as` `app` for the emulator's visits in the app and `browser` in Chrome, under the right person.
+
+## Results on staging (2026-12-17, emulator `tea-pos`, Chrome, no Google account)
+
+- `/install` loads: logo, Tea-Seller, Install app. ✅
+- Install app shows Chrome's own dialog in one tap. ✅
+- Cancel, then Install app again: Chrome offers its dialog again (no steps sheet needed). ✅
+- Install: with no Google account on the phone, Chrome adds a Home Screen icon with a small Chrome badge instead of a full app (Chrome needs a Google account to make the full app). It opens full screen, no address bar. ✅ Recheck with a Google account on the phone: the icon should have no badge and show in the app list.
+- Chrome's own menu: ⋮ shows Add to Home screen, then a sheet with Install (and Create shortcut): matches our Chrome steps. ✅
+- A link from a text message (Messages' notification, Open link) opens Chrome at `/install`; one tap installs. ✅
+- An in-app tab (Custom Tab, as Gmail and many chat apps open links): Install app shows Chrome's dialog in one tap. ✅
+- Tapping Install app the moment the page shows, and a first visit on a very slow network (EDGE, 30 s to load): still Chrome's dialog. ✅
+- Open in Chrome (the intent link Samsung and webviews get) opens Chrome at `/install`. ✅
+- Remove the app from the Home Screen, open the link again, install again: works. ✅
+- After a Home Screen shortcut, `/install` still offers Install (Chrome does not count a shortcut as installed; a second icon at worst). With the full app it would not offer.
+- Seen once: when the emulator's network broke (Chrome showed No internet connection), Install returned accepted and the page said installed, but no icon appeared. A cold restart fixed the network and the install. Only matters offline; noted, not changed.
+- Not reached on the emulator: the steps sheet in Chrome (Chrome offered its dialog every time) and incognito (the emulator's incognito could not reach staging). The steps sheet is walked on the iPhone instead.
+- iPhone 17e simulator, Safari (iOS 27): `/install` loads; Install app opens the steps sheet (no Open in Chrome). Safari's menu button is ≡ beside the address, then Share: the first step said ⋯, now says ≡ or ⋯. ✅ after the fix
+- Still to walk: signed in after install, the More row only in the browser, `/install` inside the app goes Home, Tea-Office Get the apps, PostHog `opened_as`.
 
 ## Owner's part
 

@@ -12,7 +12,7 @@
         "chrome3": "Tap Install.",
         "samsung1": "Tap ≡ at the bottom right.",
         "samsung2": "Tap Add page to, then Home screen.",
-        "iphone1": "Tap Share (the square with an arrow) at the bottom of Safari. On a newer iPhone, tap ⋯ first.",
+        "iphone1": "Tap Share (the square with an arrow) at the bottom of Safari. Not there? Tap ≡ or ⋯ beside the address first.",
         "iphone2": "Tap Add to Home Screen, then Add.",
         "android": "Open your browser's menu, then tap Install app or Add to Home screen."
     }

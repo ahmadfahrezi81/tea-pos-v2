@@ -70,6 +70,15 @@
                 "center"
             ],
             "port": 5175
+        },
+        {
+            "name": "android",
+            "runtimeExecutable": "pnpm",
+            "runtimeArgs": [
+                "android",
+                "web"
+            ],
+            "port": 5180
         }
     ]
 }
