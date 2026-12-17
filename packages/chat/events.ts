@@ -198,7 +198,6 @@ export function devRows(
     locale: Locale,
 ): [string, string][] | undefined {
     const d = m.data;
-    const day = () => formatCalendarDay(str(d?.date), locale, "short");
     const oc = (orders: unknown, cups: unknown) =>
         t("chat.devOrdersCups")
             .replace("{orders}", formatCount(num(orders)))
@@ -217,15 +216,11 @@ export function devRows(
                 rows.push([t("chat.devLastOk"), formatCalendarDay(str(d.lastOk), locale, "short")]);
             return rows;
         }
+        // The day's own card under it shows its store, date and who opened it.
         case "dev_day_open":
-            return [
-                [t("chat.devStore"), str(d?.store)],
-                [t("chat.devDay"), day()],
-                [t("chat.devOpenedBy"), str(d?.openedBy)],
-            ];
+            return [];
         case "dev_totals_off":
             return [
-                [t("chat.devStore"), `${str(d?.store)} · ${day()}`],
                 [t("chat.devSaved"), oc(d?.savedOrders, d?.savedCups)],
                 [t("chat.devFound"), oc(d?.orders, d?.cups)],
             ];
