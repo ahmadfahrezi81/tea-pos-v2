@@ -49,6 +49,7 @@ const WHO: Record<Channel["kind"], MessageKey> = {
     group: "chat.whoGroup",
     admin: "chat.whoAdmin",
     personal: "chat.whoPersonal",
+    owner: "chat.whoOwner",
 };
 
 /** Me first, then by name; a chat admin only following it is not one of its people. */
@@ -70,8 +71,8 @@ export function ChannelHeader({ channel, me }: { channel: Channel; me: string })
     const Icon = KIND_ICON[channel.kind];
     const members = sorted(channel.members, me, locale);
     const who =
-        channel.kind === "personal"
-            ? t("chat.whoPersonal")
+        channel.kind === "personal" || channel.kind === "owner"
+            ? t(WHO[channel.kind])
             : members.length === 1
               ? t("chat.oneMember")
               : t("chat.memberCount").replace("{n}", String(members.length));
@@ -185,7 +186,7 @@ export default function ChannelInfoScreen({ channelId }: { channelId: string }) 
                 </Section>
             )}
 
-            {channel.kind !== "personal" && (
+            {channel.kind !== "personal" && channel.kind !== "owner" && (
                 <Section
                     title={`${t("chat.members")} · ${members.length}`}
                     more={members.length > FEW_MEMBERS}

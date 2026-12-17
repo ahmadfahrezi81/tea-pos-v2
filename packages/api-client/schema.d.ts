@@ -1838,7 +1838,7 @@ export interface components {
             /** Format: uuid */
             channelId: string;
             /** @enum {string} */
-            channelKind: "general" | "store" | "group" | "admin" | "personal";
+            channelKind: "general" | "store" | "group" | "admin" | "personal" | "owner";
             channelName?: string;
             clientKey?: string;
             data?: {
@@ -1899,7 +1899,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "general" | "store" | "group" | "admin" | "personal";
+            kind: "general" | "store" | "group" | "admin" | "personal" | "owner";
             last?: components["schemas"]["ChatPreview"];
             /** Format: date-time */
             lastAt?: string;
@@ -1930,7 +1930,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "general" | "store" | "group" | "admin" | "personal";
+            kind: "general" | "store" | "group" | "admin" | "personal" | "owner";
             last?: components["schemas"]["ChatPreview"];
             /** Format: date-time */
             lastAt?: string;
@@ -1970,7 +1970,7 @@ export interface components {
             /** Format: uuid */
             channelId: string;
             /** @enum {string} */
-            channelKind: "general" | "store" | "group" | "admin" | "personal";
+            channelKind: "general" | "store" | "group" | "admin" | "personal" | "owner";
             channelName?: string;
             data?: {
                 [key: string]: unknown;

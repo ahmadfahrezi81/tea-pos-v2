@@ -1,6 +1,20 @@
 # Task 123 — A Developer channel only the owner sees
 
-**Status: planned 2026-12-17, waiting on the owner's review.**
+**Status: in progress 2026-12-17 (branch `feat/developer-channel`): the channel and 5 cards built, tests pass; Railway and the week from PostHog wait on their keys.**
+
+## Built
+
+- Kind `owner` (migration `chat_owner_channel`): in every membership rule of `chat.sql` and `push.sql`; a chat admin can't list or open it; read only (only the app posts), as Notifications.
+- `chatevent.Developer()`; the job `developer` at 08:00 WIB (`internal/jobs`, `chatevent/developer.go`): a day still open (past 7 days), a day's totals off (task 122's check), last night's backup (production only), Mondays the Supabase sizes.
+- Someone waiting: posted when a person who belongs to no business gets a new join code (`handler/join.go`), at most once a day per person.
+- App-wide cards (new person, backup, Supabase) go to every business but the `test-` tenants: today one.
+- Backup: `ops/backup/backup.sh` writes each night's result to `backup_runs` (migration `backup_runs`); none in 26 hours, or a failed one, is a card.
+- Cards: the title line, then label and value rows (`packages/chat/developer.tsx`); a day opens with its day card; a new person has Let them in (backoffice).
+- Tests: `TestChatDeveloperOnlyForOwner`, `TestChatDeveloper`.
+
+## Waiting on the owner's keys
+
+- **Railway cost** and **the week from PostHog** are built once their keys are in Infisical (`prod`): a Railway API token, a PostHog personal API key (read only) and the PostHog project id. Their API answers are checked with the real keys before the cards are written.
 
 ## The goal
 

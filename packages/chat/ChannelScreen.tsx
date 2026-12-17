@@ -23,6 +23,7 @@ import {
     Camera,
     CircleAlert,
     Clock,
+    Code,
     EllipsisVertical,
     Image as ImageIcon,
     MessagesSquare,
@@ -43,6 +44,7 @@ import {
 
 import { askedEmoji, askedName } from "./asking";
 import { ChannelHeader } from "./ChannelInfo";
+import { DevCard } from "./developer";
 import { eventText, weatherRecap, weatherSummary } from "./events";
 import { hasScreen, RainCard, ScreenCard } from "./screens";
 import { BotBadge, SystemFace } from "./SystemFace";
@@ -280,7 +282,13 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 <EmptyState
                     title={t("chat.noMessages")}
                     body={t(channel.readOnly ? "chat.noMessagesInbox" : "chat.noMessagesSub")}
-                    icon={channel.kind === "personal" ? Bell : MessagesSquare}
+                    icon={
+                        channel.kind === "personal"
+                            ? Bell
+                            : channel.kind === "owner"
+                              ? Code
+                              : MessagesSquare
+                    }
                     className="py-16"
                 />
             )}
@@ -946,6 +954,7 @@ function Message({
                     {m.mentions?.includes("everyone") && <>{withMentions("@everyone", [])} </>}
                     {eventText(m, t, locale)}
                 </p>
+                {m.event?.startsWith("dev_") && <DevCard m={m} />}
                 {/* Everyone paid: a plain line, its period's card is the thread's first message. */}
                 {m.link && hasScreen(m.link) && m.event !== "pay_all_paid" && (
                     <div className="mt-1.5">
@@ -1375,7 +1384,7 @@ function Composer({
                         <p className="py-2 text-center text-sm text-gray-600">
                             {closed ??
                                 t(
-                                    kind === "personal"
+                                    kind === "personal" || kind === "owner"
                                         ? "chat.readOnly"
                                         : kind === "group"
                                           ? "chat.archivedGroup"

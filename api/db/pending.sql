@@ -546,3 +546,22 @@ CREATE TABLE IF NOT EXISTS public.user_join_codes (
 
 -- Go is the only way in.
 ALTER TABLE public.user_join_codes ENABLE ROW LEVEL SECURITY;
+
+-- 20261217155847_chat_owner_channel.sql
+-- Task 123: Developer, a channel only the tenant's owner is in. Additive: a wider check, an index.
+ALTER TABLE public.chat_channels DROP CONSTRAINT IF EXISTS chat_channels_kind_check;
+ALTER TABLE public.chat_channels ADD CONSTRAINT chat_channels_kind_check
+    CHECK (kind IN ('general', 'store', 'group', 'admin', 'personal', 'owner'));
+CREATE UNIQUE INDEX IF NOT EXISTS chat_channels_owner ON public.chat_channels (tenant_id) WHERE kind = 'owner';
+
+-- 20261217160156_backup_runs.sql
+-- Task 123: each nightly backup writes how it went, so the morning check can tell the owner
+-- when one failed or never ran. Additive: a new table nothing else reads.
+CREATE TABLE IF NOT EXISTS public.backup_runs (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at timestamptz NOT NULL DEFAULT now(),
+    ok boolean NOT NULL,
+    step text NOT NULL DEFAULT '',
+    bytes bigint NOT NULL DEFAULT 0
+);
+ALTER TABLE public.backup_runs ENABLE ROW LEVEL SECURITY;

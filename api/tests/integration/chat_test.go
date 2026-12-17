@@ -139,9 +139,40 @@ func TestChatOwnerIsAlwaysAdmin(t *testing.T) {
 		}
 	}
 	got := kinds(mine)
-	want := []string{"admin", "general", "personal", "store:A North"}
-	if len(got) != len(want) || got[0] != want[0] || got[3] != want[3] {
+	want := []string{"admin", "general", "owner", "personal", "store:A North"}
+	if len(got) != len(want) || got[0] != want[0] || got[2] != want[2] || got[4] != want[4] {
 		t.Fatalf("owner sees %v", got)
+	}
+}
+
+// Developer is the owner's alone (task 123): a chat admin neither lists nor opens it.
+func TestChatDeveloperOnlyForOwner(t *testing.T) {
+	db := testkit.DB(t)
+	if _, err := db.Exec(context.Background(), `UPDATE tenants SET owner_id = $1 WHERE id = $2`, testkit.AdminA, tenantA); err != nil {
+		t.Fatal(err)
+	}
+	giveChat(t, db, testkit.SellerA, "admin")
+	a := testkit.NewAPI(t, db, "")
+	var dev string
+	for _, c := range chatChannels(t, a, testkit.AdminA, "backoffice") {
+		if c.Kind == "owner" {
+			dev = c.ID
+			if !c.ReadOnly {
+				t.Fatal("Developer takes no posts")
+			}
+		}
+	}
+	if dev == "" {
+		t.Fatal("owner has no Developer")
+	}
+	for _, c := range chatChannels(t, a, testkit.SellerA, "seller") {
+		if c.Kind == "owner" {
+			t.Fatal("a chat admin lists Developer")
+		}
+	}
+	resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+dev, "seller", testkit.Session(a.SignIn(t, testkit.SellerA, "seller")))
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("chat admin opens Developer: %d", resp.StatusCode)
 	}
 }
 

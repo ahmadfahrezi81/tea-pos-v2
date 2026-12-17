@@ -26,10 +26,11 @@ WHERE c.id = $1
     WHEN 'general' THEN true
     WHEN 'admin' THEN t.owner_id = a.user_id OR x.access IN ('vip', 'admin')
     WHEN 'personal' THEN a.user_id = c.user_id
+    WHEN 'owner' THEN t.owner_id = a.user_id
     WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = a.user_id)
     WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = a.user_id)
     ELSE false
-  END OR (r.followed_at IS NOT NULL AND c.kind <> 'personal' AND (t.owner_id = a.user_id OR x.access = 'admin')))
+  END OR (r.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner') AND (t.owner_id = a.user_id OR x.access = 'admin')))
   AND u.id IS DISTINCT FROM $2::uuid
   AND coalesce(r.notify_level, 'all') <> 'none'
   AND NOT (coalesce(r.notify_level, 'all') = 'humans' AND $3::bool)
@@ -172,10 +173,11 @@ SELECT count(*)::int FROM (
         WHEN 'general' THEN true
         WHEN 'admin' THEN t.owner_id = $1 OR x.access IN ('vip', 'admin')
         WHEN 'personal' THEN c.user_id = $1
+        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = $1)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = $1)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = $1)
         ELSE false
-      END OR (r.followed_at IS NOT NULL AND c.kind <> 'personal'))
+      END OR (r.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner')))
       AND m.created_at > greatest(coalesce(r.last_read_at, '-infinity'), coalesce(c.cleared_at, '-infinity'))
       AND m.deleted_at IS NULL AND NOT m.in_thread AND m.author_id IS DISTINCT FROM $1
     LIMIT 100

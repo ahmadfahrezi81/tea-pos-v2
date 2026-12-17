@@ -89,8 +89,33 @@ func Text(event string, d map[string]any, lang string) string {
 		return pick("What's new in ", "Yang baru di ") + str(d["version"])
 	case DayFixed:
 		return dayFixed(d, lang)
+	case DevJoin:
+		return pick("New person waiting to join: ", "Orang baru menunggu masuk: ") + str(d["name"]) + " (" + str(d["email"]) + ")"
+	case DevBackup:
+		switch str(d["step"]) {
+		case "never":
+			return pick("No backup has run yet", "Belum ada backup yang jalan")
+		case "late":
+			return pick("No backup since ", "Tidak ada backup sejak ") + str(d["lastOk"])
+		}
+		return fmt.Sprintf(pick("Last night's backup failed (at %s)", "Backup tadi malam gagal (di %s)"), str(d["step"]))
+	case DevDayOpen:
+		return fmt.Sprintf(pick("%s: the day of %s is still open", "%s: hari %s masih buka"), str(d["store"]), str(d["date"]))
+	case DevTotalsOff:
+		return fmt.Sprintf(pick("%s %s: saved %s orders, %s found", "%s %s: tersimpan %s pesanan, ditemukan %s"),
+			str(d["store"]), str(d["date"]), count(num(d["savedOrders"])), count(num(d["orders"])))
+	case DevSupabase:
+		return fmt.Sprintf(pick("Supabase: database %s, files %s", "Supabase: database %s, file %s"), Bytes(num(d["db"])), Bytes(num(d["files"])))
 	}
 	return ""
+}
+
+// Bytes is a size as "1.2 GB" or "340 MB".
+func Bytes(n float64) string {
+	if n >= 1e9 {
+		return fmt.Sprintf("%.1f GB", n/1e9)
+	}
+	return fmt.Sprintf("%.0f MB", n/1e6)
 }
 
 // weatherLine is a line in the weather card's thread: rain coming, its end moving, stopping.

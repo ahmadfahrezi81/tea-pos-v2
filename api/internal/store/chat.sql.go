@@ -130,10 +130,11 @@ SELECT count(*)::int FROM (
         WHEN 'general' THEN true
         WHEN 'admin' THEN $3::bool
         WHEN 'personal' THEN c.user_id = $1
+        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = $1)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = $1)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = $1)
         ELSE false
-      END OR ($4::bool AND cr.followed_at IS NOT NULL AND c.kind <> 'personal'))
+      END OR ($4::bool AND cr.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner')))
     LIMIT 100
 ) a
 `
@@ -237,6 +238,7 @@ WITH want AS (
     SELECT 'general'::text AS kind, NULL::uuid AS store_id, NULL::uuid AS user_id
     UNION SELECT 'personal', NULL, $2::uuid
     UNION SELECT 'admin', NULL, NULL WHERE $3::bool
+    UNION SELECT 'owner', NULL, NULL WHERE EXISTS (SELECT 1 FROM tenants WHERE id = $1 AND owner_id = $2)
     UNION
     SELECT 'store', s.id, NULL
     FROM stores s
@@ -264,8 +266,8 @@ type EnsureChatChannelsParams struct {
 
 // Chat (RFC: Chat (v2)). Who is in a channel is decided here, the same way in every query:
 // an active member of the tenant with a chat level (the owner always), and by kind: everyone for
-// general, chat admins for admin, the person for personal, whoever works the store for a store's,
-// the people picked for a group. A chat admin may open any channel but someone's Notifications;
+// general, chat admins for admin, the person for personal, the tenant's owner for owner (Developer), whoever works the store for a store's,
+// the people picked for a group. A chat admin may open any channel but someone's Notifications or Developer;
 // one they follow counts as theirs for badges, Activity and pushes (task 070).
 // Makes whichever of the caller's channels do not exist yet: General, their Notifications, Admin
 // for a VIP (or admin: the VIP chat, kind admin), one per store they work (a chat admin: every
@@ -342,6 +344,7 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name, coalesce(s.stat
         WHEN 'general' THEN true
         WHEN 'admin' THEN $1::bool
         WHEN 'personal' THEN c.user_id = $2
+        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = $2)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = $2)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = $2)
         ELSE false
@@ -354,11 +357,12 @@ WHERE c.id = $3 AND c.tenant_id = $4 AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN $1::bool
         WHEN 'personal' THEN c.user_id = $2
+        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = $2)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = $2)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = $2)
         ELSE false
     END
-    OR ($5::bool AND c.kind <> 'personal'))
+    OR ($5::bool AND c.kind NOT IN ('personal', 'owner')))
 `
 
 type GetChatChannelParams struct {
@@ -629,10 +633,11 @@ WITH chans AS (
         WHEN 'general' THEN true
         WHEN 'admin' THEN $7::bool
         WHEN 'personal' THEN c.user_id = $5
+        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = $5)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = $5)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = $5)
         ELSE false
-      END OR ($8::bool AND cr.followed_at IS NOT NULL AND c.kind <> 'personal'))
+      END OR ($8::bool AND cr.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner')))
 ),
 reacted AS (
     SELECT r.message_id, max(r.created_at) AS at, array_agg(DISTINCT r.emoji)::text[] AS emojis,
@@ -792,6 +797,7 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name,
         WHEN 'general' THEN true
         WHEN 'admin' THEN $1::bool
         WHEN 'personal' THEN c.user_id = $2
+        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = $2)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = $2)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = $2)
         ELSE false
@@ -820,6 +826,7 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name,
             WHEN 'general' THEN true
             WHEN 'admin' THEN t.owner_id = ma.user_id OR mx.access IN ('vip', 'admin')
             WHEN 'personal' THEN ma.user_id = c.user_id
+            WHEN 'owner' THEN t.owner_id = ma.user_id
             WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = ma.user_id)
             WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = ma.user_id)
             ELSE false
@@ -839,6 +846,7 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name,
                     WHEN 'general' THEN true
                     WHEN 'admin' THEN t.owner_id = ma.user_id OR mx.access IN ('vip', 'admin')
                     WHEN 'personal' THEN ma.user_id = c.user_id
+                    WHEN 'owner' THEN t.owner_id = ma.user_id
                     WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = ma.user_id)
                     WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = ma.user_id)
                     ELSE false
@@ -867,11 +875,12 @@ WHERE c.tenant_id = $3 AND s.deleted_at IS NULL AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN $1::bool
         WHEN 'personal' THEN c.user_id = $2
+        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = $2)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = $2)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = $2)
         ELSE false
     END
-    OR ($4::bool AND c.kind <> 'personal'))
+    OR ($4::bool AND c.kind NOT IN ('personal', 'owner')))
 ORDER BY c.last_message_at DESC NULLS LAST, c.kind, 3
 `
 
@@ -982,6 +991,7 @@ SELECT u.id, u.full_name, coalesce(u.avatar_url, '')::text AS avatar_url, r.last
         WHEN 'general' THEN true
         WHEN 'admin' THEN t.owner_id = a.user_id OR x.access IN ('vip', 'admin')
         WHEN 'personal' THEN a.user_id = c.user_id
+        WHEN 'owner' THEN t.owner_id = a.user_id
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = a.user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = a.user_id)
         ELSE false
@@ -998,10 +1008,11 @@ WHERE c.id = $1
     WHEN 'general' THEN true
     WHEN 'admin' THEN t.owner_id = a.user_id OR x.access IN ('vip', 'admin')
     WHEN 'personal' THEN a.user_id = c.user_id
+    WHEN 'owner' THEN t.owner_id = a.user_id
     WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = a.user_id)
     WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = a.user_id)
     ELSE false
-  END OR (r.followed_at IS NOT NULL AND c.kind <> 'personal' AND (t.owner_id = a.user_id OR x.access = 'admin')))
+  END OR (r.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner') AND (t.owner_id = a.user_id OR x.access = 'admin')))
 ORDER BY u.full_name
 `
 
