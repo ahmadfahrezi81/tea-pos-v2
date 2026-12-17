@@ -2,7 +2,9 @@
     "install": {
         "title": "Pasang aplikasinya di HP kamu. Terbuka layar penuh, seperti aplikasi lain.",
         "button": "Pasang aplikasi",
-        "done": "{app} sudah terpasang. Buka dari layar utama.",
+        "doneTitle": "Terpasang!",
+        "done1": "Tekan tombol Home di HP kamu.",
+        "done2": "Lalu ketuk ikon ini:",
         "already": "Sudah terpasang? Buka dari layar utama.",
         "stepsTitle": "Pasang aplikasi",
         "chromeEasiest": "Paling mudah: Chrome memasangnya dengan satu ketukan.",

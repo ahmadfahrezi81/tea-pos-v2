@@ -1,6 +1,6 @@
 # Task 115 — Install the app in one tap
 
-**Status: built 2026-12-17 (branch feat/115-install), reviewed, checks pass locally; tested on staging after the PR merges.**
+**Status: built and on staging 2026-12-17 (PR #262); install tested on Android and iPhone; the done screen (item 14) in its own PR.**
 
 ## The goal
 
@@ -30,6 +30,8 @@ A seller installs Tea-POS from one link, as easily as from the Play Store, and t
 
 8. **Get the apps** (`apps/backoffice/src/more/GetApps.tsx`, route `get-apps` under More, the row shown to admins and the owner): one card per app (Tea-POS, Tea-Office, Tea-Center), each with **Share** (`navigator.share`, the phone's share menu: WhatsApp, forward) and **Copy** (`CopyButton`). Where `navigator.share` is missing (a laptop), Share copies. Each app's address is this app's own with the name swapped, so staging shares staging's links and production production's.
 9. **The message**, always Indonesian, short: "Pasang aplikasi Tea-POS: https://tea-pos.lykostech.app/install".
+
+14. **The done screen** (owner, 2026-12-17): once Chrome says it installed, `/install` shows a big tick, "Installed!", then two steps: press the phone's Home button, tap this icon (the app's own icon and name, as on the Home Screen). A page cannot press Home or open the installed app itself (Chrome keeps links inside Chrome, and the installed app's name differs per phone), so it points the way instead.
 
 ### Words and notes
 

@@ -2,7 +2,9 @@
     "install": {
         "title": "Put the app on your phone. It opens full screen, like any app.",
         "button": "Install app",
-        "done": "{app} is installed. Open it from your Home Screen.",
+        "doneTitle": "Installed!",
+        "done1": "Press your phone's Home button.",
+        "done2": "Then tap this icon:",
         "already": "Already installed? Open it from your Home Screen.",
         "stepsTitle": "Install the app",
         "chromeEasiest": "Easiest: Chrome installs it in one tap.",
