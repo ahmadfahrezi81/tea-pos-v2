@@ -124,36 +124,72 @@ export function messageLinkIn(text: string): string {
     return text.includes("?m=") ? (MESSAGE_LINK.exec(text)?.[0] ?? "") : "";
 }
 
+/** A text with its first message link taken out (task 124): the text, and the link or "". */
+export function takeLink(text: string): [string, string] {
+    const link = messageLinkIn(text);
+    if (!link) return [text, ""];
+    return [
+        text
+            .replace(link, "")
+            .replace(/[ \t]{2,}/g, " ")
+            .trim(),
+        link,
+    ];
+}
+
 /**
- * A pasted message link's card above the message box, as Slack's (task 124): the same card
- * sending gives; ✕ sends the link as text. Nothing for a link the person can't read.
+ * A pasted message link, as Slack's (task 124): taken out of the text and held above it as one
+ * slim line (who, where, the start of it); ✕ on its corner puts the link back as text, and so
+ * does a link the person can't read.
  */
 export function LinkPreview({ link, onDrop }: { link: string; onDrop: () => void }) {
     const t = useT();
+    const locale = useLocale();
     const slug = useSlug();
-    // Asked once typing stops, not on every letter.
-    const [asked, setAsked] = useState("");
-    useEffect(() => {
-        const id = setTimeout(() => setAsked(link), 300);
-        return () => clearTimeout(id);
-    }, [link]);
-    const { data } = $api.useQuery(
+    const { data, isError } = $api.useQuery(
         "get",
         "/tenants/{tenant}/chat/preview",
-        { params: { path: { tenant: slug }, query: { link: asked } } },
-        { enabled: !!asked && asked === link, staleTime: Infinity, retry: false },
+        { params: { path: { tenant: slug }, query: { link } } },
+        { staleTime: Infinity, retry: false },
     );
-    if (!data || asked !== link) return null;
+    useEffect(() => {
+        if (isError) onDrop();
+    }, [isError, onDrop]);
+    const where = data ? channelName({ kind: data.channelKind, name: data.channelName }, t) : "";
+    const text = data ? (data.event ? eventText(data, t, locale) : data.body) : "";
     return (
-        <div className="relative -mt-1.5 mb-1.5 max-h-40 overflow-hidden pr-8">
-            <ForwardCard fw={data} />
+        <div className="relative mb-2 mt-1">
+            <div className="flex min-h-14 items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2">
+                {!data ? (
+                    <span className="flex size-8 items-center justify-center text-gray-600">
+                        <Link2 size={18} />
+                    </span>
+                ) : data.event ? (
+                    <SystemFace size={32} />
+                ) : (
+                    <Avatar url={data.avatar} size={32} />
+                )}
+                <span className="min-w-0 flex-1">
+                    <span className="flex min-w-0 items-baseline gap-1.5 text-[14px] leading-5">
+                        <span className="truncate font-bold text-gray-900">
+                            {data ? data.author || t("chat.system") : t("chat.linkedMessage")}
+                        </span>
+                        {where && <span className="shrink-0 text-gray-600">{where}</span>}
+                    </span>
+                    {text && (
+                        <span className="block truncate text-[14px] leading-5 text-gray-700">
+                            {withEmoji(text)}
+                        </span>
+                    )}
+                </span>
+            </div>
             <button
                 onPointerDown={(e) => e.preventDefault()}
                 onClick={onDrop}
                 aria-label={t("common.close")}
-                className="absolute right-0 top-1.5 flex size-8 items-center justify-center rounded-full text-gray-600 active:opacity-60"
+                className="absolute -right-2 -top-2 flex size-7 items-center justify-center rounded-full bg-gray-900 text-white ring-2 ring-white active:opacity-70"
             >
-                <X size={18} />
+                <X size={15} strokeWidth={3} />
             </button>
         </div>
     );

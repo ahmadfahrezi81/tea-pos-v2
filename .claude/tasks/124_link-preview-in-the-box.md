@@ -25,6 +25,11 @@ As Slack: paste a message's link into the message box and its preview shows abov
 4. Only the first message link, as sending does today.
 5. Integration test: a preview of a message the caller can read; `link_not_found` for one they can't.
 
+## Owner's feedback, 2026-12-17 (localhost)
+
+- **As Slack:** a pasted message link is taken out of the text and held above it as one slim, full-width line (face, who, which chat, the start of the message), not the full card. ✕ floats on its top-right corner and puts the link back as text. Send gives the same card as before.
+- The box grows and shrinks with its text whenever it changes (a link taken out or put back too).
+
 ## Done when
 
 - On staging, iPhone and Android: Copy link on a message, paste it in another chat: the preview shows above the box; Send gives the same card; ✕ then Send gives the plain link.

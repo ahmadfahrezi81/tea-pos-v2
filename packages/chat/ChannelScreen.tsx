@@ -53,7 +53,7 @@ import { LinkCard } from "./links";
 import { doneTyping, sayTyping, stoppedTyping, typingText, useTyping } from "./typing";
 import { forget, retry, send, snapshot, subscribe, type Pending } from "./outbox";
 import { FailedMenu, MessageMenu, useHold } from "./menu";
-import { ForwardCard, LinkPreview, messageLinkIn } from "./forward";
+import { ForwardCard, LinkPreview, takeLink } from "./forward";
 import ShareSheet from "./ShareSheet";
 import { withMentions } from "./mentions";
 import { PhotoGrid, Photos } from "./photos";
@@ -1200,7 +1200,11 @@ function Composer({
     const slug = useSlug();
     const queryClient = useQueryClient();
     const draft = draftKey(me, channelId, thread);
-    const [text, setText] = useState(() => readDraft(draft));
+    // A pasted message link is held out of the text, above it, as Slack's (task 124).
+    const [[text, held], setDraft] = useState(() => takeLink(readDraft(draft)));
+    const setText = (next: string) => setDraft([next, held]);
+    // A link put back as text (✕): sent as text, never taken out again.
+    const [dropped, setDropped] = useState("");
     const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
     const box = useRef<HTMLTextAreaElement>(null);
     const lit = useRef<HTMLDivElement>(null);
@@ -1218,24 +1222,23 @@ function Composer({
     if ((editing?.id ?? null) !== shownEdit) {
         setShownEdit(editing?.id ?? null);
         // Done editing: what was being typed before comes back.
-        setText(editing?.body ?? readDraft(draft));
+        setDraft(editing ? [editing.body, ""] : takeLink(readDraft(draft)));
     }
     // Kept as typed, so leaving the chat or closing the app loses nothing; an edit is not a draft.
     useEffect(() => {
-        if (!editing) saveDraft(draft, text);
-    }, [draft, editing, text]);
-    // A kept draft opens at its height.
-    useEffect(() => {
+        if (!editing) saveDraft(draft, held ? `${text} ${held}`.trim() : text);
+    }, [draft, editing, text, held]);
+    // The box grows with its text, up to about five lines: as typed, a kept draft, a link taken out or put back.
+    useLayoutEffect(() => {
         const el = box.current;
-        if (el?.value) el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-    }, []);
+        if (!el) return;
+        el.style.height = "";
+        if (el.value) el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+    }, [text]);
     const body = text.trim();
-    // A pasted message link's preview (task 124), unless dropped with ✕.
-    const pasted = editing ? "" : messageLinkIn(text);
-    const [dropped, setDropped] = useState("");
     const ready = editing
         ? body !== "" && body.length <= MAX_LENGTH
-        : (body !== "" || photos.length > 0) && body.length <= MAX_LENGTH;
+        : (body !== "" || photos.length > 0 || !!held) && body.length <= MAX_LENGTH;
     const asked = askedName(text.slice(0, caret), [...members.map((x) => x.name), "everyone"]);
     const suggestions: { name: string; avatar?: string }[] =
         asked === undefined
@@ -1310,7 +1313,6 @@ function Composer({
             if (body !== editing.body) saveEdit.mutate({ m: editing, text: body });
             onSent();
             setText("");
-            if (box.current) box.current.style.height = "";
             keepKeyboard();
             return;
         }
@@ -1318,18 +1320,17 @@ function Composer({
             queryClient,
             slug,
             channelId,
-            body,
+            [body, held].filter(Boolean).join(" "),
             photos.map((p) => p.file),
             thread,
-            !!pasted && dropped === pasted,
+            !!dropped && body.includes(dropped),
         );
         setDropped("");
         onSent();
         photos.forEach((p) => URL.revokeObjectURL(p.url));
         setPhotos([]);
-        setText("");
+        setDraft(["", ""]);
         doneTyping(channelId);
-        if (box.current) box.current.style.height = "";
         keepKeyboard();
     };
     const pick = (files: FileList | null) => {
@@ -1422,8 +1423,14 @@ function Composer({
                                     </button>
                                 </div>
                             )}
-                            {pasted && dropped !== pasted && (
-                                <LinkPreview link={pasted} onDrop={() => setDropped(pasted)} />
+                            {held && (
+                                <LinkPreview
+                                    link={held}
+                                    onDrop={() => {
+                                        setDropped(held);
+                                        setDraft([text ? `${text} ${held}` : held, ""]);
+                                    }}
+                                />
                             )}
                             {photos.length > 0 && (
                                 <div className="flex gap-2 pb-2">
@@ -1481,13 +1488,15 @@ function Composer({
                                                 lit.current.scrollTop = e.currentTarget.scrollTop;
                                         }}
                                         onChange={(e) => {
-                                            setText(e.target.value);
+                                            const [rest, link] =
+                                                editing || held
+                                                    ? [e.target.value, ""]
+                                                    : takeLink(e.target.value);
+                                            if (link && link !== dropped) setDraft([rest, link]);
+                                            else setText(e.target.value);
                                             setCaret(e.target.selectionStart);
                                             if (!thread && e.target.value.trim())
                                                 sayTyping(slug, channelId);
-                                            // Grows with the text, up to about five lines.
-                                            e.target.style.height = "auto";
-                                            e.target.style.height = `${Math.min(e.target.scrollHeight, 128)}px`;
                                         }}
                                         placeholder={
                                             thread
