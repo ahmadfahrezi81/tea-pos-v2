@@ -18,10 +18,13 @@ export function PickerView({
     open,
     onClose,
     onPick,
+    keepKeyboard = false,
 }: {
     open: boolean;
     onClose: () => void;
     onPick: (emoji: string) => void;
+    /** From the message box: the keyboard stays up and a pick goes in where the caret is. */
+    keepKeyboard?: boolean;
 }) {
     const t = useT();
     const [q, setQ] = useState("");
@@ -42,6 +45,8 @@ export function PickerView({
             {list.map((e) => (
                 <button
                     key={e}
+                    // A tap keeps the focus where it is, so the keyboard stays.
+                    onPointerDown={(ev) => keepKeyboard && ev.preventDefault()}
                     onClick={() => close(() => onPick(e))}
                     aria-label={e}
                     className="flex aspect-square items-center justify-center rounded-xl active:bg-slate-100"
@@ -64,6 +69,7 @@ export function PickerView({
             onClose={() => close()}
             label={t("chat.addEmoji")}
             grey
+            keepKeyboard={keepKeyboard}
             className="px-4 pt-5 pb-4"
         >
             <DrawerHandle />

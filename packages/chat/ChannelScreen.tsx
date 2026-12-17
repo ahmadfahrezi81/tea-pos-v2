@@ -1561,6 +1561,7 @@ function Composer({
                                 open={picking}
                                 onClose={() => setPicking(false)}
                                 onPick={(e) => putEmoji(e, pickAt.current)}
+                                keepKeyboard
                             />
                             <Sheet
                                 open={adding}
