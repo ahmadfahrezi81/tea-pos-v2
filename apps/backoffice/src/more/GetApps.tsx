@@ -1,6 +1,7 @@
 import { useT } from "@tea-pos/i18n/react";
+import { CopyButton } from "@tea-pos/ui/CopyButton";
 import { toast } from "@tea-pos/ui/toast";
-import { Copy, Share2 } from "lucide-react";
+import { Share2 } from "lucide-react";
 
 const APPS = [
     { id: "seller", name: "Tea-Seller", host: "tea-pos", port: 5174 },
@@ -18,11 +19,7 @@ function address(app: (typeof APPS)[number]) {
 /** More → Get the apps: each app's install link, to share in WhatsApp or copy (task 115). */
 export function GetApps() {
     const t = useT();
-    const copy = (link: string) =>
-        void navigator.clipboard.writeText(link).then(
-            () => toast(t("getApps.copied"), { kind: "success" }),
-            () => {},
-        );
+    const copied = () => toast(t("getApps.copied"), { kind: "success" });
     return (
         <div className="space-y-3">
             <p className="px-1 text-[15px] text-gray-700">{t("getApps.intro")}</p>
@@ -56,21 +53,23 @@ export function GetApps() {
                                 onClick={() =>
                                     navigator.share
                                         ? void navigator.share({ text }).catch(() => {})
-                                        : copy(text)
+                                        : void navigator.clipboard
+                                              .writeText(text)
+                                              .then(copied, () => {})
                                 }
                                 className="flex items-center justify-center gap-2 rounded-xl bg-brand py-3 text-[16px] font-semibold text-white active:opacity-80"
                             >
                                 <Share2 size={18} />
                                 {t("getApps.share")}
                             </button>
-                            <button
-                                type="button"
-                                onClick={() => copy(link)}
+                            <CopyButton
+                                value={link}
+                                size={18}
+                                onCopied={copied}
                                 className="flex items-center justify-center gap-2 rounded-xl bg-slate-100 py-3 text-[16px] font-semibold text-gray-900 active:opacity-80"
                             >
-                                <Copy size={18} />
                                 {t("getApps.copy")}
-                            </button>
+                            </CopyButton>
                         </div>
                     </div>
                 );

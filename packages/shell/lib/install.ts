@@ -43,8 +43,11 @@ export async function install() {
     if (!o) return;
     offer = null;
     tell();
-    await o.prompt();
-    if ((await o.userChoice).outcome === "accepted") {
+    const choice = await o.prompt().then(
+        () => o.userChoice,
+        () => null,
+    );
+    if (choice?.outcome === "accepted") {
         installed = true;
         tell();
     }

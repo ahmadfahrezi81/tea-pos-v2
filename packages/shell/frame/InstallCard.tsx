@@ -46,8 +46,10 @@ export function InstallCard() {
 /** Where Chrome cannot ask by itself: Chrome first on Android, then the phone's own menu. */
 export function InstallSteps({ open, onClose }: { open: boolean; onClose: () => void }) {
     const t = useT();
-    const browser = browserOf(navigator.userAgent, navigator.maxTouchPoints > 1);
-    const chromeFirst = browser === "samsung" || browser === "android";
+    const ua = navigator.userAgent;
+    const browser = browserOf(ua, navigator.maxTouchPoints > 1);
+    // intent:// opens Chrome only on Android.
+    const chromeFirst = browser !== "chrome" && /Android/.test(ua);
     return (
         <Sheet open={open} onClose={onClose} title={t("install.stepsTitle")}>
             <div className="space-y-4 pb-2">
