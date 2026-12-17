@@ -76,9 +76,23 @@ start() {
         return
     fi
     "$EMULATOR" -list-avds | grep -qx "$AVD" || make_phone
-    nohup "$EMULATOR" -avd "$AVD" -no-boot-anim -netdelay none -netspeed full "$@" >"$LOG" 2>&1 &
+    # With scrcpy, its window is the only one: the emulator's own cannot snap beside the editor.
+    local window=()
+    command -v scrcpy >/dev/null && window=(-no-window)
+    nohup "$EMULATOR" -avd "$AVD" -no-boot-anim -netdelay none -netspeed full ${window[@]+"${window[@]}"} "$@" >"$LOG" 2>&1 &
     echo "starting $AVD (log: $LOG)"
     wait_ready
+    [[ ${#window[@]} -gt 0 ]] && show
+    return 0
+}
+
+show() {
+    on
+    command -v scrcpy >/dev/null || die "brew install scrcpy"
+    pgrep -qf "scrcpy .*--window-title tea-pos" && return
+    ADB="$ADB" nohup scrcpy -e --always-on-top --window-title "tea-pos" --max-size 1200 --stay-awake \
+        >"${TMPDIR:-/tmp}/tea-pos-scrcpy.log" 2>&1 &
+    echo "showing tea-pos in its own window"
 }
 
 on() {
@@ -117,14 +131,7 @@ cmd="${1:-start}"
 shift || true
 case "$cmd" in
 start) start ;;
-show)
-    on
-    command -v scrcpy >/dev/null || die "brew install scrcpy"
-    # A normal Mac window (resize, snap beside the editor, on top), unlike the emulator's own.
-    ADB="$ADB" nohup scrcpy -e --always-on-top --window-title "tea-pos" --max-size 1200 --stay-awake \
-        >"${TMPDIR:-/tmp}/tea-pos-scrcpy.log" 2>&1 &
-    echo "showing tea-pos in its own window"
-    ;;
+show) show ;;
 stop)
     on
     adb emu kill >/dev/null

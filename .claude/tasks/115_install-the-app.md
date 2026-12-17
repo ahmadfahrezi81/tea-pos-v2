@@ -50,6 +50,14 @@ On staging's Tea-POS (`tea-pos-staging.lykostech.app`), after the PR merges:
 - **Tea-Office** in the iPhone simulator: Share opens the share menu; Copy copies.
 - PostHog shows `opened_as` `app` for the emulator's visits in the app and `browser` in Chrome, under the right person.
 
+## Results on staging (2026-12-17, emulator `tea-pos`, Chrome, no Google account)
+
+- `/install` loads: logo, Tea-Seller, Install app. ✅
+- Install app shows Chrome's own dialog in one tap. ✅
+- Cancel, then Install app again: Chrome offers its dialog again (no steps sheet needed). ✅
+- Install: with no Google account on the phone, Chrome adds a Home Screen icon with a small Chrome badge instead of a full app (Chrome needs a Google account to make the full app). It opens full screen, no address bar. ✅ Recheck with a Google account on the phone: the icon should have no badge and show in the app list.
+- Still to walk: signed in after install, the More row only in the browser, `/install` inside the app goes Home, iPhone steps sheet, Tea-Office Get the apps, PostHog `opened_as`.
+
 ## Owner's part
 
 - Install Android Studio on the laptop with an emulator on a **Google Play** system image (Chrome needs it to make the real app) and ADB (Android Studio's platform tools). Nothing is installed yet.
