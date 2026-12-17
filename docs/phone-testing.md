@@ -25,6 +25,7 @@ pnpm android                start the phone, wait until ready (first time: makes
 pnpm android install [app]  staging's /install in Chrome (seller, office, center)
 pnpm android open <link>    a link or seller / office / center in Chrome
 pnpm android shot [file]    screenshot; prints the file
+pnpm android ui             what is on screen, as words and places
 pnpm android tap <words>    tap what says <words>; or tap <x> <y>
 pnpm android type <text>    type into the focused field
 pnpm android show           the phone in a normal window, kept on top (needs scrcpy)

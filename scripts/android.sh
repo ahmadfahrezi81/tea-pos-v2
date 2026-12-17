@@ -132,6 +132,18 @@ shift || true
 case "$cmd" in
 start) start ;;
 show) show ;;
+ui)
+    # What is on screen, with where: for screens a screenshot cannot see (incognito).
+    on
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+    adb exec-out cat /sdcard/ui.xml | python3 -c '
+import sys, xml.etree.ElementTree as ET
+for n in ET.fromstring(sys.stdin.read()).iter("node"):
+    words = " / ".join(w for w in (n.get("text"), n.get("content-desc")) if w)
+    if words:
+        print(words, n.get("bounds"))
+'
+    ;;
 stop)
     on
     adb emu kill >/dev/null
@@ -195,6 +207,7 @@ pnpm android                start the phone, wait until ready (first time: makes
 pnpm android install [app]  staging's /install in Chrome (seller, office, center)
 pnpm android open <link>    a link or seller / office / center in Chrome
 pnpm android shot [file]    screenshot; prints the file
+pnpm android ui             what is on screen, as words and places
 pnpm android tap <words>    tap what says <words>; or tap <x> <y>
 pnpm android type <text>    type into the focused field
 pnpm android show           the phone in a normal window, kept on top (needs scrcpy)

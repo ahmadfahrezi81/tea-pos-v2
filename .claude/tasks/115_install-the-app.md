@@ -56,6 +56,15 @@ On staging's Tea-POS (`tea-pos-staging.lykostech.app`), after the PR merges:
 - Install app shows Chrome's own dialog in one tap. ✅
 - Cancel, then Install app again: Chrome offers its dialog again (no steps sheet needed). ✅
 - Install: with no Google account on the phone, Chrome adds a Home Screen icon with a small Chrome badge instead of a full app (Chrome needs a Google account to make the full app). It opens full screen, no address bar. ✅ Recheck with a Google account on the phone: the icon should have no badge and show in the app list.
+- Chrome's own menu: ⋮ shows Add to Home screen, then a sheet with Install (and Create shortcut): matches our Chrome steps. ✅
+- A link from a text message (Messages' notification, Open link) opens Chrome at `/install`; one tap installs. ✅
+- An in-app tab (Custom Tab, as Gmail and many chat apps open links): Install app shows Chrome's dialog in one tap. ✅
+- Tapping Install app the moment the page shows, and a first visit on a very slow network (EDGE, 30 s to load): still Chrome's dialog. ✅
+- Open in Chrome (the intent link Samsung and webviews get) opens Chrome at `/install`. ✅
+- Remove the app from the Home Screen, open the link again, install again: works. ✅
+- After a Home Screen shortcut, `/install` still offers Install (Chrome does not count a shortcut as installed; a second icon at worst). With the full app it would not offer.
+- Seen once: when the emulator's network broke (Chrome showed No internet connection), Install returned accepted and the page said installed, but no icon appeared. A cold restart fixed the network and the install. Only matters offline; noted, not changed.
+- Not reached on the emulator: the steps sheet in Chrome (Chrome offered its dialog every time) and incognito (the emulator's incognito could not reach staging). The steps sheet is for Samsung and iPhone; walk it on the iPhone simulator.
 - Still to walk: signed in after install, the More row only in the browser, `/install` inside the app goes Home, iPhone steps sheet, Tea-Office Get the apps, PostHog `opened_as`.
 
 ## Owner's part
