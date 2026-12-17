@@ -11,8 +11,9 @@ const LOOK: Partial<Record<Level, [MessageKey, string]>> = {
     slow: ["connection.slow", "bg-amber-600"],
 };
 
-/** Over the tabs, only when the connection is in trouble, as Spotify and YouTube do; then "Back online" briefly. */
-export function OfflineBanner() {
+/** Over the tabs, only when the connection is in trouble, as Spotify and YouTube do; then "Back online" briefly.
+ *  edge: no tabs below, so it sits at the very bottom, its colour filling the gap by the home line (task 116). */
+export function OfflineBanner({ edge = false }: { edge?: boolean }) {
     const t = useT();
     const level = useConnection();
     const [back, setBack] = useState(false);
@@ -34,7 +35,8 @@ export function OfflineBanner() {
     return (
         <div
             role="status"
-            className={`px-4 py-1.5 text-center text-sm font-semibold text-white ${color}`}
+            data-edge={edge || undefined}
+            className={`px-4 pt-1.5 text-center text-sm font-semibold text-white ${color} ${edge ? "pb-[calc(0.375rem+env(safe-area-inset-bottom)*0.75)]" : "pb-1.5"}`}
         >
             {t(key)}
         </div>
