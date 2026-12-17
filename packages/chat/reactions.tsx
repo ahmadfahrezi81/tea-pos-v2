@@ -1,6 +1,5 @@
 import { api } from "@tea-pos/api-client";
 import { Avatar } from "@tea-pos/ui/Avatar";
-import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { toast } from "@tea-pos/ui/toast";
 import type { QueryClient } from "@tanstack/react-query";
@@ -9,7 +8,7 @@ import { SmilePlus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Twemoji } from "./emoji/Twemoji";
-import { useQuickReactions } from "./emoji/QuickRow";
+import { EmojiPicker } from "./emoji/Picker";
 import { noteUsed } from "./emoji/used";
 import { patchMessage, type ChatMessage } from "./queries";
 
@@ -123,13 +122,7 @@ export function Reactions({
                     </button>
                 )}
             </span>
-            {picking && (
-                <ReactionSheet
-                    reactions={reactions}
-                    onPick={onToggle}
-                    onClose={() => setPicking(false)}
-                />
-            )}
+            <EmojiPicker open={picking} onClose={() => setPicking(false)} onPick={onToggle} />
             {who !== null && (
                 <WhoReacted
                     reactions={reactions}
@@ -225,42 +218,5 @@ function WhoReacted({
                 ))}
             </div>
         </Sheet>
-    );
-}
-
-/** The add-reaction button's own sheet, as Slack's: the quick row, and + for every emoji. */
-function ReactionSheet({
-    reactions,
-    onPick,
-    onClose,
-}: {
-    reactions: Reaction[];
-    onPick: (emoji: string) => void;
-    onClose: () => void;
-}) {
-    const t = useT();
-    const [open, setOpen] = useState(true);
-    const react = useQuickReactions({
-        isMine: (e) => !!reactions.find((r) => r.emoji === e)?.mine,
-        onPick,
-        onHide: () => setOpen(false),
-        onDone: onClose,
-    });
-    return (
-        <>
-            <Drawer
-                open={open}
-                onClose={() => {
-                    setOpen(false);
-                    setTimeout(onClose, 200);
-                }}
-                label={t("chat.addReaction")}
-                className="px-4 pt-5 pb-4"
-            >
-                <DrawerHandle />
-                <div className="pt-2">{react.row}</div>
-            </Drawer>
-            {react.picker}
-        </>
     );
 }
