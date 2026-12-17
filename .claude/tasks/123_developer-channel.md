@@ -32,6 +32,18 @@ Today's kinds don't fit: `admin` (the VIP channel) has VIPs and admins in it; `p
 5. No members list, no add people, no leave, no rename: as Notifications (`ChannelInfo`).
 6. Integration test: the owner sees it; an admin, a VIP and a seller don't, and can't read or post in it (`tests/integration/`), plus the permission test.
 
+## What posts there (owner's pick, 2026-12-17)
+
+Each is one `chatevent.Post(…, chatevent.Owner(), …)` in its own place; one line each.
+
+1. **Someone waiting to join:** "Rina signed up and asked to join. Open UAC", when an access request or a join code arrives.
+2. **Backup failed:** "Last night's backup did not finish", from the nightly backup (`ops/backup`). Failures only.
+3. **A day left open:** "Cirata's day from yesterday is still open", at 08:00 WIB, for any store whose day before is not closed.
+4. **Day totals off:** the nightly check of task 122.
+5. **Costs, every Monday:** "Railway this month: $X so far, about $Y by month end. Supabase database 1.2 GB of 8 GB." From Railway's API (usage and estimated bill) and Supabase's management API. Owner's part: a Railway API token and a Supabase access token in Infisical (`prod`), declared in `.railway/railway.ts`.
+
+Not taken: a release-live line (General already gets What's new; a failed deploy already tags the owner on its PR), errors, loops and old app versions (noisy; maybe later), a weekly usage summary (PostHog shows it).
+
 ## Done when
 
 - On staging, the owner's Chats has Developer; Zaki's (admin) and a seller's don't.
