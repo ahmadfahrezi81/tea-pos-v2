@@ -1,6 +1,6 @@
 # Task 117 — The add-reaction button opens every emoji
 
-**Status: built 2026-12-17; check on the iPhone simulator after it reaches staging.**
+**Status: done 2026-12-17 (PR #267); on staging, iPhone 17e and Android: the ☺+ button opens the full picker in one tap.**
 
 ## The goal
 

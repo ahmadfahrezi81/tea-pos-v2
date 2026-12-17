@@ -1,6 +1,6 @@
 # Task 118 — Emoji: the keyboard stays up
 
-**Status: built 2026-12-17 (PR #269); on the iPhone the keyboard still dropped: fixed in a second PR; item 14 not doing (owner, 2026-12-17).**
+**Status: done 2026-12-17 (PRs #269, #270); on staging, iPhone 17e and Android: the keyboard stays up, the picker sits on it, the emoji goes in at the caret. Item 14 not doing (owner, 2026-12-17).**
 
 ## The goal
 
