@@ -242,6 +242,7 @@
         "devOrdersCups": "{orders} orders · {cups} cups",
         "devDatabase": "Database",
         "devFiles": "Files",
-        "devLetIn": "Let them in"
+        "devLetIn": "Let them in",
+        "linkLabel": "{name} in {chat}"
     }
 }

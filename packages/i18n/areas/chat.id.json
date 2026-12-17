@@ -242,6 +242,7 @@
         "devOrdersCups": "{orders} pesanan · {cups} cups",
         "devDatabase": "Database",
         "devFiles": "File",
-        "devLetIn": "Masukkan dia"
+        "devLetIn": "Masukkan dia",
+        "linkLabel": "{name} di {chat}"
     }
 }
