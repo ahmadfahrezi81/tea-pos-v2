@@ -44,7 +44,7 @@ A read-only query (kept in this file once written, run with the Supabase plugin 
 
 - `api/db/queries/days.sql`: `MismatchedDays`: closed days of the last 7 days whose saved orders, cups or sales differ from their orders (not soft deleted), and orders of those days with no day.
 - `internal/jobs`: a job `day_totals_check`, one line in `jobs.Schedules`: production daily at 06:00 WIB, staging the same.
-- Each mismatch: an error to PostHog (`telemetry`, with store, date, saved and counted) and one chat line to the owner (see Open questions).
+- Each mismatch: an error to PostHog (`telemetry`, with store, date, saved and counted) and one line in the owner's Developer channel (task 123, only the owner sees it and gets the push). Task 123 comes first.
 - Integration test: a day whose totals are off is found; a correct day is not.
 
 ### 4. Already guarded in v2 (no change, listed for the review)
@@ -55,7 +55,6 @@ A read-only query (kept in this file once written, run with the Supabase plugin 
 
 ## Open questions
 
-- **The nightly check's chat line:** in General, or a direct line to the owner only? (Store chats include the sellers.)
 - **Expected cash on the days with gone orders:** follow the close's formula (shows a variance: more cash than sales), or keep the old expected cash so the variance stays 0?
 
 ## Done when
