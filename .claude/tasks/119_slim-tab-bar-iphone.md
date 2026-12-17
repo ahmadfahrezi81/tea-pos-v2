@@ -1,6 +1,6 @@
 # Task 119 — A slimmer tab bar on iPhone (iOS 26 and later)
 
-**Status: built 2026-12-17; check on the iPhone simulator after it reaches staging.**
+**Status: done 2026-12-17 (PR #268); on staging, iPhone 17e (iOS 27): about 82 points, words clear of the home line; Android's bar unchanged.**
 
 ## The goal
 
