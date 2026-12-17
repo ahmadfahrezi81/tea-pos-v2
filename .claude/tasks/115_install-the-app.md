@@ -35,6 +35,11 @@ A seller installs Tea-POS from one link, as easily as from the Play Store, and t
 
 10. The card's and sheet's words in a new `install` area (loaded by `/install` and the More row); Get the apps' words in the `more` area. What's new in the same PR, Tea-Office only: "Send someone an app to install: More → Get the apps, then Share to WhatsApp." No Tea-POS line: no seller uses v2 in a browser, so none would see the row.
 
+## Testing tools (owner, 2026-12-17)
+
+11. **One Android phone, driven from the terminal:** `scripts/android.sh` (`pnpm android <command>`): starts the one emulator `tea-pos` (Pixel 8, Google Play image; made by the script the first time) and waits until it is ready; opens a link in Chrome; screenshot; taps a button by its words; types; back; lists and uninstalls installed web apps; stops; restarts cold when it hangs.
+12. **How we test on phones:** `docs/phone-testing.md`: the one iPhone simulator (iPhone 17e) and the one Android emulator, staging only, who signs in, the commands. One line in CLAUDE.md points to it.
+
 ## Testing
 
 On staging's Tea-POS (`tea-pos-staging.lykostech.app`), after the PR merges:
