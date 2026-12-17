@@ -65,8 +65,9 @@ On staging's Tea-POS (`tea-pos-staging.lykostech.app`), after the PR merges:
 - Remove the app from the Home Screen, open the link again, install again: works. ✅
 - After a Home Screen shortcut, `/install` still offers Install (Chrome does not count a shortcut as installed; a second icon at worst). With the full app it would not offer.
 - Seen once: when the emulator's network broke (Chrome showed No internet connection), Install returned accepted and the page said installed, but no icon appeared. A cold restart fixed the network and the install. Only matters offline; noted, not changed.
-- Not reached on the emulator: the steps sheet in Chrome (Chrome offered its dialog every time) and incognito (the emulator's incognito could not reach staging). The steps sheet is for Samsung and iPhone; walk it on the iPhone simulator.
-- Still to walk: signed in after install, the More row only in the browser, `/install` inside the app goes Home, iPhone steps sheet, Tea-Office Get the apps, PostHog `opened_as`.
+- Not reached on the emulator: the steps sheet in Chrome (Chrome offered its dialog every time) and incognito (the emulator's incognito could not reach staging). The steps sheet is walked on the iPhone instead.
+- iPhone 17e simulator, Safari (iOS 27): `/install` loads; Install app opens the steps sheet (no Open in Chrome). Safari's menu button is ≡ beside the address, then Share: the first step said ⋯, now says ≡ or ⋯. ✅ after the fix
+- Still to walk: signed in after install, the More row only in the browser, `/install` inside the app goes Home, Tea-Office Get the apps, PostHog `opened_as`.
 
 ## Owner's part
 

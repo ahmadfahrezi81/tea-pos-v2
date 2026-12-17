@@ -1,24 +1,30 @@
 # Testing on phones
 
-Phone behaviour (installing, the keyboard, gestures, scroll, sheets) is seen on a phone before it reaches production. One iPhone and one Android phone, always the same two, so staging's apps stay installed and signed in on them.
+Phone behaviour (installing, the keyboard, gestures, scroll, sheets) is seen on a phone before it reaches production. One iPhone and one Android phone, always the same two, so staging's apps stay installed on them. Both are set up on the owner's Mac.
+
+## Start a test
+
+1. The change is merged into `staging` and deployed (the PR's staging comment is ✅, or `curl -s https://tea-pos-staging.lykostech.app/version.json` shows the merge's commit).
+2. **iPhone:** the iOS Simulator tool, `device: "iPhone 17e"`: attach (it boots the simulator and shows it beside the chat), then `open_url`, screenshot, tap. A fresh boot takes a few seconds before Safari loads anything.
+3. **Android:** `pnpm android` (starts the `tea-pos` phone and waits until it is ready), then the browser pane's `android` server (`.claude/launch.json`) to show it beside the chat. Drive it with the commands below.
+4. Write what you saw in the task file's results, item by item.
 
 ## The rules
 
-- **Staging only.** Test the deployed staging apps, never a localhost build on a phone. The flow: push, PR into `staging`, the owner merges and says it deployed, then test.
-- **The owner signs in.** Google sign-in, the phone's Google account, and anything that accepts terms (Chrome's first open) are the owner's to tap. Claude never types a password.
-- **Write what you saw** in the task file's testing part, item by item.
+- **Staging only.** Test the deployed staging apps, never a localhost build on a phone.
+- **The owner signs in.** Google sign-in, the phone's Google account, and anything that accepts terms (Chrome's first open, an app's first screen) are the owner's to tap. Claude never types a password.
+- **No other phones.** If one breaks, fix or remake that one (`pnpm android fresh`; the simulator's Erase), don't add a second.
 
 ## The iPhone: iPhone 17e simulator
 
-- The simulator on the Mac named **iPhone 17e**. Use no other.
-- Staging's apps are on its Home Screen, added from Safari (Share → Add to Home Screen): Tea-Office (`tea-office-staging.lykostech.app`), and Tea-Seller (`tea-pos-staging.lykostech.app`) when a test needs it.
-- Claude drives it with its iOS Simulator tool (`device: "iPhone 17e"`): attach first so the owner can watch, then screenshot, tap and type.
+- The simulator on the Mac named **iPhone 17e** (iOS 27). Safari's menu is ≡ beside the address; Share and Add to Home Screen are inside it.
+- Staging's apps on its Home Screen, added from Safari (≡ → Share → Add to Home Screen): Tea-Office (`tea-office-staging.lykostech.app`), and Tea-Seller (`tea-pos-staging.lykostech.app`) when a test needs it.
 
 ## The Android phone: the `tea-pos` emulator
 
-- One emulator, **`tea-pos`**: a Pixel 8 on the newest Google Play system image (Google Play, so Chrome can install a web app as a real app). Use no other.
-- Staging's Tea-Seller stays installed on it.
-- It runs in its own window on the Mac, so the owner watches; Claude drives it from the terminal with `pnpm android` (`scripts/android.sh`):
+- One emulator, **`tea-pos`**: a Pixel 8 on the newest Google Play system image (Google Play, so Chrome can install a web app as a real app). It has no Google account: Chrome then adds a Home Screen shortcut with a small Chrome badge instead of the full app; it still opens full screen.
+- Chrome's first screen is done ("Use without an account").
+- Claude drives it from the terminal with `pnpm android` (`scripts/android.sh`):
 
 ```
 pnpm android                start the phone, wait until ready (first time: makes it)
@@ -34,17 +40,21 @@ pnpm android back | home    the phone's buttons
 pnpm android apps           installed web apps
 pnpm android uninstall      remove them, to install again
 pnpm android stop           shut it
-pnpm android fresh          cold restart, when it hangs
+pnpm android fresh          cold restart, when it hangs or its network breaks
 ```
 
-- **Beside the chat:** the browser pane's `android` server (`.claude/launch.json`, `pnpm android web`) shows the phone at `http://localhost:5180`: click to tap, drag to swipe, type to type. It refreshes as fast as the phone takes screenshots, a few times a second; for smooth scrolling use `show`. Port 5180 is only this page: no sign-in happens on it.
-- Look before tapping: `shot`, then read the picture. `tap` finds a button by its words; use `tap <x> <y>` only when the words are not on screen as text.
+- **Where to watch it:** the browser pane at `http://localhost:5180` (`pnpm android web`, or the `android` server in `.claude/launch.json`): click to tap, drag to swipe, type to type, about 5 pictures a second. For smooth scrolling, `pnpm android show` opens a normal window kept on top. The emulator's own window is off (`-no-window`) when scrcpy is installed. Port 5180 is only this page: no sign-in happens on it.
+- **Look before tapping:** `shot`, then read the picture. `tap` finds a button by its words; use `tap <x> <y>` only when the words are not on screen. Incognito screens can't be screenshotted: read them with `ui`.
+- **Handy for install tests:** a text message with a link: `adb -e emu sms send 5551234 "<text with link>"`, then the notification's Open link. An in-app tab like Gmail's: `adb -e shell am start -a android.intent.action.VIEW -d <link> -p com.android.chrome --es android.support.customtabs.extra.SESSION x`. A slow network: `adb -e emu network speed edge` and `adb -e emu network delay edge` (back: `full`, `none`, then `pnpm android fresh` if Chrome still says No internet connection). `adb` is `~/Library/Android/sdk/platform-tools/adb`.
+- **Removing the app:** long-press its icon on the Home Screen → Remove (`pnpm android uninstall` removes full apps only, not shortcuts).
 
-### Setting it up (once, the owner)
+### Setting it up again (once, the owner)
 
-1. `brew install --cask android-studio scrcpy`, open Android Studio, pick **Standard** setup. (scrcpy shows the phone in a window that snaps beside the editor; the emulator's own window does not.)
-2. In Android Studio: **Settings → Android SDK → SDK Tools**, tick **Android SDK Command-line Tools**, Apply.
+Only if the Mac is new or the phone was deleted.
+
+1. `brew install --cask android-studio` and `brew install scrcpy`, open Android Studio, pick **Standard**, accept both licences (the second is for the Google Play image).
+2. In Android Studio: **More Actions → SDK Manager → SDK Tools**, tick **Android SDK Command-line Tools**, Apply.
 3. `pnpm android`: it makes the `tea-pos` phone and starts it (a few minutes the first time).
-4. In the phone: open Chrome once and accept its first screen; sign in to a Google account if the install asks for one.
+4. In the phone: open Chrome once and tap **Use without an account**.
 
 A real Android phone, when one is at hand: turn on USB debugging (Settings → About phone → tap Build number 7 times → Developer options → USB debugging), plug it in, and `adb devices` shows it. `pnpm android` drives only the emulator.
