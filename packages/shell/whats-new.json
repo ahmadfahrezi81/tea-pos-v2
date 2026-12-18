@@ -1,5 +1,20 @@
 [
     {
+        "version": "2026.12.15",
+        "date": "2026-12-18",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "The emoji button in a chat opens the full emoji list, and you keep typing after picking one.",
+                "The message box moves up smoothly with the keyboard."
+            ],
+            "id": [
+                "Tombol emoji di chat membuka daftar emoji lengkap, dan kamu bisa lanjut mengetik setelah memilih.",
+                "Kotak pesan naik dengan mulus bersama keyboard."
+            ]
+        }
+    },
+    {
         "version": "2026.12.14",
         "date": "2026-12-17",
         "apps": ["backoffice"],
