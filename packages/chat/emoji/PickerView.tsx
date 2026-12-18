@@ -18,13 +18,10 @@ export function PickerView({
     open,
     onClose,
     onPick,
-    keepKeyboard = false,
 }: {
     open: boolean;
     onClose: () => void;
     onPick: (emoji: string) => void;
-    /** From the message box: the keyboard stays up and a pick goes in where the caret is. */
-    keepKeyboard?: boolean;
 }) {
     const t = useT();
     const [q, setQ] = useState("");
@@ -45,9 +42,6 @@ export function PickerView({
             {list.map((e) => (
                 <button
                     key={e}
-                    // A tap keeps the focus where it is, so the keyboard stays.
-                    onPointerDown={(ev) => keepKeyboard && ev.preventDefault()}
-                    onMouseDown={(ev) => keepKeyboard && ev.preventDefault()}
                     onClick={() => close(() => onPick(e))}
                     aria-label={e}
                     className="flex aspect-square items-center justify-center rounded-xl active:bg-slate-100"
@@ -70,7 +64,6 @@ export function PickerView({
             onClose={() => close()}
             label={t("chat.addEmoji")}
             grey
-            keepKeyboard={keepKeyboard}
             className="px-4 pt-5 pb-4"
         >
             <DrawerHandle />
@@ -82,8 +75,8 @@ export function PickerView({
                     placeholder={t("chat.emojiSearch")}
                     clearLabel={t("common.close")}
                 />
-                {/* One height whatever is found, so the sheet keeps its place; with the keyboard up, what fits above it. */}
-                <div className="h-[min(45vh,calc(var(--keyboard-fit,100vh)-9rem))] space-y-3 overflow-y-auto">
+                {/* One height whatever is found, so the sheet keeps its place. */}
+                <div className="h-[45vh] space-y-3 overflow-y-auto">
                     {found ? (
                         found.length ? (
                             grid(found)
