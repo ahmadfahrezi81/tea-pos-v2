@@ -1,6 +1,6 @@
 # Task 126 — The box's emoji picker opens as Slack's
 
-**Status: approved 2026-12-18 (owner: "Fix it the Slack way"); in progress.**
+**Status: in progress 2026-12-18: built and checked by the owner in Safari on the iPhone simulator (localhost); waiting on staging.**
 
 ## The goal
 
@@ -27,6 +27,11 @@ The ☺+ under a message (reacting) was already right: a full sheet over everyth
 
 1. `packages/chat/ChannelScreen.tsx`: the box's `EmojiPicker` without `keepKeyboard`. Opening it puts the keyboard down (as every sheet does); a pick goes in where the caret was and focuses the box, in the tap, so the keyboard comes back.
 2. `packages/chat/emoji/PickerView.tsx` and `packages/ui/layout/Drawer.tsx`: `keepKeyboard` removed (tasks 118, 121), with the sheet's place above the box.
+
+## Also in this PR (the owner, 2026-12-18)
+
+3. **The keyboard slide in chat** (`packages/shell/frame/screen/keyboard.ts`, `globals.css`): tapping the message box started the frame's slide at once, but the footer's room for the home bar went only when iOS reported the keyboard, so the box jumped. Now it goes at the start, and that room slides with the frame, opening and closing. Fields in a page (Account) were already smooth.
+4. **The tab bar on iOS 26 and later** (task 119, `globals.css`): the room above the icons is back (12 px); only the bottom stays slimmer (4 px under the words, 60% of the home bar's room).
 
 ## Done when
 
