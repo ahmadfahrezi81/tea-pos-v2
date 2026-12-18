@@ -325,11 +325,10 @@ a,
     padding-bottom: 0;
 }
 
-/* iPhone on iOS 26 or later only (iOS-only touch-callout, and anchor-name from Safari 26): a slimmer tab bar
-   beside the system's own, the words still clear of the home line. Android and older iPhones keep it as it was (task 119). */
+/* iPhone on iOS 26 or later only (iOS-only touch-callout, and anchor-name from Safari 26): less room under the tab bar's
+   words, still clear of the home line; the room above the icons stays. Android and older iPhones keep it as it was (task 119). */
 @supports (-webkit-touch-callout: none) and (anchor-name: --tab) {
     .tab-bar .tab-item {
-        padding-top: 0.375rem;
         padding-bottom: 0.25rem;
     }
     .shell-footer:has(> .tab-bar) {
@@ -344,6 +343,10 @@ a,
 :root[data-keyboard-fit="open"] .shell-frame {
     height: var(--keyboard-fit);
 }
+/* The footer's room for the home bar goes and comes back with the same slide, not in one jump. */
+:root[data-keyboard-fit] .shell-footer {
+    transition: padding-bottom 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
 /* A sheet is outside the frame: it sits on the keyboard too, so a field in it stays in sight. */
 :root[data-keyboard-fit] .drawer-frame {
     transition: height 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -354,6 +357,7 @@ a,
 }
 @media (prefers-reduced-motion: reduce) {
     :root[data-keyboard-fit] .drawer-frame,
+    :root[data-keyboard-fit] .shell-footer,
     :root[data-keyboard-fit] .shell-frame {
         transition: none;
     }

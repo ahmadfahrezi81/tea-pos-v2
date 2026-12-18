@@ -3,7 +3,6 @@ import {
     type ReactNode,
     useEffect,
     useEffectEvent,
-    useLayoutEffect,
     useRef,
 } from "react";
 import { createPortal } from "react-dom";
@@ -26,7 +25,6 @@ export function Drawer({
     onClose,
     dim = "bg-black/60",
     grey = false,
-    keepKeyboard = false,
     className = "",
     label,
     children,
@@ -37,8 +35,6 @@ export function Drawer({
     dim?: string;
     /** The app's grey instead of white, for white cards inside (as a screen's). */
     grey?: boolean;
-    /** Leave the keyboard up: the sheet sits on it, above the message box it fills (the emoji picker, tasks 118, 121). */
-    keepKeyboard?: boolean;
     /** The panel's padding and spacing. */
     className?: string;
     label?: string;
@@ -46,16 +42,9 @@ export function Drawer({
 }) {
     const { shown, leaving } = usePresence(open);
     const wrapper = useRef<HTMLDivElement>(null);
-    const frame = useRef<HTMLDivElement>(null);
-    // The message box stays in sight under the sheet.
-    useLayoutEffect(() => {
-        const footer = document.querySelector<HTMLElement>(".shell-footer");
-        if (keepKeyboard && shown && frame.current && footer)
-            frame.current.style.bottom = `${footer.offsetHeight}px`;
-    }, [keepKeyboard, shown]);
     // As WhatsApp's attach sheet: the sheet replaces the keyboard, which would cover it.
     useEffect(() => {
-        if (!open || keepKeyboard) return;
+        if (!open) return;
         const el = document.activeElement;
         if (
             el instanceof HTMLElement &&
@@ -63,7 +52,7 @@ export function Drawer({
             !wrapper.current?.contains(el)
         )
             el.blur();
-    }, [open, keepKeyboard]);
+    }, [open]);
     // Android's Back closes the sheet on top, not the screen under it (task 120).
     const close = useEffectEvent(onClose);
     useEffect(() => {
@@ -105,11 +94,7 @@ export function Drawer({
     };
 
     return createPortal(
-        <div
-            ref={frame}
-            className="drawer-frame fixed inset-0 z-50 flex items-end"
-            onClick={onClose}
-        >
+        <div className="drawer-frame fixed inset-0 z-50 flex items-end" onClick={onClose}>
             <div
                 aria-hidden
                 className={`absolute inset-0 ${dim} ${leaving ? "animate-fade-out" : "animate-fade-in"}`}
