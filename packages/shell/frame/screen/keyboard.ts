@@ -230,7 +230,10 @@ export function useKeyboardState() {
             assisted = relocate(el as Field, top + 8 - r.top, !isIPhone());
             keyboardSeen = open;
             // The frame starts making room now, with the keyboard; its real height follows.
-            if (!open) fit(after);
+            if (!open) {
+                root.dataset.keyboard = "open";
+                fit(after);
+            }
             assistTimer = setTimeout(finishAssist, open ? 50 : 1000);
         };
         const onFocusOut = (e: FocusEvent) => {

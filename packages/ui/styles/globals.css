@@ -343,6 +343,10 @@ a,
 }
 :root[data-keyboard-fit="open"] .shell-frame {
     height: var(--keyboard-fit);
+/* The footer's room for the home bar goes and comes back with the same slide, not in one jump. */
+:root[data-keyboard-fit] .shell-footer {
+    transition: padding-bottom 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
 }
 /* A sheet is outside the frame: it sits on the keyboard too, so a field in it stays in sight. */
 :root[data-keyboard-fit] .drawer-frame {
@@ -353,6 +357,7 @@ a,
     height: var(--keyboard-fit);
 }
 @media (prefers-reduced-motion: reduce) {
+    :root[data-keyboard-fit] .shell-footer,
     :root[data-keyboard-fit] .drawer-frame,
     :root[data-keyboard-fit] .shell-frame {
         transition: none;
