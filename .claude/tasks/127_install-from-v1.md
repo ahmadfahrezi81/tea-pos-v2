@@ -1,6 +1,6 @@
 # Task 127 — Install from inside the old app
 
-**Status: in progress 2026-12-18.**
+**Status: done 2026-12-18 (PR #278, release 2026.12.16). Checked on the Android emulator against production: from the installed old app, the button opens the install card and Install works. A phone that opened the new app before may show its saved older copy (sign in) once; the second tap shows the card.**
 
 ## The goal
 
