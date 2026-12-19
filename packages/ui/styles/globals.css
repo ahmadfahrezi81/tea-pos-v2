@@ -334,6 +334,27 @@ a,
     .shell-footer:has(> .tab-bar) {
         padding-bottom: calc(env(safe-area-inset-bottom) * 0.6);
     }
+    /* The banner below takes the home line, so the tabs get their usual room back. */
+    .shell-footer:has(> .connection-banner) .tab-item {
+        padding-bottom: 0.5rem;
+    }
+}
+
+/* The connection banner, last in the footer: on a phone with a home bar that area is its bottom room, in its colour
+   (capped, so the words stay low); elsewhere (inset 0) the same small gap as above the words. Plain CSS after the
+   block above, which is outside Tailwind's layer and would otherwise win (task 128). */
+.connection-banner {
+    padding-bottom: clamp(0.375rem, env(safe-area-inset-bottom), 1.25rem);
+    max-height: 5rem;
+    overflow: hidden;
+}
+.shell-footer:has(> .connection-banner) {
+    padding-bottom: 0;
+}
+/* While typing there is no banner; it folds rather than vanishes, so the iPhone slide has no jump. */
+:root[data-keyboard] .connection-banner {
+    max-height: 0;
+    padding-block: 0;
 }
 
 /* Where the keyboard covers the page (the iPhone before Safari 27.3), the frame takes the visible height, sliding with the keyboard. */
@@ -347,6 +368,11 @@ a,
 :root[data-keyboard-fit] .shell-footer {
     transition: padding-bottom 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+:root[data-keyboard-fit] .connection-banner {
+    transition:
+        max-height 250ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        padding 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
 /* A sheet is outside the frame: it sits on the keyboard too, so a field in it stays in sight. */
 :root[data-keyboard-fit] .drawer-frame {
     transition: height 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -356,6 +382,7 @@ a,
     height: var(--keyboard-fit);
 }
 @media (prefers-reduced-motion: reduce) {
+    :root[data-keyboard-fit] .connection-banner,
     :root[data-keyboard-fit] .drawer-frame,
     :root[data-keyboard-fit] .shell-footer,
     :root[data-keyboard-fit] .shell-frame {

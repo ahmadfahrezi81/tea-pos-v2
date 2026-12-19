@@ -1,5 +1,16 @@
 [
     {
+        "version": "2026.12.17",
+        "date": "2026-12-19",
+        "apps": ["seller", "backoffice"],
+        "lines": {
+            "en": [
+                "The connection message sits at the very bottom, slimmer, and hides while you type."
+            ],
+            "id": ["Pesan koneksi ada di paling bawah, lebih tipis, dan hilang saat kamu mengetik."]
+        }
+    },
+    {
         "version": "2026.12.15",
         "date": "2026-12-18",
         "apps": ["backoffice"],
