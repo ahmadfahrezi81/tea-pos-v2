@@ -30,6 +30,8 @@ function update() {
 
 /** The API answered, after `wayMs` on the way there and back. */
 export function noteAnswer(wayMs?: number) {
+    // An answer proves the network, even if the phone said offline or missed its online event.
+    offline = false;
     failing = false;
     if (wayMs !== undefined && wayMs >= 0) {
         samples.push(wayMs);
