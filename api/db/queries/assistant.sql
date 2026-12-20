@@ -20,14 +20,13 @@ INSERT INTO assistant_turns (chat_id, tenant_id, user_id, session_id)
 VALUES ($1, $2, $3, $4)
 RETURNING id;
 
--- name: AddAssistantMessage :one
+-- name: AddAssistantMessage :exec
 INSERT INTO assistant_messages (chat_id, turn_id, role, content, tool_calls, tool_call_id, tool_name, preview)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id;
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 
 -- name: GetAssistantTurn :one
-SELECT t.id, t.chat_id, t.tenant_id, t.user_id, t.session_id, t.status, t.error, t.model_calls,
-    t.tool_calls, t.created_at, tn.slug AS tenant_slug
+SELECT t.id, t.chat_id, t.tenant_id, t.user_id, t.session_id, t.status, t.created_at,
+    tn.slug AS tenant_slug
 FROM assistant_turns t
 JOIN tenants tn ON tn.id = t.tenant_id
 WHERE t.id = $1;
@@ -37,28 +36,33 @@ WHERE t.id = $1;
 UPDATE assistant_turns SET status = 'running' WHERE id = $1 AND status IN ('queued', 'running');
 
 -- name: FinishAssistantTurn :exec
-UPDATE assistant_turns
-SET status = @status, error = @error, model = @model, host = @host, model_calls = @model_calls,
-    tool_calls = @tool_calls, tokens_in = @tokens_in, tokens_cached = @tokens_cached,
-    tokens_out = @tokens_out, cost = @cost::float8, ms = @ms, finished_at = now()
-WHERE id = @id;
+-- The turn's end and its numbers, and its chat as used now, in one statement.
+WITH t AS (
+    UPDATE assistant_turns u
+    SET status = @status, error = @error, model = @model, host = @host, model_calls = @model_calls,
+        tool_calls = @tool_calls, tokens_in = @tokens_in, tokens_cached = @tokens_cached,
+        tokens_out = @tokens_out, cost = @cost::float8, ms = @ms, finished_at = now()
+    WHERE u.id = @id
+    RETURNING u.chat_id
+)
+UPDATE assistant_chats c SET last_at = now() FROM t WHERE c.id = t.chat_id;
 
 -- name: AssistantTurnMessages :many
 -- What this turn has said so far, in order: the question, then each saved step.
-SELECT id, role, content, tool_calls, tool_call_id, tool_name, preview
+SELECT role, content, tool_calls, tool_call_id, tool_name
 FROM assistant_messages
 WHERE turn_id = $1
 ORDER BY seq;
 
 -- name: AssistantEarlier :many
--- The chat's last questions and answers before this turn (no tool steps), newest first.
+-- The chat's last questions and answers from turns that ended (no tool steps), newest first.
 SELECT m.role, m.content
 FROM assistant_messages m
 JOIN assistant_turns t ON t.id = m.turn_id
-WHERE m.chat_id = $1 AND m.turn_id <> $2 AND t.status = 'done'
+WHERE m.chat_id = $1 AND t.status = 'done'
     AND (m.role = 'user' OR (m.role = 'assistant' AND m.content <> ''))
 ORDER BY m.seq DESC
-LIMIT $3;
+LIMIT $2;
 
 -- name: ListAssistantMessages :many
 -- A chat as the phone shows it: questions, answers and previews, never the tools' raw steps.

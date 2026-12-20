@@ -8,7 +8,7 @@ Phase 5 of [RFC: Assistant and MCP](https://app.notion.com/p/43095a71540581e4add
 
 ## The plan
 
-1. **The message route:** `POST /tenants/{tenant}/assistant/messages`, `.Idempotent()` (key from the caller) and backoffice admin, behind the `assistant` flag; it saves the message and queues the turn with `jobs.Insert` in the same transaction.
+1. **The message route:** `POST /tenants/{tenant}/assistant/messages`, `.Idempotent()` (key from the caller) and backoffice admin, behind the `feature-assistant` flag (named with the flags' prefix, owner 2026-12-20); it saves the message and queues the turn with `jobs.Insert` in the same transaction.
 2. **Tools from the worker, as the person:** a session cookie can't be rebuilt (sessions keep only a hash), so the turn job carries the session's id, and `tools.Call` gains a path that loads that session (expiry and sign-out still apply) and signs the inner request in with it, settable only in-process. The worker builds the API's mux with the deps the tools need; `.railway/railway.ts` gives the worker `EDGE_SECRET`, the Supabase keys and `OPENROUTER_API_KEY` by reference to the api's; how the code stays staging-only until the Assistant ships is said in the PR (the worker isn't built with `testlogin`).
 3. **The turn as a River job** (items 51-52): its own `assistant` queue with its own workers (not sharing `chat_push`'s slots), a per-kind timeout from the spike's numbers, `MaxAttempts: 2`, one turn per chat at a time by River's unique args (as `chatpush.go`); saves each step; never holds a connection while waiting on the model; tells the phone through live updates (`user:`). The worker's `DB_MAX_CONNS` 2 → 3 if the spike shows tools waiting on the pool.
 4. **OpenRouter** (`api/internal/model`): one small HTTP client, no new dependency, the request shape in the RFC (`provider.zdr`, `only`, `session_id`, `usage.include`); the model and fallbacks in config, declared in `railway.ts`; one retry per call, steps saved so a retry never pays twice (item 65); the breaker after 5 failures, 60 s (item 66); every failure sorted into the four kinds (item 64).
@@ -33,7 +33,7 @@ Phase 5 of [RFC: Assistant and MCP](https://app.notion.com/p/43095a71540581e4add
 
 The OpenRouter key as a CI secret (for the release PR's eval run), when wanted.
 
-To test on staging after the merge: turn on the PostHog flag `assistant` for the owner on staging (Claude asks first).
+To test on staging after the merge: turn on the PostHog flag `feature-assistant` for the owner on staging (Claude asks first).
 
 To swap a host that is down: set `ASSISTANT_HOSTS` in Infisical staging `/app` (comma separated, from the RFC's host list), then deploy staging again so the worker reads it.
 

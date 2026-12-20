@@ -11,10 +11,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const addAssistantMessage = `-- name: AddAssistantMessage :one
+const addAssistantMessage = `-- name: AddAssistantMessage :exec
 INSERT INTO assistant_messages (chat_id, turn_id, role, content, tool_calls, tool_call_id, tool_name, preview)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id
 `
 
 type AddAssistantMessageParams struct {
@@ -28,8 +27,8 @@ type AddAssistantMessageParams struct {
 	Preview    pgtype.Text
 }
 
-func (q *Queries) AddAssistantMessage(ctx context.Context, arg AddAssistantMessageParams) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, addAssistantMessage,
+func (q *Queries) AddAssistantMessage(ctx context.Context, arg AddAssistantMessageParams) error {
+	_, err := q.db.Exec(ctx, addAssistantMessage,
 		arg.ChatID,
 		arg.TurnID,
 		arg.Role,
@@ -39,24 +38,21 @@ func (q *Queries) AddAssistantMessage(ctx context.Context, arg AddAssistantMessa
 		arg.ToolName,
 		arg.Preview,
 	)
-	var id pgtype.UUID
-	err := row.Scan(&id)
-	return id, err
+	return err
 }
 
 const assistantEarlier = `-- name: AssistantEarlier :many
 SELECT m.role, m.content
 FROM assistant_messages m
 JOIN assistant_turns t ON t.id = m.turn_id
-WHERE m.chat_id = $1 AND m.turn_id <> $2 AND t.status = 'done'
+WHERE m.chat_id = $1 AND t.status = 'done'
     AND (m.role = 'user' OR (m.role = 'assistant' AND m.content <> ''))
 ORDER BY m.seq DESC
-LIMIT $3
+LIMIT $2
 `
 
 type AssistantEarlierParams struct {
 	ChatID pgtype.UUID
-	TurnID pgtype.UUID
 	Limit  int32
 }
 
@@ -65,9 +61,9 @@ type AssistantEarlierRow struct {
 	Content string
 }
 
-// The chat's last questions and answers before this turn (no tool steps), newest first.
+// The chat's last questions and answers from turns that ended (no tool steps), newest first.
 func (q *Queries) AssistantEarlier(ctx context.Context, arg AssistantEarlierParams) ([]AssistantEarlierRow, error) {
-	rows, err := q.db.Query(ctx, assistantEarlier, arg.ChatID, arg.TurnID, arg.Limit)
+	rows, err := q.db.Query(ctx, assistantEarlier, arg.ChatID, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -104,20 +100,18 @@ func (q *Queries) AssistantSpentSince(ctx context.Context, arg AssistantSpentSin
 }
 
 const assistantTurnMessages = `-- name: AssistantTurnMessages :many
-SELECT id, role, content, tool_calls, tool_call_id, tool_name, preview
+SELECT role, content, tool_calls, tool_call_id, tool_name
 FROM assistant_messages
 WHERE turn_id = $1
 ORDER BY seq
 `
 
 type AssistantTurnMessagesRow struct {
-	ID         pgtype.UUID
 	Role       string
 	Content    string
 	ToolCalls  []byte
 	ToolCallID pgtype.Text
 	ToolName   pgtype.Text
-	Preview    pgtype.Text
 }
 
 // What this turn has said so far, in order: the question, then each saved step.
@@ -131,13 +125,11 @@ func (q *Queries) AssistantTurnMessages(ctx context.Context, turnID pgtype.UUID)
 	for rows.Next() {
 		var i AssistantTurnMessagesRow
 		if err := rows.Scan(
-			&i.ID,
 			&i.Role,
 			&i.Content,
 			&i.ToolCalls,
 			&i.ToolCallID,
 			&i.ToolName,
-			&i.Preview,
 		); err != nil {
 			return nil, err
 		}
@@ -231,11 +223,15 @@ func (q *Queries) DeleteOldAssistantTurns(ctx context.Context) (int64, error) {
 }
 
 const finishAssistantTurn = `-- name: FinishAssistantTurn :exec
-UPDATE assistant_turns
-SET status = $1, error = $2, model = $3, host = $4, model_calls = $5,
-    tool_calls = $6, tokens_in = $7, tokens_cached = $8,
-    tokens_out = $9, cost = $10::float8, ms = $11, finished_at = now()
-WHERE id = $12
+WITH t AS (
+    UPDATE assistant_turns u
+    SET status = $1, error = $2, model = $3, host = $4, model_calls = $5,
+        tool_calls = $6, tokens_in = $7, tokens_cached = $8,
+        tokens_out = $9, cost = $10::float8, ms = $11, finished_at = now()
+    WHERE u.id = $12
+    RETURNING u.chat_id
+)
+UPDATE assistant_chats c SET last_at = now() FROM t WHERE c.id = t.chat_id
 `
 
 type FinishAssistantTurnParams struct {
@@ -253,6 +249,7 @@ type FinishAssistantTurnParams struct {
 	ID           pgtype.UUID
 }
 
+// The turn's end and its numbers, and its chat as used now, in one statement.
 func (q *Queries) FinishAssistantTurn(ctx context.Context, arg FinishAssistantTurnParams) error {
 	_, err := q.db.Exec(ctx, finishAssistantTurn,
 		arg.Status,
@@ -294,8 +291,8 @@ func (q *Queries) GetAssistantChat(ctx context.Context, arg GetAssistantChatPara
 }
 
 const getAssistantTurn = `-- name: GetAssistantTurn :one
-SELECT t.id, t.chat_id, t.tenant_id, t.user_id, t.session_id, t.status, t.error, t.model_calls,
-    t.tool_calls, t.created_at, tn.slug AS tenant_slug
+SELECT t.id, t.chat_id, t.tenant_id, t.user_id, t.session_id, t.status, t.created_at,
+    tn.slug AS tenant_slug
 FROM assistant_turns t
 JOIN tenants tn ON tn.id = t.tenant_id
 WHERE t.id = $1
@@ -308,9 +305,6 @@ type GetAssistantTurnRow struct {
 	UserID     pgtype.UUID
 	SessionID  pgtype.UUID
 	Status     string
-	Error      pgtype.Text
-	ModelCalls int32
-	ToolCalls  int32
 	CreatedAt  pgtype.Timestamptz
 	TenantSlug string
 }
@@ -325,9 +319,6 @@ func (q *Queries) GetAssistantTurn(ctx context.Context, id pgtype.UUID) (GetAssi
 		&i.UserID,
 		&i.SessionID,
 		&i.Status,
-		&i.Error,
-		&i.ModelCalls,
-		&i.ToolCalls,
 		&i.CreatedAt,
 		&i.TenantSlug,
 	)

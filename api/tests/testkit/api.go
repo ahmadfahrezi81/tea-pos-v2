@@ -59,6 +59,12 @@ func NewAPI(t *testing.T, pool *pgxpool.Pool, supabaseURL string) *API {
 	return NewAPIWith(t, pool, Options{SupabaseURL: supabaseURL})
 }
 
+// Flags is PostHog's flags as a test sets them: the keys named are on.
+type Flags map[string]bool
+
+func (f Flags) Enabled(key, _ string, _ map[string]any) bool { return f[key] }
+func (f Flags) All(string, map[string]any) map[string]bool   { return f }
+
 type Options struct {
 	SupabaseURL    string
 	MinAppVersions map[string]version.Release

@@ -16,6 +16,7 @@ import (
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/assistant"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
@@ -85,7 +86,7 @@ type assistantKit struct {
 	cookie *http.Cookie
 }
 
-func newAssistantKit(t *testing.T, f flags) *assistantKit {
+func newAssistantKit(t *testing.T, f testkit.Flags) *assistantKit {
 	pool := testkit.DB(t)
 	giveChat(t, pool, testkit.AdminA, "admin")
 	a := testkit.NewAPIWith(t, pool, testkit.Options{Flags: f})
@@ -172,12 +173,12 @@ func randomKey() string {
 // TestAssistantTurn: a question is saved and queued at once; the turn reads with the tools as the
 // person, saves each step, and the phone sees only the question and the answer.
 func TestAssistantTurn(t *testing.T) {
-	off := newAssistantKit(t, flags{})
+	off := newAssistantKit(t, testkit.Flags{})
 	if status, out := off.ask(`{"text":"hi"}`); status != http.StatusForbidden || out.Body.Turn != "assistant_off" {
 		t.Fatalf("flag off: %d %s", status, out.Body.Turn)
 	}
 
-	k := newAssistantKit(t, flags{"assistant": true})
+	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
 	status, first := k.ask(`{"text":"What is waiting?"}`)
 	if status != http.StatusOK {
 		t.Fatalf("ask: %d %s", status, first.Body.Turn)
@@ -253,7 +254,7 @@ func TestAssistantTurn(t *testing.T) {
 // TestAssistantPreview: a write stops at a preview; its signed id is kept for the Confirm card and
 // never reaches the model.
 func TestAssistantPreview(t *testing.T) {
-	k := newAssistantKit(t, flags{"assistant": true})
+	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
 	giveChat(t, k.pool, testkit.SellerA, "member")
 	makeGroup(t, k.a, "Office", testkit.SellerA)
 	m := &script{steps: []func(int) (model.Answer, error){
@@ -288,7 +289,7 @@ func TestAssistantPreview(t *testing.T) {
 // TestAssistantFailures: every row of the Errors table a turn can meet ends it with its code,
 // and every limit holds (item 33).
 func TestAssistantFailures(t *testing.T) {
-	k := newAssistantKit(t, flags{"assistant": true})
+	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
 	always := func(f func(int) (model.Answer, error)) *script { return &script{repeat: f} }
 	for _, c := range []struct {
 		name         string
@@ -358,7 +359,7 @@ func manyHelps(n int) []string {
 // TestAssistantCarriesOn: a turn cut mid-way (a deploy) carries on from its last saved step on
 // the retry: no tool runs twice and no model call is paid twice (item 65).
 func TestAssistantCarriesOn(t *testing.T) {
-	k := newAssistantKit(t, flags{"assistant": true})
+	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
 	status, out := k.ask(`{"text":"How do I close a day?"}`)
 	if status != http.StatusOK {
 		t.Fatal(status)
@@ -398,7 +399,7 @@ func TestAssistantCarriesOn(t *testing.T) {
 
 // TestAssistantCleanup: chats unused for 30 days go, with their turns and messages; newer stay.
 func TestAssistantCleanup(t *testing.T) {
-	k := newAssistantKit(t, flags{"assistant": true})
+	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
 	old, _ := k.turn(&script{}, `{"text":"old"}`)
 	recent, _ := k.turn(&script{}, `{"text":"recent","new":true}`)
 	if _, err := k.pool.Exec(context.Background(), `UPDATE assistant_chats SET last_at = now() - interval '31 days' WHERE id = $1`, old.Body.Chat); err != nil {

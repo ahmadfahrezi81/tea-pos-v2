@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -253,13 +252,6 @@ func (c *Client) once(ctx context.Context, session string, messages []Message, t
 	}
 	res, err := httpc.Do(req)
 	if err != nil {
-		var ne net.Error
-		if errors.As(err, &ne) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, io.ErrUnexpectedEOF) {
-			return Answer{}, &Error{Kind: Retry, Message: err.Error()}
-		}
-		if ctx.Err() != nil {
-			return Answer{}, ctx.Err()
-		}
 		return Answer{}, &Error{Kind: Retry, Message: err.Error()}
 	}
 	defer res.Body.Close()

@@ -671,3 +671,7 @@ CREATE INDEX IF NOT EXISTS assistant_messages_turn ON public.assistant_messages 
 ALTER TABLE public.assistant_chats ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.assistant_turns ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.assistant_messages ENABLE ROW LEVEL SECURITY;
+
+-- 20261220162822_assistant_turns_by_chat.sql
+-- A chat's turns are read whenever the chat opens, and checked when a chat is removed (task 135).
+CREATE INDEX IF NOT EXISTS assistant_turns_chat ON public.assistant_turns (chat_id, created_at);

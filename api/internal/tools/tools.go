@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -25,6 +26,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/middleware"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
 )
 
 // callTimeout is one route call's limit, as the apps' requests have.
@@ -178,13 +180,13 @@ func define[In, Out any](t Tool, fn func(context.Context, *Session, In) (Out, er
 			return nil, out, err
 		})
 	}
-	t.schema = func() (json.RawMessage, error) {
+	t.schema = sync.OnceValues(func() (json.RawMessage, error) {
 		js, err := jsonschema.For[In](nil)
 		if err != nil {
 			return nil, err
 		}
 		return json.Marshal(js)
-	}
+	})
 	t.run = func(ctx context.Context, s *Session, raw json.RawMessage) (any, error) {
 		var in In
 		if len(raw) > 0 {
@@ -241,29 +243,34 @@ func Register(server *mcp.Server, s *Session) {
 	}
 }
 
-// Run calls one tool by name with JSON input, as /mcp would: for the tests and, later, the Assistant's turn.
+// Run calls one tool by name with JSON input, as /mcp would (the tests).
 func Run(ctx context.Context, s *Session, name string, input string) (any, error) {
+	t, err := find(s, name)
+	if err != nil {
+		return nil, err
+	}
+	return t.run(ctx, s, json.RawMessage(input))
+}
+
+func find(s *Session, name string) (Tool, error) {
 	for _, t := range All() {
 		if t.Name == name {
 			if !t.Allowed(s) {
-				return nil, &RouteError{Status: http.StatusForbidden, Code: "not_allowed", Message: "Not allowed"}
+				return t, &RouteError{Status: http.StatusForbidden, Code: "not_allowed", Message: "Not allowed"}
 			}
-			return t.run(ctx, s, json.RawMessage(input))
+			return t, nil
 		}
 	}
-	return nil, fmt.Errorf("no tool %q", name)
+	return Tool{}, fmt.Errorf("no tool %q", name)
 }
 
-// ModelTool is a tool as a model is told about it.
-type ModelTool struct {
-	Name, Description string
-	Schema            json.RawMessage
-}
+// previewShown stands in for a preview's signed id in what the model reads.
+const previewShown = "shown to the person as a Confirm card: only they can tap Confirm"
 
 // ForModel is what the Assistant's model may call: the person's tools but confirm (in chat the
 // person taps Confirm; the model never holds a preview's id, item 25), sorted by name.
-func ForModel(s *Session) ([]ModelTool, error) {
-	var out []ModelTool
+func ForModel(s *Session) ([]model.Tool, error) {
+	var out []model.Tool
 	for _, t := range All() {
 		if t.Confirms || !t.Allowed(s) {
 			continue
@@ -272,8 +279,38 @@ func ForModel(s *Session) ([]ModelTool, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", t.Name, err)
 		}
-		out = append(out, ModelTool{Name: t.Name, Description: t.Description, Schema: schema})
+		out = append(out, model.NewTool(t.Name, t.Description, schema))
 	}
-	slices.SortFunc(out, func(a, b ModelTool) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(out, func(a, b model.Tool) int { return strings.Compare(a.Function.Name, b.Function.Name) })
 	return out, nil
+}
+
+// RunForModel calls a tool as the Assistant's model does: its answer as JSON, with a preview's
+// signed id taken out (preview), kept for the person's Confirm card (item 25). Confirm is never
+// the model's, even if it names it.
+func RunForModel(ctx context.Context, s *Session, name, input string) (content, preview string, err error) {
+	t, err := find(s, name)
+	if err == nil && t.Confirms {
+		err = fmt.Errorf("no tool %q", name)
+	}
+	if err != nil {
+		return "", "", err
+	}
+	out, err := t.run(ctx, s, json.RawMessage(input))
+	if err != nil {
+		return "", "", err
+	}
+	raw, err := json.Marshal(out)
+	if err != nil || t.Saves == "" {
+		return string(raw), "", err
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return "", "", err
+	}
+	if preview, _ = m["preview"].(string); preview != "" {
+		m["preview"] = previewShown
+		raw, err = json.Marshal(m)
+	}
+	return string(raw), preview, err
 }
