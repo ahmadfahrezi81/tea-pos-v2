@@ -117,19 +117,6 @@ describe("createConnection", () => {
         expect(check).toHaveBeenCalledTimes(1);
     });
 
-    it("holds a preview's level until released", async () => {
-        const c = createConnection();
-        const check = vi.fn(() => Promise.resolve());
-        c.setCheck(check);
-        c.hold("offline");
-        c.noteAnswer(80);
-        await vi.advanceTimersByTimeAsync(60_000);
-        expect(c.level()).toBe("offline");
-        expect(check).not.toHaveBeenCalled();
-        c.hold(undefined);
-        expect(c.level()).toBe("good");
-    });
-
     it("tells listeners only when the level changes", () => {
         const c = createConnection();
         const fn = vi.fn();

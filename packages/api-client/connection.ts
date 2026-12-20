@@ -17,29 +17,25 @@ const WAIT_MS = 8000;
 // Trouble shows after this many failures in a row, or once the first is this old.
 const FAILS = 2;
 const FAIL_MS = 3000;
-// While in trouble: checks after these waits, then every CHECK_MAX_MS.
-const CHECK_STEPS = [2000, 4000, 8000, 16_000];
+// While in trouble: checks after 2, 4, 8, 16 s, then every 30 s.
+const CHECK_FIRST_MS = 2000;
 const CHECK_MAX_MS = 30_000;
 
 interface Env {
     offline?: boolean;
     hidden?: () => boolean;
-    now?: () => number;
 }
 
 export function createConnection({
     offline: startOffline = false,
     hidden = () => false,
-    now = Date.now,
 }: Env = {}) {
     let offline = startOffline;
     let failures = 0;
-    let failedAt = 0;
     let failTimer: ReturnType<typeof setTimeout> | undefined;
     let slow = false;
     let waiting = 0;
     let samples: { at: number; ms: number }[] = [];
-    let held: Level | undefined;
     let check: (() => Promise<unknown>) | undefined;
     let checkTimer: ReturnType<typeof setTimeout> | undefined;
     let checking = false;
@@ -47,9 +43,8 @@ export function createConnection({
     const listeners = new Set<() => void>();
 
     const make = (): Level => {
-        if (held) return held;
         if (offline) return "offline";
-        if (failures >= FAILS || (failures > 0 && now() - failedAt >= FAIL_MS)) return "failing";
+        if (failures >= FAILS) return "failing";
         return slow || waiting > 0 ? "slow" : "good";
     };
     let level: Level = make();
@@ -64,15 +59,14 @@ export function createConnection({
     }
 
     function schedule() {
-        if (level === "good" || held) {
+        if (level === "good") {
             clearTimeout(checkTimer);
             checkTimer = undefined;
             step = 0;
             return;
         }
         if (checkTimer || checking || hidden()) return;
-        const wait = CHECK_STEPS[step] ?? CHECK_MAX_MS;
-        step++;
+        const wait = Math.min(CHECK_FIRST_MS * 2 ** step++, CHECK_MAX_MS);
         checkTimer = setTimeout(() => {
             checkTimer = undefined;
             void runCheck();
@@ -80,7 +74,7 @@ export function createConnection({
     }
 
     async function runCheck() {
-        if (!check || checking || hidden() || held) return;
+        if (!check || checking || hidden()) return;
         checking = true;
         try {
             await check();
@@ -105,7 +99,7 @@ export function createConnection({
             failures = 0;
             clearTimeout(failTimer);
             if (wayMs !== undefined && wayMs >= 0) {
-                const t = now();
+                const t = Date.now();
                 samples = [
                     ...samples.filter((s) => t - s.at < SAMPLE_MAX_AGE),
                     { at: t, ms: wayMs },
@@ -120,8 +114,10 @@ export function createConnection({
         /** A request failed on the way, or ran out of time. */
         noteTrouble() {
             if (failures === 0) {
-                failedAt = now();
-                failTimer = setTimeout(update, FAIL_MS);
+                failTimer = setTimeout(() => {
+                    failures = Math.max(failures, FAILS);
+                    update();
+                }, FAIL_MS);
             }
             failures++;
             update();
@@ -157,16 +153,10 @@ export function createConnection({
 
         /** A moment worth asking again (back online, back to the front, network changed), if in trouble. */
         checkNow() {
-            if (level === "good" || held) return;
+            if (level === "good") return;
             clearTimeout(checkTimer);
             checkTimer = undefined;
             void runCheck();
-        },
-
-        /** Local previews: show this level until released, whatever happens. */
-        hold(value: Level | undefined) {
-            held = value;
-            update();
         },
     };
 }
@@ -176,7 +166,7 @@ const connection = createConnection({
     hidden: () => typeof document !== "undefined" && document.hidden,
 });
 
-export const { noteAnswer, noteTrouble, watchRead, setCheck, hold } = connection;
+export const { noteAnswer, noteTrouble, watchRead, setCheck } = connection;
 export const connectionLevel = connection.level;
 export const onConnection = connection.subscribe;
 
@@ -195,6 +185,24 @@ if (typeof window !== "undefined") {
     );
 }
 
+// Local previews: the banner shows this level until released; the connection itself is untouched.
+let preview: Level | undefined;
+const previewListeners = new Set<() => void>();
+
+export function hold(value: Level | undefined) {
+    preview = value;
+    previewListeners.forEach((fn) => fn());
+}
+
+function subscribeShown(fn: () => void) {
+    previewListeners.add(fn);
+    const off = connection.subscribe(fn);
+    return () => {
+        previewListeners.delete(fn);
+        off();
+    };
+}
+
 export function useConnection(): Level {
-    return useSyncExternalStore(connection.subscribe, connection.level);
+    return useSyncExternalStore(subscribeShown, () => preview ?? connection.level());
 }
