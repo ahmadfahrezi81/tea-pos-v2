@@ -44,7 +44,9 @@ const (
 
 // API is the real API, middleware chain included, on a test server.
 type API struct {
-	URL      string
+	URL string
+	// Mux is the bare router, without the outer chain: what the tools call in memory.
+	Mux      http.Handler
 	Huma     huma.API
 	Sessions *auth.Sessions
 }
@@ -85,7 +87,7 @@ func NewAPIWith(t *testing.T, pool *pgxpool.Pool, o Options) *API {
 	})
 	srv := httptest.NewServer(middleware.Standard(mux, middleware.Options{RequestTimeout: 5 * time.Second, EdgeSecret: EdgeSecret, MinAppVersions: o.MinAppVersions}))
 	t.Cleanup(srv.Close)
-	return &API{URL: srv.URL, Huma: api, Sessions: sessions}
+	return &API{URL: srv.URL, Mux: mux, Huma: api, Sessions: sessions}
 }
 
 // SignIn makes a session for a fixture user in app, as the callback would, and returns its token.

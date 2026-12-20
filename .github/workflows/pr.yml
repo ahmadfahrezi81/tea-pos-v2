@@ -88,8 +88,9 @@ jobs:
             - run: pnpm --filter @tea-pos/api-client generate:check
             # A broken workflow file otherwise only shows up after the push; shellcheck reads its scripts.
             - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/*.yml
-            # Fails only on vulnerabilities our code actually calls.
-            - run: cd api && go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+            # Fails only on vulnerabilities our code actually calls; staging's build (all of production's
+            # code, plus the test sign-in and /mcp) so the MCP SDK is checked too.
+            - run: cd api && go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 -tags testlogin ./...
 
     integration:
         needs: start
@@ -130,10 +131,11 @@ jobs:
         steps:
             - uses: actions/checkout@v7
             - run: docker build --build-arg RAILWAY_GIT_COMMIT_SHA=${{ github.sha }} -t tea-pos-api .
-            # Production's image is built without tags: the test sign-in must not be in it.
+            # Production's image is built without tags: the test sign-in and /mcp must not be in it.
             - run: |
                   id=$(docker create tea-pos-api) && docker cp "$id:/app/api" /tmp/api && docker rm "$id" >/dev/null
                   if LC_ALL=C grep -a -q "/auth/test" /tmp/api; then echo "the production image contains the test sign-in"; exit 1; fi
+                  if LC_ALL=C grep -a -q -e "modelcontextprotocol" -e "/mcp/" /tmp/api; then echo "the production image contains /mcp"; exit 1; fi
             - run: docker build -t tea-pos-backup ops/backup
             - run: cd ops/backup && shellcheck --external-sources ./*.sh
 

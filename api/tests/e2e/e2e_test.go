@@ -5,14 +5,18 @@
 package e2e
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/cookiejar"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 )
@@ -394,5 +398,67 @@ func TestSeller_AWholeDay(t *testing.T) {
 	first, _ := payouts[0].(map[string]any)
 	if resp, _ := p.do(http.MethodGet, fmt.Sprintf("/tenants/test-a/my/payouts/%v", first["id"]), "", nil); resp.StatusCode != http.StatusOK {
 		t.Errorf("my payslip: status %d", resp.StatusCode)
+	}
+}
+
+// headers adds the forwarder's headers to the MCP client's requests, as phone.forward does.
+type headers struct {
+	p    *phone
+	next http.RoundTripper
+}
+
+func (h headers) RoundTrip(req *http.Request) (*http.Response, error) {
+	h.p.forward(req)
+	return h.next.RoundTrip(req)
+}
+
+// TestMCP_ToolsAnswerAsThePerson: Claude Code's view of staging (task 131): a real MCP client lists
+// the admin's tools and calls them; strangers and real tenants get nothing.
+func TestMCP_ToolsAnswerAsThePerson(t *testing.T) {
+	admin := newPhone(t, backoffice)
+	mustSignIn(t, admin, "admin@test-a.test")
+	ctx := context.Background()
+	client := mcp.NewClient(&mcp.Implementation{Name: "e2e", Version: "1"}, nil)
+	hc := &http.Client{Jar: admin.client.Jar, Transport: headers{admin, http.DefaultTransport}}
+	cs, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: admin.url("/mcp/test-a"), HTTPClient: hc}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+	list, err := cs.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, tool := range list.Tools {
+		names = append(names, tool.Name)
+	}
+	slices.Sort(names)
+	if strings.Join(names, ",") != "day,orders,pay,sales" {
+		t.Fatalf("tools: %v", names)
+	}
+	for _, call := range []struct{ name, args string }{{"sales", `{"when":"this_week"}`}, {"orders", `{}`}, {"pay", `{}`}} {
+		var args map[string]any
+		_ = json.Unmarshal([]byte(call.args), &args)
+		res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: call.name, Arguments: args})
+		if err != nil || res.IsError {
+			t.Errorf("%s: %v %+v", call.name, err, res)
+		}
+	}
+	// A bad input fails cleanly, as a tool error or a protocol one.
+	if res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "sales", Arguments: map[string]any{"when": "someday"}}); err == nil && !res.IsError {
+		t.Error("a bad when answered")
+	}
+}
+
+func TestMCP_Refused(t *testing.T) {
+	stranger := newPhone(t, backoffice)
+	if resp, _ := stranger.do(http.MethodPost, "/mcp/test-a", `{}`, nil); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("signed out: status %d", resp.StatusCode)
+	}
+	admin := newPhone(t, backoffice)
+	mustSignIn(t, admin, "admin@test-a.test")
+	if resp, _ := admin.do(http.MethodPost, "/mcp/tenant-a", `{}`, nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("a real tenant: status %d", resp.StatusCode)
 	}
 }

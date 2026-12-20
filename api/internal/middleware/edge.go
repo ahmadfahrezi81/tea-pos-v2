@@ -59,6 +59,11 @@ func App(ctx context.Context) string {
 	return app
 }
 
+// WithApp marks ctx as from app, for a request made inside Go (the tools) that never passed Edge.
+func WithApp(ctx context.Context, app string) context.Context {
+	return context.WithValue(ctx, appKey{}, app)
+}
+
 // AppOrigin is the address the user sees (a PR preview's own, for example), for redirects back to the app.
 func AppOrigin(ctx context.Context) string {
 	origin, _ := ctx.Value(appOriginKey{}).(string)

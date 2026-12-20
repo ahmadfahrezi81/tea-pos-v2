@@ -1,6 +1,6 @@
 # Task 131 — MCP phase 1: the tool registry, /mcp on staging, 4 reads
 
-**Status: planned 2026-12-20, reviewed against the code the same day, waiting on the owner's review.**
+**Status: in progress 2026-12-20: built on `feat/mcp-foundation`; tools, e2e (a real MCP client) and the production-image check pass locally. Waiting on the owner for the PR.**
 
 ## The goal
 
