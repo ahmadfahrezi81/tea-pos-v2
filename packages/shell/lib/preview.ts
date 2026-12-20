@@ -1,4 +1,4 @@
-import { noteAnswer, noteTrouble } from "@tea-pos/api-client/connection";
+import { hold } from "@tea-pos/api-client/connection";
 import { recordFailure, failureFor } from "@tea-pos/api-client/failures";
 import { toast } from "@tea-pos/ui/toast";
 
@@ -38,13 +38,11 @@ export function showPreview(name: string) {
                 text: "Something went wrong. Try again.",
                 failure: failure(),
             }),
-        offline: () => window.dispatchEvent(new Event("offline")),
-        failing: () => noteTrouble(),
-        slow: () => [1500, 1500, 1500, 1500, 1500].forEach((ms) => noteAnswer(ms)),
-        online: () => {
-            window.dispatchEvent(new Event("online"));
-            [80, 80, 80, 80, 80].forEach((ms) => noteAnswer(ms));
-        },
+        // Held until reload, so the app's own answers and checks do not clear them.
+        offline: () => hold("offline"),
+        failing: () => hold("failing"),
+        slow: () => hold("slow"),
+        online: () => hold(undefined),
         keyboard: () => startFakeKeyboard("android"),
         "keyboard-ios": () => startFakeKeyboard("ios"),
         // Offline, then back 2 s later: a fresh page was never offline, so `online` alone shows nothing.
