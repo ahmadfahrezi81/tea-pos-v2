@@ -34,6 +34,8 @@ type Session struct {
 	Tenant string
 	// Me is the person's /me in this business, read by SignIn.
 	Me contract.MeTenant
+	// Language is the person's, en or id: what help answers in first.
+	Language string
 }
 
 // RouteError is a route's refusal, as {status, code, message}.
@@ -57,7 +59,7 @@ func (s *Session) SignIn(ctx context.Context) error {
 	}
 	for _, t := range me.Tenants {
 		if t.Slug == s.Tenant {
-			s.Me = t
+			s.Me, s.Language = t, me.User.Language
 			return nil
 		}
 	}
@@ -139,7 +141,9 @@ func define[In, Out any](t Tool, fn func(context.Context, *Session, In) (Out, er
 }
 
 // All is every tool (tools/list sorts them by name).
-func All() []Tool { return []Tool{salesTool, dayTool, ordersTool, payTool} }
+func All() []Tool {
+	return []Tool{salesTool, dayTool, ordersTool, payTool, findTool, waitingTool, helpTool}
+}
 
 // Allowed says whether the person's level in the tool's app is enough: the owner always is.
 func (t Tool) Allowed(me contract.MeTenant) bool {

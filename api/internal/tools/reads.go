@@ -28,7 +28,7 @@ type Period struct {
 // --- sales ---
 
 type SalesInput struct {
-	When     string `json:"when,omitempty" jsonschema:"today (default), yesterday, this_week, last_week, this_month, last_month, a date 2026-12-20, or 2026-12-01..2026-12-20"`
+	When     string `json:"when,omitempty" jsonschema:"today (default), yesterday, this_week, last_week, this_month, last_month, this_pay_period, last_pay_period, a date 2026-12-20, or 2026-12-01..2026-12-20 (at most 400 days)"`
 	Store    string `json:"store,omitempty" jsonschema:"one store's name; empty is every store"`
 	ByDay    bool   `json:"byDay,omitempty" jsonschema:"also each day's totals (all stores together, or the one store)"`
 	Products bool   `json:"products,omitempty" jsonschema:"also what sold, most first (top 20)"`
@@ -50,7 +50,7 @@ type SalesTotal struct {
 
 type StoreSales struct {
 	Store     string `json:"store"`
-	OpenNow   bool   `json:"openNow"`
+	OpenNow   bool   `json:"openNow" jsonschema:"someone is signed in and selling there right now"`
 	Seller    string `json:"seller,omitempty" jsonschema:"who is selling now"`
 	Sales     int64  `json:"sales"`
 	Orders    int64  `json:"orders"`
@@ -76,13 +76,13 @@ type ProductSales struct {
 
 var salesTool = define(Tool{
 	Name: "sales",
-	Description: "Sales, orders and cups per store over a range, with the total worked out; which stores are open now. " +
-		"Optionally each day's totals and the products sold. A day's totals are final once it is closed. " +
+	Description: "Sales, orders and cups per store over a range (at most 400 days), from the orders themselves, with the total worked out; " +
+		"openNow is someone selling there right now. Optionally each day's totals (from the day summaries) and the top 20 products. " +
 		"For one store's day in full use day; for single orders use orders.",
 	Access: backofficeRead,
 	Routes: []string{"storesLive", "salesDays", "salesProducts"},
 }, func(ctx context.Context, s *Session, in SalesInput) (SalesOutput, error) {
-	from, to, err := dates(in.When)
+	from, to, err := s.dates(in.When)
 	if err != nil {
 		return SalesOutput{}, err
 	}
@@ -208,7 +208,7 @@ var dayTool = define(Tool{
 	if err != nil {
 		return DayOutput{}, err
 	}
-	from, to, err := dates(in.When)
+	from, to, err := s.dates(in.When)
 	if err != nil {
 		return DayOutput{}, err
 	}
@@ -256,13 +256,14 @@ var dayTool = define(Tool{
 type OrdersInput struct {
 	Store string `json:"store,omitempty" jsonschema:"one store's name; empty is every store"`
 	When  string `json:"when,omitempty" jsonschema:"today (default), yesterday, or a date 2026-12-20"`
-	Limit int    `json:"limit,omitempty" jsonschema:"how many, newest first: 20 by default, at most 50"`
+	Limit int    `json:"limit,omitempty" jsonschema:"how many, newest first: 10 by default, at most 50"`
 }
 
 type OrdersOutput struct {
 	Date   string      `json:"date"`
 	Orders []OrderLine `json:"orders"`
 	More   bool        `json:"more" jsonschema:"there are older orders that day; for totals use sales or day"`
+	Capped int         `json:"capped,omitempty" jsonschema:"the limit asked was over this, the most a call shows"`
 }
 
 type OrderLine struct {
@@ -283,23 +284,25 @@ type OrderItem struct {
 
 var ordersTool = define(Tool{
 	Name: "orders",
-	Description: "A day's latest orders with their items, newest first: at most 50, one date at a time, " +
+	Description: "A day's latest orders with their items, newest first: 10 by default, at most 50, one date at a time, " +
 		"no filter by seller. For a day's or a range's totals use sales or day, never add orders up.",
 	Access: backofficeRead,
 	Routes: []string{"listDayOrders"},
 }, func(ctx context.Context, s *Session, in OrdersInput) (OrdersOutput, error) {
-	from, to, err := dates(in.When)
+	from, to, err := s.dates(in.When)
 	if err != nil {
 		return OrdersOutput{}, err
 	}
 	if from != to {
 		return OrdersOutput{}, fmt.Errorf("orders takes one date; for a range use sales")
 	}
-	limit := in.Limit
+	limit, capped := in.Limit, 0
 	if limit <= 0 {
-		limit = 20
+		limit = 10
 	}
-	limit = min(limit, 50)
+	if limit > 50 {
+		limit, capped = 50, 50
+	}
 	q := url.Values{"from": {from}, "to": {to}, "limit": {strconv.Itoa(limit)}}
 	if in.Store != "" {
 		st, err := s.store(in.Store)
@@ -312,7 +315,7 @@ var ordersTool = define(Tool{
 	if err := s.get(ctx, "/orders", q, &page.Body); err != nil {
 		return OrdersOutput{}, err
 	}
-	out := OrdersOutput{Date: from, Orders: []OrderLine{}, More: page.Body.Next != ""}
+	out := OrdersOutput{Date: from, Orders: []OrderLine{}, More: page.Body.Next != "", Capped: capped}
 	for _, o := range page.Body.Items {
 		line := OrderLine{At: wib(o.At), Store: o.StoreName, Seller: o.Seller, Total: o.Total, Payment: o.PaymentMethod,
 			Cups: o.Cups, Items: []OrderItem{}}
@@ -332,12 +335,12 @@ type PayInput struct {
 }
 
 type PayOutput struct {
-	Period   Period      `json:"period"`
-	PayDay   string      `json:"payDay"`
-	Note     string      `json:"note,omitempty"`
-	Owed     int64       `json:"owed" jsonschema:"approved and not yet paid or skipped, everyone"`
-	ToReview int         `json:"toReview" jsonschema:"people with commissions or claims still to review"`
-	People   []PersonPay `json:"people"`
+	Period         Period      `json:"period"`
+	PayDay         string      `json:"payDay"`
+	Note           string      `json:"note,omitempty"`
+	Owed           int64       `json:"owed" jsonschema:"approved and not yet paid or skipped, everyone"`
+	PeopleToReview int         `json:"peopleToReview" jsonschema:"how many people have commissions or claims still to review"`
+	People         []PersonPay `json:"people"`
 }
 
 type PersonPay struct {
@@ -355,7 +358,7 @@ var payTool = define(Tool{
 	Name: "pay",
 	Description: "A pay period and each person's payout: commissions, claims, total, paid or not, and how many still to review. " +
 		"current moves to the period before while someone there is still to be paid (the note says so). " +
-		"No bank details. To approve, there is no tool yet.",
+		"No bank details. The items still to approve themselves: waiting.",
 	Access: backofficeRead,
 	Routes: []string{"getPayPeriodAt"},
 }, func(ctx context.Context, s *Session, in PayInput) (PayOutput, error) {
@@ -376,7 +379,7 @@ var payTool = define(Tool{
 		}
 	}
 	b := p.Body
-	out := PayOutput{Period: Period{b.Start, b.End}, PayDay: b.PayoutDate, Owed: b.Owed, ToReview: b.ToReview, People: []PersonPay{}}
+	out := PayOutput{Period: Period{b.Start, b.End}, PayDay: b.PayoutDate, Owed: b.Owed, PeopleToReview: b.ToReview, People: []PersonPay{}}
 	if b.ThisWeek != "" {
 		out.Note = "Someone in this period is still to be paid, so it shows instead of the current one (" + b.ThisWeek + " to " + b.ThisWeekEnd + ")"
 	}

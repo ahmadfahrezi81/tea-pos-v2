@@ -434,15 +434,24 @@ func TestMCP_ToolsAnswerAsThePerson(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	slices.Sort(names)
-	if strings.Join(names, ",") != "day,orders,pay,sales" {
+	if strings.Join(names, ",") != "day,find,help,orders,pay,sales,waiting" {
 		t.Fatalf("tools: %v", names)
 	}
-	for _, call := range []struct{ name, args string }{{"sales", `{"when":"this_week"}`}, {"orders", `{}`}, {"pay", `{}`}} {
+	// Each answers, within about 2,000 tokens (8,000 bytes) on the seed's data.
+	for _, call := range []struct{ name, args string }{
+		{"sales", `{"when":"this_month","byDay":true,"products":true}`}, {"orders", `{"limit":50}`}, {"pay", `{}`},
+		{"day", `{"store":"Test A Central","when":"yesterday"}`}, {"find", `{"name":"test"}`}, {"waiting", `{"limit":50}`},
+		{"help", `{"question":"how do I close a day?"}`},
+	} {
 		var args map[string]any
 		_ = json.Unmarshal([]byte(call.args), &args)
 		res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: call.name, Arguments: args})
 		if err != nil || res.IsError {
 			t.Errorf("%s: %v %+v", call.name, err, res)
+			continue
+		}
+		if text := res.Content[0].(*mcp.TextContent).Text; len(text) > 8000 {
+			t.Errorf("%s: %d bytes", call.name, len(text))
 		}
 	}
 	// A bad input fails cleanly, as a tool error or a protocol one.

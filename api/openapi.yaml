@@ -3124,6 +3124,68 @@ components:
       required:
         - staff
       type: object
+    PayWaiting:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Rupiah
+          format: int64
+          type: integer
+        cups:
+          description: A commission's cups
+          format: int64
+          type: integer
+        date:
+          format: date
+          type: string
+        id:
+          format: uuid
+          type: string
+        kind:
+          enum:
+            - commission
+            - claim
+          type: string
+        name:
+          type: string
+        notes:
+          type: string
+        store:
+          description: Empty for a claim with no store
+          type: string
+        type:
+          description: A claim's type
+          type: string
+        userId:
+          format: uuid
+          type: string
+      required:
+        - kind
+        - id
+        - date
+        - userId
+        - name
+        - amount
+      type: object
+    PayWaitingOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          description: Newest day first
+          items:
+            $ref: "#/components/schemas/PayWaiting"
+          type: array
+        next:
+          description: Fetches the following page; empty on the last
+          type: string
+        total:
+          description: "Every commission and claim still to approve, filters aside: the Pay chip's count"
+          format: int64
+          type: integer
+      required:
+        - items
+        - total
+      type: object
     Payout:
       additionalProperties: false
       properties:
@@ -7920,6 +7982,84 @@ paths:
         level: admin
         tenant: true
         idempotent: true
+        signedIn: true
+  /tenants/{tenant}/pay/waiting:
+    get:
+      operationId: listPayWaiting
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - description: Only this person's
+          explode: false
+          in: query
+          name: userId
+          schema:
+            description: Only this person's
+            format: uuid
+            type: string
+        - description: Only from this day
+          explode: false
+          in: query
+          name: from
+          schema:
+            description: Only from this day
+            format: date
+            type: string
+        - description: Only up to this day, included
+          explode: false
+          in: query
+          name: to
+          schema:
+            description: Only up to this day, included
+            format: date
+            type: string
+        - description: From the previous page's next; empty for the first
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: From the previous page's next; empty for the first
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 30
+            format: int64
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: Only rows changed after this (a list catching up)
+          explode: false
+          in: query
+          name: since
+          schema:
+            description: Only rows changed after this (a list catching up)
+            format: date-time
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayWaitingOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: The commissions and claims still to approve, newest day first, a page at a time
+      tags:
+        - pay
+      x-access:
+        app: backoffice
+        level: guest
+        tenant: true
         signedIn: true
   /tenants/{tenant}/products:
     get:

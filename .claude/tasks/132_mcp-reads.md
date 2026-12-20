@@ -1,6 +1,6 @@
 # Task 132 — MCP phase 2: find, waiting, help, and the lean-answer rules
 
-**Status: planned 2026-12-20, reviewed against the code the same day; the fixes from trying phase 1 on staging added (owner, 2026-12-20). Starts after task 131.**
+**Status: in progress 2026-12-20: built on `feat/mcp-reads`; integration (find, waiting against the Pay badge, help in both languages) and e2e (7 tools, each answer under 8,000 bytes) pass locally. Waiting on the owner for the PR.**
 
 ## The goal
 
