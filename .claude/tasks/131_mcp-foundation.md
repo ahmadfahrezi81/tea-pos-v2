@@ -1,6 +1,6 @@
 # Task 131 — MCP phase 1: the tool registry, /mcp on staging, 4 reads
 
-**Status: in progress 2026-12-20: built on `feat/mcp-foundation`; tools, e2e (a real MCP client) and the production-image check pass locally. Waiting on the owner for the PR.**
+**Status: done 2026-12-20, PR #286. Deployed to staging; `e2e on staging` passed (a real MCP client). A session asked the 4 tools real questions on staging: all answered, no private fields; its small fixes went to task 132.**
 
 ## The goal
 
