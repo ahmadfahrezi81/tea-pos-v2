@@ -47,7 +47,7 @@ import { ChannelHeader } from "./ChannelInfo";
 import { DevCard } from "./developer";
 import { eventText, weatherRecap, weatherSummary } from "./events";
 import { hasScreen, RainCard, ScreenCard } from "./screens";
-import { BotBadge, SystemFace } from "./SystemFace";
+import { BotBadge, SystemFace, ViaAiBadge } from "./SystemFace";
 import { channelName, KIND_ICON, listTime } from "./labels";
 import { LinkCard } from "./links";
 import { doneTyping, sayTyping, stoppedTyping, typingText, useTyping } from "./typing";
@@ -757,13 +757,16 @@ function hasCard(m: ChatMessage) {
     return !!m.event || (!m.deleted && !!m.link && hasScreen(m.link));
 }
 
-/** Whether a message joins the one before under its header (same author, day, a few minutes). */
+/** Whether a message joins the one before under its header (same author, day, a few minutes);
+ * one written via AI never shares a header, so its badge always shows. */
 function joins(
-    prev: { authorId?: string; at: string } | undefined,
-    m: { authorId?: string; at: string },
+    prev: { authorId?: string; at: string; via?: string } | undefined,
+    m: { authorId?: string; at: string; via?: string },
 ) {
     return (
         !!prev &&
+        !prev.via &&
+        !m.via &&
         prev.authorId === m.authorId &&
         localDate(prev.at) === localDate(m.at) &&
         Date.parse(m.at) - Date.parse(prev.at) < JOIN_MS
@@ -1004,6 +1007,7 @@ function Message({
                             {t("chat.vip")}
                         </Badge>
                     )}
+                    {m.via && <ViaAiBadge />}
                 </>
             }
             time={time}

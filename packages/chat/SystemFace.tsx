@@ -1,3 +1,4 @@
+import { Badge } from "@tea-pos/ui/Badge";
 import { useT } from "@tea-pos/i18n/react";
 import { BotMessageSquare } from "lucide-react";
 
@@ -20,5 +21,15 @@ export function BotBadge() {
         <span className="rounded-sm bg-slate-200 px-1 text-[10px] font-bold leading-4 tracking-wide text-gray-700">
             {t("chat.bot")}
         </span>
+    );
+}
+
+/** A message the Assistant wrote for its author (task 134): beside the name, after VIP. */
+export function ViaAiBadge() {
+    const t = useT();
+    return (
+        <Badge tone="ai" size="sm">
+            {t("chat.viaAi")}
+        </Badge>
     );
 }
