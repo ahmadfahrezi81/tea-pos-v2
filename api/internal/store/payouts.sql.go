@@ -77,6 +77,45 @@ func (q *Queries) CountPayoutPending(ctx context.Context, arg CountPayoutPending
 	return column_1, err
 }
 
+const decideClaims = `-- name: DecideClaims :execrows
+UPDATE payroll_claims SET status = $1
+WHERE tenant_id = $2 AND id = ANY($3::uuid[]) AND status = 'pending'
+`
+
+type DecideClaimsParams struct {
+	Status   string
+	TenantID pgtype.UUID
+	Ids      []pgtype.UUID
+}
+
+func (q *Queries) DecideClaims(ctx context.Context, arg DecideClaimsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, decideClaims, arg.Status, arg.TenantID, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const decideCommissions = `-- name: DecideCommissions :execrows
+UPDATE payroll_commissions SET status = $1
+WHERE tenant_id = $2 AND id = ANY($3::uuid[]) AND status = 'pending'
+`
+
+type DecideCommissionsParams struct {
+	Status   string
+	TenantID pgtype.UUID
+	Ids      []pgtype.UUID
+}
+
+// Only what is still pending: a decision already made is never overturned.
+func (q *Queries) DecideCommissions(ctx context.Context, arg DecideCommissionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, decideCommissions, arg.Status, arg.TenantID, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getClaimRef = `-- name: GetClaimRef :one
 SELECT user_id, date FROM payroll_claims WHERE id = $1 AND tenant_id = $2
 `
@@ -468,6 +507,97 @@ func (q *Queries) ListPayouts(ctx context.Context, arg ListPayoutsParams) ([]Lis
 			&i.Claims,
 			&i.ClaimsApproved,
 			&i.Pending,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockDecisionClaims = `-- name: LockDecisionClaims :many
+SELECT cl.id, cl.status, cl.amount::bigint AS amount, COALESCE(p.status, '')::text AS payout_status
+FROM payroll_claims cl
+LEFT JOIN payroll_payouts p ON p.id = cl.payout_id
+WHERE cl.tenant_id = $1 AND cl.id = ANY($2::uuid[])
+FOR UPDATE OF cl
+`
+
+type LockDecisionClaimsParams struct {
+	TenantID pgtype.UUID
+	Ids      []pgtype.UUID
+}
+
+type LockDecisionClaimsRow struct {
+	ID           pgtype.UUID
+	Status       string
+	Amount       int64
+	PayoutStatus string
+}
+
+func (q *Queries) LockDecisionClaims(ctx context.Context, arg LockDecisionClaimsParams) ([]LockDecisionClaimsRow, error) {
+	rows, err := q.db.Query(ctx, lockDecisionClaims, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockDecisionClaimsRow
+	for rows.Next() {
+		var i LockDecisionClaimsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Status,
+			&i.Amount,
+			&i.PayoutStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockDecisionCommissions = `-- name: LockDecisionCommissions :many
+SELECT pc.id, pc.status, pc.total_commission::bigint AS amount, COALESCE(p.status, '')::text AS payout_status
+FROM payroll_commissions pc
+LEFT JOIN payroll_payouts p ON p.id = pc.payout_id
+WHERE pc.tenant_id = $1 AND pc.id = ANY($2::uuid[])
+FOR UPDATE OF pc
+`
+
+type LockDecisionCommissionsParams struct {
+	TenantID pgtype.UUID
+	Ids      []pgtype.UUID
+}
+
+type LockDecisionCommissionsRow struct {
+	ID           pgtype.UUID
+	Status       string
+	Amount       int64
+	PayoutStatus string
+}
+
+// A bulk decision's commissions, locked until its transaction ends, with their payout's status.
+func (q *Queries) LockDecisionCommissions(ctx context.Context, arg LockDecisionCommissionsParams) ([]LockDecisionCommissionsRow, error) {
+	rows, err := q.db.Query(ctx, lockDecisionCommissions, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockDecisionCommissionsRow
+	for rows.Next() {
+		var i LockDecisionCommissionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Status,
+			&i.Amount,
+			&i.PayoutStatus,
 		); err != nil {
 			return nil, err
 		}

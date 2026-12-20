@@ -8,6 +8,7 @@ set -euo pipefail
 export DATABASE_URL=$TEST_DATABASE_URL
 export ENV=staging PORT=${E2E_PORT:-18080} EDGE_SECRET=e2e-edge-secret-e2e-edge-secret-e2e-edge-secret
 export TEST_LOGIN_KEY=e2e-test-login-key-e2e-test-login-key-e2e-test-login-key-0000
+export ASSISTANT_SIGNING_KEY=e2e-assistant-key-e2e-assistant-key-e2e-assistant-key-00
 export SUPABASE_URL=http://localhost:1 SUPABASE_PUBLISHABLE_KEY=unused
 
 # It wipes the database, so only ever a local one.

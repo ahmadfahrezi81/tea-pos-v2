@@ -130,6 +130,15 @@ func TestTools(t *testing.T) {
 	}
 	assertWaiting(t, a, pool)
 
+	// find with no name: everyone and every store.
+	if got := run("find", `{}`); !strings.Contains(got, `"name":"A Closed"`) || !strings.Contains(got, `"name":"Admin A"`) || !strings.Contains(got, `"name":"Guest A"`) {
+		t.Errorf("find everyone: %s", got)
+	}
+	// help: nothing that fits is no topic, not a guess.
+	if got := run("help", `{"question":"change the logo on receipts"}`); !strings.Contains(got, `"topics":[]`) {
+		t.Errorf("help with nothing that fits: %s", got)
+	}
+
 	// help: the person's language first.
 	for _, c := range []struct{ lang, q, want string }{
 		{"en", "how do I close a day?", "Closing the day"},
@@ -206,6 +215,10 @@ func TestToolsDeclareAccess(t *testing.T) {
 	for _, tool := range tools.All() {
 		if tool.Access.App == "" {
 			t.Errorf("%s: declares no access", tool.Name)
+		}
+		// A change is saved only from a signed preview the person said yes to.
+		if tool.Write && !tool.Signs {
+			t.Errorf("%s: writes without a preview", tool.Name)
 		}
 		for _, id := range tool.Routes {
 			r, ok := routes[id]

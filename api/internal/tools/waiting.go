@@ -15,7 +15,7 @@ type WaitingInput struct {
 }
 
 type WaitingOutput struct {
-	Total  int           `json:"total" jsonschema:"everything still to approve in the business, filters aside: the Pay badge's count"`
+	Total  int           `json:"total" jsonschema:"everything still to approve in the whole business, every period, whatever the filters: the Pay badge's count"`
 	Shown  int           `json:"shown"`
 	More   bool          `json:"more" jsonschema:"there are more for this filter than shown"`
 	Amount int64         `json:"amount" jsonschema:"the shown items' amounts added up, Rupiah"`

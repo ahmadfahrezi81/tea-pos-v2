@@ -14,6 +14,7 @@ type (
 	clientIPKey  struct{}
 	appKey       struct{}
 	appOriginKey struct{}
+	viaKey       struct{}
 )
 
 // Edge lets through only requests from our Cloudflare forwarder, so Railway's own address leads nowhere.
@@ -62,6 +63,17 @@ func App(ctx context.Context) string {
 // WithApp marks ctx as from app, for a request made inside Go (the tools) that never passed Edge.
 func WithApp(ctx context.Context, app string) context.Context {
 	return context.WithValue(ctx, appKey{}, app)
+}
+
+// WithVia marks a request Go makes for someone (the Assistant's tools): its writes say so. Never from a header.
+func WithVia(ctx context.Context, via string) context.Context {
+	return context.WithValue(ctx, viaKey{}, via)
+}
+
+// Via is who made the request for the person ("assistant"); empty when they made it themselves.
+func Via(ctx context.Context) string {
+	via, _ := ctx.Value(viaKey{}).(string)
+	return via
 }
 
 // AppOrigin is the address the user sees (a PR preview's own, for example), for redirects back to the app.

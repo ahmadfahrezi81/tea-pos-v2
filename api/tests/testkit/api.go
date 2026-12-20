@@ -28,6 +28,8 @@ const (
 	EdgeSecret = "test-edge-secret-test-edge-secret-0"
 	// TestLoginKey switches on /auth/test when the tests are built with -tags testlogin.
 	TestLoginKey = "test-login-key-test-login-key-test-00"
+	// AssistantKey signs the tools' previews in tests.
+	AssistantKey = "test-assistant-key-test-assistant-key-00"
 )
 
 // Fixture user ids (tests/fixtures/base.sql).
@@ -81,6 +83,7 @@ func NewAPIWith(t *testing.T, pool *pgxpool.Pool, o Options) *API {
 		Limiter:        auth.NewLimiter(10, time.Minute),
 		SessionLimiter: o.SessionLimiter,
 		TestLoginKey:   TestLoginKey,
+		AssistantKey:   AssistantKey,
 		Flags:          o.Flags,
 		Files:          files.NewStorage(o.StorageURL, "test-secret-key"),
 		Jobs:           inserter(t, pool),

@@ -434,7 +434,7 @@ func TestMCP_ToolsAnswerAsThePerson(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	slices.Sort(names)
-	if strings.Join(names, ",") != "day,find,help,orders,pay,sales,waiting" {
+	if strings.Join(names, ",") != "approve,confirm,day,find,help,orders,pay,sales,waiting" {
 		t.Fatalf("tools: %v", names)
 	}
 	// Each answers, within about 2,000 tokens (8,000 bytes) on the seed's data.
@@ -457,6 +457,29 @@ func TestMCP_ToolsAnswerAsThePerson(t *testing.T) {
 	// A bad input fails cleanly, as a tool error or a protocol one.
 	if res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "sales", Arguments: map[string]any{"when": "someday"}}); err == nil && !res.IsError {
 		t.Error("a bad when answered")
+	}
+	// approve previews (saving nothing, so staging's waiting rows stay); a changed preview is refused.
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "approve", Arguments: map[string]any{"decision": "reject", "when": "this_pay_period"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := res.Content[0].(*mcp.TextContent).Text
+	if res.IsError && !strings.Contains(text, "nothing waiting") && !strings.Contains(text, "smaller groups") {
+		t.Errorf("approve: %s", text)
+	}
+	var preview struct{ Preview string }
+	if !res.IsError {
+		if err := json.Unmarshal([]byte(text), &preview); err != nil || preview.Preview == "" {
+			t.Fatalf("approve gave no preview: %s", text)
+		}
+		last := "A"
+		if strings.HasSuffix(preview.Preview, "A") {
+			last = "B"
+		}
+		changed := preview.Preview[:len(preview.Preview)-1] + last
+		if res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "confirm", Arguments: map[string]any{"preview": changed}}); err == nil && !res.IsError {
+			t.Error("a changed preview was confirmed")
+		}
 	}
 }
 

@@ -33,6 +33,8 @@ type Deps struct {
 	SessionLimiter *auth.Limiter
 	// TestLoginKey turns on /auth/test, in a binary built with -tags testlogin (staging only).
 	TestLoginKey string
+	// AssistantKey signs the Assistant's previews; without it /mcp offers no write tool.
+	AssistantKey string
 	// Telemetry sends the apps' events and errors to PostHog; nil sends nothing.
 	Telemetry *telemetry.Client
 	// Flags defaults to Telemetry's; tests pass their own.

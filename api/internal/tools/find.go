@@ -2,12 +2,13 @@ package tools
 
 import (
 	"context"
+	"strings"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 )
 
 type FindInput struct {
-	Name string `json:"name" jsonschema:"a name or part of one; case and accents do not matter"`
+	Name string `json:"name,omitempty" jsonschema:"a name or part of one; case and accents do not matter; empty lists everyone (at most 50)"`
 	Kind string `json:"kind,omitempty" jsonschema:"people or stores; empty looks in both"`
 }
 
@@ -33,7 +34,7 @@ type FoundStore struct {
 
 var findTool = define(Tool{
 	Name: "find",
-	Description: "People and stores by name: every match, so two people with one name both come back (ask which one). " +
+	Description: "People and stores by name, or everyone with no name: every match, so two people with one name both come back (ask which one). " +
 		"Shows who is active, their apps and stores, and each store's status and hours. No emails, phones or bank details.",
 	Access: backofficeRead,
 	Routes: []string{"getUac", "listStoreSettings"},
@@ -44,7 +45,11 @@ var findTool = define(Tool{
 		return out, err
 	}
 	if in.Kind != "people" {
-		for _, st := range matches(in.Name, stores.Body.Stores, func(x contract.StoreSettings) string { return x.Name }) {
+		found := stores.Body.Stores
+		if strings.TrimSpace(in.Name) != "" {
+			found = matches(in.Name, found, func(x contract.StoreSettings) string { return x.Name })
+		}
+		for _, st := range found {
 			out.Stores = append(out.Stores, FoundStore{st.Name, st.Status, st.OpenTime + "-" + st.CloseTime})
 		}
 	}
@@ -59,7 +64,12 @@ var findTool = define(Tool{
 	for _, st := range stores.Body.Stores {
 		storeName[st.ID] = st.Name
 	}
-	for _, p := range matches(in.Name, people.Body.People, func(x contract.UacPerson) string { return x.Name }) {
+	// No name is everyone.
+	found := people.Body.People
+	if strings.TrimSpace(in.Name) != "" {
+		found = matches(in.Name, found, func(x contract.UacPerson) string { return x.Name })
+	}
+	for _, p := range found {
 		if len(out.People) == 50 {
 			break
 		}
