@@ -1,6 +1,6 @@
 # Task 132 — MCP phase 2: find, waiting, help, and the lean-answer rules
 
-**Status: in progress 2026-12-20: built on `feat/mcp-reads`; integration (find, waiting against the Pay badge, help in both languages) and e2e (7 tools, each answer under 8,000 bytes) pass locally. Waiting on the owner for the PR.**
+**Status: done 2026-12-20, PR #287. Deployed to staging; `e2e on staging` passed (7 tools, each answer under 8,000 bytes). A second session asked the 7 tools real questions: all right, no private fields, the first try's fixes confirmed; its 3 small fixes went to task 133.**
 
 ## The goal
 
