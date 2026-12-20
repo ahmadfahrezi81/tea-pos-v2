@@ -38,6 +38,10 @@ A yes for Claude to make `ASSISTANT_SIGNING_KEY` in Infisical `staging` only (a 
 - **The route's 51-row refusal is 400**, as every shape error.
 - **Without `ASSISTANT_SIGNING_KEY` the write tools aren't offered;** `TEST_LOGIN_KEY` without it refuses to start, so staging can't run without it.
 
+## After the staging try (2026-12-20)
+
+Wording only, so a model reads the answers right: `waiting`'s description says `total` is the whole business, every period, whatever the filters (it was only on the output field, which the model never saw); a second `confirm` answers `saved: false` with `alreadySaved: true`; `approve` says to choose one way (ids, a person and/or days, or all), shows the date format, answers the decision in lower case, and its `expires` ends in WIB.
+
 ## Not in this task
 
 `post` (task 134). A live refresh or chat event after decisions: today's decision routes send none either, so an open Pay screen refreshes as it does now.
