@@ -139,6 +139,7 @@
         "clearSub": "Semua orang melihat chat kosong. Tidak ada yang dihapus permanen: bisa dikembalikan kalau perlu.",
         "nothingToChange": "Tidak ada yang bisa diubah di sini.",
         "bot": "BOT",
+        "viaAi": "via AI",
         "evRainFrom": "Info cuaca: kemungkinan hujan dari {from} sampai {to}, paling deras {peak} ({n}%)",
         "evRainNone": "Info cuaca: tidak ada hujan untuk 3 jam ke depan ({n}%)",
         "now": "Now",

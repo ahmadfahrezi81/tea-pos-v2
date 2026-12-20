@@ -87,3 +87,46 @@ ON CONFLICT (id) DO NOTHING;
 -- A run that stopped halfway leaves a session on: the seller test starts with nobody selling.
 UPDATE public.store_sessions SET status = 'ended', ended_at = now()
 WHERE tenant_id = '0000e2e0-0000-0000-0000-00000000000a' AND status = 'active';
+
+-- Chat (not read from the old role): Test Admin A a chat admin, Test Seller A a member, and one group
+-- the Assistant's e2e posts go into, so they never pile up in General or a store's chat.
+INSERT INTO public.user_app_access (tenant_id, user_id, app, access) VALUES
+    ('0000e2e0-0000-0000-0000-00000000000a', '0000e2e0-0000-0000-0002-00000000000a', 'chat', 'admin'),
+    ('0000e2e0-0000-0000-0000-00000000000a', '0000e2e0-0000-0000-0001-00000000000a', 'chat', 'member')
+ON CONFLICT (tenant_id, user_id, app) DO NOTHING;
+
+INSERT INTO public.chat_channels (id, tenant_id, kind, name, created_by) VALUES
+    ('0000e2e0-0000-0000-00c1-00000000000a', '0000e2e0-0000-0000-0000-00000000000a', 'group', 'Test Assistant', '0000e2e0-0000-0000-0002-00000000000a')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.chat_channel_members (channel_id, user_id, added_by) VALUES
+    ('0000e2e0-0000-0000-00c1-00000000000a', '0000e2e0-0000-0000-0002-00000000000a', '0000e2e0-0000-0000-0002-00000000000a'),
+    ('0000e2e0-0000-0000-00c1-00000000000a', '0000e2e0-0000-0000-0001-00000000000a', '0000e2e0-0000-0000-0002-00000000000a')
+ON CONFLICT DO NOTHING;
+
+-- Pay: Test Seller A earns 500 a cup, so a closed day's commission has an amount; a claim type,
+-- and today's claim waiting in their current payout (once a closed day has made one).
+INSERT INTO public.payroll_commission_configs (id, tenant_id, name, slug, rate_per_cup) VALUES
+    ('0000e2e0-0000-0000-00c2-00000000000a', '0000e2e0-0000-0000-0000-00000000000a', 'Test Seller', 'TEST_SELLER', 500)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.payroll_user_info (tenant_id, user_id, commission_config_id) VALUES
+    ('0000e2e0-0000-0000-0000-00000000000a', '0000e2e0-0000-0000-0001-00000000000a', '0000e2e0-0000-0000-00c2-00000000000a')
+ON CONFLICT (tenant_id, user_id) DO UPDATE SET commission_config_id = EXCLUDED.commission_config_id;
+
+INSERT INTO public.payroll_claim_configs (id, tenant_id, name, slug, frequency, amount) VALUES
+    ('0000e2e0-0000-0000-00c3-00000000000a', '0000e2e0-0000-0000-0000-00000000000a', 'Test Transport', 'test_transport', 'daily', 15000)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.payroll_user_claim_assignments (tenant_id, user_id, claim_config_id)
+SELECT '0000e2e0-0000-0000-0000-00000000000a', '0000e2e0-0000-0000-0001-00000000000a', '0000e2e0-0000-0000-00c3-00000000000a'
+WHERE NOT EXISTS (SELECT 1 FROM public.payroll_user_claim_assignments
+    WHERE user_id = '0000e2e0-0000-0000-0001-00000000000a' AND claim_config_id = '0000e2e0-0000-0000-00c3-00000000000a');
+
+-- One a day at most (a daily claim's unique index): a decided one stays decided.
+INSERT INTO public.payroll_claims (tenant_id, user_id, claim_config_id, frequency, amount, date, notes, payout_id)
+SELECT p.tenant_id, p.user_id, '0000e2e0-0000-0000-00c3-00000000000a', 'daily', 15000, (now() AT TIME ZONE 'Asia/Jakarta')::date, 'Test claim', p.id
+FROM public.payroll_payouts p
+WHERE p.tenant_id = '0000e2e0-0000-0000-0000-00000000000a' AND p.user_id = '0000e2e0-0000-0000-0001-00000000000a' AND p.status = 'pending'
+    AND (now() AT TIME ZONE 'Asia/Jakarta')::date BETWEEN p.start_date AND p.end_date
+ON CONFLICT DO NOTHING;

@@ -109,6 +109,7 @@ type ChatMessage struct {
 	Link      *ChatLink      `json:"link,omitempty" doc:"What it points at: a card that opens it, or a plain chip"`
 	Thread    *ChatThreadSum `json:"thread,omitempty" doc:"Its thread, when it has replies"`
 	Forward   *ChatForward   `json:"forward,omitempty" doc:"A message forwarded here: a copy of it as it was (task 089)"`
+	Via       string         `json:"via,omitempty" enum:"assistant" doc:"Written for its author by the Assistant: shows via Assistant beside the name (task 134)"`
 }
 
 // ChatForward is the card of a forwarded message: what it said when forwarded, and where it is.

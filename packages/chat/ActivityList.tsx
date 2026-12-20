@@ -14,7 +14,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 
 import { eventText } from "./events";
-import { BotBadge, SystemFace } from "./SystemFace";
+import { BotBadge, SystemFace, ViaAiBadge } from "./SystemFace";
 import { channelName, KIND_ICON, listTime } from "./labels";
 import { linkLabel } from "./links";
 import { withEmoji } from "./emoji/Twemoji";
@@ -198,6 +198,11 @@ function ActivityRow({ a }: { a: Activity }) {
                             </span>
                         ) : a.reacted ? (
                             withEmoji(`${a.reacted.names.join(", ")} ${a.reacted.emojis.join("")}`)
+                        ) : a.via ? (
+                            <span className="inline-flex max-w-full items-center gap-1.5">
+                                <span className="truncate">{a.author}</span>
+                                <ViaAiBadge />
+                            </span>
                         ) : (
                             a.author
                         )}

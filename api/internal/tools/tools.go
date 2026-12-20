@@ -134,10 +134,12 @@ type Tool struct {
 	Routes []string
 	// Write saves a change; only confirm does, from a preview another tool signed.
 	Write bool
-	// Signs makes or reads a signed preview.
-	Signs bool
-	add   func(*mcp.Server, *Session)
-	run   func(context.Context, *Session, json.RawMessage) (any, error)
+	// Saves is the route confirm calls with this tool's preview (approve, post).
+	Saves string
+	// Confirms: offered to whoever may use a tool that makes previews (confirm).
+	Confirms bool
+	add      func(*mcp.Server, *Session)
+	run      func(context.Context, *Session, json.RawMessage) (any, error)
 }
 
 // define makes a tool from a typed function. A panic in it is a tool error, never a crashed API
@@ -176,13 +178,21 @@ func define[In, Out any](t Tool, fn func(context.Context, *Session, In) (Out, er
 
 // All is every tool (tools/list sorts them by name).
 func All() []Tool {
-	return []Tool{salesTool, dayTool, ordersTool, payTool, findTool, waitingTool, helpTool, approveTool, confirmTool}
+	return []Tool{salesTool, dayTool, ordersTool, payTool, findTool, waitingTool, helpTool, approveTool, postTool, confirmTool}
 }
 
 // Allowed says whether the person may use the tool: their level in its app is enough (the owner
 // always is), and a tool that previews or saves a change needs the signing key.
 func (t Tool) Allowed(s *Session) bool {
-	if t.Signs && len(s.SigningKey) == 0 {
+	if (t.Saves != "" || t.Confirms) && len(s.SigningKey) == 0 {
+		return false
+	}
+	if t.Confirms {
+		for _, other := range All() {
+			if other.Saves != "" && other.Allowed(s) {
+				return true
+			}
+		}
 		return false
 	}
 	me := s.Me

@@ -10,6 +10,8 @@ const TONE = {
     // A state: green is on, amber a warning or a stand-in (a demo store).
     green: "bg-green-100 text-green-800",
     amber: "bg-amber-100 text-amber-800",
+    // Written by AI (chat's via AI): louder than VIP on purpose, a colour nothing else uses.
+    ai: "bg-violet-600 text-white",
 } as const;
 
 /** A small square-cornered tag on a row: an app and its level, a state. */

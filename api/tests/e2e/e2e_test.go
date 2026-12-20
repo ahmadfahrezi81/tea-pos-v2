@@ -434,7 +434,7 @@ func TestMCP_ToolsAnswerAsThePerson(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	slices.Sort(names)
-	if strings.Join(names, ",") != "approve,confirm,day,find,help,orders,pay,sales,waiting" {
+	if strings.Join(names, ",") != "approve,confirm,day,find,help,orders,pay,post,sales,waiting" {
 		t.Fatalf("tools: %v", names)
 	}
 	// Each answers, within about 2,000 tokens (8,000 bytes) on the seed's data.
@@ -479,6 +479,22 @@ func TestMCP_ToolsAnswerAsThePerson(t *testing.T) {
 		changed := preview.Preview[:len(preview.Preview)-1] + last
 		if res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "confirm", Arguments: map[string]any{"preview": changed}}); err == nil && !res.IsError {
 			t.Error("a changed preview was confirmed")
+		}
+	}
+	// post goes into the seed's own group, so staging's runs never fill a real chat; once per preview.
+	res, err = cs.CallTool(ctx, &mcp.CallToolParams{Name: "post", Arguments: map[string]any{
+		"channel": "Test Assistant", "message": "e2e check, please ignore", "tag": []string{"Test Seller A"}}})
+	if err != nil || res.IsError {
+		t.Fatalf("post: %v %+v", err, res)
+	}
+	text = res.Content[0].(*mcp.TextContent).Text
+	if err := json.Unmarshal([]byte(text), &preview); err != nil || preview.Preview == "" || !strings.Contains(text, `"tagged":["Test Seller A"]`) {
+		t.Fatalf("post gave no preview: %s", text)
+	}
+	for i, want := range []string{`"saved":true`, `"alreadySaved":true`} {
+		res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "confirm", Arguments: map[string]any{"preview": preview.Preview}})
+		if err != nil || res.IsError || !strings.Contains(res.Content[0].(*mcp.TextContent).Text, want) {
+			t.Errorf("confirm %d: %v %+v", i+1, err, res)
 		}
 	}
 }

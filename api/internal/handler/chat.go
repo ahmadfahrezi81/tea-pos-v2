@@ -23,6 +23,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/idem"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/middleware"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/page"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/realtime"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
@@ -199,7 +200,7 @@ func registerChat(api huma.API, d Deps) {
 				return nil, err
 			}
 			c.Linked = true
-			meta, err := messageMetadata(nil, c)
+			meta, err := messageMetadata(nil, c, "")
 			if err != nil {
 				return nil, err
 			}
@@ -330,7 +331,7 @@ func registerChat(api huma.API, d Deps) {
 					return nil, err
 				}
 			}
-			meta, err := messageMetadata(link, fw)
+			meta, err := messageMetadata(link, fw, middleware.Via(ctx))
 			if err != nil {
 				return nil, err
 			}
@@ -423,7 +424,7 @@ func registerChat(api huma.API, d Deps) {
 			}
 			out := &contract.ChatMessageOutput{Body: contract.ChatMessage{
 				ID: row.ID.String(), AuthorID: caller.UserID.String(), Author: name, Avatar: avatar,
-				Body: body, ClientKey: in.Key, At: nano(row.CreatedAt), Mentions: mentionList(everyone, named),
+				Body: body, ClientKey: in.Key, At: nano(row.CreatedAt), Mentions: mentionList(everyone, named), Via: middleware.Via(ctx),
 			}}
 			if replyTo.Valid && !thread.Valid {
 				// The phone fetches the quote with the page; its own copy already shows it.
@@ -913,6 +914,8 @@ func chatMessage(r store.ListChatMessagesRow) contract.ChatMessage {
 	}
 	if r.AuthorType == "system" {
 		m.Event, m.Data = r.EventType.String, data(r.Metadata)
+	} else {
+		m.Via = viaOf(r.Metadata)
 	}
 	m.Link = linkOf(r.Metadata)
 	m.Forward = forwardOf(r.Metadata)

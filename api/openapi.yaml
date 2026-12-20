@@ -241,6 +241,11 @@ components:
           type: boolean
         unread:
           type: boolean
+        via:
+          description: "Written for its author by the Assistant: shows via Assistant beside the name (task 134)"
+          enum:
+            - assistant
+          type: string
       required:
         - channelId
         - channelKind
@@ -702,6 +707,11 @@ components:
         thread:
           $ref: "#/components/schemas/ChatThreadSum"
           description: Its thread, when it has replies
+        via:
+          description: "Written for its author by the Assistant: shows via Assistant beside the name (task 134)"
+          enum:
+            - assistant
+          type: string
       required:
         - id
         - body

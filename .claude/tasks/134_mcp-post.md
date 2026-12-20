@@ -1,6 +1,6 @@
 # Task 134 — MCP phase 4: post, labelled via Assistant
 
-**Status: planned 2026-12-20, reviewed against the code the same day, waiting on the owner's review. Starts after task 133.**
+**Status: in progress 2026-12-20 (owner: "Start 134 after merge"). Go side built: `post`, `confirm` for both previews, `via` saved and returned, the seed; format, lint, typecheck, unit, integration (also with `testlogin`), e2e here and generate:check pass. The label built as the owner picked. Waiting on the owner for the PR.**
 
 ## The goal
 
@@ -33,6 +33,21 @@ Pick the label's look; check it in chat on staging.
 ## Done when
 
 - A post from Claude Code on staging shows in the channel with the label, and the tagged person gets the push.
+
+## As built
+
+- **One `confirm` for every preview:** a preview's first byte says what it is (a decision or a post); `domain/preview.go` packs and signs both. `confirm` is offered to whoever may use a tool that makes previews, so a chat member without the Pay tab can still send their post.
+- **A tool declares the route its preview saves through** (`Saves`): approve `decidePay`, post `postChatMessage`; the access test checks that route's level too. Reads of the backoffice at guest are allowed to any tool (every `/mcp` session is a backoffice one).
+- **Tags go at the start** (`@Seller A Please check…`), unless the text already names them; the preview lists exactly who `domain.Mentions` finds, as the route will.
+- **A card:** a day (store and date), a pay period, or a payout (person and period), resolved to the id chat links take.
+- **The label, as the owner picked (2026-12-20):** a badge **via AI** (the same in both languages), solid violet-600 with white text (`Badge` tone `ai`), after VIP and before the time: louder than VIP on purpose, a colour nothing else in chat uses, no icon. On messages, threads and Activity; a via AI message never shares a header, before or after it.
+
+```
+Ahmad Fahrezi [VIP] [via AI] 16:43
+Okay its fine... i can explain
+```
+
+- **The seed** (`tests/e2e/seed.sql`): chat levels for Test Admin A (admin) and Test Seller A (member), the group **Test Assistant** with both, where e2e posts; a 500-a-cup commission rate for Test Seller A; a daily claim type and today's claim in their current payout (from staging's try of task 133: amounts were all 0 and no claim waited).
 
 ## Not in this task
 

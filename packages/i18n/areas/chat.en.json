@@ -139,6 +139,7 @@
         "clearSub": "Everyone sees an empty chat. Nothing is deleted: it can be brought back if needed.",
         "nothingToChange": "Nothing to change here.",
         "bot": "BOT",
+        "viaAi": "via AI",
         "evRainFrom": "Weather update: rain likely from {from} to {to}, most at {peak} ({n}%)",
         "evRainNone": "Weather update: no more rain expected for the next 3 hours ({n}%)",
         "now": "Now",
