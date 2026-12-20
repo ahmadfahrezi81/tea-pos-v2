@@ -3,7 +3,7 @@ import createQueryHooks from "openapi-react-query";
 
 import type { paths } from "./schema";
 import { createBrake } from "./brake";
-import { noteAnswer, noteTrouble } from "./connection";
+import { noteAnswer, noteTrouble, setCheck, watchRead } from "./connection";
 import { recordFailure } from "./failures";
 import { APP_TAG, appTooOld, brakeTripped, setMaintenance } from "./status";
 
@@ -13,6 +13,10 @@ export const api = createFetchClient<paths>({ baseUrl: "/api" });
 const brake = createBrake();
 // When each request left, to time its way to the API and back.
 const started = new WeakMap<Request, number>();
+// Each read's watch for taking too long (connection.ts), ended when it settles.
+const watches = new WeakMap<Request, () => void>();
+// A read with no answer by then is stopped and counts as trouble; saves never are.
+const READ_LIMIT_MS = 30_000;
 
 /** Go's own time in a response (Server-Timing `app;dur=`), so only the way is left. */
 function serverMs(response: Response): number {
@@ -39,13 +43,21 @@ api.use({
             });
         }
         request.headers.set("X-App-Version", APP_TAG);
-        started.set(request, performance.now());
         // A write without its action's key (useApiMutation sets one) gets its own: Go needs one.
         if (request.method !== "GET" && !request.headers.has("Idempotency-Key")) {
             request.headers.set("Idempotency-Key", crypto.randomUUID());
         }
+        if (request.method === "GET" && "any" in AbortSignal) {
+            request = new Request(request, {
+                signal: AbortSignal.any([request.signal, AbortSignal.timeout(READ_LIMIT_MS)]),
+            });
+        }
+        if (request.method === "GET") watches.set(request, watchRead());
+        started.set(request, performance.now());
+        return request;
     },
     async onResponse({ request, response }) {
+        watches.get(request)?.();
         // Cloudflare's own answer when the API is down or too slow: the way to it fails.
         if ([502, 504, 522, 524].includes(response.status)) noteTrouble();
         else {
@@ -83,6 +95,7 @@ api.use({
         }
     },
     onError({ request, error }) {
+        watches.get(request)?.();
         // Cancelled by the app (a screen left before its data came): not the connection's fault.
         if ((error as Error | null)?.name === "AbortError") return;
         // No answer at all: no network, a dead connection, or the time limit.
@@ -95,6 +108,9 @@ api.use({
         });
     },
 });
+
+// While the connection is in trouble, connection.ts asks this to see whether it is back.
+setCheck(() => api.GET("/health"));
 
 // React Query hooks over the same client, e.g. $api.useQuery("get", "/health").
 export const $api = createQueryHooks(api);
