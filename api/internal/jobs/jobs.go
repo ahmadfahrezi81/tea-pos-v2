@@ -13,7 +13,6 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/assistant"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/push"
@@ -66,7 +65,7 @@ type Deps struct {
 	// Push sends chat's notifications; nil (no VAPID keys) sends none.
 	Push *push.Sender
 	// Assistant runs the Assistant's turns; nil (no OpenRouter key) runs none.
-	Assistant *assistant.Runner
+	Assistant TurnRunner
 }
 
 // Schedule is one job on v2's cron, with when it runs in each environment; nil is never.

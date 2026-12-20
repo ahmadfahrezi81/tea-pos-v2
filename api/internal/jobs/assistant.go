@@ -7,8 +7,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
-
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/assistant"
 )
 
 // AssistantQueue is the Assistant's own queue, so a slow model never holds chat's pushes back.
@@ -37,9 +35,16 @@ func (AssistantTurnArgs) InsertOpts() river.InsertOpts {
 	}
 }
 
+// TurnRunner is internal/assistant's Runner, named here so the API, which only queues turns, never
+// links the model or the tools (its image must not contain /mcp).
+type TurnRunner interface {
+	Run(ctx context.Context, turnID pgtype.UUID) error
+	Fail(ctx context.Context, turnID pgtype.UUID) error
+}
+
 type AssistantTurnWorker struct {
 	river.WorkerDefaults[AssistantTurnArgs]
-	Runner *assistant.Runner
+	Runner TurnRunner
 }
 
 func (*AssistantTurnWorker) Timeout(*river.Job[AssistantTurnArgs]) time.Duration {
