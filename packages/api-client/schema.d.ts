@@ -1927,6 +1927,11 @@ export interface components {
             /** @description A reply to one of the caller's messages */
             toMe?: boolean;
             unread: boolean;
+            /**
+             * @description Written for its author by the Assistant: shows via Assistant beside the name (task 134)
+             * @enum {string}
+             */
+            via?: "assistant";
         };
         ChatActivityOutputBody: {
             items: components["schemas"]["ChatActivity"][];
@@ -2148,6 +2153,11 @@ export interface components {
             replyTo?: components["schemas"]["ChatQuote"];
             /** @description Its thread, when it has replies */
             thread?: components["schemas"]["ChatThreadSum"];
+            /**
+             * @description Written for its author by the Assistant: shows via Assistant beside the name (task 134)
+             * @enum {string}
+             */
+            via?: "assistant";
         };
         ChatPeopleOutputBody: {
             /** @description Everyone with a chat level: who a group can be made of */

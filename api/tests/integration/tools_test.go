@@ -217,13 +217,21 @@ func TestToolsDeclareAccess(t *testing.T) {
 			t.Errorf("%s: declares no access", tool.Name)
 		}
 		// A change is saved only from a signed preview the person said yes to.
-		if tool.Write && !tool.Signs {
+		if tool.Write && !tool.Confirms {
 			t.Errorf("%s: writes without a preview", tool.Name)
 		}
-		for _, id := range tool.Routes {
+		calls := tool.Routes
+		if tool.Saves != "" {
+			calls = append(calls, tool.Saves)
+		}
+		for _, id := range calls {
 			r, ok := routes[id]
 			if !ok {
 				t.Errorf("%s calls %s: no such route", tool.Name, id)
+				continue
+			}
+			// Everyone /mcp lets in reads the backoffice at least as a guest (its session is the backoffice's).
+			if r.App == "backoffice" && r.Level == auth.Guest {
 				continue
 			}
 			if r.App != "" && (r.App != tool.Access.App || !tool.Access.Level.AtLeast(r.Level)) {

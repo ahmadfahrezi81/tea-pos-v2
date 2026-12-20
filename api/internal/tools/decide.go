@@ -2,8 +2,6 @@ package tools
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
@@ -54,7 +52,7 @@ var approveTool = define(Tool{
 		"only after they say yes, call confirm with the preview. At most 50 at once; more is refused (approve in smaller groups).",
 	Access: payAdmin,
 	Routes: []string{"getUac", "listPayWaiting"},
-	Signs:  true,
+	Saves:  "decidePay",
 }, func(ctx context.Context, s *Session, in ApproveInput) (ApproveOutput, error) {
 	decision := strings.ToLower(strings.TrimSpace(in.Decision))
 	status := map[string]string{"approve": "approved", "reject": "rejected"}[decision]
@@ -131,7 +129,8 @@ var approveTool = define(Tool{
 	if len(rows) == 0 {
 		return ApproveOutput{}, errors.New("nothing waiting for that")
 	}
-	p := domain.DecisionPreview{Status: status, Expires: time.Now().Add(domain.PreviewTTL), User: s.UserID, Tenant: s.Tenant}
+	p := domain.NewDecisionPreview(s.UserID, s.Tenant, time.Now())
+	p.Status = status
 	seen := make([]domain.DecisionRow, len(rows))
 	out := ApproveOutput{Decision: decision, Count: len(rows), People: []PersonChoice{}}
 	byPerson := map[string]*PersonChoice{}
@@ -165,35 +164,14 @@ var approveTool = define(Tool{
 	return out, nil
 })
 
-type ConfirmInput struct {
-	Preview string `json:"preview" jsonschema:"the preview from approve, unchanged"`
-}
-
-type ConfirmOutput struct {
-	Saved        bool   `json:"saved" jsonschema:"saved now; false when alreadySaved"`
-	AlreadySaved bool   `json:"alreadySaved,omitempty" jsonschema:"this preview was confirmed before: nothing new was saved; the counts are the first save's"`
-	Decision     string `json:"decision"`
-	Commissions  int64  `json:"commissions"`
-	Claims       int64  `json:"claims"`
-}
-
-var confirmTool = define(Tool{
-	Name: "confirm",
-	Description: "Saves a decision the person said yes to, from approve's preview. All or nothing: if any row changed since the preview " +
-		"(someone decided it, or the payout was paid), nothing is saved; call approve again and show the new preview. " +
-		"Confirming the same preview twice saves once.",
-	Access: payAdmin,
-	Routes: []string{"decidePay"},
-	Write:  true,
-	Signs:  true,
-}, func(ctx context.Context, s *Session, in ConfirmInput) (ConfirmOutput, error) {
-	token := strings.TrimSpace(in.Preview)
+// confirmDecision saves a decision preview through the pay route, all or nothing.
+func confirmDecision(ctx context.Context, s *Session, token, key string) (ConfirmOutput, error) {
 	p, err := domain.ReadDecisionPreview(token, s.SigningKey, time.Now())
 	if err != nil {
 		return ConfirmOutput{}, err
 	}
 	if p.User != s.UserID || p.Tenant != s.Tenant {
-		return ConfirmOutput{}, errors.New("that preview was made for someone else: call approve again")
+		return ConfirmOutput{}, errSomeoneElses
 	}
 	items := make([]contract.PayDecisionItem, 0, len(p.Commissions)+len(p.Claims))
 	for _, id := range p.Commissions {
@@ -203,10 +181,8 @@ var confirmTool = define(Tool{
 		items = append(items, contract.PayDecisionItem{Kind: "claim", ID: id})
 	}
 	body := map[string]any{"status": p.Status, "items": items, "expect": p.Digest}
-	// The key is the preview's own: a second confirm is answered with the first one's result.
-	key := sha256.Sum256([]byte(token))
 	var res contract.ReviewDayOutput
-	replayed, err := s.post(ctx, "/pay/decisions", body, hex.EncodeToString(key[:]), &res.Body)
+	replayed, err := s.post(ctx, "/pay/decisions", body, key, &res.Body)
 	var re *RouteError
 	if errors.As(err, &re) && re.Code == "preview_changed" {
 		return ConfirmOutput{}, errors.New("preview_changed: some of these changed since the preview, so nothing was saved; call approve again and show the new preview")
@@ -216,7 +192,7 @@ var confirmTool = define(Tool{
 	}
 	decision := map[string]string{"approved": "approve", "rejected": "reject"}[p.Status]
 	return ConfirmOutput{Saved: !replayed, AlreadySaved: replayed, Decision: decision, Commissions: res.Body.Commissions, Claims: res.Body.Claims}, nil
-})
+}
 
 func btoi(b bool) int {
 	if b {

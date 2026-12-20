@@ -27,11 +27,9 @@ func TestDecisionDigest(t *testing.T) {
 func TestDecisionPreview(t *testing.T) {
 	key := []byte("test-key-test-key-test-key-test-key")
 	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
-	p := DecisionPreview{
-		Status: "approved", Expires: now.Add(PreviewTTL), User: "00000000-0000-0000-0002-00000000000a", Tenant: "tenant-a",
-		Digest:      DecisionDigest([]DecisionRow{{"claim", "x", "pending", 1}}),
-		Commissions: []string{"00000000-0000-0000-0000-000000000001"}, Claims: []string{"00000000-0000-0000-0000-000000000002", "00000000-0000-0000-0000-000000000003"},
-	}
+	p := NewDecisionPreview("00000000-0000-0000-0002-00000000000a", "tenant-a", now)
+	p.Status, p.Digest = "approved", DecisionDigest([]DecisionRow{{"claim", "x", "pending", 1}})
+	p.Commissions, p.Claims = []string{"00000000-0000-0000-0000-000000000001"}, []string{"00000000-0000-0000-0000-000000000002", "00000000-0000-0000-0000-000000000003"}
 	token, err := p.Sign(key)
 	if err != nil {
 		t.Fatal(err)
@@ -62,5 +60,42 @@ func TestDecisionPreview(t *testing.T) {
 	}
 	if _, err := ReadDecisionPreview("", key, now); !errors.Is(err, ErrPreviewBad) {
 		t.Errorf("empty: %v", err)
+	}
+}
+
+func TestPostPreview(t *testing.T) {
+	key := []byte("test-key-test-key-test-key-test-key")
+	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	p := NewPostPreview("00000000-0000-0000-0002-00000000000a", "tenant-a", now)
+	p.Channel, p.Body, p.CardKind, p.CardID = "00000000-0000-0000-0000-000000000009", "@Dewi Lestari tolong cek stok cups ya 🙏", "pay_period", "2026-12-15"
+	token, err := p.Sign(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kind, err := PreviewKind(token, key); err != nil || kind != PreviewPost {
+		t.Errorf("kind %d %v", kind, err)
+	}
+	got, err := ReadPostPreview(token, key, now)
+	if got.Expires.Equal(p.Expires) {
+		got.Expires = p.Expires
+	}
+	if err != nil || got != p {
+		t.Errorf("read back %+v %v, want %+v", got, err, p)
+	}
+	// A post's preview is not a decision's, and the other way round.
+	if _, err := ReadDecisionPreview(token, key, now); !errors.Is(err, ErrPreviewBad) {
+		t.Errorf("post read as a decision: %v", err)
+	}
+	if _, err := ReadPostPreview(token, key, now.Add(PreviewTTL+time.Second)); !errors.Is(err, ErrPreviewExpired) {
+		t.Errorf("expired: %v", err)
+	}
+	for i := range token {
+		c := byte('A')
+		if token[i] == 'A' {
+			c = 'B'
+		}
+		if _, err := ReadPostPreview(token[:i]+string(c)+token[i+1:], key, now); err == nil {
+			t.Fatalf("changed at %d: read", i)
+		}
 	}
 }

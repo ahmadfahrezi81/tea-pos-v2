@@ -1,0 +1,54 @@
+package tools
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"strings"
+
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
+)
+
+var errSomeoneElses = errors.New("that preview was made for someone else: make it again")
+
+type ConfirmInput struct {
+	Preview string `json:"preview" jsonschema:"the preview from approve or post, unchanged"`
+}
+
+type ConfirmOutput struct {
+	Saved        bool   `json:"saved" jsonschema:"saved now; false when alreadySaved"`
+	AlreadySaved bool   `json:"alreadySaved,omitempty" jsonschema:"this preview was confirmed before: nothing new was saved; what follows is the first save's"`
+	Decision     string `json:"decision,omitempty" jsonschema:"approve's: approve or reject"`
+	Commissions  int64  `json:"commissions,omitempty" jsonschema:"approve's: how many commissions were decided"`
+	Claims       int64  `json:"claims,omitempty" jsonschema:"approve's: how many claims were decided"`
+	Posted       string `json:"posted,omitempty" jsonschema:"post's: the chat it went to"`
+	Tagged       int    `json:"tagged,omitempty" jsonschema:"post's: how many people it tagged"`
+}
+
+var confirmTool = define(Tool{
+	Name: "confirm",
+	Description: "Saves what the person said yes to, from approve's or post's preview, unchanged. A decision is all or nothing: " +
+		"if any row changed since the preview (someone decided it, or the payout was paid), nothing is saved; call approve again " +
+		"and show the new preview. A post goes into the chat under the person's name, marked via Assistant. " +
+		"Confirming the same preview twice saves once.",
+	Access:   backofficeRead,
+	Write:    true,
+	Confirms: true,
+}, func(ctx context.Context, s *Session, in ConfirmInput) (ConfirmOutput, error) {
+	token := strings.TrimSpace(in.Preview)
+	kind, err := domain.PreviewKind(token, s.SigningKey)
+	if err != nil {
+		return ConfirmOutput{}, err
+	}
+	// The key is the preview's own: a second confirm is answered with the first one's result.
+	sum := sha256.Sum256([]byte(token))
+	key := hex.EncodeToString(sum[:])
+	switch kind {
+	case domain.PreviewDecision:
+		return confirmDecision(ctx, s, token, key)
+	case domain.PreviewPost:
+		return confirmPost(ctx, s, token, key)
+	}
+	return ConfirmOutput{}, domain.ErrPreviewBad
+})
