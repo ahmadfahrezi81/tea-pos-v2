@@ -35,6 +35,8 @@ type Deps struct {
 	TestLoginKey string
 	// AssistantKey signs the Assistant's previews; without it /mcp offers no write tool.
 	AssistantKey string
+	// AssistantDailyCap is what a business's Assistant may cost in a day, in US dollars; 0 refuses every question.
+	AssistantDailyCap float64
 	// Telemetry sends the apps' events and errors to PostHog; nil sends nothing.
 	Telemetry *telemetry.Client
 	// Flags defaults to Telemetry's; tests pass their own.
@@ -87,6 +89,7 @@ func NewAPI(mux *http.ServeMux, d Deps) huma.API {
 	registerTasks(api, d)
 	registerFinance(api, d)
 	registerTestLogin(api, d)
+	registerAssistant(api, d)
 	registerMCP(mux, d)
 	if d.Docs {
 		registerDocs(mux, api)

@@ -68,6 +68,8 @@ type Options struct {
 	StorageURL string
 	// SessionLimiter replaces the per-session cap (600 a minute).
 	SessionLimiter *auth.Limiter
+	// AssistantDailyCap is a business's daily Assistant spend in dollars; 0 is 1.
+	AssistantDailyCap float64
 }
 
 func NewAPIWith(t *testing.T, pool *pgxpool.Pool, o Options) *API {
@@ -75,18 +77,22 @@ func NewAPIWith(t *testing.T, pool *pgxpool.Pool, o Options) *API {
 	q := store.New(pool)
 	sessions := auth.NewSessions(q)
 	mux := http.NewServeMux()
+	if o.AssistantDailyCap == 0 {
+		o.AssistantDailyCap = 1
+	}
 	api := handler.NewAPI(mux, handler.Deps{
-		DB:             pool,
-		Queries:        q,
-		Sessions:       sessions,
-		Supabase:       auth.NewSupabase(o.SupabaseURL, "test-publishable-key"),
-		Limiter:        auth.NewLimiter(10, time.Minute),
-		SessionLimiter: o.SessionLimiter,
-		TestLoginKey:   TestLoginKey,
-		AssistantKey:   AssistantKey,
-		Flags:          o.Flags,
-		Files:          files.NewStorage(o.StorageURL, "test-secret-key"),
-		Jobs:           inserter(t, pool),
+		DB:                pool,
+		Queries:           q,
+		Sessions:          sessions,
+		Supabase:          auth.NewSupabase(o.SupabaseURL, "test-publishable-key"),
+		Limiter:           auth.NewLimiter(10, time.Minute),
+		SessionLimiter:    o.SessionLimiter,
+		TestLoginKey:      TestLoginKey,
+		AssistantKey:      AssistantKey,
+		AssistantDailyCap: o.AssistantDailyCap,
+		Flags:             o.Flags,
+		Files:             files.NewStorage(o.StorageURL, "test-secret-key"),
+		Jobs:              inserter(t, pool),
 	})
 	srv := httptest.NewServer(middleware.Standard(mux, middleware.Options{RequestTimeout: 5 * time.Second, EdgeSecret: EdgeSecret, MinAppVersions: o.MinAppVersions}))
 	t.Cleanup(srv.Close)

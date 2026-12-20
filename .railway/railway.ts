@@ -22,7 +22,8 @@ export default defineRailway((ctx) => {
         LOG_LEVEL: "info",
         GOMEMLIMIT: gomemlimit,
         // Fixed pools, as small as works: api 4 (a /me runs 4 queries at once), worker 2 (River's LISTEN
-        // and its jobs), realtime 1 and its LISTEN: 8 of the pooler's 24, room for a deploy and a laptop.
+        // and its jobs; 3 on staging, with the Assistant), realtime 1 and its LISTEN: 8 of the pooler's
+        // 24 (9 on staging), room for a deploy and a laptop.
         DB_MAX_CONNS: dbMaxConns,
         // The release's version (or "staging"), set by scripts/railway-deploy.mjs before each deploy.
         APP_VERSION: preserve(),
@@ -54,7 +55,7 @@ export default defineRailway((ctx) => {
             // Web Push for chat (Step 68): api hands phones the public key, the worker signs with both.
             VAPID_PUBLIC_KEY: preserve(),
             VAPID_PRIVATE_KEY: preserve(),
-            // The Assistant's model (RFC: Assistant and MCP); not read yet.
+            // The Assistant's model (RFC: Assistant and MCP): only staging's worker reads it (task 135).
             OPENROUTER_API_KEY: preserve(),
             // The Developer chat's Monday cards (task 123): Railway's cost and PostHog's week; not read yet.
             ...(prod
@@ -95,7 +96,8 @@ export default defineRailway((ctx) => {
         start: "/app/worker",
         replicas,
         env: {
-            ...env("100MiB", "2"),
+            // Staging's worker also runs the Assistant's turns, whose tools use the database too: 3.
+            ...env("100MiB", prod ? "2" : "3"),
             DATABASE_URL: api.env.DATABASE_URL,
             TOMORROW_IO_API_KEY: api.env.TOMORROW_IO_API_KEY,
             VAPID_PUBLIC_KEY: api.env.VAPID_PUBLIC_KEY,
@@ -103,6 +105,18 @@ export default defineRailway((ctx) => {
             POSTHOG_KEY: api.env.POSTHOG_KEY,
             // v2's cron, its schedules per environment in internal/jobs (Schedules).
             JOBS_SCHEDULE: "on",
+            // Staging only until the Assistant ships (task 135): its turns call the API's routes in
+            // memory (Supabase for photos), the model, and sign previews. Production's worker has
+            // no model key, so it runs no turn.
+            ...(prod
+                ? {}
+                : {
+                      OPENROUTER_API_KEY: api.env.OPENROUTER_API_KEY,
+                      ASSISTANT_SIGNING_KEY: api.env.ASSISTANT_SIGNING_KEY,
+                      SUPABASE_URL: api.env.SUPABASE_URL,
+                      SUPABASE_PUBLISHABLE_KEY: api.env.SUPABASE_PUBLISHABLE_KEY,
+                      SUPABASE_SECRET_KEY: api.env.SUPABASE_SECRET_KEY,
+                  }),
         },
     });
 

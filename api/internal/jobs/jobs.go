@@ -13,6 +13,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/assistant"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/push"
@@ -64,6 +65,8 @@ type Deps struct {
 	Queries *store.Queries
 	// Push sends chat's notifications; nil (no VAPID keys) sends none.
 	Push *push.Sender
+	// Assistant runs the Assistant's turns; nil (no OpenRouter key) runs none.
+	Assistant *assistant.Runner
 }
 
 // Schedule is one job on v2's cron, with when it runs in each environment; nil is never.
@@ -117,6 +120,12 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 	river.AddWorker(workers, &CleanupWorker{Queries: d.Queries})
 	river.AddWorker(workers, &ChatPushWorker{Queries: d.Queries, Push: d.Push})
 	river.AddWorker(workers, &ChatThreadPushWorker{Queries: d.Queries, Push: d.Push})
+	queues := map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 5}}
+	if d.Assistant != nil {
+		river.AddWorker(workers, &AssistantTurnWorker{Runner: d.Assistant})
+		// Two at once: each waits on the model, not on the database.
+		queues[AssistantQueue] = river.QueueConfig{MaxWorkers: 2}
+	}
 
 	var periodic []*river.PeriodicJob
 	for _, s := range Schedules {
@@ -133,7 +142,7 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 	}
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Schema:       Schema,
-		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 5}},
+		Queues:       queues,
 		Workers:      workers,
 		PeriodicJobs: periodic,
 		JobTimeout:   5 * time.Minute,
@@ -217,7 +226,8 @@ func (w *DeveloperWorker) Work(ctx context.Context, j *river.Job[DeveloperArgs])
 	return w.Events.Developer(ctx, time.Now(), j.Args.Backups)
 }
 
-// CleanupArgs drops what is only kept for a while: Idempotency-Keys after 24 hours (017e).
+// CleanupArgs drops what is only kept for a while: Idempotency-Keys after 24 hours (017e), the
+// Assistant's chats after 30 days (135).
 type CleanupArgs struct{}
 
 func (CleanupArgs) Kind() string { return "cleanup" }
@@ -231,6 +241,22 @@ func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 	n, err := w.Queries.DeleteOldIdempotencyKeys(ctx)
 	if err == nil && n > 0 {
 		slog.InfoContext(ctx, "cleanup", "idempotency_keys", n)
+	}
+	if err != nil {
+		return err
+	}
+	// The Assistant's chats are logs: removed 30 days after their last use (task 135, item 55).
+	messages, err := w.Queries.DeleteOldAssistantMessages(ctx)
+	if err != nil {
+		return err
+	}
+	turns, err := w.Queries.DeleteOldAssistantTurns(ctx)
+	if err != nil {
+		return err
+	}
+	chats, err := w.Queries.DeleteOldAssistantChats(ctx)
+	if err == nil && chats > 0 {
+		slog.InfoContext(ctx, "cleanup", "assistant_chats", chats, "turns", turns, "messages", messages)
 	}
 	return err
 }

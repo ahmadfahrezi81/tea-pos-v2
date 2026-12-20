@@ -14,8 +14,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
+	"strings"
 	"time"
 
+	"github.com/google/jsonschema-go/jsonschema"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
@@ -30,7 +34,9 @@ const callTimeout = 10 * time.Second
 type Session struct {
 	// Handler is the API's own router (handler.NewAPI's mux): Huma's auth and save-once run, the outer chain does not.
 	Handler http.Handler
-	Cookie  *http.Cookie
+	// Cookie is the person's (/mcp); SessionID instead signs in by the session's id (the Assistant's turn).
+	Cookie    *http.Cookie
+	SessionID pgtype.UUID
 	// Tenant is the business's slug.
 	Tenant string
 	// Me is the person's /me in this business, read by SignIn.
@@ -39,6 +45,8 @@ type Session struct {
 	Language string
 	// UserID is the person's, read by SignIn: a preview is theirs alone.
 	UserID string
+	// Name is the person's full name, read by SignIn.
+	Name string
 	// SigningKey signs previews (ASSISTANT_SIGNING_KEY); without it the write tools are not offered.
 	SigningKey []byte
 }
@@ -64,7 +72,7 @@ func (s *Session) SignIn(ctx context.Context) error {
 	}
 	for _, t := range me.Tenants {
 		if t.Slug == s.Tenant {
-			s.Me, s.Language, s.UserID = t, me.User.Language, me.User.ID
+			s.Me, s.Language, s.UserID, s.Name = t, me.User.Language, me.User.ID, me.User.FullName
 			return nil
 		}
 	}
@@ -98,11 +106,16 @@ func (s *Session) call(ctx context.Context, method, path string, body []byte, ke
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 	ctx = middleware.WithVia(middleware.WithApp(ctx, "backoffice"), "assistant")
+	if s.Cookie == nil {
+		ctx = auth.WithSessionID(ctx, s.SessionID)
+	}
 	req, err := http.NewRequestWithContext(ctx, method, path, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
-	req.AddCookie(s.Cookie)
+	if s.Cookie != nil {
+		req.AddCookie(s.Cookie)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -140,6 +153,7 @@ type Tool struct {
 	Confirms bool
 	add      func(*mcp.Server, *Session)
 	run      func(context.Context, *Session, json.RawMessage) (any, error)
+	schema   func() (json.RawMessage, error)
 }
 
 // define makes a tool from a typed function. A panic in it is a tool error, never a crashed API
@@ -163,6 +177,13 @@ func define[In, Out any](t Tool, fn func(context.Context, *Session, In) (Out, er
 			out, err := safe(ctx, s, in)
 			return nil, out, err
 		})
+	}
+	t.schema = func() (json.RawMessage, error) {
+		js, err := jsonschema.For[In](nil)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(js)
 	}
 	t.run = func(ctx context.Context, s *Session, raw json.RawMessage) (any, error) {
 		var in In
@@ -231,4 +252,28 @@ func Run(ctx context.Context, s *Session, name string, input string) (any, error
 		}
 	}
 	return nil, fmt.Errorf("no tool %q", name)
+}
+
+// ModelTool is a tool as a model is told about it.
+type ModelTool struct {
+	Name, Description string
+	Schema            json.RawMessage
+}
+
+// ForModel is what the Assistant's model may call: the person's tools but confirm (in chat the
+// person taps Confirm; the model never holds a preview's id, item 25), sorted by name.
+func ForModel(s *Session) ([]ModelTool, error) {
+	var out []ModelTool
+	for _, t := range All() {
+		if t.Confirms || !t.Allowed(s) {
+			continue
+		}
+		schema, err := t.schema()
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", t.Name, err)
+		}
+		out = append(out, ModelTool{Name: t.Name, Description: t.Description, Schema: schema})
+	}
+	slices.SortFunc(out, func(a, b ModelTool) int { return strings.Compare(a.Name, b.Name) })
+	return out, nil
 }

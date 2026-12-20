@@ -31,6 +31,13 @@ type Config struct {
 	TestLoginKey string
 	// AssistantSigningKey signs the Assistant's previews (approve, then confirm); /mcp needs it.
 	AssistantSigningKey string
+	// OpenRouterKey turns on the Assistant's turns in the worker (task 135); without it none run.
+	OpenRouterKey string
+	// AssistantModels is the model and its fallbacks, AssistantHosts the providers allowed (empty: any
+	// that keeps no data), both comma separated, so a switch needs no code (items 8, 43).
+	AssistantModels, AssistantHosts []string
+	// AssistantDailyCap is what a business's turns may cost in a day, in US dollars (item 9).
+	AssistantDailyCap float64
 	// MinAppVersions refuses older releases of an app with 426; an app not named has no cut-off.
 	MinAppVersions map[string]version.Release
 	// PostHog: errors, events and flags. Without a key nothing is sent and every flag is off.
@@ -66,6 +73,9 @@ func Load() (Config, error) {
 		VapidPublicKey:      os.Getenv("VAPID_PUBLIC_KEY"),
 		VapidPrivateKey:     os.Getenv("VAPID_PRIVATE_KEY"),
 		VapidSubject:        getenv("VAPID_SUBJECT", "https://lykostech.app"),
+		OpenRouterKey:       os.Getenv("OPENROUTER_API_KEY"),
+		AssistantModels:     list(getenv("ASSISTANT_MODELS", "deepseek/deepseek-v4.1-flash-1214")),
+		AssistantHosts:      list(os.Getenv("ASSISTANT_HOSTS")),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")
@@ -117,6 +127,9 @@ func Load() (Config, error) {
 	}
 	if cfg.FlagsPoll, err = seconds("POSTHOG_FLAGS_POLL_SECONDS", 60); err != nil {
 		return Config{}, err
+	}
+	if cfg.AssistantDailyCap, err = strconv.ParseFloat(getenv("ASSISTANT_DAILY_CAP_USD", "0.25"), 64); err != nil || cfg.AssistantDailyCap <= 0 {
+		return Config{}, fmt.Errorf("ASSISTANT_DAILY_CAP_USD: want dollars above 0, got %q", os.Getenv("ASSISTANT_DAILY_CAP_USD"))
 	}
 	n, err := positive("DB_MAX_CONNS", 4)
 	if err != nil {
@@ -182,4 +195,15 @@ func minAppVersions(s string) (map[string]version.Release, error) {
 		out[app] = r
 	}
 	return out, nil
+}
+
+// list splits a comma separated value, dropping empty entries.
+func list(v string) []string {
+	var out []string
+	for _, s := range strings.Split(v, ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }

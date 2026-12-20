@@ -59,6 +59,49 @@ func (ns NullRiverRiverJobState) Value() (driver.Value, error) {
 	return string(ns.RiverRiverJobState), nil
 }
 
+type AssistantChat struct {
+	ID        pgtype.UUID
+	TenantID  pgtype.UUID
+	UserID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+	LastAt    pgtype.Timestamptz
+}
+
+type AssistantMessage struct {
+	ID         pgtype.UUID
+	Seq        pgtype.Int8
+	ChatID     pgtype.UUID
+	TurnID     pgtype.UUID
+	Role       string
+	Content    string
+	ToolCalls  []byte
+	ToolCallID pgtype.Text
+	ToolName   pgtype.Text
+	Preview    pgtype.Text
+	CreatedAt  pgtype.Timestamptz
+}
+
+type AssistantTurn struct {
+	ID           pgtype.UUID
+	ChatID       pgtype.UUID
+	TenantID     pgtype.UUID
+	UserID       pgtype.UUID
+	SessionID    pgtype.UUID
+	Status       string
+	Error        pgtype.Text
+	Model        string
+	Host         string
+	ModelCalls   int32
+	ToolCalls    int32
+	TokensIn     int32
+	TokensCached int32
+	TokensOut    int32
+	Cost         pgtype.Numeric
+	Ms           int32
+	CreatedAt    pgtype.Timestamptz
+	FinishedAt   pgtype.Timestamptz
+}
+
 type AuthUser struct {
 	ID    pgtype.UUID
 	Email pgtype.Text
