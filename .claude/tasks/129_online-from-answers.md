@@ -1,6 +1,6 @@
 # Task 129 — Connection check, light and smart
 
-**Status: planned 2026-12-20, waiting on the owner's review. Step 1 built and checked locally (commit on `fix/129-online-from-answers`, not pushed).**
+**Status: approved 2026-12-20 (every RFC item as proposed, item 5 changed). Step 1 built and checked locally (commit on `fix/129-online-from-answers`, not pushed).**
 
 ## The goal
 
@@ -16,15 +16,11 @@ All in `packages/api-client/connection.ts` unless named; about 1 KB more, no new
 2. **Checks only while in trouble:** while the level is not `good`, `GET /api/health` (88 bytes, touches no database) through the same client, after 2, 4, 8, 16 s, then every 30 s. Stops at `good`. Paused while `document.hidden`. A failed check is `noteTrouble`, an answer `noteAnswer`, as for any request.
 3. **Checks at the right moments:** one check on `online`, on `visibilitychange` to visible, and on `navigator.connection`'s `change` (Android Chrome only; skipped where missing).
 4. **React Query follows us:** `onlineManager.setEventListener` in `packages/api-client/query.ts` takes our level (online unless `offline`), so paused queries refetch the moment we see the connection back. Its own `online` / `offline` listeners go.
-5. **A time limit on reads:** in `index.ts`'s `onRequest`, a `GET` gets `AbortSignal.timeout(15_000)`, combined with the request's own signal (a screen left) by `AbortSignal.any`. The timeout's `TimeoutError` counts as trouble; `AbortError` (cancelled by the app) still does not. Writes keep no limit.
+5. **Reads that hang:** in `index.ts`, a `GET` still waiting after 8 s notes Slow (a timer per request, cleared on answer); at 30 s it is stopped (`AbortSignal.timeout(30_000)`, combined with the request's own signal by `AbortSignal.any`) and counts as trouble. `AbortError` (cancelled by the app) still does not. A hard 15 s was dropped: it would cut off a big list loading slowly on a weak network. Writes keep no limit.
 6. **Slow forgets old timings:** each sample keeps its time; samples older than 30 s are dropped before averaging. With no fresh sample, Slow stays until a check (step 2) brings one.
 7. **Lasting trouble only:** `failing` shows after 2 failures in a row, or once a failure is 3 s old with no answer since. `offline` from the phone shows at once. Hiding is at once; "Back online" for 2 s as now (`OfflineBanner.tsx` unchanged).
 8. **Previews hold:** `packages/shell/lib/preview.ts`'s connection previews set a hold flag so checks and answers do not clear them until reload (DEV only, as now).
 9. **What's new:** the line already in 2026.12.17 ("No connection" no longer stays) becomes "The connection message notices by itself when you're back online." in both languages.
-
-## Open questions
-
-- 15 s for reads (RFC item 5): right for the Galaxy M11 on slow 4G?
 
 ## Done when
 
