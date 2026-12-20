@@ -9,7 +9,7 @@ import (
 )
 
 // rangeWords is what a tool's "when" takes; the tool works the dates out, never the model (item 35).
-const rangeWords = "today, yesterday, this_week, last_week, this_month, last_month, a date (2026-12-20), or two dates (2026-12-01..2026-12-20)"
+const rangeWords = "today, yesterday, this_week, last_week, this_month, last_month, this_pay_period, last_pay_period, a date (2026-12-20), or two dates (2026-12-01..2026-12-20)"
 
 // now is the clock, in the stores' time zone; tests may move it.
 var now = func() time.Time { return time.Now().In(domain.WIB) }
@@ -51,7 +51,23 @@ func dates(when string) (from, to string, err error) {
 	}
 }
 
-// wib writes a UTC time from a route as the stores' clock: "10:36" today, else "2026-12-20 10:36".
+// dates is the package's dates with the business's pay periods too.
+func (s *Session) dates(when string) (from, to string, err error) {
+	w := strings.TrimSpace(strings.ToLower(when))
+	if w != "this_pay_period" && w != "last_pay_period" {
+		return dates(when)
+	}
+	start, end, err := domain.PayWindow(now(), s.Me.PayFrequency)
+	if err != nil {
+		return "", "", err
+	}
+	if w == "last_pay_period" {
+		start, end, err = domain.PayWindow(start.AddDate(0, 0, -1), s.Me.PayFrequency)
+	}
+	return start.Format(time.DateOnly), end.Format(time.DateOnly), err
+}
+
+// wib writes a UTC time from a route as the stores' clock, always with its date: "2026-12-20 10:36".
 func wib(raw string) string {
 	if raw == "" {
 		return ""
@@ -63,10 +79,4 @@ func wib(raw string) string {
 	return wibTime(t)
 }
 
-func wibTime(t time.Time) string {
-	t = t.In(domain.WIB)
-	if t.Format(time.DateOnly) == now().Format(time.DateOnly) {
-		return t.Format("15:04")
-	}
-	return t.Format("2006-01-02 15:04")
-}
+func wibTime(t time.Time) string { return t.In(domain.WIB).Format("2006-01-02 15:04") }

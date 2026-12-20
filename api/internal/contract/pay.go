@@ -1,5 +1,7 @@
 package contract
 
+import "github.com/ahmadfahrezi81/tea-pos-v2/api/internal/page"
+
 type TenantInput struct {
 	Tenant string `path:"tenant"`
 }
@@ -8,6 +10,36 @@ type PayPendingOutput struct {
 	Body struct {
 		Count int `json:"count" doc:"Commissions and claims still to approve"`
 	}
+}
+
+type PayWaitingInput struct {
+	Tenant string `path:"tenant"`
+	UserID string `query:"userId" format:"uuid" doc:"Only this person's"`
+	From   string `query:"from" format:"date" doc:"Only from this day"`
+	To     string `query:"to" format:"date" doc:"Only up to this day, included"`
+	page.Input
+}
+
+type PayWaitingOutput struct {
+	Body struct {
+		Items []PayWaiting `json:"items" nullable:"false" doc:"Newest day first"`
+		Next  string       `json:"next,omitempty" doc:"Fetches the following page; empty on the last"`
+		Total int          `json:"total" doc:"Every commission and claim still to approve, filters aside: the Pay chip's count"`
+	}
+}
+
+// PayWaiting is one commission or claim still to approve.
+type PayWaiting struct {
+	Kind   string `json:"kind" enum:"commission,claim"`
+	ID     string `json:"id" format:"uuid"`
+	Date   string `json:"date" format:"date"`
+	UserID string `json:"userId" format:"uuid"`
+	Name   string `json:"name"`
+	Store  string `json:"store,omitempty" doc:"Empty for a claim with no store"`
+	Amount int64  `json:"amount" doc:"Rupiah"`
+	Cups   int    `json:"cups,omitempty" doc:"A commission's cups"`
+	Type   string `json:"type,omitempty" doc:"A claim's type"`
+	Notes  string `json:"notes,omitempty"`
 }
 
 type PayPeriodOutput struct {

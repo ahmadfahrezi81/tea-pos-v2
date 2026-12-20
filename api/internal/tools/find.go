@@ -1,0 +1,81 @@
+package tools
+
+import (
+	"context"
+
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+)
+
+type FindInput struct {
+	Name string `json:"name" jsonschema:"a name or part of one; case and accents do not matter"`
+	Kind string `json:"kind,omitempty" jsonschema:"people or stores; empty looks in both"`
+}
+
+type FindOutput struct {
+	People []FoundPerson `json:"people"`
+	Stores []FoundStore  `json:"stores"`
+}
+
+type FoundPerson struct {
+	ID     string            `json:"id" jsonschema:"for waiting's person filter and later writes"`
+	Name   string            `json:"name"`
+	Active bool              `json:"active"`
+	Owner  bool              `json:"owner,omitempty"`
+	Apps   map[string]string `json:"apps,omitempty" jsonschema:"their level in each app they can use"`
+	Stores []string          `json:"stores,omitempty" jsonschema:"the stores they are assigned to"`
+}
+
+type FoundStore struct {
+	Name   string `json:"name"`
+	Status string `json:"status" jsonschema:"active, fake (a demo) or inactive"`
+	Hours  string `json:"hours"`
+}
+
+var findTool = define(Tool{
+	Name: "find",
+	Description: "People and stores by name: every match, so two people with one name both come back (ask which one). " +
+		"Shows who is active, their apps and stores, and each store's status and hours. No emails, phones or bank details.",
+	Access: backofficeRead,
+	Routes: []string{"getUac", "listStoreSettings"},
+}, func(ctx context.Context, s *Session, in FindInput) (FindOutput, error) {
+	out := FindOutput{People: []FoundPerson{}, Stores: []FoundStore{}}
+	var stores contract.StoreSettingsListOutput
+	if err := s.get(ctx, "/store-settings", nil, &stores.Body); err != nil {
+		return out, err
+	}
+	if in.Kind != "people" {
+		for _, st := range matches(in.Name, stores.Body.Stores, func(x contract.StoreSettings) string { return x.Name }) {
+			out.Stores = append(out.Stores, FoundStore{st.Name, st.Status, st.OpenTime + "-" + st.CloseTime})
+		}
+	}
+	if in.Kind == "stores" {
+		return out, nil
+	}
+	var people contract.UacOutput
+	if err := s.get(ctx, "/uac", nil, &people.Body); err != nil {
+		return out, err
+	}
+	storeName := map[string]string{}
+	for _, st := range stores.Body.Stores {
+		storeName[st.ID] = st.Name
+	}
+	for _, p := range matches(in.Name, people.Body.People, func(x contract.UacPerson) string { return x.Name }) {
+		if len(out.People) == 50 {
+			break
+		}
+		f := FoundPerson{ID: p.ID, Name: p.Name, Active: p.Active, Owner: p.Owner, Apps: map[string]string{}}
+		for app, level := range map[string]string{"seller": p.Access.Seller, "backoffice": p.Access.Backoffice,
+			"center": p.Access.Center, "chat": p.Access.Chat, "tasks": p.Access.Tasks, "finance": p.Access.Finance} {
+			if level != "" {
+				f.Apps[app] = level
+			}
+		}
+		for _, id := range p.StoreIDs {
+			if n := storeName[id]; n != "" {
+				f.Stores = append(f.Stores, n)
+			}
+		}
+		out.People = append(out.People, f)
+	}
+	return out, nil
+})

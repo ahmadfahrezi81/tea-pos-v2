@@ -174,6 +174,98 @@ func (q *Queries) GetPayout(ctx context.Context, arg GetPayoutParams) (GetPayout
 	return i, err
 }
 
+const listPayWaiting = `-- name: ListPayWaiting :many
+SELECT w.kind, w.id, w.date, w.user_id,
+    COALESCE(u.full_name, '')::text AS user_name,
+    COALESCE(s.name, '')::text AS store_name,
+    w.amount, w.cups,
+    COALESCE(w.claim_type, '')::text AS claim_type,
+    COALESCE(w.notes, '')::text AS notes
+FROM (
+    SELECT 'commission'::text AS kind, pc.id, pc.date, pc.user_id, pc.store_id,
+        pc.total_commission::bigint AS amount, pc.total_cups AS cups, NULL::text AS claim_type, NULL::text AS notes
+    FROM payroll_commissions pc
+    WHERE pc.tenant_id = $1 AND pc.status = 'pending' AND pc.payout_id IS NOT NULL
+    UNION ALL
+    SELECT 'claim'::text, cl.id, cl.date, cl.user_id, cl.store_id,
+        cl.amount::bigint, 0, cc.name, cl.notes
+    FROM payroll_claims cl
+    LEFT JOIN payroll_claim_configs cc ON cc.id = cl.claim_config_id
+    WHERE cl.tenant_id = $1 AND cl.status = 'pending' AND cl.payout_id IS NOT NULL
+) w
+LEFT JOIN users u ON u.id = w.user_id
+LEFT JOIN stores s ON s.id = w.store_id
+WHERE ($2::uuid IS NULL OR w.user_id = $2::uuid)
+    AND w.date BETWEEN $3::date AND $4::date
+    AND (w.date, w.id) < ($5::date, $6::uuid)
+ORDER BY w.date DESC, w.id DESC
+LIMIT $7
+`
+
+type ListPayWaitingParams struct {
+	TenantID   pgtype.UUID
+	UserID     pgtype.UUID
+	FromDate   pgtype.Date
+	ToDate     pgtype.Date
+	CursorDate pgtype.Date
+	CursorID   pgtype.UUID
+	RowLimit   int32
+}
+
+type ListPayWaitingRow struct {
+	Kind      string
+	ID        pgtype.UUID
+	Date      pgtype.Date
+	UserID    pgtype.UUID
+	UserName  string
+	StoreName string
+	Amount    int64
+	Cups      int32
+	ClaimType string
+	Notes     string
+}
+
+// CountPayPending's rows themselves (the same WHERE, so the Pay chip and the list agree), newest
+// day first, a page at a time; optionally one person's, or a range of days. A claim may have no store.
+func (q *Queries) ListPayWaiting(ctx context.Context, arg ListPayWaitingParams) ([]ListPayWaitingRow, error) {
+	rows, err := q.db.Query(ctx, listPayWaiting,
+		arg.TenantID,
+		arg.UserID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.CursorDate,
+		arg.CursorID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPayWaitingRow
+	for rows.Next() {
+		var i ListPayWaitingRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.ID,
+			&i.Date,
+			&i.UserID,
+			&i.UserName,
+			&i.StoreName,
+			&i.Amount,
+			&i.Cups,
+			&i.ClaimType,
+			&i.Notes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPayoutClaims = `-- name: ListPayoutClaims :many
 SELECT cl.id, cl.date, cl.status, cl.amount::bigint AS amount, cl.notes, cl.photo_url, cl.hours_worked,
     cc.name AS claim_type, cc.auto_threshold_hours AS threshold_hours

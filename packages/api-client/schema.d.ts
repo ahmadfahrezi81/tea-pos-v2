@@ -1210,6 +1210,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/pay/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The commissions and claims still to approve, newest day first, a page at a time */
+        get: operations["listPayWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/products": {
         parameters: {
             query?: never;
@@ -3268,6 +3285,43 @@ export interface components {
         PayStaffOutputBody: {
             /** @description Every user of the tenant, admins included; by name */
             staff: components["schemas"]["PayStaff"][];
+        };
+        PayWaiting: {
+            /**
+             * Format: int64
+             * @description Rupiah
+             */
+            amount: number;
+            /**
+             * Format: int64
+             * @description A commission's cups
+             */
+            cups?: number;
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "commission" | "claim";
+            name: string;
+            notes?: string;
+            /** @description Empty for a claim with no store */
+            store?: string;
+            /** @description A claim's type */
+            type?: string;
+            /** Format: uuid */
+            userId: string;
+        };
+        PayWaitingOutputBody: {
+            /** @description Newest day first */
+            items: components["schemas"]["PayWaiting"][];
+            /** @description Fetches the following page; empty on the last */
+            next?: string;
+            /**
+             * Format: int64
+             * @description Every commission and claim still to approve, filters aside: the Pay chip's count
+             */
+            total: number;
         };
         Payout: {
             /**
@@ -6927,6 +6981,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listPayWaiting: {
+        parameters: {
+            query?: {
+                /** @description Only this person's */
+                userId?: string;
+                /** @description Only from this day */
+                from?: string;
+                /** @description Only up to this day, included */
+                to?: string;
+                /** @description From the previous page's next; empty for the first */
+                cursor?: string;
+                limit?: number;
+                /** @description Only rows changed after this (a list catching up) */
+                since?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayWaitingOutputBody"];
+                };
             };
             /** @description Error */
             default: {

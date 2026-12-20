@@ -1,0 +1,139 @@
+package tools
+
+import (
+	"context"
+	"embed"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// The apps' Help, copied in by generate (api/package.json) so Go and the screens never differ.
+//
+//go:embed help/*.json
+var helpFiles embed.FS
+
+type helpGroup struct {
+	Title  string `json:"title"`
+	Topics []struct {
+		Title  string   `json:"title"`
+		Points []string `json:"points"`
+		If     string   `json:"if"`
+	} `json:"topics"`
+}
+
+type HelpInput struct {
+	Question string `json:"question" jsonschema:"what the person wants to do, in their words (English or Indonesian)"`
+	App      string `json:"app,omitempty" jsonschema:"seller (the selling phone app) or backoffice; empty looks in both"`
+}
+
+type HelpOutput struct {
+	Topics []HelpTopic `json:"topics" jsonschema:"the best matches, at most 3; empty when Help has nothing on it"`
+}
+
+type HelpTopic struct {
+	App    string   `json:"app"`
+	Group  string   `json:"group"`
+	Title  string   `json:"title"`
+	Points []string `json:"points"`
+	If     string   `json:"if,omitempty" jsonschema:"what to do when it does not work"`
+}
+
+var helpTool = define(Tool{
+	Name: "help",
+	Description: "How to do something in the apps, from their own Help screens (seller and backoffice, English and Indonesian): " +
+		"the 3 best topics for a question, never a whole file. Answer from these points; if none fit, say Help has nothing on it.",
+	Access: backofficeRead,
+}, func(_ context.Context, s *Session, in HelpInput) (HelpOutput, error) {
+	words := helpWords(in.Question)
+	if len(words) == 0 {
+		return HelpOutput{}, fmt.Errorf("question: say what the person wants to do")
+	}
+	// The backoffice's first: a tie goes to the app the person is using.
+	apps := []string{"backoffice", "seller"}
+	if in.App != "" {
+		if !slices.Contains(apps, in.App) {
+			return HelpOutput{}, fmt.Errorf("app: backoffice or seller")
+		}
+		apps = []string{in.App}
+	}
+	langs := []string{"en", "id"}
+	if s.Language == "id" {
+		langs = []string{"id", "en"}
+	}
+	// The person's language first; the other only when it finds nothing.
+	for _, lang := range langs {
+		type scored struct {
+			topic HelpTopic
+			score int
+		}
+		var found []scored
+		for _, app := range apps {
+			raw, err := helpFiles.ReadFile("help/" + app + "." + lang + ".json")
+			if err != nil {
+				return HelpOutput{}, err
+			}
+			var groups []helpGroup
+			if err := json.Unmarshal(raw, &groups); err != nil {
+				return HelpOutput{}, err
+			}
+			for _, g := range groups {
+				for _, t := range g.Topics {
+					title := helpWords(t.Title + " " + g.Title)
+					body := helpWords(strings.Join(t.Points, " ") + " " + t.If)
+					score := 0
+					for _, w := range words {
+						if slices.Contains(title, w) {
+							score += 3
+						} else if slices.Contains(body, w) {
+							score++
+						}
+					}
+					if score > 0 {
+						found = append(found, scored{HelpTopic{app, g.Title, t.Title, t.Points, t.If}, score})
+					}
+				}
+			}
+		}
+		if len(found) == 0 {
+			continue
+		}
+		slices.SortStableFunc(found, func(a, b scored) int { return b.score - a.score })
+		out := HelpOutput{Topics: []HelpTopic{}}
+		for i, f := range found {
+			if i == 3 || f.score < found[0].score/2 {
+				break
+			}
+			out.Topics = append(out.Topics, f.topic)
+		}
+		return out, nil
+	}
+	return HelpOutput{Topics: []HelpTopic{}}, nil
+})
+
+// stop is the words too common to tell topics apart, in both languages.
+var stop = map[string]bool{
+	"how": true, "the": true, "and": true, "can": true, "what": true, "when": true, "why": true, "does": true,
+	"for": true, "with": true, "this": true, "that": true, "you": true, "your": true, "are": true, "not": true,
+	"bagaimana": true, "cara": true, "yang": true, "dan": true, "untuk": true, "dengan": true, "ini": true,
+	"itu": true, "apa": true, "kenapa": true, "tidak": true, "bisa": true, "saya": true, "kamu": true,
+}
+
+// helpWords is a text's words, folded, three letters or more, without the common ones, cut to a
+// rough stem so close, closed and closing meet.
+func helpWords(s string) []string {
+	var out []string
+	for _, w := range strings.FieldsFunc(folded(s), func(r rune) bool { return !('a' <= r && r <= 'z' || '0' <= r && r <= '9') }) {
+		if len(w) < 3 || stop[w] {
+			continue
+		}
+		for _, end := range []string{"ing", "ed", "s", "e"} {
+			if len(w) > len(end)+3 && strings.HasSuffix(w, end) {
+				w = strings.TrimSuffix(w, end)
+			}
+		}
+		out = append(out, w)
+	}
+	return out
+}

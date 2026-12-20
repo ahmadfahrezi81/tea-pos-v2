@@ -80,6 +80,8 @@ SELECT md5('e2e-item-' || o.id)::uuid, o.id,
     CASE WHEN o.total_amount = 10000 THEN 10000 ELSE 8000 END, o.total_amount, o.tenant_id
 FROM public.store_orders o
 WHERE o.tenant_id = '0000e2e0-0000-0000-0000-00000000000a'
+    -- Only the seed's own orders: the seller test's already have their items.
+    AND NOT EXISTS (SELECT 1 FROM public.store_order_items x WHERE x.order_id = o.id)
 ON CONFLICT (id) DO NOTHING;
 
 -- A run that stopped halfway leaves a session on: the seller test starts with nobody selling.
