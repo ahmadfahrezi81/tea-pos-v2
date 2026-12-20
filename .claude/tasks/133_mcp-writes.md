@@ -1,6 +1,6 @@
 # Task 133 — MCP phase 3: preview then confirm, approve many at once
 
-**Status: in progress 2026-12-20 (owner: "Make it and start"). `ASSISTANT_SIGNING_KEY` made in Infisical `staging` (64 characters, never printed; Railway's staging api has it). Built; format, lint, typecheck, unit, integration (also with `testlogin`), e2e here and generate:check pass. Waiting on the owner for the PR.**
+**Status: done 2026-12-20, PR #289. Deployed to staging; `e2e on staging` passed. On staging a session approved 2 of `test-a`'s waiting commissions with `approve` then `confirm` (both now approved, one activity row with `via: assistant`, count 2); the second confirm answered already saved; a changed preview and every bad input were refused; the phase 2 fixes hold.**
 
 ## The goal
 
