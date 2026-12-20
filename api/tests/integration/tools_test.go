@@ -1,0 +1,141 @@
+//go:build integration
+
+package integration
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/tools"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
+)
+
+// TestTools: the 4 reads through the registry as a guest; who is refused; no private fields.
+func TestTools(t *testing.T) {
+	pool := testkit.DB(t)
+	ctx := context.Background()
+	today := time.Now().In(domain.WIB).Format(time.DateOnly)
+	start, end, _ := domain.PayWindow(time.Now().In(domain.WIB), "bi_weekly")
+	for _, q := range []string{
+		`INSERT INTO public.tenant_products (id, tenant_id, name, price) VALUES ($5, $4, 'Tea', 8000)`,
+		`INSERT INTO public.store_daily_summaries (id, store_id, opened_by, date, tenant_id, closed_at) VALUES
+			('00000000-0000-0000-0090-00000000000a', $1, $3, (now() AT TIME ZONE 'Asia/Jakarta')::date, $4, NULL)`,
+		`WITH o AS (
+			INSERT INTO public.store_orders (store_id, user_id, total_amount, tenant_id, daily_summary_id, created_at) VALUES
+			($1, $3, 16000, $4, '00000000-0000-0000-0090-00000000000a', now() AT TIME ZONE 'UTC')
+			RETURNING id, total_amount)
+		INSERT INTO public.store_order_items (order_id, product_id, quantity, unit_price, total_price, tenant_id)
+		SELECT id, $5, total_amount / 8000, 8000, total_amount, $4 FROM o`,
+	} {
+		if _, err := pool.Exec(ctx, strings.NewReplacer("$1", quote(storeACentral), "$3", quote(testkit.SellerA), "$4", quote(tenantA), "$5", quote(teaA)).Replace(q)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO public.payroll_payouts (tenant_id, user_id, status, start_date, end_date) VALUES ($1, $2, 'pending', $3, $4)`,
+		tenantA, testkit.SellerA, start.Format(time.DateOnly), end.Format(time.DateOnly)); err != nil {
+		t.Fatal(err)
+	}
+	a := testkit.NewAPI(t, pool, "")
+	session := func(user, app, tenant string) (*tools.Session, error) {
+		s := &tools.Session{Handler: a.Mux, Cookie: testkit.Session(a.SignIn(t, user, app)), Tenant: tenant}
+		return s, s.SignIn(ctx)
+	}
+	guest, err := session(testkit.GuestA, "backoffice", "tenant-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(name, input string) string {
+		t.Helper()
+		out, err := tools.Run(ctx, guest, name, input)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		b, _ := json.Marshal(out)
+		for _, private := range []string{"avatar", "Avatar", "email", "phone", "bank", "url", "Url"} {
+			if strings.Contains(string(b), private) {
+				t.Errorf("%s answers %q: %s", name, private, b)
+			}
+		}
+		return string(b)
+	}
+
+	if got := run("sales", `{"when":"today","products":true,"byDay":true}`); !strings.Contains(got, `"total":{"sales":16000,"orders":1,"cups":2}`) ||
+		!strings.Contains(got, `"store":"A Central"`) || !strings.Contains(got, `"name":"Tea","quantity":2`) {
+		t.Errorf("sales: %s", got)
+	}
+	if got := run("day", `{"store":"central"}`); !strings.Contains(got, `"date":"`+today+`"`) || !strings.Contains(got, `"open":true`) {
+		t.Errorf("day: %s", got)
+	}
+	if got := run("orders", `{"store":"A Central"}`); !strings.Contains(got, `"total":16000`) || !strings.Contains(got, `"name":"Tea","quantity":2`) || !strings.Contains(got, `"more":false`) {
+		t.Errorf("orders: %s", got)
+	}
+	if got := run("pay", `{}`); !strings.Contains(got, `"name":"Seller A"`) || !strings.Contains(got, `"from":"`+start.Format(time.DateOnly)+`"`) {
+		t.Errorf("pay: %s", got)
+	}
+
+	// A name that fits two stores is asked back, never picked.
+	if _, err := tools.Run(ctx, guest, "day", `{"store":"A "}`); err == nil || !strings.Contains(err.Error(), "more than one") {
+		t.Errorf("two stores: %v", err)
+	}
+	// A bad date is a tool error, not a call.
+	if _, err := tools.Run(ctx, guest, "sales", `{"when":"someday"}`); err == nil {
+		t.Error("bad when answered")
+	}
+
+	// Refused: a seller-app session, another business, someone turned off, no session.
+	if _, err := session(testkit.SellerA, "seller", "tenant-a"); err == nil {
+		t.Error("a seller-app session signed in")
+	}
+	if _, err := session(testkit.SellerB, "backoffice", "tenant-a"); err == nil {
+		t.Error("another business signed in")
+	}
+	if _, err := session(testkit.OffA, "backoffice", "tenant-a"); err == nil {
+		t.Error("someone turned off signed in")
+	}
+	none := &tools.Session{Handler: a.Mux, Cookie: testkit.Session("nope"), Tenant: "tenant-a"}
+	if err := none.SignIn(ctx); err == nil {
+		t.Error("no session signed in")
+	}
+	// A seller signed in to the backoffice (role USER: no backoffice level) gets no tool.
+	if s, err := session(testkit.SellerA, "backoffice", "tenant-a"); err == nil {
+		if _, err := tools.Run(ctx, s, "sales", `{}`); err == nil {
+			t.Error("a seller ran sales")
+		}
+	}
+}
+
+// TestToolsDeclareAccess: every tool says who may use it and which routes it calls, and its level
+// is at least each route's, so a tool never offers what its routes would refuse.
+func TestToolsDeclareAccess(t *testing.T) {
+	spec := testkit.NewAPI(t, testkit.DB(t), "").Huma.OpenAPI()
+	routes := map[string]auth.Access{}
+	for _, item := range spec.Paths {
+		for _, op := range []*huma.Operation{item.Get, item.Post, item.Put, item.Patch, item.Delete} {
+			if op != nil {
+				routes[op.OperationID], _ = auth.AccessOf(op)
+			}
+		}
+	}
+	for _, tool := range tools.All() {
+		if tool.Access.App == "" || len(tool.Routes) == 0 {
+			t.Errorf("%s: declares no access or routes", tool.Name)
+		}
+		for _, id := range tool.Routes {
+			r, ok := routes[id]
+			if !ok {
+				t.Errorf("%s calls %s: no such route", tool.Name, id)
+				continue
+			}
+			if r.App != "" && (r.App != tool.Access.App || !tool.Access.Level.AtLeast(r.Level)) {
+				t.Errorf("%s (%s %s) calls %s, which needs %s %s", tool.Name, tool.Access.App, tool.Access.Level, id, r.App, r.Level)
+			}
+		}
+	}
+}
