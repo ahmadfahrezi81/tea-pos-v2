@@ -1,6 +1,6 @@
 # Task 129 — Connection check, light and smart
 
-**Status: approved 2026-12-20 (every RFC item as proposed, item 5 changed). Step 1 built and checked locally (commit on `fix/129-online-from-answers`, not pushed).**
+**Status: built 2026-12-20 (steps 1-9). Unit tests for the rules pass. Checked locally in the Browser pane: no `/api/health` while healthy; after an `offline` event one check at 2 s cleared it, then "Back online"; `?preview=offline` held; a timed-out read fails as `TimeoutError`, a cancelled one as `AbortError`. Staging on both test phones after the merge.**
 
 ## The goal
 

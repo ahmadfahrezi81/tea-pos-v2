@@ -1,6 +1,8 @@
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
-import { QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { clear, del, get, set } from "idb-keyval";
+
+import { connectionLevel, onConnection } from "./connection";
 
 export { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 
@@ -40,6 +42,14 @@ export function retry(count: number, error: unknown): boolean {
     const e = error as { code?: string; message?: string } | null;
     return count < 3 && !FINAL.has(e?.code ?? e?.message ?? "");
 }
+
+// Paused queries follow our connection (task 129), not the phone's events alone: the moment an
+// answer or a check shows the network is back, they fetch again.
+onlineManager.setEventListener((setOnline) => {
+    const follow = () => setOnline(connectionLevel() !== "offline");
+    follow();
+    return onConnection(follow);
+});
 
 export function createQueryClient() {
     return new QueryClient({

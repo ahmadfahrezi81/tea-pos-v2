@@ -6,11 +6,11 @@
         "lines": {
             "en": [
                 "The connection message sits at the very bottom, slimmer, and hides while you type.",
-                "\"No connection\" no longer stays on screen once the app is back online."
+                "The connection message notices by itself when you're back online."
             ],
             "id": [
                 "Pesan koneksi ada di paling bawah, lebih tipis, dan hilang saat kamu mengetik.",
-                "\"Tidak ada koneksi\" tidak lagi tertinggal di layar setelah aplikasi online lagi."
+                "Pesan koneksi tahu sendiri saat kamu sudah online lagi."
             ]
         }
     },
