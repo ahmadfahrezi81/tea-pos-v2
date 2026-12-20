@@ -29,6 +29,8 @@ type Config struct {
 	SupabaseSecretKey string
 	// TestLoginKey switches on the staging test sign-in, in a binary built with -tags testlogin.
 	TestLoginKey string
+	// AssistantSigningKey signs the Assistant's previews (approve, then confirm); /mcp needs it.
+	AssistantSigningKey string
 	// MinAppVersions refuses older releases of an app with 426; an app not named has no cut-off.
 	MinAppVersions map[string]version.Release
 	// PostHog: errors, events and flags. Without a key nothing is sent and every flag is off.
@@ -48,21 +50,22 @@ type Config struct {
 
 func Load() (Config, error) {
 	cfg := Config{
-		Port:              getenv("PORT", "8080"),
-		Env:               getenv("ENV", "local"),
-		DatabaseURL:       os.Getenv("DATABASE_URL"),
-		EdgeSecret:        os.Getenv("EDGE_SECRET"),
-		SupabaseURL:       os.Getenv("SUPABASE_URL"),
-		SupabaseKey:       os.Getenv("SUPABASE_PUBLISHABLE_KEY"),
-		SupabaseSecretKey: os.Getenv("SUPABASE_SECRET_KEY"),
-		TestLoginKey:      os.Getenv("TEST_LOGIN_KEY"),
-		PostHogKey:        os.Getenv("POSTHOG_KEY"),
-		PostHogFlagsKey:   os.Getenv("POSTHOG_FLAGS_KEY"),
-		PostHogHost:       getenv("POSTHOG_HOST", "https://us.i.posthog.com"),
-		TomorrowKey:       os.Getenv("TOMORROW_IO_API_KEY"),
-		VapidPublicKey:    os.Getenv("VAPID_PUBLIC_KEY"),
-		VapidPrivateKey:   os.Getenv("VAPID_PRIVATE_KEY"),
-		VapidSubject:      getenv("VAPID_SUBJECT", "https://lykostech.app"),
+		Port:                getenv("PORT", "8080"),
+		Env:                 getenv("ENV", "local"),
+		DatabaseURL:         os.Getenv("DATABASE_URL"),
+		EdgeSecret:          os.Getenv("EDGE_SECRET"),
+		SupabaseURL:         os.Getenv("SUPABASE_URL"),
+		SupabaseKey:         os.Getenv("SUPABASE_PUBLISHABLE_KEY"),
+		SupabaseSecretKey:   os.Getenv("SUPABASE_SECRET_KEY"),
+		TestLoginKey:        os.Getenv("TEST_LOGIN_KEY"),
+		AssistantSigningKey: os.Getenv("ASSISTANT_SIGNING_KEY"),
+		PostHogKey:          os.Getenv("POSTHOG_KEY"),
+		PostHogFlagsKey:     os.Getenv("POSTHOG_FLAGS_KEY"),
+		PostHogHost:         getenv("POSTHOG_HOST", "https://us.i.posthog.com"),
+		TomorrowKey:         os.Getenv("TOMORROW_IO_API_KEY"),
+		VapidPublicKey:      os.Getenv("VAPID_PUBLIC_KEY"),
+		VapidPrivateKey:     os.Getenv("VAPID_PRIVATE_KEY"),
+		VapidSubject:        getenv("VAPID_SUBJECT", "https://lykostech.app"),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")
@@ -78,6 +81,13 @@ func Load() (Config, error) {
 		if len(cfg.TestLoginKey) < 32 {
 			return Config{}, errors.New("TEST_LOGIN_KEY: want at least 32 characters (openssl rand -hex 32)")
 		}
+		// The test sign-in comes with /mcp (staging's build), whose write tools sign previews.
+		if cfg.AssistantSigningKey == "" {
+			return Config{}, errors.New("ASSISTANT_SIGNING_KEY is required with TEST_LOGIN_KEY (openssl rand -hex 32)")
+		}
+	}
+	if n := len(cfg.AssistantSigningKey); n > 0 && n < 32 {
+		return Config{}, fmt.Errorf("ASSISTANT_SIGNING_KEY: want at least 32 characters (openssl rand -hex 32), got %d", n)
 	}
 
 	switch v := os.Getenv("JOBS_SCHEDULE"); v {

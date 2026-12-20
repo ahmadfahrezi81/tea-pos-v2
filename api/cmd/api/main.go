@@ -68,6 +68,7 @@ func main() {
 		Sessions:       auth.NewSessions(q),
 		Supabase:       auth.NewSupabase(cfg.SupabaseURL, cfg.SupabaseKey),
 		TestLoginKey:   cfg.TestLoginKey,
+		AssistantKey:   cfg.AssistantSigningKey,
 		Telemetry:      tel,
 		Files:          files.NewStorage(cfg.SupabaseURL, cfg.SupabaseSecretKey),
 		Jobs:           inserter,

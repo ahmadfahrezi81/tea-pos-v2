@@ -4,6 +4,7 @@
 package tools
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -36,6 +37,10 @@ type Session struct {
 	Me contract.MeTenant
 	// Language is the person's, en or id: what help answers in first.
 	Language string
+	// UserID is the person's, read by SignIn: a preview is theirs alone.
+	UserID string
+	// SigningKey signs previews (ASSISTANT_SIGNING_KEY); without it the write tools are not offered.
+	SigningKey []byte
 }
 
 // RouteError is a route's refusal, as {status, code, message}.
@@ -59,7 +64,7 @@ func (s *Session) SignIn(ctx context.Context) error {
 	}
 	for _, t := range me.Tenants {
 		if t.Slug == s.Tenant {
-			s.Me, s.Language = t, me.User.Language
+			s.Me, s.Language, s.UserID = t, me.User.Language, me.User.ID
 			return nil
 		}
 	}
@@ -68,29 +73,55 @@ func (s *Session) SignIn(ctx context.Context) error {
 
 // get calls GET path (under /tenants/{tenant} unless it starts with /me) and decodes the answer into out.
 func (s *Session) get(ctx context.Context, path string, query url.Values, out any) error {
-	if path != "/me" {
-		path = "/tenants/" + url.PathEscape(s.Tenant) + path
-	}
 	if len(query) > 0 {
 		path += "?" + query.Encode()
 	}
+	_, err := s.call(ctx, http.MethodGet, path, nil, "", out)
+	return err
+}
+
+// post calls POST path with a JSON body, saved once per key; replayed says it had already been saved.
+func (s *Session) post(ctx context.Context, path string, body any, key string, out any) (replayed bool, err error) {
+	b, err := json.Marshal(body)
+	if err != nil {
+		return false, err
+	}
+	res, err := s.call(ctx, http.MethodPost, path, b, key, out)
+	return res != nil && res.Header.Get("Idempotent-Replayed") == "true", err
+}
+
+// call is one request to our own router, as the person, marked as the Assistant's.
+func (s *Session) call(ctx context.Context, method, path string, body []byte, key string, out any) (*http.Response, error) {
+	if path != "/me" {
+		path = "/tenants/" + url.PathEscape(s.Tenant) + path
+	}
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(middleware.WithApp(ctx, "backoffice"), http.MethodGet, path, nil)
+	ctx = middleware.WithVia(middleware.WithApp(ctx, "backoffice"), "assistant")
+	req, err := http.NewRequestWithContext(ctx, method, path, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	req.AddCookie(s.Cookie)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if key != "" {
+		req.Header.Set("Idempotency-Key", key)
+	}
 	rec := httptest.NewRecorder()
 	middleware.Recover(s.Handler).ServeHTTP(rec, req)
 	res := rec.Result()
-	body, _ := io.ReadAll(res.Body)
+	raw, _ := io.ReadAll(res.Body)
 	if res.StatusCode >= 300 {
 		e := &RouteError{Status: res.StatusCode, Code: "error", Message: http.StatusText(res.StatusCode)}
-		_ = json.Unmarshal(body, e)
-		return e
+		_ = json.Unmarshal(raw, e)
+		return res, e
 	}
-	return json.Unmarshal(body, out)
+	if out == nil || len(raw) == 0 {
+		return res, nil
+	}
+	return res, json.Unmarshal(raw, out)
 }
 
 // Tool is one entry of the registry.
@@ -101,9 +132,12 @@ type Tool struct {
 	Access auth.Access
 	// Routes are the operation ids it calls, for the permission test.
 	Routes []string
-	Write  bool
-	add    func(*mcp.Server, *Session)
-	run    func(context.Context, *Session, json.RawMessage) (any, error)
+	// Write saves a change; only confirm does, from a preview another tool signed.
+	Write bool
+	// Signs makes or reads a signed preview.
+	Signs bool
+	add   func(*mcp.Server, *Session)
+	run   func(context.Context, *Session, json.RawMessage) (any, error)
 }
 
 // define makes a tool from a typed function. A panic in it is a tool error, never a crashed API
@@ -142,11 +176,16 @@ func define[In, Out any](t Tool, fn func(context.Context, *Session, In) (Out, er
 
 // All is every tool (tools/list sorts them by name).
 func All() []Tool {
-	return []Tool{salesTool, dayTool, ordersTool, payTool, findTool, waitingTool, helpTool}
+	return []Tool{salesTool, dayTool, ordersTool, payTool, findTool, waitingTool, helpTool, approveTool, confirmTool}
 }
 
-// Allowed says whether the person's level in the tool's app is enough: the owner always is.
-func (t Tool) Allowed(me contract.MeTenant) bool {
+// Allowed says whether the person may use the tool: their level in its app is enough (the owner
+// always is), and a tool that previews or saves a change needs the signing key.
+func (t Tool) Allowed(s *Session) bool {
+	if t.Signs && len(s.SigningKey) == 0 {
+		return false
+	}
+	me := s.Me
 	if me.Owner {
 		return true
 	}
@@ -165,7 +204,7 @@ func (t Tool) Allowed(me contract.MeTenant) bool {
 // Register adds to server the tools the person may use (item 37: the rest are not even listed).
 func Register(server *mcp.Server, s *Session) {
 	for _, t := range All() {
-		if t.Allowed(s.Me) {
+		if t.Allowed(s) {
 			t.add(server, s)
 		}
 	}
@@ -175,7 +214,7 @@ func Register(server *mcp.Server, s *Session) {
 func Run(ctx context.Context, s *Session, name string, input string) (any, error) {
 	for _, t := range All() {
 		if t.Name == name {
-			if !t.Allowed(s.Me) {
+			if !t.Allowed(s) {
 				return nil, &RouteError{Status: http.StatusForbidden, Code: "not_allowed", Message: "Not allowed"}
 			}
 			return t.run(ctx, s, json.RawMessage(input))

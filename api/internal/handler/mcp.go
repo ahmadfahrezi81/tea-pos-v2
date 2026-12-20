@@ -40,7 +40,7 @@ func registerMCP(mux *http.ServeMux, d Deps) {
 			httpx.Write(w, errRouteNotFound)
 			return
 		}
-		s := &tools.Session{Handler: mux, Tenant: tenant}
+		s := &tools.Session{Handler: mux, Tenant: tenant, SigningKey: []byte(d.AssistantKey)}
 		if c, err := r.Cookie(auth.CookieName); err == nil {
 			s.Cookie = c
 		} else {

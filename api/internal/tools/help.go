@@ -29,7 +29,7 @@ type HelpInput struct {
 }
 
 type HelpOutput struct {
-	Topics []HelpTopic `json:"topics" jsonschema:"the best matches, at most 3; empty when Help has nothing on it"`
+	Topics []HelpTopic `json:"topics" jsonschema:"the best matches, at most 3; empty when Help has nothing on it: then say so, never guess"`
 }
 
 type HelpTopic struct {
@@ -90,7 +90,8 @@ var helpTool = define(Tool{
 							score++
 						}
 					}
-					if score > 0 {
+					// A title word, or two words of its points: one stray word is no answer.
+					if score >= 2 {
 						found = append(found, scored{HelpTopic{app, g.Title, t.Title, t.Points, t.If}, score})
 					}
 				}

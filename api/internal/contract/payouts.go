@@ -81,6 +81,20 @@ type ReviewDayInput struct {
 	}
 }
 
+type PayDecisionsInput struct {
+	Tenant string `path:"tenant"`
+	Body   struct {
+		Status string            `json:"status" enum:"approved,rejected"`
+		Items  []PayDecisionItem `json:"items" minItems:"1" maxItems:"50"`
+		Expect string            `json:"expect" pattern:"^[0-9a-f]{64}$" doc:"The rows' digest as the preview saw them (domain.DecisionDigest): if any changed since, nothing is saved"`
+	}
+}
+
+type PayDecisionItem struct {
+	Kind string `json:"kind" enum:"commission,claim"`
+	ID   string `json:"id" format:"uuid"`
+}
+
 type ReviewDayOutput struct {
 	Body struct {
 		Commissions int64 `json:"commissions" doc:"How many were decided"`

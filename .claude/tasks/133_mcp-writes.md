@@ -1,6 +1,6 @@
 # Task 133 — MCP phase 3: preview then confirm, approve many at once
 
-**Status: planned 2026-12-20, reviewed against the code the same day, waiting on the owner's review. Starts after task 132; the fixes from trying phase 2 on staging added (owner, 2026-12-20).**
+**Status: in progress 2026-12-20 (owner: "Make it and start"). `ASSISTANT_SIGNING_KEY` made in Infisical `staging` (64 characters, never printed; Railway's staging api has it). Built; format, lint, typecheck, unit, integration (also with `testlogin`), e2e here and generate:check pass. Waiting on the owner for the PR.**
 
 ## The goal
 
@@ -28,7 +28,15 @@ A yes for Claude to make `ASSISTANT_SIGNING_KEY` in Infisical `staging` only (a 
 ## Done when
 
 - On staging, `approve` then `confirm` decides the claims; confirming again changes nothing.
-- Staging's e2e seed has claim types and eligibility for its `test-` users, and the test rejects what it made (or uses a fresh date), so a second run the same day passes (claims are one per day, month or ever).
+- e2e (here and on staging) lists `approve` and `confirm`, gets a preview that saves nothing, and has a changed preview refused. It confirms nothing: a claim only waits once a closed day stamps it into a payout, so a write there would hang on other tests' order; the full write runs in the integration test against a real database.
+
+## As built
+
+- **The preview lives in `internal/domain`** (`DecisionPreview`, `DecisionDigest`), so its round trip, expiry, wrong key and every changed character are unit tested where unit tests live. Packed small (ids as 16 bytes, a 16-byte HMAC): about 1,200 characters at 50 rows. It lasts 1 hour.
+- **`preview_expired` is the tool's message, not an API code:** `confirm` checks the expiry before calling any route, so no route can answer it and an unused code would fail `staticcheck`. `preview_changed` is the route's (409), with words in both languages.
+- **A payout settled between preview and confirm** is set in the test by SQL: v2's settle refuses a payout with anything still pending, so only v1 can do it.
+- **The route's 51-row refusal is 400**, as every shape error.
+- **Without `ASSISTANT_SIGNING_KEY` the write tools aren't offered;** `TEST_LOGIN_KEY` without it refuses to start, so staging can't run without it.
 
 ## Not in this task
 

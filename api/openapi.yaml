@@ -1753,6 +1753,7 @@ components:
             - period_not_found
             - person_not_found
             - place_not_found
+            - preview_changed
             - product_changed
             - product_not_sold
             - proof_required
@@ -2957,6 +2958,46 @@ components:
           type: string
       required:
         - items
+      type: object
+    PayDecisionItem:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+        kind:
+          enum:
+            - commission
+            - claim
+          type: string
+      required:
+        - kind
+        - id
+      type: object
+    PayDecisionsInputBody:
+      additionalProperties: false
+      properties:
+        expect:
+          description: "The rows' digest as the preview saw them (domain.DecisionDigest): if any changed since, nothing is saved"
+          pattern: ^[0-9a-f]{64}$
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/PayDecisionItem"
+          maxItems: 50
+          minItems: 1
+          type:
+            - array
+            - "null"
+        status:
+          enum:
+            - approved
+            - rejected
+          type: string
+      required:
+        - status
+        - items
+        - expect
       type: object
     PayPendingOutputBody:
       additionalProperties: false
@@ -7572,6 +7613,43 @@ paths:
                 $ref: "#/components/schemas/Error"
           description: Error
       summary: Approve or reject one commission
+      tags:
+        - pay
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/pay/decisions:
+    post:
+      operationId: decidePay
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayDecisionsInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewDayOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Approve or reject a list of commissions and claims at once, only if none changed since they were shown
       tags:
         - pay
       x-access:

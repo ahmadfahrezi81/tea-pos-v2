@@ -20,6 +20,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/idem"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/middleware"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
 
@@ -132,6 +133,74 @@ func registerPayouts(api huma.API, d Deps) {
 			}
 			out := &contract.ReviewDayOutput{}
 			out.Body.Commissions, out.Body.Claims = cms, cls
+			return out, nil
+		})
+
+	route(api, op("decidePay", http.MethodPost, "/decisions", "Approve or reject a list of commissions and claims at once, only if none changed since they were shown"), payWrite,
+		func(ctx context.Context, in *contract.PayDecisionsInput) (*contract.ReviewDayOutput, error) {
+			caller, _ := auth.CallerFrom(ctx)
+			var cms, cls []pgtype.UUID
+			for _, it := range in.Body.Items {
+				var id pgtype.UUID
+				if err := id.Scan(it.ID); err != nil {
+					return nil, errPreviewChanged
+				}
+				if it.Kind == "commission" {
+					cms = append(cms, id)
+				} else {
+					cls = append(cls, id)
+				}
+			}
+			q := idem.Queries(ctx, d.Queries)
+			// Locked and checked in the save's own transaction: nobody decides or settles them in between.
+			lockedCms, err := q.LockDecisionCommissions(ctx, store.LockDecisionCommissionsParams{TenantID: caller.TenantID, Ids: cms})
+			if err != nil {
+				return nil, err
+			}
+			lockedCls, err := q.LockDecisionClaims(ctx, store.LockDecisionClaimsParams{TenantID: caller.TenantID, Ids: cls})
+			if err != nil {
+				return nil, err
+			}
+			seen := make([]domain.DecisionRow, 0, len(in.Body.Items))
+			settled := false
+			for _, r := range lockedCms {
+				seen = append(seen, domain.DecisionRow{Kind: "commission", ID: r.ID.String(), Status: r.Status, Amount: r.Amount})
+				settled = settled || r.PayoutStatus == "paid" || r.PayoutStatus == "skipped"
+			}
+			for _, r := range lockedCls {
+				seen = append(seen, domain.DecisionRow{Kind: "claim", ID: r.ID.String(), Status: r.Status, Amount: r.Amount})
+				settled = settled || r.PayoutStatus == "paid" || r.PayoutStatus == "skipped"
+			}
+			if settled {
+				return nil, errPayoutSettled
+			}
+			if len(seen) != len(in.Body.Items) || domain.DecisionDigest(seen) != in.Body.Expect {
+				return nil, errPreviewChanged
+			}
+			status := in.Body.Status
+			nCms, err := q.DecideCommissions(ctx, store.DecideCommissionsParams{TenantID: caller.TenantID, Ids: cms, Status: status})
+			if err != nil {
+				return nil, err
+			}
+			nCls, err := q.DecideClaims(ctx, store.DecideClaimsParams{TenantID: caller.TenantID, Ids: cls, Status: status})
+			if err != nil {
+				return nil, err
+			}
+			// One entry per table with its count, as reviewDay writes.
+			if nCms > 0 {
+				if err := logActivity(ctx, q, caller, pgtype.UUID{}, "payroll_commission_updated", pgtype.UUID{}, "payroll_commissions",
+					map[string]any{"status": status, "bulk": true, "count": nCms}); err != nil {
+					return nil, err
+				}
+			}
+			if nCls > 0 {
+				if err := logActivity(ctx, q, caller, pgtype.UUID{}, "claim_status_updated", pgtype.UUID{}, "payroll_claims",
+					map[string]any{"status": status, "bulk": true, "count": nCls}); err != nil {
+					return nil, err
+				}
+			}
+			out := &contract.ReviewDayOutput{}
+			out.Body.Commissions, out.Body.Claims = nCms, nCls
 			return out, nil
 		})
 }
@@ -419,6 +488,9 @@ func openForDecisions(ctx context.Context, q *store.Queries, tenant, user pgtype
 }
 
 func logActivity(ctx context.Context, q *store.Queries, caller auth.Caller, storeID pgtype.UUID, kind string, ref pgtype.UUID, table string, meta map[string]any) error {
+	if via := middleware.Via(ctx); via != "" {
+		meta["via"] = via
+	}
 	b, err := json.Marshal(meta)
 	if err != nil {
 		return err

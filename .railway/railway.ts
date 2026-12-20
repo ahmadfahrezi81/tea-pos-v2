@@ -63,8 +63,15 @@ export default defineRailway((ctx) => {
             // When a release breaks older apps, its PR adds e.g. MIN_APP_VERSION: "seller@2026.11.2"
             // (426, and the app updates itself).
 
-            // Staging only: the test sign-in for end-to-end tests, compiled in by the build tag.
-            ...(prod ? {} : { GO_BUILD_TAGS: "testlogin", TEST_LOGIN_KEY: preserve() }),
+            // Staging only, compiled in by the build tag: the test sign-in for end-to-end tests, and
+            // /mcp, whose previews ASSISTANT_SIGNING_KEY signs.
+            ...(prod
+                ? {}
+                : {
+                      GO_BUILD_TAGS: "testlogin",
+                      TEST_LOGIN_KEY: preserve(),
+                      ASSISTANT_SIGNING_KEY: preserve(),
+                  }),
         },
     });
     const realtime = service("realtime", {

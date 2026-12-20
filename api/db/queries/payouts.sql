@@ -121,6 +121,30 @@ WHERE (sqlc.narg(user_id)::uuid IS NULL OR w.user_id = sqlc.narg(user_id)::uuid)
 ORDER BY w.date DESC, w.id DESC
 LIMIT @row_limit;
 
+-- name: LockDecisionCommissions :many
+-- A bulk decision's commissions, locked until its transaction ends, with their payout's status.
+SELECT pc.id, pc.status, pc.total_commission::bigint AS amount, COALESCE(p.status, '')::text AS payout_status
+FROM payroll_commissions pc
+LEFT JOIN payroll_payouts p ON p.id = pc.payout_id
+WHERE pc.tenant_id = @tenant_id AND pc.id = ANY(@ids::uuid[])
+FOR UPDATE OF pc;
+
+-- name: LockDecisionClaims :many
+SELECT cl.id, cl.status, cl.amount::bigint AS amount, COALESCE(p.status, '')::text AS payout_status
+FROM payroll_claims cl
+LEFT JOIN payroll_payouts p ON p.id = cl.payout_id
+WHERE cl.tenant_id = @tenant_id AND cl.id = ANY(@ids::uuid[])
+FOR UPDATE OF cl;
+
+-- name: DecideCommissions :execrows
+-- Only what is still pending: a decision already made is never overturned.
+UPDATE payroll_commissions SET status = @status
+WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]) AND status = 'pending';
+
+-- name: DecideClaims :execrows
+UPDATE payroll_claims SET status = @status
+WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]) AND status = 'pending';
+
 -- name: CountPayoutPending :one
 SELECT ((SELECT count(*) FROM payroll_commissions pc WHERE pc.payout_id = @id::uuid AND pc.tenant_id = @tenant_id::uuid AND pc.status = 'pending')
     + (SELECT count(*) FROM payroll_claims cl WHERE cl.payout_id = @id::uuid AND cl.tenant_id = @tenant_id::uuid AND cl.status = 'pending'))::int;
