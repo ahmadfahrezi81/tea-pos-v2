@@ -10,7 +10,7 @@ import (
 
 type WaitingInput struct {
 	Person string `json:"person,omitempty" jsonschema:"one person's name; empty is everyone"`
-	When   string `json:"when,omitempty" jsonschema:"only these days: yesterday, this_week, last_week, this_month, last_month, this_pay_period, last_pay_period, a date or two dates; empty is every day"`
+	When   string `json:"when,omitempty" jsonschema:"only these days: yesterday, this_week, last_week, this_month, last_month, this_pay_period, last_pay_period, today, a date 2026-12-20, or 2026-12-01..2026-12-20; empty is every day"`
 	Limit  int    `json:"limit,omitempty" jsonschema:"how many, newest day first: 20 by default, at most 50"`
 }
 
@@ -36,8 +36,9 @@ type WaitingItem struct {
 
 var waitingTool = define(Tool{
 	Name: "waiting",
-	Description: "Commissions and claims still to approve, newest day first: at most 50, with the business's total waiting " +
-		"(the Pay badge's count) and the shown amounts added up. Filter by one person and a range of days.",
+	Description: "Commissions and claims still to approve, newest day first: at most 50, with the shown amounts added up. " +
+		"Filter by one person, a range of days, or both. total is everything waiting in the whole business, every period, " +
+		"whatever the filters (the Pay badge's count); shown is how many came back for this filter.",
 	Access: backofficeRead,
 	Routes: []string{"getUac", "listPayWaiting"},
 }, func(ctx context.Context, s *Session, in WaitingInput) (WaitingOutput, error) {

@@ -26,7 +26,7 @@ type ApproveInput struct {
 	Decision string   `json:"decision" jsonschema:"approve or reject"`
 	IDs      []string `json:"ids,omitempty" jsonschema:"commission and claim ids from waiting"`
 	Person   string   `json:"person,omitempty" jsonschema:"everything waiting for this person (with when, only those days)"`
-	When     string   `json:"when,omitempty" jsonschema:"only these days: yesterday, this_week, last_week, this_pay_period, last_pay_period, a date or two dates"`
+	When     string   `json:"when,omitempty" jsonschema:"everything waiting on these days (with person, only theirs): today, yesterday, this_week, last_week, this_month, last_month, this_pay_period, last_pay_period, a date 2026-12-20, or 2026-12-01..2026-12-20"`
 	All      bool     `json:"all,omitempty" jsonschema:"everything waiting in the business"`
 }
 
@@ -49,20 +49,24 @@ type PersonChoice struct {
 
 var approveTool = define(Tool{
 	Name: "approve",
-	Description: "Prepares approving or rejecting commissions and claims that are waiting: by ids from waiting, by a person and days, " +
-		"or all. Saves nothing: it returns a preview (who, how many, how much) to show the person; " +
+	Description: "Prepares approving or rejecting commissions and claims that are waiting, chosen one way: ids from waiting; " +
+		"a person, days (when), or both; or all. Saves nothing: it returns a preview (who, how many, how much) to show the person; " +
 		"only after they say yes, call confirm with the preview. At most 50 at once; more is refused (approve in smaller groups).",
 	Access: payAdmin,
 	Routes: []string{"getUac", "listPayWaiting"},
 	Signs:  true,
 }, func(ctx context.Context, s *Session, in ApproveInput) (ApproveOutput, error) {
-	status := map[string]string{"approve": "approved", "reject": "rejected"}[strings.ToLower(in.Decision)]
+	decision := strings.ToLower(strings.TrimSpace(in.Decision))
+	status := map[string]string{"approve": "approved", "reject": "rejected"}[decision]
 	if status == "" {
 		return ApproveOutput{}, errors.New("decision: approve or reject")
 	}
-	byIDs := len(in.IDs) > 0
-	if byIDs == (in.Person != "" || in.When != "" || in.All) {
-		return ApproveOutput{}, errors.New("say which: ids from waiting, or a person and/or when, or all: true")
+	byIDs, byFilter := len(in.IDs) > 0, in.Person != "" || in.When != ""
+	switch n := btoi(byIDs) + btoi(byFilter) + btoi(in.All); {
+	case n == 0:
+		return ApproveOutput{}, errors.New("say which: ids from waiting, a person and/or when, or all: true")
+	case n > 1:
+		return ApproveOutput{}, errors.New("choose one way only: ids from waiting, a person and/or when, or all: true")
 	}
 	if len(in.IDs) > maxDecisions {
 		return ApproveOutput{}, fmt.Errorf("at most %d at once: approve in smaller groups", maxDecisions)
@@ -129,7 +133,7 @@ var approveTool = define(Tool{
 	}
 	p := domain.DecisionPreview{Status: status, Expires: time.Now().Add(domain.PreviewTTL), User: s.UserID, Tenant: s.Tenant}
 	seen := make([]domain.DecisionRow, len(rows))
-	out := ApproveOutput{Decision: in.Decision, Count: len(rows), People: []PersonChoice{}}
+	out := ApproveOutput{Decision: decision, Count: len(rows), People: []PersonChoice{}}
 	byPerson := map[string]*PersonChoice{}
 	for i, r := range rows {
 		seen[i] = domain.DecisionRow{Kind: r.Kind, ID: r.ID, Status: "pending", Amount: r.Amount}
@@ -156,7 +160,7 @@ var approveTool = define(Tool{
 	if err != nil {
 		return out, err
 	}
-	out.Preview, out.Expires = token, wibTime(p.Expires)
+	out.Preview, out.Expires = token, wibTime(p.Expires)+" WIB"
 	out.Ask = "Show the person who, how many and how much, and ask. Call confirm with this preview only after they say yes; it ends at " + out.Expires + "."
 	return out, nil
 })
@@ -166,8 +170,8 @@ type ConfirmInput struct {
 }
 
 type ConfirmOutput struct {
-	Saved        bool   `json:"saved"`
-	AlreadySaved bool   `json:"alreadySaved,omitempty" jsonschema:"this preview was confirmed before: nothing changed twice"`
+	Saved        bool   `json:"saved" jsonschema:"saved now; false when alreadySaved"`
+	AlreadySaved bool   `json:"alreadySaved,omitempty" jsonschema:"this preview was confirmed before: nothing new was saved; the counts are the first save's"`
 	Decision     string `json:"decision"`
 	Commissions  int64  `json:"commissions"`
 	Claims       int64  `json:"claims"`
@@ -211,5 +215,12 @@ var confirmTool = define(Tool{
 		return ConfirmOutput{}, err
 	}
 	decision := map[string]string{"approved": "approve", "rejected": "reject"}[p.Status]
-	return ConfirmOutput{Saved: true, AlreadySaved: replayed, Decision: decision, Commissions: res.Body.Commissions, Claims: res.Body.Claims}, nil
+	return ConfirmOutput{Saved: !replayed, AlreadySaved: replayed, Decision: decision, Commissions: res.Body.Commissions, Claims: res.Body.Claims}, nil
 })
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}

@@ -89,6 +89,13 @@ func TestToolsDecide(t *testing.T) {
 	if _, err := run(session(testkit.AdminA, ""), "approve", `{"decision":"approve","all":true}`); err == nil {
 		t.Error("approve without a signing key")
 	}
+	// Two ways at once says to choose one; a capital decision is read and answered in lower case.
+	if _, err := run(admin, "approve", `{"decision":"approve","all":true,"ids":["`+c1+`"]}`); err == nil || !strings.Contains(err.Error(), "one way only") {
+		t.Errorf("ids and all: %v", err)
+	}
+	if got, err := run(admin, "approve", `{"decision":"Approve","all":true}`); err != nil || !strings.Contains(got, `"decision":"approve"`) || !strings.Contains(got, ` WIB"`) {
+		t.Errorf("Approve: %s %v", got, err)
+	}
 	// Bad input, and more than 50.
 	for _, in := range []string{`{"decision":"maybe","all":true}`, `{"decision":"approve"}`, `{"decision":"approve","all":true,"ids":["` + c1 + `"]}`,
 		`{"decision":"approve","ids":["00000000-0000-0000-0000-000000000000"]}`} {
@@ -127,7 +134,7 @@ func TestToolsDecide(t *testing.T) {
 	if s := statuses(); s != "approved,pending,approved" {
 		t.Errorf("after confirm: %s", s)
 	}
-	if got, err := run(admin, "confirm", byIDs); err != nil || !strings.Contains(got, `"alreadySaved":true`) || !strings.Contains(got, `"commissions":1,"claims":1`) {
+	if got, err := run(admin, "confirm", byIDs); err != nil || !strings.Contains(got, `"saved":false,"alreadySaved":true`) || !strings.Contains(got, `"commissions":1,"claims":1`) {
 		t.Errorf("second confirm: %s %v", got, err)
 	}
 	var logs, via int

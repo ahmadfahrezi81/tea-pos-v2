@@ -1,6 +1,6 @@
 # Task 133 — MCP phase 3: preview then confirm, approve many at once
 
-**Status: in progress 2026-12-20 (owner: "Make it and start"). `ASSISTANT_SIGNING_KEY` made in Infisical `staging` (64 characters, never printed; Railway's staging api has it). Built; format, lint, typecheck, unit, integration (also with `testlogin`), e2e here and generate:check pass. Waiting on the owner for the PR.**
+**Status: done 2026-12-20, PR #289. Deployed to staging; `e2e on staging` passed. On staging a session approved 2 of `test-a`'s waiting commissions with `approve` then `confirm` (both now approved, one activity row with `via: assistant`, count 2); the second confirm answered already saved; a changed preview and every bad input were refused; the phase 2 fixes hold.**
 
 ## The goal
 
@@ -37,6 +37,10 @@ A yes for Claude to make `ASSISTANT_SIGNING_KEY` in Infisical `staging` only (a 
 - **A payout settled between preview and confirm** is set in the test by SQL: v2's settle refuses a payout with anything still pending, so only v1 can do it.
 - **The route's 51-row refusal is 400**, as every shape error.
 - **Without `ASSISTANT_SIGNING_KEY` the write tools aren't offered;** `TEST_LOGIN_KEY` without it refuses to start, so staging can't run without it.
+
+## After the staging try (2026-12-20)
+
+Wording only, so a model reads the answers right: `waiting`'s description says `total` is the whole business, every period, whatever the filters (it was only on the output field, which the model never saw); a second `confirm` answers `saved: false` with `alreadySaved: true`; `approve` says to choose one way (ids, a person and/or days, or all), shows the date format, answers the decision in lower case, and its `expires` ends in WIB.
 
 ## Not in this task
 
