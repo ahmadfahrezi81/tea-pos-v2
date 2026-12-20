@@ -65,13 +65,17 @@ export default defineRailway((ctx) => {
             // (426, and the app updates itself).
 
             // Staging only, compiled in by the build tag: the test sign-in for end-to-end tests, and
-            // /mcp, whose previews ASSISTANT_SIGNING_KEY signs.
+            // /mcp, whose previews ASSISTANT_SIGNING_KEY signs. The Assistant's model, hosts and daily
+            // cap come from Infisical when set there (the defaults are in Go's config).
             ...(prod
                 ? {}
                 : {
                       GO_BUILD_TAGS: "testlogin",
                       TEST_LOGIN_KEY: preserve(),
                       ASSISTANT_SIGNING_KEY: preserve(),
+                      ASSISTANT_MODELS: preserve(),
+                      ASSISTANT_HOSTS: preserve(),
+                      ASSISTANT_DAILY_CAP_USD: preserve(),
                   }),
         },
     });
@@ -113,6 +117,8 @@ export default defineRailway((ctx) => {
                 : {
                       OPENROUTER_API_KEY: api.env.OPENROUTER_API_KEY,
                       ASSISTANT_SIGNING_KEY: api.env.ASSISTANT_SIGNING_KEY,
+                      ASSISTANT_MODELS: api.env.ASSISTANT_MODELS,
+                      ASSISTANT_HOSTS: api.env.ASSISTANT_HOSTS,
                       SUPABASE_URL: api.env.SUPABASE_URL,
                       SUPABASE_PUBLISHABLE_KEY: api.env.SUPABASE_PUBLISHABLE_KEY,
                       SUPABASE_SECRET_KEY: api.env.SUPABASE_SECRET_KEY,

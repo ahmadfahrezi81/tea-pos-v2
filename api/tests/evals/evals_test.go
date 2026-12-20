@@ -26,6 +26,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/assistant"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/config"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
@@ -89,10 +90,7 @@ func TestEvals(t *testing.T) {
 		t.Skip("OPENROUTER_API_KEY is not set: run under infisical run --env=staging --path=/app")
 	}
 	models := strings.Split(envOr("ASSISTANT_MODELS", "deepseek/deepseek-v4.1-flash-1214"), ",")
-	var hosts []string
-	if h := os.Getenv("ASSISTANT_HOSTS"); h != "" {
-		hosts = strings.Split(h, ",")
-	}
+	hosts := strings.Split(envOr("ASSISTANT_HOSTS", config.DefaultAssistantHosts), ",")
 	client := &model.Client{Key: key, Models: models, Hosts: hosts, HTTP: &http.Client{}}
 	only := os.Getenv("EVAL")
 	t.Run("cases", func(t *testing.T) {

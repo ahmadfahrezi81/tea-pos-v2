@@ -33,8 +33,8 @@ type Config struct {
 	AssistantSigningKey string
 	// OpenRouterKey turns on the Assistant's turns in the worker (task 135); without it none run.
 	OpenRouterKey string
-	// AssistantModels is the model and its fallbacks, AssistantHosts the providers allowed (empty: any
-	// that keeps no data), both comma separated, so a switch needs no code (items 8, 43).
+	// AssistantModels is the model and its fallbacks, AssistantHosts the hosts allowed (US, zero data
+	// retention, full-precision copies; chosen by the evals), both comma separated: Infisical changes them.
 	AssistantModels, AssistantHosts []string
 	// AssistantDailyCap is what a business's turns may cost in a day, in US dollars (item 9).
 	AssistantDailyCap float64
@@ -75,7 +75,7 @@ func Load() (Config, error) {
 		VapidSubject:        getenv("VAPID_SUBJECT", "https://lykostech.app"),
 		OpenRouterKey:       os.Getenv("OPENROUTER_API_KEY"),
 		AssistantModels:     list(getenv("ASSISTANT_MODELS", "deepseek/deepseek-v4.1-flash-1214")),
-		AssistantHosts:      list(os.Getenv("ASSISTANT_HOSTS")),
+		AssistantHosts:      list(getenv("ASSISTANT_HOSTS", DefaultAssistantHosts)),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")
@@ -158,6 +158,9 @@ func (c Config) RequireSupabase() error {
 	}
 	return nil
 }
+
+// DefaultAssistantHosts: US, zero data retention, fp8 or better; all passed the evals (2026-12-20).
+const DefaultAssistantHosts = "inference-net/fp8/us,doubleword/fp8/us,fireworks/us"
 
 func getenv(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {

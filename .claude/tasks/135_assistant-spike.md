@@ -26,13 +26,16 @@ Phase 5 of [RFC: Assistant and MCP](https://app.notion.com/p/43095a71540581e4add
 - **The preview id never reaches the model:** it is kept on the tool's row and the model reads "shown to the person as a Confirm card". The instructions also say there is no confirm tool in chat.
 - **Evals:** `api/tests/evals` (tags `integration,evals`), `pnpm --filter @tea-pos/api evals` with `TEST_DATABASE_URL` under `infisical run --env=staging --path=/app`. 40 cases, 40 of 40 twice after the fixes; about Rp 5-6 a turn, median 3 s. The result is in the RFC (Spike result).
 - **Found by the evals and fixed:** `pay` refused `period: current` when named; `help` ranked "new"/"baru" as topic words; the instructions now keep a post in the person's words and language, and ranges in one `sales` call.
+- **Hosts** (owner, 2026-12-20: "pick whatever makes sense"): `inference-net/fp8/us`, `doubleword/fp8/us`, `fireworks/us`: US, zero data retention, fp8 or better (no fp4 copies), cheap, and 40 of 40 on them (about Rp 4 a turn, 87% cached). OpenRouter reads the variant (a made-up one is refused). The default is `config.DefaultAssistantHosts`; Infisical's `ASSISTANT_HOSTS` (staging `/app`) overrides it, as do `ASSISTANT_MODELS` and `ASSISTANT_DAILY_CAP_USD`, declared `preserve()` in `railway.ts`. No Asian host keeps zero data and says where it runs; a US host adds about 0.2 s a model call from Singapore, small beside the model's own 1-3 s.
 - **Railway:** staging's worker gets the model key, the signing key and the Supabase keys by reference, and 3 connections; production's worker has no model key and runs no turn.
 
 ## Owner's part
 
 The OpenRouter key as a CI secret (for the release PR's eval run), when wanted.
 
-To test on staging after the merge: turn on the PostHog flag `assistant` for the owner on staging (Claude asks first), and decide the hosts (the RFC's open question).
+To test on staging after the merge: turn on the PostHog flag `assistant` for the owner on staging (Claude asks first).
+
+To swap a host that is down: set `ASSISTANT_HOSTS` in Infisical staging `/app` (comma separated, from the RFC's host list), then deploy staging again so the worker reads it.
 
 ## Done when
 
