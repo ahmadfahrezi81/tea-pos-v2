@@ -39,6 +39,8 @@ export function Segmented<T extends string>({
         value: T;
         label: string;
         icon?: ComponentType<{ size?: number; strokeWidth?: number }>;
+        /** A count shown as a pill after the word; none at 0. */
+        badge?: number;
     }[];
     value: T;
     onChange: (value: T) => void;
@@ -48,6 +50,7 @@ export function Segmented<T extends string>({
     group?: string;
 }) {
     const lg = size === "lg";
+    const counts = choices.some((c) => c.badge !== undefined);
     const index = Math.max(
         0,
         choices.findIndex((c) => c.value === value),
@@ -84,12 +87,28 @@ export function Segmented<T extends string>({
                         }}
                         className={
                             lg
-                                ? `relative flex flex-1 items-center justify-center gap-2 rounded-lg px-3.5 py-1.5 text-lg font-semibold transition-colors duration-200 disabled:opacity-40 ${on ? "text-slate-950" : "text-slate-600"}`
-                                : "relative flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold text-gray-900 disabled:opacity-40"
+                                ? `@container relative flex min-w-0 flex-1 rounded-lg py-1.5 text-lg font-semibold whitespace-nowrap transition-colors duration-200 disabled:opacity-40 ${on ? "text-slate-950" : "text-slate-600"}`
+                                : "@container relative flex min-w-0 flex-1 rounded-lg py-2 text-sm font-semibold whitespace-nowrap text-gray-900 disabled:opacity-40"
                         }
                     >
-                        {c.icon && <c.icon size={lg ? 20 : 16} strokeWidth={2.25} />}
-                        {c.label}
+                        {/* A switch with counts gives a narrow half to the word and its count, not the icon. */}
+                        <span
+                            className={`flex w-full min-w-0 items-center justify-center ${lg ? "gap-2 px-3.5" : "gap-1.5"} ${counts ? "@max-[11rem]:gap-1.5 @max-[11rem]:px-2" : ""}`}
+                        >
+                            {c.icon && (
+                                <span
+                                    className={counts ? "shrink-0 @max-[11rem]:hidden" : "shrink-0"}
+                                >
+                                    <c.icon size={lg ? 20 : 16} strokeWidth={2.25} />
+                                </span>
+                            )}
+                            <span className="truncate">{c.label}</span>
+                            {!!c.badge && (
+                                <span className="h-5 min-w-6 shrink-0 rounded-full bg-brand px-1.5 text-center text-xs leading-5 font-bold text-white">
+                                    {c.badge > 99 ? "99+" : c.badge}
+                                </span>
+                            )}
+                        </span>
                     </button>
                 );
             })}

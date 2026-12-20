@@ -52,10 +52,8 @@ function Chats() {
                     {
                         value: "activity",
                         icon: Bell,
-                        label:
-                            activity > 0
-                                ? `${t("chat.activity")} (${activity > 99 ? "99+" : activity})`
-                                : t("chat.activity"),
+                        label: t("chat.activity"),
+                        badge: activity,
                     },
                 ]}
             />

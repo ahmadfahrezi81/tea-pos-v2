@@ -54,6 +54,12 @@ export default defineRailway((ctx) => {
             // Web Push for chat (Step 68): api hands phones the public key, the worker signs with both.
             VAPID_PUBLIC_KEY: preserve(),
             VAPID_PRIVATE_KEY: preserve(),
+            // The Assistant's model (RFC: Assistant and MCP); not read yet.
+            OPENROUTER_API_KEY: preserve(),
+            // The Developer chat's Monday cards (task 123): Railway's cost and PostHog's week; not read yet.
+            ...(prod
+                ? { RAILWAY_API_TOKEN: preserve(), POSTHOG_PERSONAL_API_KEY: preserve() }
+                : {}),
             // When a release breaks older apps, its PR adds e.g. MIN_APP_VERSION: "seller@2026.11.2"
             // (426, and the app updates itself).
 
