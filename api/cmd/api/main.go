@@ -62,17 +62,18 @@ func main() {
 	}
 	mux := http.NewServeMux()
 	handler.NewAPI(mux, handler.Deps{
-		Docs:           cfg.Env == "local",
-		DB:             db,
-		Queries:        q,
-		Sessions:       auth.NewSessions(q),
-		Supabase:       auth.NewSupabase(cfg.SupabaseURL, cfg.SupabaseKey),
-		TestLoginKey:   cfg.TestLoginKey,
-		AssistantKey:   cfg.AssistantSigningKey,
-		Telemetry:      tel,
-		Files:          files.NewStorage(cfg.SupabaseURL, cfg.SupabaseSecretKey),
-		Jobs:           inserter,
-		VapidPublicKey: cfg.VapidPublicKey,
+		Docs:              cfg.Env == "local",
+		DB:                db,
+		Queries:           q,
+		Sessions:          auth.NewSessions(q),
+		Supabase:          auth.NewSupabase(cfg.SupabaseURL, cfg.SupabaseKey),
+		TestLoginKey:      cfg.TestLoginKey,
+		AssistantKey:      cfg.AssistantSigningKey,
+		AssistantDailyCap: cfg.AssistantDailyCap,
+		Telemetry:         tel,
+		Files:             files.NewStorage(cfg.SupabaseURL, cfg.SupabaseSecretKey),
+		Jobs:              inserter,
+		VapidPublicKey:    cfg.VapidPublicKey,
 	})
 
 	if err := platform.Serve(ctx, ":"+cfg.Port, middleware.Standard(mux, middleware.Options{RequestTimeout: cfg.RequestTimeout, EdgeSecret: cfg.EdgeSecret, MinAppVersions: cfg.MinAppVersions}), cfg.ShutdownTimeout); err != nil {

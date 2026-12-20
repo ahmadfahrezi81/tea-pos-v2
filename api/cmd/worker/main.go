@@ -8,14 +8,22 @@ import (
 	"errors"
 	"flag"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/assistant"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/config"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/platform"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/push"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
@@ -77,7 +85,12 @@ func main() {
 		os.Exit(1)
 	}
 
-	client, err := jobs.NewWorker(db, jobs.Deps{Weather: fetcher, Queries: q, Push: push.New(cfg.VapidPublicKey, cfg.VapidPrivateKey, cfg.VapidSubject)}, cfg.Env, cfg.JobsSchedule)
+	deps := jobs.Deps{Weather: fetcher, Queries: q, Push: push.New(cfg.VapidPublicKey, cfg.VapidPrivateKey, cfg.VapidSubject)}
+	if cfg.OpenRouterKey != "" {
+		deps.Assistant = assistantRunner(cfg, db, q, tel)
+		slog.Info("assistant on", "models", cfg.AssistantModels, "hosts", cfg.AssistantHosts)
+	}
+	client, err := jobs.NewWorker(db, deps, cfg.Env, cfg.JobsSchedule)
 	if err != nil {
 		slog.Error("jobs", "err", err)
 		os.Exit(1)
@@ -96,4 +109,24 @@ func main() {
 		slog.Error("jobs stop", "err", err)
 	}
 	slog.Info("stopped")
+}
+
+// assistantRunner runs the Assistant's turns here, calling the API's own routes in memory as the
+// person (the router alone: no network, no edge secret), so access and errors are the apps' own.
+func assistantRunner(cfg config.Config, db *pgxpool.Pool, q *store.Queries, tel *telemetry.Client) *assistant.Runner {
+	mux := http.NewServeMux()
+	handler.NewAPI(mux, handler.Deps{
+		DB:       db,
+		Queries:  q,
+		Sessions: auth.NewSessions(q),
+		Supabase: auth.NewSupabase(cfg.SupabaseURL, cfg.SupabaseKey),
+		Files:    files.NewStorage(cfg.SupabaseURL, cfg.SupabaseSecretKey),
+	})
+	return &assistant.Runner{
+		Queries:    q,
+		Model:      &model.Client{Key: cfg.OpenRouterKey, Models: cfg.AssistantModels, Hosts: cfg.AssistantHosts, HTTP: &http.Client{}},
+		Handler:    mux,
+		SigningKey: []byte(cfg.AssistantSigningKey),
+		Telemetry:  tel,
+	}
 }

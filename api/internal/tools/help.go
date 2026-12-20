@@ -116,9 +116,9 @@ var helpTool = define(Tool{
 // stop is the words too common to tell topics apart, in both languages.
 var stop = map[string]bool{
 	"how": true, "the": true, "and": true, "can": true, "what": true, "when": true, "why": true, "does": true,
-	"for": true, "with": true, "this": true, "that": true, "you": true, "your": true, "are": true, "not": true,
+	"for": true, "with": true, "this": true, "that": true, "you": true, "your": true, "are": true, "not": true, "new": true,
 	"bagaimana": true, "cara": true, "yang": true, "dan": true, "untuk": true, "dengan": true, "ini": true,
-	"itu": true, "apa": true, "kenapa": true, "tidak": true, "bisa": true, "saya": true, "kamu": true,
+	"itu": true, "apa": true, "kenapa": true, "tidak": true, "bisa": true, "saya": true, "kamu": true, "baru": true,
 }
 
 // helpWords is a text's words, folded, three letters or more, without the common ones, cut to a

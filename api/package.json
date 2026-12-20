@@ -3,7 +3,7 @@
     "private": true,
     "scripts": {
         "build": "go build ./...",
-        "lint": "test -z \"$(gofmt -l .)\" || (gofmt -l . && exit 1) && go vet -tags integration,testlogin,e2e ./... && go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -tags integration,testlogin,e2e ./...",
+        "lint": "test -z \"$(gofmt -l .)\" || (gofmt -l . && exit 1) && go vet -tags integration,testlogin,e2e,evals ./... && go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -tags integration,testlogin,e2e,evals ./...",
         "typecheck": "go build ./...",
         "test": "go test ./...",
         "test:integration": "go test -tags integration -count=1 ./tests/...",
@@ -12,6 +12,7 @@
         "db:schema": "infisical run --env=staging --path=/app -- bash scripts/db-schema.sh",
         "test:e2e": "go test -tags e2e -count=1 ./tests/e2e/",
         "test:e2e:here": "bash scripts/e2e-here.sh",
+        "evals": "go test -tags integration,evals -count=1 -v -parallel 4 -timeout 30m ./tests/evals/",
         "fake-sales": "ENV=staging infisical run --env=staging --path=/app -- go run ./tools/fakesales"
     }
 }

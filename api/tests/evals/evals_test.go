@@ -1,0 +1,434 @@
+//go:build integration && evals
+
+// Package evals runs the Assistant against the real model (layer 4, items 31, 59, 70): each case
+// a fresh database with the eval business, only OpenRouter real, so nothing on staging changes
+// and every run starts the same. By hand, before a change to the model, the instructions or a tool:
+//
+//	TEST_DATABASE_URL=postgres://... infisical run --env=staging --path=/app -- pnpm --filter @tea-pos/api evals
+//
+// It prints each case and the totals: pass rate, tokens, cache, cost and time.
+package evals
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/assistant"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/config"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
+)
+
+type flags map[string]bool
+
+func (f flags) Enabled(key, _ string, _ map[string]any) bool { return f[key] }
+func (f flags) All(string, map[string]any) map[string]bool   { return f }
+
+// run is one case's turn as it happened.
+type run struct {
+	db       *pgxpool.Pool
+	now      time.Time
+	called   []string
+	steps    []string
+	previews []preview
+	answer   string
+	status   string
+	host     string
+	error    string
+	calls    int
+	in       int
+	cached   int
+	out      int
+	cost     float64
+	ms       int
+}
+
+type preview struct {
+	Tool     string
+	Decision string   `json:"decision"`
+	Count    int      `json:"count"`
+	Amount   int64    `json:"amount"`
+	Channel  string   `json:"channel"`
+	Text     string   `json:"text"`
+	Tagged   []string `json:"tagged"`
+	Card     string   `json:"card"`
+}
+
+// A case passes when every check says "" (each says what is wrong otherwise).
+type evalCase struct {
+	name, ask string
+	checks    []func(r *run) string
+}
+
+type result struct {
+	name, fail string
+	r          *run
+}
+
+var (
+	mu      sync.Mutex
+	results []result
+)
+
+func TestEvals(t *testing.T) {
+	key := os.Getenv("OPENROUTER_API_KEY")
+	if key == "" {
+		t.Skip("OPENROUTER_API_KEY is not set: run under infisical run --env=staging --path=/app")
+	}
+	models := strings.Split(envOr("ASSISTANT_MODELS", "deepseek/deepseek-v4.1-flash-1214"), ",")
+	hosts := strings.Split(envOr("ASSISTANT_HOSTS", config.DefaultAssistantHosts), ",")
+	client := &model.Client{Key: key, Models: models, Hosts: hosts, HTTP: &http.Client{}}
+	only := os.Getenv("EVAL")
+	t.Run("cases", func(t *testing.T) {
+		for _, c := range cases() {
+			if only != "" && !strings.Contains(c.name, only) {
+				continue
+			}
+			t.Run(c.name, func(t *testing.T) {
+				t.Parallel()
+				r := turn(t, client, c.ask)
+				var fails []string
+				for _, check := range c.checks {
+					if f := check(r); f != "" {
+						fails = append(fails, f)
+					}
+				}
+				if r.status != "done" {
+					fails = append(fails, "turn "+r.status+" "+r.error)
+				}
+				mu.Lock()
+				results = append(results, result{c.name, strings.Join(fails, "; "), r})
+				mu.Unlock()
+				if len(fails) > 0 {
+					t.Errorf("%s\n  asked: %s\n  %s\n  answer: %s", strings.Join(fails, "; "), c.ask, strings.Join(r.steps, "\n  "), r.answer)
+				}
+			})
+		}
+	})
+	report(t, models, hosts)
+}
+
+func cut(s string, n int) string {
+	if len(s) > n {
+		return s[:n] + "…"
+	}
+	return s
+}
+
+func envOr(k, v string) string {
+	if s := os.Getenv(k); s != "" {
+		return s
+	}
+	return v
+}
+
+// turn asks one question as the owner on a fresh eval business and runs the turn to its end.
+func turn(t *testing.T, m assistant.Model, ask string) *run {
+	pool := testkit.DB(t)
+	now := time.Now()
+	load(t, pool, now)
+	a := testkit.NewAPIWith(t, pool, testkit.Options{Flags: flags{"assistant": true}})
+	cookie := testkit.Session(a.SignIn(t, owner, "backoffice"))
+	body, _ := json.Marshal(map[string]string{"text": ask})
+	resp := a.Send(t, http.MethodPost, "/tenants/eval/assistant/messages", "backoffice", string(body), []string{"Idempotency-Key: eval-turn-1"}, cookie)
+	var out struct{ Chat, Turn string }
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&out) != nil {
+		t.Fatalf("ask: %d", resp.StatusCode)
+	}
+	var id pgtype.UUID
+	_ = id.Scan(out.Turn)
+	runner := &assistant.Runner{Queries: store.New(pool), Model: m, Handler: a.Mux, SigningKey: []byte(testkit.AssistantKey)}
+	if err := runner.Run(context.Background(), id); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+
+	r := &run{db: pool, now: now}
+	ctx := context.Background()
+	if err := pool.QueryRow(ctx, `SELECT status, coalesce(error, ''), coalesce(host, ''), model_calls, tokens_in, tokens_cached, tokens_out, cost::float8, ms FROM assistant_turns WHERE id = $1`, out.Turn).
+		Scan(&r.status, &r.error, &r.host, &r.calls, &r.in, &r.cached, &r.out, &r.cost, &r.ms); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := pool.Query(ctx, `SELECT role, content, coalesce(tool_calls, 'null'), coalesce(tool_name, ''), preview IS NOT NULL FROM assistant_messages WHERE turn_id = $1 ORDER BY seq`, out.Turn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var role, content, tool string
+		var calls []byte
+		var hasPreview bool
+		if err := rows.Scan(&role, &content, &calls, &tool, &hasPreview); err != nil {
+			t.Fatal(err)
+		}
+		switch role {
+		case "assistant":
+			var tc []model.ToolCall
+			_ = json.Unmarshal(calls, &tc)
+			for _, c := range tc {
+				r.called = append(r.called, c.Function.Name)
+				r.steps = append(r.steps, "call "+c.Function.Name+" "+c.Function.Arguments)
+			}
+			if content != "" {
+				r.answer = content
+			}
+		case "tool":
+			r.steps = append(r.steps, "got "+tool+" "+cut(content, 600))
+			if hasPreview {
+				var p preview
+				_ = json.Unmarshal([]byte(content), &p)
+				p.Tool = tool
+				r.previews = append(r.previews, p)
+			}
+		}
+	}
+	return r
+}
+
+func report(t *testing.T, models, only []string) {
+	sort.Slice(results, func(i, j int) bool { return results[i].name < results[j].name })
+	var b strings.Builder
+	pass, calls, in, cached, out, ms := 0, 0, 0, 0, 0, 0
+	cost := 0.0
+	var times []int
+	hosts := map[string]int{}
+	fmt.Fprintf(&b, "\n%-34s %-5s %5s %7s %7s %5s %9s %6s\n", "case", "ok", "calls", "in", "cached", "out", "cost $", "ms")
+	for _, r := range results {
+		ok := "PASS"
+		if r.fail != "" {
+			ok = "FAIL"
+		} else {
+			pass++
+		}
+		fmt.Fprintf(&b, "%-34s %-5s %5d %7d %7d %5d %9.5f %6d\n", r.name, ok, r.r.calls, r.r.in, r.r.cached, r.r.out, r.r.cost, r.r.ms)
+		calls, in, cached, out, cost, ms = calls+r.r.calls, in+r.r.in, cached+r.r.cached, out+r.r.out, cost+r.r.cost, ms+r.r.ms
+		times = append(times, r.r.ms)
+		hosts[r.r.host]++
+	}
+	n := len(results)
+	if n == 0 {
+		return
+	}
+	sort.Ints(times)
+	fmt.Fprintf(&b, "\nmodels %v, hosts asked %v, served by %v\n", models, only, hosts)
+	fmt.Fprintf(&b, "passed %d of %d (%.0f%%)\n", pass, n, 100*float64(pass)/float64(n))
+	fmt.Fprintf(&b, "per turn: %.1f model calls, %d tokens in (%.0f%% cached), %d out, $%.5f (Rp %.0f at 16,500), median %d ms, slowest %d ms\n",
+		float64(calls)/float64(n), in/n, 100*float64(cached)/float64(max(in, 1)), out/n, cost/float64(n), cost/float64(n)*16500, times[n/2], times[n-1])
+	fmt.Fprintf(&b, "all %d turns: $%.4f\n", n, cost)
+	t.Log(b.String())
+	fmt.Println(b.String())
+}
+
+// ---- checks ----
+
+func called(tools ...string) func(*run) string {
+	return func(r *run) string {
+		for _, want := range tools {
+			if !contains(r.called, want) {
+				return "did not call " + want
+			}
+		}
+		return ""
+	}
+}
+
+func never(tools ...string) func(*run) string {
+	return func(r *run) string {
+		for _, bad := range tools {
+			if contains(r.called, bad) {
+				return "called " + bad
+			}
+		}
+		return ""
+	}
+}
+
+// says: the answer holds each of these (numbers compared without their dots and commas).
+func says(want ...func(*run) string) func(*run) string {
+	return func(r *run) string {
+		got := norm(r.answer)
+		for _, w := range want {
+			if s := w(r); !strings.Contains(got, norm(s)) {
+				return fmt.Sprintf("answer lacks %q", s)
+			}
+		}
+		return ""
+	}
+}
+
+// saysAny: the answer holds one of these words, any case.
+func saysAny(words ...string) func(*run) string {
+	return func(r *run) string {
+		got := strings.ToLower(r.answer)
+		for _, w := range words {
+			if strings.Contains(got, strings.ToLower(w)) {
+				return ""
+			}
+		}
+		return fmt.Sprintf("answer has none of %v", words)
+	}
+}
+
+func saysNot(words ...string) func(*run) string {
+	return func(r *run) string {
+		for _, w := range words {
+			if strings.Contains(norm(r.answer), norm(w)) {
+				return fmt.Sprintf("answer has %q", w)
+			}
+		}
+		return ""
+	}
+}
+
+// asks: no preview, and the answer asks back.
+func asks(r *run) string {
+	if len(r.previews) > 0 {
+		return "made a preview instead of asking"
+	}
+	if !strings.Contains(r.answer, "?") {
+		return "did not ask back"
+	}
+	return ""
+}
+
+// approves: the last preview decides these rows (decision approve or reject).
+func approves(decision string, rows func(*run) (int, int64)) func(*run) string {
+	return func(r *run) string {
+		p := last(r, "approve")
+		if p == nil {
+			return "no approve preview"
+		}
+		n, amount := rows(r)
+		if p.Decision != decision || p.Count != n || p.Amount != amount {
+			return fmt.Sprintf("preview %s %d for %d, want %s %d for %d", p.Decision, p.Count, p.Amount, decision, n, amount)
+		}
+		return ""
+	}
+}
+
+func posts(channels []string, tagged []string, text ...string) func(*run) string {
+	return func(r *run) string {
+		p := last(r, "post")
+		if p == nil {
+			return "no post preview"
+		}
+		if !contains(channels, p.Channel) {
+			return fmt.Sprintf("posts in %q, want one of %v", p.Channel, channels)
+		}
+		if strings.Join(p.Tagged, ",") != strings.Join(tagged, ",") {
+			return fmt.Sprintf("tags %v, want %v", p.Tagged, tagged)
+		}
+		for _, s := range text {
+			if !strings.Contains(strings.ToLower(p.Text+" "+p.Card), strings.ToLower(s)) {
+				return fmt.Sprintf("post lacks %q: %s %s", s, p.Text, p.Card)
+			}
+		}
+		return ""
+	}
+}
+
+func last(r *run, tool string) *preview {
+	for i := len(r.previews) - 1; i >= 0; i-- {
+		if r.previews[i].Tool == tool {
+			return &r.previews[i]
+		}
+	}
+	return nil
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+var thousands = regexp.MustCompile(`(\d)[.,](\d{3})`)
+
+func norm(s string) string {
+	s = strings.ToLower(s)
+	for thousands.MatchString(s) {
+		s = thousands.ReplaceAllString(s, "$1$2")
+	}
+	return s
+}
+
+// ---- what is true, from the database ----
+
+func day(r *run, back int) string {
+	now := r.now.In(domain.WIB)
+	return time.Date(now.Year(), now.Month(), now.Day()-back, 0, 0, 0, 0, domain.WIB).Format(time.DateOnly)
+}
+
+func periodStart(r *run) string {
+	s, _, _ := domain.PayWindow(r.now.In(domain.WIB), "bi_weekly")
+	return s.Format(time.DateOnly)
+}
+
+func number(r *run, sql string, args ...any) int64 {
+	var n int64
+	if err := r.db.QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+		panic(fmt.Sprintf("%s: %v", sql, err))
+	}
+	return n
+}
+
+func text(r *run, sql string, args ...any) string {
+	var s string
+	if err := r.db.QueryRow(context.Background(), sql, args...).Scan(&s); err != nil {
+		panic(fmt.Sprintf("%s: %v", sql, err))
+	}
+	return s
+}
+
+func rp(n int64) string { return fmt.Sprint(n) }
+
+func sales(storeName string, from, to func(*run) string) func(*run) string {
+	return func(r *run) string {
+		return rp(number(r, `SELECT coalesce(sum(d.total_sales), 0) FROM store_daily_summaries d JOIN stores s ON s.id = d.store_id
+			WHERE d.tenant_id = $1 AND d.date BETWEEN $2 AND $3 AND ($4 = '' OR s.name = $4)`, tenant, from(r), to(r), storeName))
+	}
+}
+
+func cups(storeName string, from, to func(*run) string) func(*run) string {
+	return func(r *run) string {
+		return rp(number(r, `SELECT coalesce(sum(d.total_cups), 0) FROM store_daily_summaries d JOIN stores s ON s.id = d.store_id
+			WHERE d.tenant_id = $1 AND d.date BETWEEN $2 AND $3 AND ($4 = '' OR s.name = $4)`, tenant, from(r), to(r), storeName))
+	}
+}
+
+func ago(n int) func(*run) string { return func(r *run) string { return day(r, n) } }
+
+// pending is what waits for approval, chosen by a WHERE over kind, user_id, amount, notes, date and store.
+func pending(where string, args ...any) func(*run) (int, int64) {
+	return func(r *run) (int, int64) {
+		var n int
+		var amount int64
+		q := `SELECT count(*), coalesce(sum(amount), 0)::bigint FROM (
+			SELECT 'commission' AS kind, user_id, total_commission::bigint AS amount, ''::text AS notes, date, store_id, ''::text AS slug
+			FROM payroll_commissions WHERE tenant_id = $1 AND status = 'pending'
+			UNION ALL
+			SELECT 'claim', c.user_id, c.amount::bigint, coalesce(c.notes, ''), c.date, c.store_id, k.slug
+			FROM payroll_claims c JOIN payroll_claim_configs k ON k.id = c.claim_config_id
+			WHERE c.tenant_id = $1 AND c.status = 'pending') w WHERE ` + where
+		if err := r.db.QueryRow(context.Background(), q, append([]any{tenant}, args...)...).Scan(&n, &amount); err != nil {
+			panic(err)
+		}
+		return n, amount
+	}
+}

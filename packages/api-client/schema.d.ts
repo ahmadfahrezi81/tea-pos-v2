@@ -192,6 +192,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/assistant/chats/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of the caller's chats with the Assistant */
+        get: operations["getAssistantChat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/assistant/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the Assistant: saved at once, answered in the background */
+        post: operations["askAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/chat/activity": {
         parameters: {
             query?: never;
@@ -1859,6 +1893,49 @@ export interface components {
             /** @enum {string} */
             screen: "shell" | "signin" | "other";
         };
+        AssistantAskInputBody: {
+            /**
+             * Format: uuid
+             * @description Carry on this chat; left out, the latest one if used in the last 30 minutes, else a new one
+             */
+            chat?: string;
+            /** @description Start a new chat */
+            new?: boolean;
+            text: string;
+        };
+        AssistantAskOutputBody: {
+            /** Format: uuid */
+            chat: string;
+            /** Format: uuid */
+            turn: string;
+        };
+        AssistantChat: {
+            /** Format: uuid */
+            id: string;
+            messages: components["schemas"]["AssistantMessage"][];
+            turns: components["schemas"]["AssistantTurn"][];
+        };
+        AssistantMessage: {
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            role: "user" | "assistant" | "preview";
+            text: string;
+            /** @description A preview's tool: approve or post */
+            tool?: string;
+            /** Format: uuid */
+            turn: string;
+        };
+        AssistantTurn: {
+            /** @description Why it failed: assistant_unavailable, assistant_budget, assistant_too_much, assistant_cut_off, assistant_signed_out, assistant_failed */
+            error?: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "done" | "failed";
+        };
         Bank: {
             accountHolder?: string;
             accountNumber?: string;
@@ -2623,7 +2700,7 @@ export interface components {
              * @example day_already_closed
              * @enum {string}
              */
-            code: "already_member" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "check_not_found" | "check_not_latest" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "code_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_closed" | "day_not_found" | "day_not_in_payout" | "day_too_old" | "edit_closed" | "entry_not_found" | "error" | "expense_not_found" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "note_needed" | "old_day_open" | "order_not_found" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_not_paid" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "preview_changed" | "product_changed" | "product_not_sold" | "proof_required" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app" | "unknown_emoji";
+            code: "already_member" | "app_too_old" | "assistant_busy" | "assistant_chat_not_found" | "assistant_daily_limit" | "assistant_off" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "check_not_found" | "check_not_latest" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "code_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_closed" | "day_not_found" | "day_not_in_payout" | "day_too_old" | "edit_closed" | "entry_not_found" | "error" | "expense_not_found" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "note_needed" | "old_day_open" | "order_not_found" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_not_paid" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "preview_changed" | "product_changed" | "product_not_sold" | "proof_required" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app" | "unknown_emoji";
             details?: string[] | null;
             /** @example The day is already closed */
             message: string;
@@ -4519,6 +4596,73 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAssistantChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantChat"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    askAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantAskInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantAskOutputBody"];
+                };
             };
             /** @description Error */
             default: {

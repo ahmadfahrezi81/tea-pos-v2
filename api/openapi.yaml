@@ -119,6 +119,105 @@ components:
         - screen
         - hidden
       type: object
+    AssistantAskInputBody:
+      additionalProperties: false
+      properties:
+        chat:
+          description: Carry on this chat; left out, the latest one if used in the last 30 minutes, else a new one
+          format: uuid
+          type: string
+        new:
+          description: Start a new chat
+          type: boolean
+        text:
+          maxLength: 2000
+          minLength: 1
+          type: string
+      required:
+        - text
+      type: object
+    AssistantAskOutputBody:
+      additionalProperties: false
+      properties:
+        chat:
+          format: uuid
+          type: string
+        turn:
+          format: uuid
+          type: string
+      required:
+        - chat
+        - turn
+      type: object
+    AssistantChat:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+        messages:
+          items:
+            $ref: "#/components/schemas/AssistantMessage"
+          type: array
+        turns:
+          items:
+            $ref: "#/components/schemas/AssistantTurn"
+          type: array
+      required:
+        - id
+        - messages
+        - turns
+      type: object
+    AssistantMessage:
+      additionalProperties: false
+      properties:
+        at:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        role:
+          enum:
+            - user
+            - assistant
+            - preview
+          type: string
+        text:
+          type: string
+        tool:
+          description: "A preview's tool: approve or post"
+          type: string
+        turn:
+          format: uuid
+          type: string
+      required:
+        - id
+        - turn
+        - role
+        - text
+        - at
+      type: object
+    AssistantTurn:
+      additionalProperties: false
+      properties:
+        error:
+          description: "Why it failed: assistant_unavailable, assistant_budget, assistant_too_much, assistant_cut_off, assistant_signed_out, assistant_failed"
+          type: string
+        id:
+          format: uuid
+          type: string
+        status:
+          enum:
+            - queued
+            - running
+            - done
+            - failed
+          type: string
+      required:
+        - id
+        - status
+      type: object
     Bank:
       additionalProperties: false
       properties:
@@ -1691,6 +1790,10 @@ components:
           enum:
             - already_member
             - app_too_old
+            - assistant_busy
+            - assistant_chat_not_found
+            - assistant_daily_limit
+            - assistant_off
             - auto_needs_hours
             - bad_claim_code
             - bad_cursor
@@ -5075,6 +5178,79 @@ paths:
         - push
       x-access:
         repeatable: true
+        signedIn: true
+  /tenants/{tenant}/assistant/chats/{id}:
+    get:
+      operationId: getAssistantChat
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantChat"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: One of the caller's chats with the Assistant
+      tags:
+        - assistant
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        signedIn: true
+  /tenants/{tenant}/assistant/messages:
+    post:
+      operationId: askAssistant
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantAskInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantAskOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "Ask the Assistant: saved at once, answered in the background"
+      tags:
+        - assistant
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
         signedIn: true
   /tenants/{tenant}/chat/activity:
     get:

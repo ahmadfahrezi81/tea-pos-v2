@@ -1,6 +1,6 @@
 # Task 135 — MCP phase 5: the spike, the fake model and the evals
 
-**Status: planned 2026-12-20, reviewed against the code the same day, waiting on the owner's review. Starts after task 134.**
+**Status: in progress. Approved by the owner 2026-12-20 ("continue development on 135"); built on top of task 134's branch, tested on staging with 134 before its PR.**
 
 ## The goal
 
@@ -18,9 +18,24 @@ Phase 5 of [RFC: Assistant and MCP](https://app.notion.com/p/43095a71540581e4add
 8. **The evals** (items 31, 59-60, 70): on a throwaway Postgres (as `test:e2e:here`) loaded with an eval fixture, only OpenRouter real, so bulk approves never change staging and every run starts the same. The fixture is consistent: orders matching day totals, real rates, claims waiting, two Dewis. About 40 cases (bulk approves, questions, 50rb and 1,2 jt, two people with one name). `go test -tags evals` under `infisical run --env=staging` (the key) prints pass rate, tokens, cache hits, cost and time; the `evals` tag added to `lint`'s vet and staticcheck. By hand; on the release PR for information once the key is a CI secret.
 9. **Run it and write the result into the RFC:** pass or fail against item 14 (receipts left out, item 72), cost per request, time per turn, which hosts to pin in `only`.
 
+## As built (2026-12-20)
+
+- **Sign-in from the worker:** `auth.WithSessionID` puts a session's id in the context (only Go can); the middleware loads that session fresh (never renewed, the per-session limit never deletes it). The worker builds the API's router without the edge middleware, so it needs no `EDGE_SECRET`.
+- **Packages:** `internal/model` (OpenRouter), `internal/assistant` (the turn, its instructions and about page). Tools get their JSON schemas from `jsonschema-go`, now a direct dependency (it already came with the MCP SDK).
+- **Routes:** `POST /tenants/{tenant}/assistant/messages` (one running turn per chat, 409 otherwise; the daily cap from today's turns in WIB, `ASSISTANT_DAILY_CAP_USD`, default 0.25) and `GET /tenants/{tenant}/assistant/chats/{id}` (own chats only). The Confirm tap's route comes with the chat screen; so do the words for the turn's own error codes (`assistant_unavailable`, `assistant_budget`, `assistant_too_much`, `assistant_cut_off`, `assistant_signed_out`, `assistant_failed`), which only that screen shows.
+- **The preview id never reaches the model:** it is kept on the tool's row and the model reads "shown to the person as a Confirm card". The instructions also say there is no confirm tool in chat.
+- **Evals:** `api/tests/evals` (tags `integration,evals`), `pnpm --filter @tea-pos/api evals` with `TEST_DATABASE_URL` under `infisical run --env=staging --path=/app`. 40 cases, 40 of 40 twice after the fixes; about Rp 5-6 a turn, median 3 s. The result is in the RFC (Spike result).
+- **Found by the evals and fixed:** `pay` refused `period: current` when named; `help` ranked "new"/"baru" as topic words; the instructions now keep a post in the person's words and language, and ranges in one `sales` call.
+- **Hosts** (owner, 2026-12-20: "pick whatever makes sense"): `inference-net/fp8/us`, `doubleword/fp8/us`, `fireworks/us`: US, zero data retention, fp8 or better (no fp4 copies), cheap, and 40 of 40 on them (about Rp 4 a turn, 87% cached). OpenRouter reads the variant (a made-up one is refused). The default is `config.DefaultAssistantHosts`; Infisical's `ASSISTANT_HOSTS` (staging `/app`) overrides it, as do `ASSISTANT_MODELS` and `ASSISTANT_DAILY_CAP_USD`, declared `preserve()` in `railway.ts`. No Asian host keeps zero data and says where it runs; a US host adds about 0.2 s a model call from Singapore, small beside the model's own 1-3 s.
+- **Railway:** staging's worker gets the model key, the signing key and the Supabase keys by reference, and 3 connections; production's worker has no model key and runs no turn.
+
 ## Owner's part
 
 The OpenRouter key as a CI secret (for the release PR's eval run), when wanted.
+
+To test on staging after the merge: turn on the PostHog flag `assistant` for the owner on staging (Claude asks first).
+
+To swap a host that is down: set `ASSISTANT_HOSTS` in Infisical staging `/app` (comma separated, from the RFC's host list), then deploy staging again so the worker reads it.
 
 ## Done when
 

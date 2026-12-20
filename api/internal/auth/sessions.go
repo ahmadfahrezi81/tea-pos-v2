@@ -114,6 +114,27 @@ func (s *Sessions) Lookup(ctx context.Context, token string) (_ Session, renewed
 	return session, renewed, nil
 }
 
+// LookupID returns the session with this id, read fresh (the Assistant's turn, task 135): it is
+// never renewed, so a turn keeps no one signed in.
+func (s *Sessions) LookupID(ctx context.Context, id pgtype.UUID) (Session, error) {
+	row, err := s.q.GetSessionByID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Session{}, ErrNoSession
+	}
+	if err != nil {
+		return Session{}, err
+	}
+	return Session{ID: row.ID, UserID: row.UserID, App: row.App, Role: row.Role, Status: row.Status, Apps: row.Apps}, nil
+}
+
+type sessionIDKey struct{}
+
+// WithSessionID signs a request made in memory in as the session with this id. Only Go code sets
+// a context value: nothing from the network can.
+func WithSessionID(ctx context.Context, id pgtype.UUID) context.Context {
+	return context.WithValue(ctx, sessionIDKey{}, id)
+}
+
 // Forget drops a token from the cache, so its next Lookup reads the database (the realtime
 // hub, told a user signed out somewhere).
 func (s *Sessions) Forget(token string) {

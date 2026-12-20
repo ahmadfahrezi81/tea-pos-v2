@@ -115,6 +115,46 @@ func (q *Queries) GetSession(ctx context.Context, tokenHash []byte) (GetSessionR
 	return i, err
 }
 
+const getSessionByID = `-- name: GetSessionByID :one
+SELECT s.id, s.user_id, s.app, s.last_seen_at, s.expires_at, u.role, u.status,
+    coalesce(ARRAY(
+        SELECT x.app FROM user_app_access x WHERE x.user_id = u.id AND x.app IN ('seller', 'backoffice', 'center')
+        UNION SELECT 'center' FROM tenants o WHERE o.owner_id = u.id
+    ), '{}')::text[] AS apps
+FROM sessions s
+JOIN users u ON u.id = s.user_id
+WHERE s.id = $1 AND s.expires_at > now()
+`
+
+type GetSessionByIDRow struct {
+	ID         pgtype.UUID
+	UserID     pgtype.UUID
+	App        string
+	LastSeenAt pgtype.Timestamptz
+	ExpiresAt  pgtype.Timestamptz
+	Role       string
+	Status     string
+	Apps       []string
+}
+
+// A session by its id, for the Assistant's turn in the worker (task 135): the cookie's token is
+// only stored hashed, so the turn carries the id; expiry and signing out apply as to the cookie.
+func (q *Queries) GetSessionByID(ctx context.Context, id pgtype.UUID) (GetSessionByIDRow, error) {
+	row := q.db.QueryRow(ctx, getSessionByID, id)
+	var i GetSessionByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.App,
+		&i.LastSeenAt,
+		&i.ExpiresAt,
+		&i.Role,
+		&i.Status,
+		&i.Apps,
+	)
+	return i, err
+}
+
 const listUserSessions = `-- name: ListUserSessions :many
 SELECT id, token_hash, app, created_at, last_seen_at, ip, user_agent
 FROM sessions

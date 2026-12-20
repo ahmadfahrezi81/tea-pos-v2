@@ -35,3 +35,15 @@ ORDER BY last_seen_at DESC, created_at DESC;
 -- name: DeleteUserSession :execrows
 -- Ends one of a person's sessions; 0 when it is not theirs or already gone.
 DELETE FROM sessions WHERE id = $1 AND user_id = $2;
+
+-- name: GetSessionByID :one
+-- A session by its id, for the Assistant's turn in the worker (task 135): the cookie's token is
+-- only stored hashed, so the turn carries the id; expiry and signing out apply as to the cookie.
+SELECT s.id, s.user_id, s.app, s.last_seen_at, s.expires_at, u.role, u.status,
+    coalesce(ARRAY(
+        SELECT x.app FROM user_app_access x WHERE x.user_id = u.id AND x.app IN ('seller', 'backoffice', 'center')
+        UNION SELECT 'center' FROM tenants o WHERE o.owner_id = u.id
+    ), '{}')::text[] AS apps
+FROM sessions s
+JOIN users u ON u.id = s.user_id
+WHERE s.id = $1 AND s.expires_at > now();

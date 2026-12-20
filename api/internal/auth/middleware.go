@@ -20,8 +20,10 @@ import (
 // Caller is who is calling a signed-in route; handlers read it with CallerFrom.
 type Caller struct {
 	UserID pgtype.UUID
-	Role   string
-	App    string
+	// SessionID: the session the caller is signed in with (the Assistant's turn calls the tools with it).
+	SessionID pgtype.UUID
+	Role      string
+	App       string
 	// TenantID is set on tenant routes, already checked against the caller, and Level is the
 	// caller's level in this app there.
 	TenantID pgtype.UUID
@@ -93,12 +95,24 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 			return
 		}
 
-		cookie, err := huma.ReadCookie(ctx, CookieName)
-		if err != nil || cookie.Value == "" {
+		var token string
+		if cookie, err := huma.ReadCookie(ctx, CookieName); err == nil {
+			token = cookie.Value
+		}
+		id, byID := ctx.Context().Value(sessionIDKey{}).(pgtype.UUID)
+		byID = byID && token == ""
+		if token == "" && !byID {
 			write(ctx, errNotSignedIn)
 			return
 		}
-		session, renewed, err := sessions.Lookup(ctx.Context(), cookie.Value)
+		var session Session
+		var renewed bool
+		var err error
+		if byID {
+			session, err = sessions.LookupID(ctx.Context(), id)
+		} else {
+			session, renewed, err = sessions.Lookup(ctx.Context(), token)
+		}
 		if errors.Is(err, ErrNoSession) {
 			write(ctx, errNotSignedIn)
 			return
@@ -113,11 +127,13 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 				"user", session.UserID.String(), "app", session.App, "path", ctx.URL().Path)
 			// Ended with the cookie on the same answer: any build of the app, old ones too, then
 			// gets a 401 and goes to sign in, instead of asking again for ever.
-			if err := sessions.Delete(ctx.Context(), cookie.Value); err != nil {
-				logLookup(ctx.Context(), "end session", err)
+			if !byID {
+				if err := sessions.Delete(ctx.Context(), token); err != nil {
+					logLookup(ctx.Context(), "end session", err)
+				}
+				c := Cookie("", 0, secure(ctx))
+				ctx.AppendHeader("Set-Cookie", c.String())
 			}
-			c := Cookie("", 0, secure(ctx))
-			ctx.AppendHeader("Set-Cookie", c.String())
 			write(ctx, errTooMany)
 			return
 		}
@@ -130,11 +146,11 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 		// Not this app's, or no longer: the session stays (the app shows why, task 111), but only
 		// what that page needs answers.
 		shut := !Allowed(app, session.Role, session.Status, session.Apps)
-		if shut && access.ShutOutToo {
+		if shut && access.ShutOutToo && !byID {
 			// Shut out as cached: read it again, so being let in shows on their next ask, and the
 			// fresh copy serves the rest of the app at once.
-			sessions.Forget(cookie.Value)
-			if session, _, err = sessions.Lookup(ctx.Context(), cookie.Value); errors.Is(err, ErrNoSession) {
+			sessions.Forget(token)
+			if session, _, err = sessions.Lookup(ctx.Context(), token); errors.Is(err, ErrNoSession) {
 				write(ctx, errNotSignedIn)
 				return
 			} else if err != nil {
@@ -148,7 +164,7 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 			return
 		}
 
-		caller := Caller{UserID: session.UserID, Role: session.Role, App: app, ShutOut: shut, token: cookie.Value}
+		caller := Caller{UserID: session.UserID, SessionID: session.ID, Role: session.Role, App: app, ShutOut: shut, token: token}
 		info := middleware.InfoFrom(ctx.Context())
 		info.SetCaller(caller.UserID.String(), "")
 		if access.Tenant {
@@ -201,7 +217,7 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 		}
 
 		if renewed {
-			c := Cookie(cookie.Value, Lifetime, secure(ctx))
+			c := Cookie(token, Lifetime, secure(ctx))
 			ctx.AppendHeader("Set-Cookie", c.String())
 		}
 		next(huma.WithValue(ctx, callerKey{}, caller))
