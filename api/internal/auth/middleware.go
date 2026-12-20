@@ -22,8 +22,8 @@ type Caller struct {
 	UserID pgtype.UUID
 	// SessionID: the session the caller is signed in with (the Assistant's turn calls the tools with it).
 	SessionID pgtype.UUID
-	Role   string
-	App    string
+	Role      string
+	App       string
 	// TenantID is set on tenant routes, already checked against the caller, and Level is the
 	// caller's level in this app there.
 	TenantID pgtype.UUID

@@ -364,7 +364,7 @@ var payTool = define(Tool{
 }, func(ctx context.Context, s *Session, in PayInput) (PayOutput, error) {
 	start := strings.TrimSpace(strings.ToLower(in.Period))
 	previous := start == "previous"
-	if start == "" || previous {
+	if start == "" || start == "current" || previous {
 		start = "current"
 	} else if _, _, err := dates(start); err != nil || strings.Contains(start, "..") {
 		return PayOutput{}, fmt.Errorf("period: current, previous, or a date 2026-12-20")

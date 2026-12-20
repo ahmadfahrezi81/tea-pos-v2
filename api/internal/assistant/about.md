@@ -1,4 +1,5 @@
 About tea-pos:
+
 - Seller app: each store's staff (sellers) open the day with the cash, record every order (cups of tea and other products), note expenses, and close the day with a photo of the cash.
 - Backoffice app: the owner and managers watch sales and days, review pay, and run chat. Areas: Store (sales and days), Pay, People, Chat, More.
 - A day: one store's day, from opening to closing: opening cash, sales, expenses, the closing count and how far the cash was off.

@@ -84,6 +84,9 @@ func TestTools(t *testing.T) {
 	if got := run("pay", `{}`); !strings.Contains(got, `"name":"Seller A"`) || !strings.Contains(got, `"from":"`+start.Format(time.DateOnly)+`"`) {
 		t.Errorf("pay: %s", got)
 	}
+	if got := run("pay", `{"period":"current"}`); !strings.Contains(got, `"from":"`+start.Format(time.DateOnly)+`"`) {
+		t.Errorf("pay current by name: %s", got)
+	}
 
 	// find: two people with one name both come back; no email or phone.
 	if _, err := pool.Exec(ctx, `
