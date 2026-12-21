@@ -22,7 +22,7 @@ import (
 )
 
 // AssistantFlag turns the Assistant on, by business and role (item 42): off, every route refuses.
-const AssistantFlag = "assistant"
+const AssistantFlag = "feature-assistant"
 
 // assistantKeepChat: a question within this long of the last carries on the same chat (item 16).
 const assistantKeepChat = 30 * time.Minute
@@ -44,13 +44,13 @@ func registerAssistant(api huma.API, d Deps) {
 
 	route(api, op("askAssistant", http.MethodPost, "/messages", "Ask the Assistant: saved at once, answered in the background"), assistantAccess.Idempotent(),
 		func(ctx context.Context, in *contract.AssistantAskInput) (*contract.AssistantAskOutput, error) {
-			caller, _ := auth.CallerFrom(ctx)
-			if !d.Flags.Enabled(AssistantFlag, caller.UserID.String(), auth.FlagProps(caller)) {
-				return nil, errAssistantOff
+			caller, err := assistantCaller(ctx, d)
+			if err != nil {
+				return nil, err
 			}
 			text := strings.TrimSpace(in.Body.Text)
 			if text == "" {
-				return nil, huma.Error422UnprocessableEntity("text is empty")
+				return nil, errBlankMessage
 			}
 			q := idem.Queries(ctx, d.Queries)
 			now := time.Now().In(domain.WIB)
@@ -78,10 +78,7 @@ func registerAssistant(api huma.API, d Deps) {
 			if err != nil {
 				return nil, err
 			}
-			if _, err := q.AddAssistantMessage(ctx, store.AddAssistantMessageParams{ChatID: chat, TurnID: turn, Role: "user", Content: text}); err != nil {
-				return nil, err
-			}
-			if err := q.TouchAssistantChat(ctx, chat); err != nil {
+			if err := q.AddAssistantMessage(ctx, store.AddAssistantMessageParams{ChatID: chat, TurnID: turn, Role: "user", Content: text}); err != nil {
 				return nil, err
 			}
 			if tx, ok := idem.Tx(ctx); ok && d.Jobs != nil {
@@ -96,18 +93,11 @@ func registerAssistant(api huma.API, d Deps) {
 
 	route(api, op("getAssistantChat", http.MethodGet, "/chats/{id}", "One of the caller's chats with the Assistant"), assistantAccess,
 		func(ctx context.Context, in *contract.AssistantChatInput) (*contract.AssistantChatOutput, error) {
-			caller, _ := auth.CallerFrom(ctx)
-			if !d.Flags.Enabled(AssistantFlag, caller.UserID.String(), auth.FlagProps(caller)) {
-				return nil, errAssistantOff
+			caller, err := assistantCaller(ctx, d)
+			if err != nil {
+				return nil, err
 			}
-			var id pgtype.UUID
-			if err := id.Scan(in.ID); err != nil {
-				return nil, errAssistantNotFound
-			}
-			chat, err := d.Queries.GetAssistantChat(ctx, store.GetAssistantChatParams{ID: id, UserID: caller.UserID, TenantID: caller.TenantID})
-			if errors.Is(err, pgx.ErrNoRows) {
-				return nil, errAssistantNotFound
-			}
+			chat, err := ownAssistantChat(ctx, d.Queries, caller, in.ID)
 			if err != nil {
 				return nil, err
 			}
@@ -127,7 +117,7 @@ func registerAssistant(api huma.API, d Deps) {
 					role = "preview"
 				}
 				out.Body.Messages[i] = contract.AssistantMessage{ID: r.ID.String(), Turn: r.TurnID.String(), Role: role,
-					Text: r.Content, Tool: r.ToolName.String, At: r.CreatedAt.Time.UTC().Format(time.RFC3339)}
+					Text: r.Content, Tool: r.ToolName.String, At: tsz(r.CreatedAt)}
 			}
 			for i, t := range turns {
 				out.Body.Turns[i] = contract.AssistantTurn{ID: t.ID.String(), Status: t.Status, Error: t.Error.String}
@@ -136,28 +126,50 @@ func registerAssistant(api huma.API, d Deps) {
 		})
 }
 
+// assistantCaller is the caller, refused while the Assistant's flag is off for them.
+func assistantCaller(ctx context.Context, d Deps) (auth.Caller, error) {
+	caller, _ := auth.CallerFrom(ctx)
+	if !d.Flags.Enabled(AssistantFlag, caller.UserID.String(), auth.FlagProps(caller)) {
+		return caller, errAssistantOff
+	}
+	return caller, nil
+}
+
+// ownAssistantChat is the chat with this id, only when it is the caller's in this business.
+func ownAssistantChat(ctx context.Context, q *store.Queries, caller auth.Caller, id string) (store.GetAssistantChatRow, error) {
+	var uid pgtype.UUID
+	if err := uid.Scan(id); err != nil {
+		return store.GetAssistantChatRow{}, errAssistantNotFound
+	}
+	c, err := q.GetAssistantChat(ctx, store.GetAssistantChatParams{ID: uid, UserID: caller.UserID, TenantID: caller.TenantID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return c, errAssistantNotFound
+	}
+	return c, err
+}
+
 // assistantChat is the chat a question goes to: the one named (the caller's own), a new one, or
-// the latest when it was used within assistantKeepChat.
+// the latest when it was used within assistantKeepChat. A chat carried on is marked used now.
 func assistantChat(ctx context.Context, q *store.Queries, caller auth.Caller, named string, fresh bool) (pgtype.UUID, error) {
-	if named != "" {
-		var id pgtype.UUID
-		if err := id.Scan(named); err != nil {
-			return id, errAssistantNotFound
+	var id pgtype.UUID
+	switch {
+	case named != "":
+		c, err := ownAssistantChat(ctx, q, caller, named)
+		if err != nil {
+			return id, err
 		}
-		c, err := q.GetAssistantChat(ctx, store.GetAssistantChatParams{ID: id, UserID: caller.UserID, TenantID: caller.TenantID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return id, errAssistantNotFound
-		}
-		return c.ID, err
-	}
-	if !fresh {
+		id = c.ID
+	case !fresh:
 		c, err := q.LatestAssistantChat(ctx, store.LatestAssistantChatParams{UserID: caller.UserID, TenantID: caller.TenantID})
-		if err == nil && time.Since(c.LastAt.Time) < assistantKeepChat {
-			return c.ID, nil
-		}
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return pgtype.UUID{}, err
+			return id, err
+		}
+		if err == nil && time.Since(c.LastAt.Time) < assistantKeepChat {
+			id = c.ID
 		}
 	}
-	return q.CreateAssistantChat(ctx, store.CreateAssistantChatParams{TenantID: caller.TenantID, UserID: caller.UserID})
+	if !id.Valid {
+		return q.CreateAssistantChat(ctx, store.CreateAssistantChatParams{TenantID: caller.TenantID, UserID: caller.UserID})
+	}
+	return id, q.TouchAssistantChat(ctx, id)
 }

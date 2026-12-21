@@ -85,14 +85,11 @@ func (s *Sessions) Lookup(ctx context.Context, token string) (_ Session, renewed
 		return hit.session, false, nil
 	}
 
-	row, err := s.q.GetSession(ctx, hash[:])
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Session{}, false, ErrNoSession
-	}
+	row, err := s.get(ctx, store.GetSessionParams{Hash: hash[:]})
 	if err != nil {
 		return Session{}, false, err
 	}
-	session := Session{ID: row.ID, UserID: row.UserID, App: row.App, Role: row.Role, Status: row.Status, Apps: row.Apps}
+	session := row.session()
 	if time.Since(row.LastSeenAt.Time) > renewAfter {
 		err := s.q.RenewSession(ctx, store.RenewSessionParams{
 			ID:        row.ID,
@@ -117,14 +114,25 @@ func (s *Sessions) Lookup(ctx context.Context, token string) (_ Session, renewed
 // LookupID returns the session with this id, read fresh (the Assistant's turn, task 135): it is
 // never renewed, so a turn keeps no one signed in.
 func (s *Sessions) LookupID(ctx context.Context, id pgtype.UUID) (Session, error) {
-	row, err := s.q.GetSessionByID(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Session{}, ErrNoSession
-	}
+	row, err := s.get(ctx, store.GetSessionParams{ID: id})
 	if err != nil {
 		return Session{}, err
 	}
-	return Session{ID: row.ID, UserID: row.UserID, App: row.App, Role: row.Role, Status: row.Status, Apps: row.Apps}, nil
+	return row.session(), nil
+}
+
+type sessionRow store.GetSessionRow
+
+func (r sessionRow) session() Session {
+	return Session{ID: r.ID, UserID: r.UserID, App: r.App, Role: r.Role, Status: r.Status, Apps: r.Apps}
+}
+
+func (s *Sessions) get(ctx context.Context, p store.GetSessionParams) (sessionRow, error) {
+	row, err := s.q.GetSession(ctx, p)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return sessionRow{}, ErrNoSession
+	}
+	return sessionRow(row), err
 }
 
 type sessionIDKey struct{}

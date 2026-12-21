@@ -74,8 +74,6 @@ type Runner struct {
 	Handler    http.Handler
 	SigningKey []byte
 	Telemetry  Telemetry
-	// Now is the clock (tests set it); nil is time.Now.
-	Now func() time.Time
 }
 
 // stats is what a turn used.
@@ -124,13 +122,6 @@ func (r *Runner) Fail(ctx context.Context, turnID pgtype.UUID) error {
 	return r.finish(ctx, turn, &stats{start: turn.CreatedAt.Time}, ErrFailed)
 }
 
-func (r *Runner) now() time.Time {
-	if r.Now != nil {
-		return r.Now()
-	}
-	return time.Now()
-}
-
 // loop calls the model and the tools until an answer, a failure (its code) or a limit.
 func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *stats) (string, error) {
 	s := &tools.Session{Handler: r.Handler, SessionID: turn.SessionID, Tenant: turn.TenantSlug, SigningKey: r.SigningKey}
@@ -145,13 +136,9 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 	if s.UserID != turn.UserID.String() {
 		return ErrSignedOut, nil
 	}
-	list, err := tools.ForModel(s)
+	defs, err := tools.ForModel(s)
 	if err != nil {
 		return "", err
-	}
-	defs := make([]model.Tool, len(list))
-	for i, t := range list {
-		defs[i] = model.NewTool(t.Name, t.Description, t.Schema)
 	}
 
 	messages, err := r.conversation(ctx, turn, s)
@@ -175,6 +162,10 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 		callCtx, cancel := context.WithTimeout(ctx, callTimeout)
 		a, err := r.Model.Chat(callCtx, turn.ChatID.String(), messages, defs)
 		cancel()
+		if ctx.Err() != nil {
+			// The worker is stopping or the job ran out of time: River tries again, carrying on.
+			return "", ctx.Err()
+		}
 		if err != nil {
 			return failure(ctx, err), nil
 		}
@@ -185,7 +176,8 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 		reply := a.Message
 		reply.Role = "assistant"
 		reply.Content = strings.TrimSpace(reply.Content)
-		if len(reply.ToolCalls) == 0 && (reply.Content == "" || a.Finish == "length") {
+		hasTools := len(reply.ToolCalls) > 0
+		if !hasTools && (reply.Content == "" || a.Finish == "length") {
 			// Cut off or empty: once more with a nudge, then stop (the Errors table).
 			if nudged {
 				return ErrCutOff, nil
@@ -194,20 +186,19 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 			messages = append(messages, model.Message{Role: "system", Content: "Answer now in a few short lines, without tools."})
 			continue
 		}
-		calls, err := json.Marshal(reply.ToolCalls)
-		if err != nil {
-			return "", err
+		var calls []byte
+		if hasTools {
+			if calls, err = json.Marshal(reply.ToolCalls); err != nil {
+				return "", err
+			}
 		}
-		if len(reply.ToolCalls) == 0 {
-			calls = nil
-		}
-		if _, err := r.Queries.AddAssistantMessage(ctx, store.AddAssistantMessageParams{
+		if err := r.Queries.AddAssistantMessage(ctx, store.AddAssistantMessageParams{
 			ChatID: turn.ChatID, TurnID: turn.ID, Role: "assistant", Content: reply.Content, ToolCalls: calls,
 		}); err != nil {
 			return "", err
 		}
 		messages = append(messages, reply)
-		if len(reply.ToolCalls) == 0 {
+		if !hasTools {
 			return "", nil
 		}
 
@@ -221,7 +212,7 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 			if fatal != "" {
 				return fatal, nil
 			}
-			if _, err := r.Queries.AddAssistantMessage(ctx, store.AddAssistantMessageParams{
+			if err := r.Queries.AddAssistantMessage(ctx, store.AddAssistantMessageParams{
 				ChatID: turn.ChatID, TurnID: turn.ID, Role: "tool", Content: content,
 				ToolCallID: text(c.ID), ToolName: text(c.Function.Name), Preview: text(preview),
 			}); err != nil {
@@ -236,7 +227,7 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 // failure (a 5xx) ends the turn. A preview's signed id is kept for the Confirm card and never
 // reaches the model (item 25).
 func (r *Runner) call(ctx context.Context, s *tools.Session, c model.ToolCall) (content, preview, fatal string) {
-	out, err := tools.Run(ctx, s, c.Function.Name, c.Function.Arguments)
+	content, preview, err := tools.RunForModel(ctx, s, c.Function.Name, c.Function.Arguments)
 	if err != nil {
 		var re *tools.RouteError
 		if errors.As(err, &re) && re.Status >= 500 {
@@ -249,25 +240,13 @@ func (r *Runner) call(ctx context.Context, s *tools.Session, c model.ToolCall) (
 		}
 		return "error: " + msg, "", ""
 	}
-	raw, err := json.Marshal(out)
-	if err != nil {
-		return "", "", ErrFailed
-	}
-	var m map[string]any
-	if json.Unmarshal(raw, &m) == nil {
-		if p, ok := m["preview"].(string); ok && p != "" {
-			preview = p
-			m["preview"] = "shown to the person as a Confirm card: only they can tap Confirm"
-			raw, _ = json.Marshal(m)
-		}
-	}
-	return string(raw), preview, ""
+	return content, preview, ""
 }
 
 // conversation is what the model reads: the fixed part first (the same every call, so it is
 // cached), then the chat's last questions and answers, then who and when, then this turn.
 func (r *Runner) conversation(ctx context.Context, turn store.GetAssistantTurnRow, s *tools.Session) ([]model.Message, error) {
-	past, err := r.Queries.AssistantEarlier(ctx, store.AssistantEarlierParams{ChatID: turn.ChatID, TurnID: turn.ID, Limit: earlier})
+	past, err := r.Queries.AssistantEarlier(ctx, store.AssistantEarlierParams{ChatID: turn.ChatID, Limit: earlier})
 	if err != nil {
 		return nil, err
 	}
@@ -279,7 +258,7 @@ func (r *Runner) conversation(ctx context.Context, turn store.GetAssistantTurnRo
 	for i := len(past) - 1; i >= 0; i-- {
 		messages = append(messages, model.Message{Role: past[i].Role, Content: past[i].Content})
 	}
-	messages = append(messages, model.Message{Role: "system", Content: whoAndWhen(s, r.now())})
+	messages = append(messages, model.Message{Role: "system", Content: whoAndWhen(s, time.Now())})
 	for _, m := range steps {
 		msg := model.Message{Role: m.Role, Content: m.Content, ToolCallID: m.ToolCallID.String, Name: m.ToolName.String}
 		if len(m.ToolCalls) > 0 {
@@ -359,9 +338,6 @@ func (r *Runner) finish(ctx context.Context, turn store.GetAssistantTurnRow, st 
 		TokensIn: int32(st.in), TokensCached: int32(st.cached), TokensOut: int32(st.out),
 		Cost: st.cost, Ms: int32(ms),
 	}); err != nil {
-		return err
-	}
-	if err := r.Queries.TouchAssistantChat(ctx, turn.ChatID); err != nil {
 		return err
 	}
 	if err := realtime.Announce(ctx, r.Queries, realtime.Event{

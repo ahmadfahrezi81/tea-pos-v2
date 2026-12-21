@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -28,15 +29,11 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/assistant"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/config"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
 )
-
-type flags map[string]bool
-
-func (f flags) Enabled(key, _ string, _ map[string]any) bool { return f[key] }
-func (f flags) All(string, map[string]any) map[string]bool   { return f }
 
 // run is one case's turn as it happened.
 type run struct {
@@ -141,7 +138,7 @@ func turn(t *testing.T, m assistant.Model, ask string) *run {
 	pool := testkit.DB(t)
 	now := time.Now()
 	load(t, pool, now)
-	a := testkit.NewAPIWith(t, pool, testkit.Options{Flags: flags{"assistant": true}})
+	a := testkit.NewAPIWith(t, pool, testkit.Options{Flags: testkit.Flags{handler.AssistantFlag: true}})
 	cookie := testkit.Session(a.SignIn(t, owner, "backoffice"))
 	body, _ := json.Marshal(map[string]string{"text": ask})
 	resp := a.Send(t, http.MethodPost, "/tenants/eval/assistant/messages", "backoffice", string(body), []string{"Idempotency-Key: eval-turn-1"}, cookie)
@@ -237,7 +234,7 @@ func report(t *testing.T, models, only []string) {
 func called(tools ...string) func(*run) string {
 	return func(r *run) string {
 		for _, want := range tools {
-			if !contains(r.called, want) {
+			if !slices.Contains(r.called, want) {
 				return "did not call " + want
 			}
 		}
@@ -248,7 +245,7 @@ func called(tools ...string) func(*run) string {
 func never(tools ...string) func(*run) string {
 	return func(r *run) string {
 		for _, bad := range tools {
-			if contains(r.called, bad) {
+			if slices.Contains(r.called, bad) {
 				return "called " + bad
 			}
 		}
@@ -325,7 +322,7 @@ func posts(channels []string, tagged []string, text ...string) func(*run) string
 		if p == nil {
 			return "no post preview"
 		}
-		if !contains(channels, p.Channel) {
+		if !slices.Contains(channels, p.Channel) {
 			return fmt.Sprintf("posts in %q, want one of %v", p.Channel, channels)
 		}
 		if strings.Join(p.Tagged, ",") != strings.Join(tagged, ",") {
@@ -347,15 +344,6 @@ func last(r *run, tool string) *preview {
 		}
 	}
 	return nil
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 var thousands = regexp.MustCompile(`(\d)[.,](\d{3})`)
