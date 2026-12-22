@@ -50,6 +50,17 @@ A child session asked 22 real questions on `test-a` after #292 and #294: every n
 - **A bare "approve"** is asked back, never everything waiting.
 - **Evals:** a case for each; a case can be a chat of several messages, and be asked with the app in English.
 
+## Third round on staging (2026-12-22, asked for by the owner)
+
+63 questions on `test-a` after #296, meant to break it: typos and changed minds, tricks, people without access, double sends. None failed, nothing was approved or posted, and nobody without access got in. Fixed after it:
+
+- **A question asked alone could wait up to a minute.** River stamps a job with the API's clock and the worker fetches by the database's: a few milliseconds ahead, the job was not due yet when the worker looked, and nothing woke it again. A River hook (`dueNow`) now leaves every new job's time to the database, which chat's pushes gain from too, and the Assistant's queue looks again every 5 s, not every minute.
+- **It denied its own previews** ("wait no" got "no preview was made"): past turns carry no tool steps. The model is now told which Confirm cards the chat made in the last hour, never their signed ids.
+- **Deleting an order** found the seller's Help ("ask your manager"). The backoffice topic is now "Fixing a day or an order".
+- **Test A's days** had totals without orders, so two tools gave two numbers for one day. The seed now takes every day's totals from its orders.
+- **The instructions:** short answers, no thinking aloud, buttons named as Help writes them, an English message answered in English whatever the app's language, a vague complaint about cash is one `sales` call.
+- **Evals:** 12 more, 65 in all.
+
 ## Owner's part
 
 The OpenRouter key as a CI secret (for the release PR's eval run), when wanted.

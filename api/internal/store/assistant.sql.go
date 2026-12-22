@@ -82,6 +82,45 @@ func (q *Queries) AssistantEarlier(ctx context.Context, arg AssistantEarlierPara
 	return items, nil
 }
 
+const assistantEarlierPreviews = `-- name: AssistantEarlierPreviews :many
+SELECT tool_name, content
+FROM assistant_messages
+WHERE chat_id = $1 AND turn_id <> $2 AND preview IS NOT NULL AND created_at > $3
+ORDER BY seq
+`
+
+type AssistantEarlierPreviewsParams struct {
+	ChatID    pgtype.UUID
+	TurnID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
+type AssistantEarlierPreviewsRow struct {
+	ToolName pgtype.Text
+	Content  string
+}
+
+// The Confirm cards the chat's other turns made since a time (those that may still be open), in order.
+func (q *Queries) AssistantEarlierPreviews(ctx context.Context, arg AssistantEarlierPreviewsParams) ([]AssistantEarlierPreviewsRow, error) {
+	rows, err := q.db.Query(ctx, assistantEarlierPreviews, arg.ChatID, arg.TurnID, arg.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AssistantEarlierPreviewsRow
+	for rows.Next() {
+		var i AssistantEarlierPreviewsRow
+		if err := rows.Scan(&i.ToolName, &i.Content); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const assistantSpentSince = `-- name: AssistantSpentSince :one
 SELECT coalesce(sum(cost), 0)::float8 FROM assistant_turns WHERE tenant_id = $1 AND created_at >= $2
 `

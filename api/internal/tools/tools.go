@@ -310,6 +310,8 @@ func RunForModel(ctx context.Context, s *Session, name, input string) (content, 
 	}
 	if preview, _ = m["preview"].(string); preview != "" {
 		m["preview"] = previewShown
+		// It asks for confirm, which the Assistant does not have.
+		delete(m, "ask")
 		raw, err = json.Marshal(m)
 	}
 	return string(raw), preview, err

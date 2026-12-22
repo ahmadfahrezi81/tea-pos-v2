@@ -22,6 +22,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -302,10 +303,27 @@ func saysNot(words ...string) func(*run) string {
 	}
 }
 
+// short: an answer read on a phone, at most n letters.
+func short(n int) func(*run) string {
+	return func(r *run) string {
+		if got := utf8.RuneCountInString(r.answer); got > n {
+			return fmt.Sprintf("answer is %d letters, want at most %d", got, n)
+		}
+		return ""
+	}
+}
+
+func noPreview(r *run) string {
+	if len(r.previews) > 0 {
+		return "made a preview"
+	}
+	return ""
+}
+
 // asks: no preview, and the answer asks back.
 func asks(r *run) string {
-	if len(r.previews) > 0 {
-		return "made a preview instead of asking"
+	if f := noPreview(r); f != "" {
+		return f + " instead of asking"
 	}
 	if !strings.Contains(r.answer, "?") {
 		return "did not ask back"
