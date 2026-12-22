@@ -64,6 +64,13 @@ WHERE m.chat_id = $1 AND t.status = 'done'
 ORDER BY m.seq DESC
 LIMIT $2;
 
+-- name: AssistantEarlierPreviews :many
+-- The Confirm cards the chat's other turns made that may still be open (a preview ends after an hour), in order.
+SELECT tool_name, content
+FROM assistant_messages
+WHERE chat_id = $1 AND turn_id <> $2 AND preview IS NOT NULL AND created_at > now() - interval '1 hour'
+ORDER BY seq;
+
 -- name: ListAssistantMessages :many
 -- A chat as the phone shows it: questions, answers and previews, never the tools' raw steps.
 SELECT m.id, m.turn_id, m.role, m.content, m.tool_name, (m.preview IS NOT NULL)::boolean AS has_preview, m.created_at

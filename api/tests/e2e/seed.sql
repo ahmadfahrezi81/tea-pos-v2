@@ -45,35 +45,31 @@ INSERT INTO public.user_store_assignments (user_id, store_id, is_default) VALUES
 ON CONFLICT (user_id, store_id) DO NOTHING;
 
 -- Test A's last 60 days of closed days (and today open), so the Store tab has something to
--- show: made up, the same numbers for a date every run. New days are added as days pass.
-INSERT INTO public.store_daily_summaries
-    (store_id, tenant_id, opened_by, date, total_sales, total_orders, total_cups, expected_cash, actual_cash, variance, created_at, closed_at)
+-- show. New days are added as days pass; their totals come from their orders, below.
+INSERT INTO public.store_daily_summaries (store_id, tenant_id, opened_by, date, created_at, closed_at)
 SELECT s.id, '0000e2e0-0000-0000-0000-00000000000a', '0000e2e0-0000-0000-0001-00000000000a', d::date,
-    cups * 8000, cups * 7 / 10, cups, cups * 8000, cups * 8000, 0,
     -- Opened 08:00 and closed 22:00 WIB, held as UTC like the old app's; today stays open.
     d + interval '1 hour',
     CASE WHEN d::date < (now() AT TIME ZONE 'Asia/Jakarta')::date THEN d + interval '15 hours' END
-FROM (VALUES ('0000e2e0-0000-0000-0010-00000000000a'::uuid, 60), ('0000e2e0-0000-0000-0011-00000000000a'::uuid, 35)) AS s (id, base),
-    generate_series((now() AT TIME ZONE 'Asia/Jakarta')::date - 60, (now() AT TIME ZONE 'Asia/Jakarta')::date, interval '1 day') AS d,
-    LATERAL (SELECT s.base + (extract(doy FROM d)::int * 37 % 41) AS cups) AS c
+FROM (VALUES ('0000e2e0-0000-0000-0010-00000000000a'::uuid), ('0000e2e0-0000-0000-0011-00000000000a'::uuid)) AS s (id),
+    generate_series((now() AT TIME ZONE 'Asia/Jakarta')::date - 60, (now() AT TIME ZONE 'Asia/Jakarta')::date, interval '1 day') AS d
 ON CONFLICT (store_id, date) DO UPDATE SET created_at = EXCLUDED.created_at, closed_at = EXCLUDED.closed_at;
 
--- A product and the last 3 days' orders at Test A Central (made up, the same ids every run), so
--- the Store tab's orders and a day's detail have something to show.
+-- Two products and every one of those days' orders (made up, the same ids every run): 20 a day at
+-- Central, 11 to 17 at North.
 INSERT INTO public.tenant_products (id, tenant_id, name, price, status) VALUES
     ('0000e2e0-0000-0000-00e1-00000000000a', '0000e2e0-0000-0000-0000-00000000000a', 'Test Tea', 8000, 'active'),
     ('0000e2e0-0000-0000-00e2-00000000000a', '0000e2e0-0000-0000-0000-00000000000a', 'Test Milk Tea', 10000, 'active')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.store_orders (id, store_id, user_id, total_amount, tenant_id, daily_summary_id, created_at)
-SELECT md5('e2e-order-' || d::date || '-' || n)::uuid, '0000e2e0-0000-0000-0010-00000000000a', '0000e2e0-0000-0000-0001-00000000000a',
-    CASE WHEN n % 3 = 0 THEN 10000 ELSE 8000 * (1 + n % 2) END, '0000e2e0-0000-0000-0000-00000000000a', s.id,
+SELECT md5('e2e-order-' || s.key || d.date || '-' || n)::uuid, d.store_id, '0000e2e0-0000-0000-0001-00000000000a',
+    CASE WHEN n % 3 = 0 THEN 10000 ELSE 8000 * (1 + n % 2) END, '0000e2e0-0000-0000-0000-00000000000a', d.id,
     -- From 08:25 WIB, every 25 minutes; created_at holds UTC.
-    d + interval '1 hour' + n * interval '25 minutes'
-FROM generate_series((now() AT TIME ZONE 'Asia/Jakarta')::date - 2, (now() AT TIME ZONE 'Asia/Jakarta')::date, interval '1 day') AS d,
-    generate_series(1, 20) AS n,
-    LATERAL (SELECT id FROM public.store_daily_summaries
-        WHERE store_id = '0000e2e0-0000-0000-0010-00000000000a' AND date = d::date) AS s
+    d.date + interval '1 hour' + n * interval '25 minutes'
+FROM (VALUES ('0000e2e0-0000-0000-0010-00000000000a'::uuid, ''), ('0000e2e0-0000-0000-0011-00000000000a'::uuid, 'north-')) AS s (id, key)
+JOIN public.store_daily_summaries d ON d.store_id = s.id AND d.date >= (now() AT TIME ZONE 'Asia/Jakarta')::date - 60,
+    LATERAL generate_series(1, CASE s.key WHEN '' THEN 20 ELSE 11 + extract(doy FROM d.date)::int % 7 END) AS n
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.store_order_items (id, order_id, product_id, quantity, unit_price, total_price, tenant_id)
@@ -86,6 +82,22 @@ WHERE o.tenant_id = '0000e2e0-0000-0000-0000-00000000000a'
     -- Only the seed's own orders: the seller test's already have their items.
     AND NOT EXISTS (SELECT 1 FROM public.store_order_items x WHERE x.order_id = o.id)
 ON CONFLICT (id) DO NOTHING;
+
+-- Each day's totals from its orders, so every screen and tool shows the same numbers. The cash
+-- counted matches, except on the days the seller test closed: it counts Rp 0.
+UPDATE public.store_daily_summaries d
+SET total_sales = t.sales, total_orders = t.orders, total_cups = t.cups, expected_cash = t.expected,
+    actual_cash = CASE WHEN d.variance < 0 THEN 0 ELSE t.expected END,
+    variance = CASE WHEN d.variance < 0 THEN -t.expected ELSE 0 END
+FROM (
+    SELECT s.id, o.sales, o.orders, o.cups, (s.opening_balance + o.sales - s.total_expenses)::int AS expected
+    FROM public.store_daily_summaries s,
+        LATERAL (SELECT coalesce(sum(x.total_amount), 0) AS sales, count(*) AS orders,
+            coalesce(sum((SELECT sum(i.quantity) FROM public.store_order_items i WHERE i.order_id = x.id)), 0) AS cups
+            FROM public.store_orders x WHERE x.daily_summary_id = s.id AND x.deleted_at IS NULL) AS o
+    WHERE s.tenant_id = '0000e2e0-0000-0000-0000-00000000000a'
+) AS t
+WHERE d.id = t.id AND (d.total_sales, d.total_orders, d.total_cups, d.expected_cash) IS DISTINCT FROM (t.sales, t.orders, t.cups, t.expected);
 
 -- A run that stopped halfway leaves a session on: the seller test starts with nobody selling.
 UPDATE public.store_sessions SET status = 'ended', ended_at = now()

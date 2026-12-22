@@ -39,9 +39,13 @@ func Insert(ctx context.Context, c *Client, tx pgx.Tx, args river.JobArgs) error
 	if err != nil {
 		return err
 	}
-	// River announces a queue once in 100 ms and drops the rest, which then wait for the worker's
-	// poll (a minute): announce every job. The same notice twice in one transaction is sent once.
-	_, err = tx.Exec(ctx, "SELECT pg_notify($1, $2)", Schema+".river_insert", fmt.Sprintf(`{"queue": %q}`, res.Job.Queue))
+	// Due by the database's clock, which the worker fetches by: River stamps ours, and a few ms ahead
+	// is not due yet when the worker looks. River also announces a queue once in 100 ms and drops the
+	// rest: announce every job. Either way a job missed waits for the worker's poll (a minute).
+	_, err = tx.Exec(ctx, `WITH due AS (
+			UPDATE river.river_job SET scheduled_at = least(scheduled_at, now()) WHERE id = $3 AND state = 'available'
+		) SELECT pg_notify($1, $2)`,
+		Schema+".river_insert", fmt.Sprintf(`{"queue": %q}`, res.Job.Queue), res.Job.ID)
 	return err
 }
 

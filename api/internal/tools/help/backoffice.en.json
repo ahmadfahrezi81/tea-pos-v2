@@ -33,10 +33,10 @@
             },
             {
                 "id": "fix-day",
-                "title": "Fixing a day",
+                "title": "Fixing a day or an order",
                 "points": [
                     "In the store, open the day (Analytics, or Details when one day is picked), tap ⋯ at the top, then Edit day.",
-                    "There you change its Opening balance, Counted cash or expenses: say what happened, then Save fix.",
+                    "There you change its Opening balance, Counted cash (at closing) or expenses: say what happened, then Save fix.",
                     "A wrong order: tap ⋮ on it in the orders list, then Edit order or Delete order.",
                     "Only admins can, for days of the last 3 months; Counted cash once the day is closed."
                 ],

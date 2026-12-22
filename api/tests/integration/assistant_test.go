@@ -284,6 +284,22 @@ func TestAssistantPreview(t *testing.T) {
 	if n := count(t, k.pool, `SELECT count(*) FROM chat_messages WHERE body LIKE '%check the cups%'`); n != 0 {
 		t.Errorf("posted without Confirm: %d", n)
 	}
+
+	// The next question knows of the card, but not its signed id; a new chat knows nothing of it.
+	for _, c := range []struct {
+		body  string
+		knows bool
+	}{{`{"text":"wait no"}`, true}, {`{"text":"wait no","new":true}`, false}} {
+		next := &script{}
+		k.turn(next, c.body)
+		var all strings.Builder
+		for _, msg := range next.sent[0] {
+			all.WriteString(msg.Content)
+		}
+		if strings.Contains(all.String(), `- post: {"channel":"Office"`) != c.knows || strings.Contains(all.String(), token) {
+			t.Errorf("%s: sent %s", c.body, all.String())
+		}
+	}
 }
 
 // TestAssistantFailures: every row of the Errors table a turn can meet ends it with its code,

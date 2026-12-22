@@ -22,6 +22,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -297,6 +298,16 @@ func saysNot(words ...string) func(*run) string {
 			if strings.Contains(norm(r.answer), norm(w)) {
 				return fmt.Sprintf("answer has %q", w)
 			}
+		}
+		return ""
+	}
+}
+
+// short: an answer read on a phone, at most n letters.
+func short(n int) func(*run) string {
+	return func(r *run) string {
+		if got := utf8.RuneCountInString(r.answer); got > n {
+			return fmt.Sprintf("answer is %d letters, want at most %d", got, n)
 		}
 		return ""
 	}
