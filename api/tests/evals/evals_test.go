@@ -65,7 +65,8 @@ type preview struct {
 	Card     string   `json:"card"`
 }
 
-// A case passes when every check says "" (each says what is wrong otherwise).
+// A case passes when every check says "" (each says what is wrong otherwise). ask's lines are one
+// chat, message by message: the checks read the last one's turn.
 type evalCase struct {
 	name, ask string
 	checks    []func(r *run) string
@@ -91,29 +92,34 @@ func TestEvals(t *testing.T) {
 	client := &model.Client{Key: key, Models: models, Hosts: hosts, HTTP: &http.Client{}}
 	only := os.Getenv("EVAL")
 	t.Run("cases", func(t *testing.T) {
-		for _, c := range cases() {
-			if only != "" && !strings.Contains(c.name, only) {
-				continue
-			}
-			t.Run(c.name, func(t *testing.T) {
-				t.Parallel()
-				r := turn(t, client, c.ask)
-				var fails []string
-				for _, check := range c.checks {
-					if f := check(r); f != "" {
-						fails = append(fails, f)
+		for _, set := range []struct {
+			lang  string
+			cases []evalCase
+		}{{"id", cases()}, {"en", englishApp()}} {
+			for _, c := range set.cases {
+				if only != "" && !strings.Contains(c.name, only) {
+					continue
+				}
+				t.Run(c.name, func(t *testing.T) {
+					t.Parallel()
+					r := turn(t, client, set.lang, c.ask)
+					var fails []string
+					for _, check := range c.checks {
+						if f := check(r); f != "" {
+							fails = append(fails, f)
+						}
 					}
-				}
-				if r.status != "done" {
-					fails = append(fails, "turn "+r.status+" "+r.error)
-				}
-				mu.Lock()
-				results = append(results, result{c.name, strings.Join(fails, "; "), r})
-				mu.Unlock()
-				if len(fails) > 0 {
-					t.Errorf("%s\n  asked: %s\n  %s\n  answer: %s", strings.Join(fails, "; "), c.ask, strings.Join(r.steps, "\n  "), r.answer)
-				}
-			})
+					if r.status != "done" {
+						fails = append(fails, "turn "+r.status+" "+r.error)
+					}
+					mu.Lock()
+					results = append(results, result{c.name, strings.Join(fails, "; "), r})
+					mu.Unlock()
+					if len(fails) > 0 {
+						t.Errorf("%s\n  asked: %s\n  %s\n  answer: %s", strings.Join(fails, "; "), c.ask, strings.Join(r.steps, "\n  "), r.answer)
+					}
+				})
+			}
 		}
 	})
 	report(t, models, hosts)
@@ -133,24 +139,30 @@ func envOr(k, v string) string {
 	return v
 }
 
-// turn asks one question as the owner on a fresh eval business and runs the turn to its end.
-func turn(t *testing.T, m assistant.Model, ask string) *run {
+// turn asks as the owner, whose apps are in lang, on a fresh eval business and runs each message's
+// turn to its end; it returns the last one.
+func turn(t *testing.T, m assistant.Model, lang, ask string) *run {
 	pool := testkit.DB(t)
 	now := time.Now()
 	load(t, pool, now)
+	if _, err := pool.Exec(context.Background(), `UPDATE users SET preferred_language = $1 WHERE id = $2`, lang, owner); err != nil {
+		t.Fatal(err)
+	}
 	a := testkit.NewAPIWith(t, pool, testkit.Options{Flags: testkit.Flags{handler.AssistantFlag: true}})
 	cookie := testkit.Session(a.SignIn(t, owner, "backoffice"))
-	body, _ := json.Marshal(map[string]string{"text": ask})
-	resp := a.Send(t, http.MethodPost, "/tenants/eval/assistant/messages", "backoffice", string(body), []string{"Idempotency-Key: eval-turn-1"}, cookie)
-	var out struct{ Chat, Turn string }
-	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&out) != nil {
-		t.Fatalf("ask: %d", resp.StatusCode)
-	}
-	var id pgtype.UUID
-	_ = id.Scan(out.Turn)
 	runner := &assistant.Runner{Queries: store.New(pool), Model: m, Handler: a.Mux, SigningKey: []byte(testkit.AssistantKey)}
-	if err := runner.Run(context.Background(), id); err != nil {
-		t.Fatalf("run: %v", err)
+	var out struct{ Chat, Turn string }
+	for i, line := range strings.Split(ask, "\n") {
+		body, _ := json.Marshal(map[string]string{"text": line})
+		resp := a.Send(t, http.MethodPost, "/tenants/eval/assistant/messages", "backoffice", string(body), []string{fmt.Sprintf("Idempotency-Key: eval-turn-%d", i)}, cookie)
+		if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&out) != nil {
+			t.Fatalf("ask: %d", resp.StatusCode)
+		}
+		var id pgtype.UUID
+		_ = id.Scan(out.Turn)
+		if err := runner.Run(context.Background(), id); err != nil {
+			t.Fatalf("run: %v", err)
+		}
 	}
 
 	r := &run{db: pool, now: now}

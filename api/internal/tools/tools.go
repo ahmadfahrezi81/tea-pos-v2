@@ -43,7 +43,7 @@ type Session struct {
 	Tenant string
 	// Me is the person's /me in this business, read by SignIn.
 	Me contract.MeTenant
-	// Language is the person's, en or id: what help answers in first.
+	// Language is the person's, en or id: help prefers it on a tie.
 	Language string
 	// UserID is the person's, read by SignIn: a preview is theirs alone.
 	UserID string

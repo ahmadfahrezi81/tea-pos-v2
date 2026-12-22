@@ -28,8 +28,19 @@
                 "points": [
                     "The same numbers for that store, with its latest orders.",
                     "See all opens every order in the range.",
-                    "Day by day opens each day's cash and expenses."
+                    "Analytics opens each day's cash and expenses; with one day picked, Details opens that day."
                 ]
+            },
+            {
+                "id": "fix-day",
+                "title": "Fixing a day",
+                "points": [
+                    "In the store, open the day (Analytics, or Details when one day is picked), tap ⋯ at the top, then Edit day.",
+                    "There you change its Opening balance, Counted cash or expenses: say what happened, then Save fix.",
+                    "A wrong order: tap ⋮ on it in the orders list, then Edit order or Delete order.",
+                    "Only admins can, for days of the last 3 months; Counted cash once the day is closed."
+                ],
+                "if": "If a closed day's cash is short because it was counted or typed wrong: correct Counted cash there."
             },
             {
                 "id": "fresh",

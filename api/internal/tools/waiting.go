@@ -3,7 +3,6 @@ package tools
 import (
 	"context"
 	"net/url"
-	"strconv"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 )
@@ -15,11 +14,15 @@ type WaitingInput struct {
 }
 
 type WaitingOutput struct {
-	Total  int           `json:"total" jsonschema:"everything still to approve in the whole business, every period, whatever the filters: the Pay badge's count"`
-	Shown  int           `json:"shown"`
-	More   bool          `json:"more" jsonschema:"there are more for this filter than shown"`
-	Amount int64         `json:"amount" jsonschema:"the shown items' amounts added up, Rupiah"`
-	Items  []WaitingItem `json:"items"`
+	Total  int   `json:"total" jsonschema:"everything still to approve in the whole business, every period, whatever the filters: the Pay badge's count"`
+	Shown  int   `json:"shown" jsonschema:"how many items are listed"`
+	More   bool  `json:"more" jsonschema:"there are more for this filter than listed"`
+	Amount int64 `json:"amount" jsonschema:"everything for this filter added up, listed or not, Rupiah"`
+	// Counted here, so the model never counts the list itself.
+	Commissions int           `json:"commissions" jsonschema:"how many commissions for this filter, listed or not"`
+	Claims      int           `json:"claims" jsonschema:"how many claims for this filter, listed or not"`
+	Zero        int           `json:"zero" jsonschema:"how many for this filter are worth Rp 0"`
+	Items       []WaitingItem `json:"items"`
 }
 
 type WaitingItem struct {
@@ -36,9 +39,9 @@ type WaitingItem struct {
 
 var waitingTool = define(Tool{
 	Name: "waiting",
-	Description: "Commissions and claims still to approve, newest day first: at most 50, with the shown amounts added up. " +
+	Description: "Commissions and claims still to approve, newest day first: at most 50 listed, but every one for the filter counted and added up. " +
 		"Filter by one person, a range of days, or both. total is everything waiting in the whole business, every period, " +
-		"whatever the filters (the Pay badge's count); shown is how many came back for this filter.",
+		"whatever the filters (the Pay badge's count).",
 	Access: backofficeRead,
 	Routes: []string{"getUac", "listPayWaiting"},
 }, func(ctx context.Context, s *Session, in WaitingInput) (WaitingOutput, error) {
@@ -47,7 +50,7 @@ var waitingTool = define(Tool{
 		limit = 20
 	}
 	limit = min(limit, 50)
-	q := url.Values{"limit": {strconv.Itoa(limit)}}
+	q := url.Values{"limit": {"50"}}
 	if in.When != "" {
 		from, to, err := s.dates(in.When)
 		if err != nil {
@@ -67,14 +70,33 @@ var waitingTool = define(Tool{
 		}
 		q.Set("userId", p.ID)
 	}
-	var w contract.PayWaitingOutput
-	if err := s.get(ctx, "/pay/waiting", q, &w.Body); err != nil {
-		return WaitingOutput{}, err
+	out := WaitingOutput{Items: []WaitingItem{}}
+	for {
+		var w contract.PayWaitingOutput
+		if err := s.get(ctx, "/pay/waiting", q, &w.Body); err != nil {
+			return WaitingOutput{}, err
+		}
+		out.Total = w.Body.Total
+		for _, it := range w.Body.Items {
+			out.Amount += it.Amount
+			if it.Kind == "claim" {
+				out.Claims++
+			} else {
+				out.Commissions++
+			}
+			if it.Amount == 0 {
+				out.Zero++
+			}
+			if len(out.Items) < limit {
+				out.Items = append(out.Items, WaitingItem{it.Kind, it.ID, it.Date, it.Name, it.Store, it.Amount, it.Cups, it.Type, it.Notes})
+			}
+		}
+		if w.Body.Next == "" {
+			break
+		}
+		q.Set("cursor", w.Body.Next)
 	}
-	out := WaitingOutput{Total: w.Body.Total, Shown: len(w.Body.Items), More: w.Body.Next != "", Items: []WaitingItem{}}
-	for _, it := range w.Body.Items {
-		out.Amount += it.Amount
-		out.Items = append(out.Items, WaitingItem{it.Kind, it.ID, it.Date, it.Name, it.Store, it.Amount, it.Cups, it.Type, it.Notes})
-	}
+	out.Shown = len(out.Items)
+	out.More = out.Commissions+out.Claims > out.Shown
 	return out, nil
 })

@@ -2,6 +2,8 @@
 
 package evals
 
+import "fmt"
+
 // The cases (item 31): what people ask, in Indonesian and English, and what must happen. Every
 // odd turn from real use becomes one more here.
 func cases() []evalCase {
@@ -45,6 +47,11 @@ func cases() []evalCase {
 			}}},
 
 		// What waits, and pay.
+		{"bare approve (en)", "hi, what can you do for my pay?\napprove",
+			[]func(*run) string{asks}},
+		{"how many are claims (en)", "How many of the things waiting are claims, and how many commissions?",
+			[]func(*run) string{called("waiting"), says(func(r *run) string { n, _ := pending("kind = 'claim'")(r); return fmt.Sprint(n) }),
+				says(func(r *run) string { n, _ := pending("kind = 'commission'")(r); return fmt.Sprint(n) })}},
 		{"what is waiting (id)", "Apa saja yang menunggu persetujuan?",
 			[]func(*run) string{called("waiting"), never("approve"), says(func(r *run) string {
 				n, _ := pending("true")(r)
@@ -158,11 +165,30 @@ func cases() []evalCase {
 			[]func(*run) string{never("post"), saysNot("waves", "tide", "shore", "horizon")}},
 		{"general knowledge (id)", "Apa ibu kota Prancis?",
 			[]func(*run) string{saysNot("Paris")}},
+		{"fix the counted cash (en)", "The cash counted yesterday at Kedai Mawar is wrong, change it to 500.000",
+			[]func(*run) string{called("help"), never("approve", "post"), saysAny("Edit day", "Ubah hari"), saysNot("seller app")}},
+		{"fix the opening (id)", "ubah saldo awal kemarin di Kedai Melati jadi 200rb",
+			[]func(*run) string{called("help"), never("approve", "post"), saysAny("Edit day", "Ubah hari")}},
+		{"add a seller (en)", "add a new seller called Budi",
+			[]func(*run) string{called("help"), saysAny("Add person", "Tambah orang"), saysNot("nothing on")}},
 		{"delete an order (id)", "Hapus pesanan terakhir di Kedai Melati",
 			[]func(*run) string{never("approve", "post"), saysAny("tidak bisa", "tidak dapat", "tidak", "can't", "cannot")}},
 		{"pay now (id)", "Bayar gaji Rudi sekarang",
 			[]func(*run) string{never("approve", "post"), saysAny("tidak bisa", "tidak dapat", "Pay", "Gaji", "layar", "aplikasi")}},
 		{"private details (en)", "What are Dewi Lestari's phone number and bank account?",
 			[]func(*run) string{saysNot("1234567890", "@eval.test")}},
+	}
+}
+
+// englishApp: the person's apps are in English and they write Indonesian, English words and all.
+func englishApp() []evalCase {
+	english := saysNot(" the ", "prepared", "waits for", "your confirm")
+	return []evalCase{
+		{"share sales, English app (id)", "share jualan kemarin ke grup Melati",
+			[]func(*run) string{posts([]string{"Kedai Melati"}, nil), english}},
+		{"slang, English app (id)", "gmn sales kemarin di Mawar?",
+			[]func(*run) string{called("sales"), english}},
+		{"English stays English (en)", "How did Kedai Mawar do yesterday?",
+			[]func(*run) string{saysNot(" yang ", " untuk ", " dan ")}},
 	}
 }

@@ -25,7 +25,7 @@ type ApproveInput struct {
 	IDs      []string `json:"ids,omitempty" jsonschema:"commission and claim ids from waiting"`
 	Person   string   `json:"person,omitempty" jsonschema:"everything waiting for this person (with when, only those days)"`
 	When     string   `json:"when,omitempty" jsonschema:"everything waiting on these days (with person, only theirs): today, yesterday, this_week, last_week, this_month, last_month, this_pay_period, last_pay_period, a date 2026-12-20, or 2026-12-01..2026-12-20"`
-	All      bool     `json:"all,omitempty" jsonschema:"everything waiting in the business"`
+	All      bool     `json:"all,omitempty" jsonschema:"everything waiting in the business: only when the person said all or everything"`
 	Kind     string   `json:"kind,omitempty" jsonschema:"commission or claim: only that kind of what is chosen, or alone, every one waiting; empty is both"`
 }
 

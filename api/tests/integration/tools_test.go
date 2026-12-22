@@ -64,7 +64,8 @@ func TestTools(t *testing.T) {
 		}
 		b, _ := json.Marshal(out)
 		for _, private := range []string{"avatar", "Avatar", "email", "phone", "bank", "url", "Url"} {
-			if strings.Contains(string(b), private) {
+			// Help is the apps' own text, nobody's details.
+			if name != "help" && strings.Contains(string(b), private) {
 				t.Errorf("%s answers %q: %s", name, private, b)
 			}
 		}
@@ -124,9 +125,13 @@ func TestTools(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := run("waiting", `{}`); !strings.Contains(got, `"total":2,"shown":2,"more":false,"amount":26000`) ||
+	if got := run("waiting", `{}`); !strings.Contains(got, `"total":2,"shown":2,"more":false,"amount":26000,"commissions":1,"claims":1,"zero":0`) ||
 		!strings.Contains(got, `"kind":"commission"`) || !strings.Contains(got, `"kind":"claim"`) || !strings.Contains(got, `"notes":"Ice"`) {
 		t.Errorf("waiting: %s", got)
+	}
+	// Listed or not, every one is counted.
+	if got := run("waiting", `{"limit":1}`); !strings.Contains(got, `"total":2,"shown":1,"more":true,"amount":26000,"commissions":1,"claims":1`) {
+		t.Errorf("waiting, one listed: %s", got)
 	}
 	if got := run("waiting", `{"when":"today","limit":1}`); !strings.Contains(got, `"total":2,"shown":1,"more":false,"amount":1000`) {
 		t.Errorf("waiting today: %s", got)
@@ -142,12 +147,19 @@ func TestTools(t *testing.T) {
 		t.Errorf("help with nothing that fits: %s", got)
 	}
 
-	// help: the person's language first.
+	// help: the question's language, whatever the person's.
 	for _, c := range []struct{ lang, q, want string }{
 		{"en", "how do I close a day?", "Closing the day"},
 		{"en", "how do I approve claims", "Reviewing commissions and claims"},
 		{"en", "how do I open a store?", "Opening the store"},
 		{"id", "gimana cara buka toko?", "Membuka toko"},
+		{"en", "add a new seller", "Adding someone"},
+		{"id", "tambah penjual baru", "Menambah orang"},
+		{"en", "correct the counted cash of a closed day", "Fixing a day"},
+		{"en", "change yesterday's opening balance", "Fixing a day"},
+		{"id", "ubah saldo awal kemarin", "Memperbaiki hari"},
+		{"id", "fix wrong cash counted at closing of a day", "Fixing a day"},
+		{"en", "gimana cara buka toko?", "Membuka toko"},
 		{"id", "cara closing hari", "Closing hari"},
 		{"id", "bagaimana membuat klaim", "Membuat klaim"},
 	} {

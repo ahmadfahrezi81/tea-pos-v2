@@ -55,7 +55,7 @@ var helpTool = define(Tool{
 	if s.Language == "id" {
 		langs = []string{"id", "en"}
 	}
-	// The person's language first; the other only when it finds nothing.
+	best, top := HelpOutput{Topics: []HelpTopic{}}, 0
 	for _, lang := range langs {
 		type scored struct {
 			topic HelpTopic
@@ -94,28 +94,32 @@ var helpTool = define(Tool{
 			continue
 		}
 		slices.SortStableFunc(found, func(a, b scored) int { return b.score - a.score })
-		out := HelpOutput{Topics: []HelpTopic{}}
+		// The question's own language matches best; a tie goes to the person's.
+		if found[0].score <= top {
+			continue
+		}
+		top = found[0].score
+		best = HelpOutput{Topics: []HelpTopic{}}
 		for i, f := range found {
 			if i == 3 || f.score < found[0].score/2 {
 				break
 			}
-			out.Topics = append(out.Topics, f.topic)
+			best.Topics = append(best.Topics, f.topic)
 		}
-		return out, nil
 	}
-	return HelpOutput{Topics: []HelpTopic{}}, nil
+	return best, nil
 })
 
 // stop is the words too common to tell topics apart, in both languages.
 var stop = map[string]bool{
-	"how": true, "the": true, "and": true, "can": true, "what": true, "when": true, "why": true, "does": true,
+	"how": true, "like": true, "the": true, "and": true, "can": true, "what": true, "when": true, "why": true, "does": true,
 	"for": true, "with": true, "this": true, "that": true, "you": true, "your": true, "are": true, "not": true, "new": true,
 	"bagaimana": true, "gimana": true, "cara": true, "yang": true, "dan": true, "untuk": true, "dengan": true, "ini": true,
 	"itu": true, "apa": true, "kenapa": true, "tidak": true, "bisa": true, "saya": true, "kamu": true, "baru": true,
 }
 
 // helpWords is a text's words, folded, three letters or more, without the common ones, cut to a
-// rough stem so close, closed and closing meet, and membuka and buka.
+// rough stem so close, closed and closing meet, add and adding, and membuka and buka.
 func helpWords(s string) []string {
 	var out []string
 	for _, w := range strings.FieldsFunc(folded(s), func(r rune) bool { return !('a' <= r && r <= 'z' || '0' <= r && r <= '9') }) {
@@ -123,7 +127,7 @@ func helpWords(s string) []string {
 			continue
 		}
 		for _, end := range []string{"ing", "ed", "s", "e"} {
-			if len(w) > len(end)+3 && strings.HasSuffix(w, end) {
+			if len(w) >= len(end)+3 && strings.HasSuffix(w, end) {
 				w = strings.TrimSuffix(w, end)
 			}
 		}
