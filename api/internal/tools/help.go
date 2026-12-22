@@ -114,7 +114,9 @@ var helpTool = define(Tool{
 var stop = map[string]bool{
 	"how": true, "like": true, "the": true, "and": true, "can": true, "what": true, "when": true, "why": true, "does": true,
 	"for": true, "with": true, "this": true, "that": true, "you": true, "your": true, "are": true, "not": true, "new": true, "all": true, "from": true,
-	"bagaimana": true, "gimana": true, "cara": true, "yang": true, "dan": true, "untuk": true, "dengan": true, "ini": true,
+	// The app they are using, not what they want to do.
+	"backoffice": true,
+	"bagaimana":  true, "gimana": true, "cara": true, "yang": true, "dan": true, "untuk": true, "dengan": true, "ini": true,
 	"itu": true, "apa": true, "kenapa": true, "tidak": true, "bisa": true, "saya": true, "kamu": true, "baru": true, "semua": true, "dari": true,
 }
 

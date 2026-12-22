@@ -236,10 +236,10 @@ func TestJobsQueuedTogetherStartAtOnce(t *testing.T) {
 		if err := jobs.Insert(ctx, inserter, tx, jobs.AssistantTurnArgs{TurnID: fmt.Sprintf("00000000-0000-0000-0000-%012d", n)}); err != nil {
 			t.Fatal(err)
 		}
-		// Due by the database's clock (now() is the transaction's start), whatever this machine's says.
-		var late int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM river.river_job WHERE scheduled_at > now()`).Scan(&late); err != nil || late > 0 {
-			t.Fatalf("%d jobs not due yet: %v", late, err)
+		// Due at the database's own now(), not this machine's clock, which could run ahead of it.
+		var due bool
+		if err := tx.QueryRow(ctx, `SELECT scheduled_at = now() FROM river.river_job ORDER BY id DESC LIMIT 1`).Scan(&due); err != nil || !due {
+			t.Fatalf("not due by the database's clock: %v", err)
 		}
 		if err := tx.Commit(ctx); err != nil {
 			t.Fatal(err)

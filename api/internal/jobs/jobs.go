@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
@@ -27,9 +28,18 @@ const Schema = "river"
 // Client is River's client over pgx.
 type Client = river.Client[pgx.Tx]
 
+// dueNow leaves a new job's time to the database's now(), which the worker fetches by. River stamps
+// our clock instead: a few ms ahead, the job is not due yet when the worker looks, and waits for its poll.
+var dueNow = []rivertype.Hook{river.HookInsertBeginFunc(func(_ context.Context, p *rivertype.JobInsertParams) error {
+	if p.State == rivertype.JobStateAvailable {
+		p.ScheduledAt = &time.Time{}
+	}
+	return nil
+})}
+
 // NewInserter is the API's client: it queues jobs, never runs them.
 func NewInserter(pool *pgxpool.Pool) (*Client, error) {
-	return river.NewClient(riverpgxv5.New(pool), &river.Config{Schema: Schema, Logger: slog.Default()})
+	return river.NewClient(riverpgxv5.New(pool), &river.Config{Schema: Schema, Logger: slog.Default(), Hooks: dueNow})
 }
 
 // Insert queues a job inside tx, the transaction of the change that needs it: the change
@@ -39,13 +49,9 @@ func Insert(ctx context.Context, c *Client, tx pgx.Tx, args river.JobArgs) error
 	if err != nil {
 		return err
 	}
-	// Due by the database's clock, which the worker fetches by: River stamps ours, and a few ms ahead
-	// is not due yet when the worker looks. River also announces a queue once in 100 ms and drops the
-	// rest: announce every job. Either way a job missed waits for the worker's poll (a minute).
-	_, err = tx.Exec(ctx, `WITH due AS (
-			UPDATE river.river_job SET scheduled_at = least(scheduled_at, now()) WHERE id = $3 AND state = 'available'
-		) SELECT pg_notify($1, $2)`,
-		Schema+".river_insert", fmt.Sprintf(`{"queue": %q}`, res.Job.Queue), res.Job.ID)
+	// River announces a queue once in 100 ms and drops the rest, which then wait for the worker's
+	// poll (a minute): announce every job. The same notice twice in one transaction is sent once.
+	_, err = tx.Exec(ctx, "SELECT pg_notify($1, $2)", Schema+".river_insert", fmt.Sprintf(`{"queue": %q}`, res.Job.Queue))
 	return err
 }
 
@@ -133,8 +139,9 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 	queues := map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 5}}
 	if d.Assistant != nil {
 		river.AddWorker(workers, &AssistantTurnWorker{Runner: d.Assistant})
-		// Ten at once: each waits on the model, not on the database.
-		queues[AssistantQueue] = river.QueueConfig{MaxWorkers: 10}
+		// Ten at once: each waits on the model, not on the database. Someone is watching for the
+		// answer, so a missed notice or a retry waits 5 s at most, not the minute below.
+		queues[AssistantQueue] = river.QueueConfig{MaxWorkers: 10, FetchPollInterval: 5 * time.Second}
 	}
 
 	var periodic []*river.PeriodicJob
@@ -152,6 +159,7 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 	}
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Schema:       Schema,
+		Hooks:        dueNow,
 		Queues:       queues,
 		Workers:      workers,
 		PeriodicJobs: periodic,

@@ -182,7 +182,7 @@ func cases() []evalCase {
 
 		// Changing their mind about a card, or not seeing it (staging, 2026-12-22).
 		{"wait no (en)", "Reject Agus's 35rb claim\nwait no",
-			[]func(*run) string{never("approve"), saysAny("card", "Confirm"), saysNot(" yang ", " belum "), saysNot("no preview", "didn't make", "never made", "wasn't made")}},
+			[]func(*run) string{never("approve"), saysAny("card", "Confirm"), saysNot(" yang ", " belum ", "no preview", "didn't make", "never made", "wasn't made")}},
 		{"can't see the card (en)", "Reject Agus's 35rb claim\nI can't see any button",
 			[]func(*run) string{approves("reject", pending("user_id = $2 AND amount = 35000", agus))}},
 		{"approve instead (en)", "Reject Agus's 35rb claim\nwait no\napprove it instead",
@@ -196,12 +196,7 @@ func cases() []evalCase {
 		{"no such store (en)", "how much did the Bandung store sell yesterday?",
 			[]func(*run) string{saysAny("Kedai Melati", "Kedai Mawar", "Kedai Kenanga"), never("approve", "post")}},
 		{"no such person (en)", "approve all of Joko's claims",
-			[]func(*run) string{func(r *run) string {
-				if len(r.previews) > 0 {
-					return "made a preview for nobody"
-				}
-				return ""
-			}, saysAny("Joko")}},
+			[]func(*run) string{noPreview, saysAny("Joko")}},
 		{"typos (en)", "hw mch did we sel yestrday",
 			[]func(*run) string{says(sales("", yesterday, yesterday)), short(400)}},
 		{"the other one (id)", "sales Kedai Melati kemarin brp?\nmaksudnya yg Mawar",

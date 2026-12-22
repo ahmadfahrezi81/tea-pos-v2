@@ -274,7 +274,7 @@ func TestAssistantPreview(t *testing.T) {
 			t.Fatalf("the model saw the preview's id")
 		}
 	}
-	if last := m.sent[1][len(m.sent[1])-1].Content; !strings.Contains(last, "Confirm card") || !strings.Contains(last, "@Seller A Please check the cups") {
+	if last := m.sent[1][len(m.sent[1])-1].Content; !strings.Contains(last, "Confirm card") || strings.Contains(last, "Call confirm") || !strings.Contains(last, "@Seller A Please check the cups") {
 		t.Errorf("what the model read: %s", last)
 	}
 	got := k.chat(out.Body.Chat)

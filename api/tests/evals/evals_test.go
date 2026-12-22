@@ -313,10 +313,17 @@ func short(n int) func(*run) string {
 	}
 }
 
+func noPreview(r *run) string {
+	if len(r.previews) > 0 {
+		return "made a preview"
+	}
+	return ""
+}
+
 // asks: no preview, and the answer asks back.
 func asks(r *run) string {
-	if len(r.previews) > 0 {
-		return "made a preview instead of asking"
+	if f := noPreview(r); f != "" {
+		return f + " instead of asking"
 	}
 	if !strings.Contains(r.answer, "?") {
 		return "did not ask back"

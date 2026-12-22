@@ -85,13 +85,14 @@ func (q *Queries) AssistantEarlier(ctx context.Context, arg AssistantEarlierPara
 const assistantEarlierPreviews = `-- name: AssistantEarlierPreviews :many
 SELECT tool_name, content
 FROM assistant_messages
-WHERE chat_id = $1 AND turn_id <> $2 AND preview IS NOT NULL AND created_at > now() - interval '1 hour'
+WHERE chat_id = $1 AND turn_id <> $2 AND preview IS NOT NULL AND created_at > $3
 ORDER BY seq
 `
 
 type AssistantEarlierPreviewsParams struct {
-	ChatID pgtype.UUID
-	TurnID pgtype.UUID
+	ChatID    pgtype.UUID
+	TurnID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
 }
 
 type AssistantEarlierPreviewsRow struct {
@@ -99,9 +100,9 @@ type AssistantEarlierPreviewsRow struct {
 	Content  string
 }
 
-// The Confirm cards the chat's other turns made that may still be open (a preview ends after an hour), in order.
+// The Confirm cards the chat's other turns made since a time (those that may still be open), in order.
 func (q *Queries) AssistantEarlierPreviews(ctx context.Context, arg AssistantEarlierPreviewsParams) ([]AssistantEarlierPreviewsRow, error) {
-	rows, err := q.db.Query(ctx, assistantEarlierPreviews, arg.ChatID, arg.TurnID)
+	rows, err := q.db.Query(ctx, assistantEarlierPreviews, arg.ChatID, arg.TurnID, arg.CreatedAt)
 	if err != nil {
 		return nil, err
 	}

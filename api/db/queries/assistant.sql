@@ -65,10 +65,10 @@ ORDER BY m.seq DESC
 LIMIT $2;
 
 -- name: AssistantEarlierPreviews :many
--- The Confirm cards the chat's other turns made that may still be open (a preview ends after an hour), in order.
+-- The Confirm cards the chat's other turns made since a time (those that may still be open), in order.
 SELECT tool_name, content
 FROM assistant_messages
-WHERE chat_id = $1 AND turn_id <> $2 AND preview IS NOT NULL AND created_at > now() - interval '1 hour'
+WHERE chat_id = $1 AND turn_id <> $2 AND preview IS NOT NULL AND created_at > $3
 ORDER BY seq;
 
 -- name: ListAssistantMessages :many

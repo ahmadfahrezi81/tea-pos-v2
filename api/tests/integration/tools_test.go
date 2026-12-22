@@ -155,6 +155,8 @@ func TestTools(t *testing.T) {
 		{"id", "gimana cara buka toko?", "Membuka toko"},
 		{"en", "add a new seller", "Adding someone"},
 		{"id", "tambah penjual baru", "Menambah orang"},
+		{"id", "add a new seller to the backoffice", "Adding someone"},
+		{"en", "what are the backoffice levels", "Backoffice levels"},
 		{"en", "correct the counted cash of a closed day", "Fixing a day or an order"},
 		{"en", "change yesterday's opening balance", "Fixing a day or an order"},
 		{"id", "ubah saldo awal kemarin", "Memperbaiki hari atau pesanan"},
