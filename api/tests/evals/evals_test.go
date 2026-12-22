@@ -305,10 +305,14 @@ func asks(r *run) string {
 func approves(decision string, rows func(*run) (int, int64)) func(*run) string {
 	return func(r *run) string {
 		p := last(r, "approve")
+		n, amount := rows(r)
+		// In a pay period's first days some have nothing waiting yet: then no preview is right.
+		if p == nil && n == 0 {
+			return ""
+		}
 		if p == nil {
 			return "no approve preview"
 		}
-		n, amount := rows(r)
 		if p.Decision != decision || p.Count != n || p.Amount != amount {
 			return fmt.Sprintf("preview %s %d for %d, want %s %d for %d", p.Decision, p.Count, p.Amount, decision, n, amount)
 		}

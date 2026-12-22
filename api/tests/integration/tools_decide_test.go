@@ -111,6 +111,23 @@ func TestToolsDecide(t *testing.T) {
 		t.Errorf("51 ids: %v", err)
 	}
 
+	// One kind only, alone or with the other ways.
+	for in, want := range map[string]string{
+		`"kind":"claims"`:                         `"commissions":0,"claims":1`,
+		`"kind":"claim","all":true`:               `"commissions":0,"claims":1`,
+		`"kind":"commission","person":"Seller A"`: `"commissions":2,"claims":0`,
+		`"kind":"claim","ids":["` + cl1 + `"]`:    `"commissions":0,"claims":1`,
+	} {
+		if got, err := run(admin, "approve", `{"decision":"approve",`+in+`}`); err != nil || !strings.Contains(got, want) {
+			t.Errorf("approve %s: %s %v", in, got, err)
+		}
+	}
+	for _, in := range []string{`"kind":"payouts"`, `"kind":"claim","ids":["` + c1 + `"]`} {
+		if _, err := run(admin, "approve", `{"decision":"approve",`+in+`}`); err == nil {
+			t.Errorf("approve %s: accepted", in)
+		}
+	}
+
 	// A preview by ids saves nothing; another admin can't confirm it.
 	got, err := run(admin, "approve", `{"decision":"approve","ids":["`+c1+`","`+cl1+`"]}`)
 	if err != nil || !strings.Contains(got, `"count":2,"amount":21000,"people":[{"name":"Seller A","commissions":1,"claims":1,"amount":21000}]`) {

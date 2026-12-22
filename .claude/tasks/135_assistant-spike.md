@@ -29,6 +29,16 @@ Phase 5 of [RFC: Assistant and MCP](https://app.notion.com/p/43095a71540581e4add
 - **Hosts** (owner, 2026-12-20: "pick whatever makes sense"): `inference-net/fp8/us`, `doubleword/fp8/us`, `fireworks/us`: US, zero data retention, fp8 or better (no fp4 copies), cheap, and 40 of 40 on them (about Rp 4 a turn, 87% cached). OpenRouter reads the variant (a made-up one is refused). The default is `config.DefaultAssistantHosts`; Infisical's `ASSISTANT_HOSTS` (staging `/app`) overrides it, as do `ASSISTANT_MODELS` and `ASSISTANT_DAILY_CAP_USD`, declared `preserve()` in `railway.ts`. No Asian host keeps zero data and says where it runs; a US host adds about 0.2 s a model call from Singapore, small beside the model's own 1-3 s.
 - **Railway:** staging's worker gets the model key, the signing key and the Supabase keys by reference, and 3 connections; production's worker has no model key and runs no turn.
 
+## Feedback from staging (2026-12-21, one PR, approved by the owner)
+
+A child session asked 22 real questions on `test-a` after #292 and #294: every number right, no turn failed, about Rp 4 each. Fixed after it:
+
+- **Questions asked together waited up to 44 s.** River announces a queue once in 100 ms and drops the other notices, so a job queued just after another waited for the worker's poll (a minute) with a slot free. `jobs.Insert` now announces every job itself, which chat's pushes gain from too. The Assistant's queue also runs 10 at once, not 2.
+- **Help** always looks in both apps: the model named the backoffice and missed the seller app's "Opening the store".
+- **`approve` takes a `kind`,** so "approve all waiting claims" makes its preview at once.
+- **The instructions:** only this business (no poems), the message's own language for the whole answer, claims means claims, "open a store" is starting its day. Help also matches Indonesian verbs with and without me- (buka, membuka).
+- **Tests:** an eval case for each, and `admin@test-b.test` in the e2e seed, so staging checks the Assistant refuses while its flag is off.
+
 ## Owner's part
 
 The OpenRouter key as a CI secret (for the release PR's eval run), when wanted.
