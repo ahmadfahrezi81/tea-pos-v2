@@ -24,8 +24,7 @@ type helpGroup struct {
 }
 
 type HelpInput struct {
-	Question string `json:"question" jsonschema:"what the person wants to do, in their words (English or Indonesian)"`
-	App      string `json:"app,omitempty" jsonschema:"seller (the selling phone app) or backoffice; empty looks in both"`
+	Question string `json:"question" jsonschema:"what the person wants to do, in their own words and language, nothing added"`
 }
 
 type HelpOutput struct {
@@ -33,7 +32,7 @@ type HelpOutput struct {
 }
 
 type HelpTopic struct {
-	App    string   `json:"app"`
+	App    string   `json:"app" jsonschema:"where it is done: seller (the selling phone app) or backoffice; say which"`
 	Group  string   `json:"group"`
 	Title  string   `json:"title"`
 	Points []string `json:"points"`
@@ -52,12 +51,6 @@ var helpTool = define(Tool{
 	}
 	// The backoffice's first: a tie goes to the app the person is using.
 	apps := []string{"backoffice", "seller"}
-	if in.App != "" {
-		if !slices.Contains(apps, in.App) {
-			return HelpOutput{}, fmt.Errorf("app: backoffice or seller")
-		}
-		apps = []string{in.App}
-	}
 	langs := []string{"en", "id"}
 	if s.Language == "id" {
 		langs = []string{"id", "en"}
@@ -117,12 +110,12 @@ var helpTool = define(Tool{
 var stop = map[string]bool{
 	"how": true, "the": true, "and": true, "can": true, "what": true, "when": true, "why": true, "does": true,
 	"for": true, "with": true, "this": true, "that": true, "you": true, "your": true, "are": true, "not": true, "new": true,
-	"bagaimana": true, "cara": true, "yang": true, "dan": true, "untuk": true, "dengan": true, "ini": true,
+	"bagaimana": true, "gimana": true, "cara": true, "yang": true, "dan": true, "untuk": true, "dengan": true, "ini": true,
 	"itu": true, "apa": true, "kenapa": true, "tidak": true, "bisa": true, "saya": true, "kamu": true, "baru": true,
 }
 
 // helpWords is a text's words, folded, three letters or more, without the common ones, cut to a
-// rough stem so close, closed and closing meet.
+// rough stem so close, closed and closing meet, and membuka and buka.
 func helpWords(s string) []string {
 	var out []string
 	for _, w := range strings.FieldsFunc(folded(s), func(r rune) bool { return !('a' <= r && r <= 'z' || '0' <= r && r <= '9') }) {
@@ -134,7 +127,24 @@ func helpWords(s string) []string {
 				w = strings.TrimSuffix(w, end)
 			}
 		}
-		out = append(out, w)
+		out = append(out, root(w))
 	}
 	return out
+}
+
+// root drops an Indonesian verb's me- prefix, so buka and membuka, tutup and menutup meet.
+func root(w string) string {
+	for _, p := range []struct{ prefix, lost string }{{"meny", "s"}, {"meng", ""}, {"mem", "p"}, {"men", "t"}} {
+		rest, ok := strings.CutPrefix(w, p.prefix)
+		if !ok || len(rest) < 3 {
+			continue
+		}
+		if strings.ContainsRune("aiueo", rune(rest[0])) {
+			rest = p.lost + rest
+		}
+		if len(rest) >= 4 {
+			return rest
+		}
+	}
+	return w
 }

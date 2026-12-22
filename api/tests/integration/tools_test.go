@@ -146,6 +146,8 @@ func TestTools(t *testing.T) {
 	for _, c := range []struct{ lang, q, want string }{
 		{"en", "how do I close a day?", "Closing the day"},
 		{"en", "how do I approve claims", "Reviewing commissions and claims"},
+		{"en", "how do I open a store?", "Opening the store"},
+		{"id", "gimana cara buka toko?", "Membuka toko"},
 		{"id", "cara closing hari", "Closing hari"},
 		{"id", "bagaimana membuat klaim", "Membuat klaim"},
 	} {

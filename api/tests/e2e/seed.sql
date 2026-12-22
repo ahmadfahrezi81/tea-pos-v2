@@ -18,21 +18,24 @@ INSERT INTO auth.users (id, email) VALUES
     ('0000e2e0-0000-0000-0001-00000000000a', 'seller@test-a.test'),
     ('0000e2e0-0000-0000-0002-00000000000a', 'admin@test-a.test'),
     ('0000e2e0-0000-0000-0003-00000000000a', 'inactive@test-a.test'),
-    ('0000e2e0-0000-0000-0001-00000000000b', 'seller@test-b.test')
+    ('0000e2e0-0000-0000-0001-00000000000b', 'seller@test-b.test'),
+    ('0000e2e0-0000-0000-0002-00000000000b', 'admin@test-b.test')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.users (id, email, full_name, role, status) VALUES
     ('0000e2e0-0000-0000-0001-00000000000a', 'seller@test-a.test', 'Test Seller A', 'USER', 'active'),
     ('0000e2e0-0000-0000-0002-00000000000a', 'admin@test-a.test', 'Test Admin A', 'ADMIN', 'active'),
     ('0000e2e0-0000-0000-0003-00000000000a', 'inactive@test-a.test', 'Test Inactive A', 'USER', 'inactive'),
-    ('0000e2e0-0000-0000-0001-00000000000b', 'seller@test-b.test', 'Test Seller B', 'USER', 'active')
+    ('0000e2e0-0000-0000-0001-00000000000b', 'seller@test-b.test', 'Test Seller B', 'USER', 'active'),
+    ('0000e2e0-0000-0000-0002-00000000000b', 'admin@test-b.test', 'Test Admin B', 'ADMIN', 'active')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.user_tenant_assignments (tenant_id, user_id) VALUES
     ('0000e2e0-0000-0000-0000-00000000000a', '0000e2e0-0000-0000-0001-00000000000a'),
     ('0000e2e0-0000-0000-0000-00000000000a', '0000e2e0-0000-0000-0002-00000000000a'),
     ('0000e2e0-0000-0000-0000-00000000000a', '0000e2e0-0000-0000-0003-00000000000a'),
-    ('0000e2e0-0000-0000-0000-00000000000b', '0000e2e0-0000-0000-0001-00000000000b')
+    ('0000e2e0-0000-0000-0000-00000000000b', '0000e2e0-0000-0000-0001-00000000000b'),
+    ('0000e2e0-0000-0000-0000-00000000000b', '0000e2e0-0000-0000-0002-00000000000b')
 ON CONFLICT (tenant_id, user_id) DO NOTHING;
 
 -- Seller A works at Central (default) only; Seller B at B Central.

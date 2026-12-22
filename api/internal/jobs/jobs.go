@@ -5,6 +5,7 @@ package jobs
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -34,7 +35,13 @@ func NewInserter(pool *pgxpool.Pool) (*Client, error) {
 // Insert queues a job inside tx, the transaction of the change that needs it: the change
 // and its job are saved together, or neither is. There is no way to queue outside one.
 func Insert(ctx context.Context, c *Client, tx pgx.Tx, args river.JobArgs) error {
-	_, err := c.InsertTx(ctx, tx, args, nil)
+	res, err := c.InsertTx(ctx, tx, args, nil)
+	if err != nil {
+		return err
+	}
+	// River announces a queue once in 100 ms and drops the rest, which then wait for the worker's
+	// poll (a minute): announce every job. The same notice twice in one transaction is sent once.
+	_, err = tx.Exec(ctx, "SELECT pg_notify($1, $2)", Schema+".river_insert", fmt.Sprintf(`{"queue": %q}`, res.Job.Queue))
 	return err
 }
 
@@ -122,8 +129,8 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 	queues := map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 5}}
 	if d.Assistant != nil {
 		river.AddWorker(workers, &AssistantTurnWorker{Runner: d.Assistant})
-		// Two at once: each waits on the model, not on the database.
-		queues[AssistantQueue] = river.QueueConfig{MaxWorkers: 2}
+		// Ten at once: each waits on the model, not on the database.
+		queues[AssistantQueue] = river.QueueConfig{MaxWorkers: 10}
 	}
 
 	var periodic []*river.PeriodicJob

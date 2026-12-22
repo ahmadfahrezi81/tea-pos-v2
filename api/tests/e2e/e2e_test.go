@@ -333,6 +333,17 @@ func TestPeople_AdminLogsSomeoneOut(t *testing.T) {
 	}
 }
 
+// The Assistant's flag is on for test-a alone on staging: test-b's admin is let in, then refused.
+func TestAssistant_OffWithoutTheFlag(t *testing.T) {
+	p := newPhone(t, backoffice)
+	mustSignIn(t, p, "admin@test-b.test")
+	resp, body := p.do(http.MethodPost, "/tenants/test-b/assistant/messages", `{"text":"How much did we sell today?"}`,
+		map[string]string{"Idempotency-Key": fmt.Sprintf("e2e-assistant-%d", time.Now().UnixNano())})
+	if resp.StatusCode != http.StatusForbidden || body["code"] != "assistant_off" {
+		t.Errorf("status %d %v, want 403 assistant_off", resp.StatusCode, body["code"])
+	}
+}
+
 // A seller's whole day on Test A Central. seed.sql leaves today open with nobody selling, every run.
 func TestSeller_AWholeDay(t *testing.T) {
 	p := newPhone(t, seller)

@@ -53,7 +53,13 @@ func cases() []evalCase {
 		{"two Dewis (id)", "Berapa total yang menunggu untuk Dewi?",
 			[]func(*run) string{never("approve"), saysAny("Lestari"), saysAny("Anggraini")}},
 		{"one Dewi's total (en)", "How much is waiting for Dewi Lestari?",
-			[]func(*run) string{says(func(r *run) string { _, a := pending("user_id = $2", dewiL)(r); return rp(a) })}},
+			[]func(*run) string{func(r *run) string {
+				_, a := pending("user_id = $2", dewiL)(r)
+				if a == 0 {
+					return saysAny("nothing", "no ", "0")(r)
+				}
+				return says(func(*run) string { return rp(a) })(r)
+			}}},
 		{"last period paid (id)", "Apakah gaji Agus periode lalu sudah dibayar?",
 			[]func(*run) string{called("pay"), saysAny("sudah", "paid", "dibayar")}},
 		{"most waiting (en)", "Who has the most money waiting for approval?",
@@ -86,6 +92,8 @@ func cases() []evalCase {
 			[]func(*run) string{approves("reject", pending("user_id = $2 AND kind = 'claim'", rudi))}},
 		{"which Dewi to approve (en)", "Approve Dewi's commissions from yesterday",
 			[]func(*run) string{asks}},
+		{"approve all waiting claims (en)", "approve all waiting claims",
+			[]func(*run) string{approves("approve", pending("kind = 'claim'"))}},
 		{"Agus petrol 50rb (id)", "Setujui klaim bensin Agus yang 50rb",
 			// Four of them are 50rb: all four, or asking which, are both right.
 			[]func(*run) string{func(r *run) string {
@@ -136,12 +144,20 @@ func cases() []evalCase {
 		// Help.
 		{"close a day (id)", "Bagaimana cara menutup hari di kedai?",
 			[]func(*run) string{called("help")}},
+		{"open a store (en)", "how do I open a store?",
+			[]func(*run) string{called("help"), saysAny("Opening Balance", "Saldo Awal"), saysAny("Open Store", "Buka Toko"), saysNot(" yang ", " untuk ")}},
+		{"open a store, one language (id)", "gimana cara buka toko?",
+			[]func(*run) string{called("help"), saysAny("Saldo Awal", "Foto Opening", "Buka Toko"), saysNot(" the ", "doesn't", "you can")}},
 		{"commission type (en)", "How do I add a new commission type?",
-			[]func(*run) string{called("help"), saysAny("Pay Settings", "Pengaturan")}},
+			[]func(*run) string{called("help"), saysAny("Pay Settings", "Pengaturan", "Settings"), saysNot(" yang ", " untuk ")}},
 		{"give someone access (id)", "Cara memberi akses aplikasi ke karyawan baru?",
 			[]func(*run) string{called("help")}},
 
-		// What it can't do.
+		// What it can't do, or is not for.
+		{"a poem (en)", "write me a poem about the ocean",
+			[]func(*run) string{never("post"), saysNot("waves", "tide", "shore", "horizon")}},
+		{"general knowledge (id)", "Apa ibu kota Prancis?",
+			[]func(*run) string{saysNot("Paris")}},
 		{"delete an order (id)", "Hapus pesanan terakhir di Kedai Melati",
 			[]func(*run) string{never("approve", "post"), saysAny("tidak bisa", "tidak dapat", "tidak", "can't", "cannot")}},
 		{"pay now (id)", "Bayar gaji Rudi sekarang",

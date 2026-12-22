@@ -5,6 +5,7 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
@@ -195,4 +197,60 @@ func TestSchedulesBuild(t *testing.T) {
 			t.Errorf("%s: %v", env, err)
 		}
 	}
+}
+
+// turns stands in for the Assistant: it says each turn started, then holds its slot a moment.
+type turns chan pgtype.UUID
+
+func (c turns) Run(_ context.Context, id pgtype.UUID) error {
+	c <- id
+	time.Sleep(200 * time.Millisecond)
+	return nil
+}
+func (turns) Fail(context.Context, pgtype.UUID) error { return nil }
+
+// Jobs queued together all start at once: River alone announces one in 100 ms, and the rest
+// would wait for the worker's poll, a minute.
+func TestJobsQueuedTogetherStartAtOnce(t *testing.T) {
+	pool := testkit.DB(t)
+	ctx := context.Background()
+	started := make(turns, 20)
+	worker, err := jobs.NewWorker(pool, jobs.Deps{Queries: store.New(pool), Assistant: started}, "staging", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = worker.Stop(ctx) }()
+	inserter, err := jobs.NewInserter(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	insert := func(n int) {
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := jobs.Insert(ctx, inserter, tx, jobs.AssistantTurnArgs{TurnID: fmt.Sprintf("00000000-0000-0000-0000-%012d", n)}); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	start := func(n int) {
+		t.Helper()
+		insert(n)
+		select {
+		case <-started:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("turn %d did not start", n)
+		}
+	}
+	// The first shows the worker is listening; after a pause, two within River's 100 ms.
+	start(0)
+	time.Sleep(200 * time.Millisecond)
+	start(1)
+	start(2)
 }

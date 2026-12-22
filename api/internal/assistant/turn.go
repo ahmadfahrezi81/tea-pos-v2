@@ -294,7 +294,7 @@ func whoAndWhen(s *tools.Session, now time.Time) string {
 	if s.Language == "id" {
 		lang = "Indonesian"
 	}
-	fmt.Fprintf(&b, "Their language: %s.", lang)
+	fmt.Fprintf(&b, "Their apps are in %s. Answer in the language their message is written in, all of it.", lang)
 	return b.String()
 }
 
