@@ -28,8 +28,19 @@
                 "points": [
                     "Angka yang sama untuk toko itu, dengan pesanan terbarunya.",
                     "Lihat semua membuka setiap pesanan di rentang itu.",
-                    "Per hari membuka kas dan pengeluaran tiap hari."
+                    "Analitik membuka kas dan pengeluaran tiap hari; kalau satu hari dipilih, Detail membuka hari itu."
                 ]
+            },
+            {
+                "id": "fix-day",
+                "title": "Memperbaiki hari",
+                "points": [
+                    "Di tokonya, buka harinya (Analitik, atau Detail kalau satu hari dipilih), ketuk ⋯ di atas, lalu Ubah hari.",
+                    "Di sana kamu bisa mengubah Saldo awal, Kas dihitung, atau pengeluaran: tulis apa yang terjadi, lalu Simpan perbaikan.",
+                    "Pesanan salah: ketuk ⋮ pada pesanannya di daftar pesanan, lalu Ubah pesanan atau Hapus pesanan.",
+                    "Hanya admin yang bisa, untuk hari dalam 3 bulan terakhir; Kas dihitung setelah hari ditutup."
+                ],
+                "if": "Kalau kas hari yang sudah ditutup kurang karena salah hitung atau salah ketik: perbaiki Kas dihitung di sana."
             },
             {
                 "id": "fresh",

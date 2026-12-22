@@ -39,6 +39,17 @@ A child session asked 22 real questions on `test-a` after #292 and #294: every n
 - **The instructions:** only this business (no poems), the message's own language for the whole answer, claims means claims, "open a store" is starting its day. Help also matches Indonesian verbs with and without me- (buka, membuka).
 - **Tests:** an eval case for each, and `admin@test-b.test` in the e2e seed, so staging checks the Assistant refuses while its flag is off.
 
+## Second round on staging (2026-12-22, one PR, approved by the owner)
+
+43 questions on `test-a` after #295, in long chats too: none failed, half under 2.6 s, no question waited more than 1.5 s. Fixed after it:
+
+- **Fixing a day had no Help topic,** so the Assistant guessed that the seller does it. New backoffice topic "Fixing a day", in both languages; when a tool can't do something, it looks up where the person does it and never guesses.
+- **Help matches "add" with "adding"** (short words were not cut to their stem), and answers in the language that matches the question best, not the person's first.
+- **Language:** a message with Indonesian words in it is Indonesian, even with English ones ("share jualan kemarin") and an app in English.
+- **Counting:** `waiting` counts commissions, claims and the ones worth Rp 0 itself, and adds up everything for the filter, listed or not.
+- **A bare "approve"** is asked back, never everything waiting.
+- **Evals:** a case for each; a case can be a chat of several messages, and be asked with the app in English.
+
 ## Owner's part
 
 The OpenRouter key as a CI secret (for the release PR's eval run), when wanted.
