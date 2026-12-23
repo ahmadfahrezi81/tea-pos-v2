@@ -1,9 +1,11 @@
 package tools
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -32,6 +34,7 @@ type SalesInput struct {
 	Store    string `json:"store,omitempty" jsonschema:"one store's name; empty is every store"`
 	ByDay    bool   `json:"byDay,omitempty" jsonschema:"also each day's totals (all stores together, or the one store)"`
 	Products bool   `json:"products,omitempty" jsonschema:"also what sold, most first (top 20)"`
+	Sellers  bool   `json:"sellers,omitempty" jsonschema:"also each person's cups in the range, most first (all stores together, or the one store)"`
 }
 
 type SalesOutput struct {
@@ -40,6 +43,12 @@ type SalesOutput struct {
 	Stores   []StoreSales   `json:"stores"`
 	Days     []DaySales     `json:"days,omitempty"`
 	Products []ProductSales `json:"products,omitempty"`
+	Sellers  []SellerCups   `json:"sellers,omitempty" jsonschema:"who sold how many cups, approved or not; someone missing sold none"`
+}
+
+type SellerCups struct {
+	Name string `json:"name"`
+	Cups int64  `json:"cups"`
 }
 
 type SalesTotal struct {
@@ -77,7 +86,7 @@ type ProductSales struct {
 var salesTool = define(Tool{
 	Name: "sales",
 	Description: "Sales, orders and cups per store over a range (at most 400 days), from the orders themselves, with the total worked out; " +
-		"openNow is someone selling there right now. Optionally each day's totals (from the day summaries) and the top 20 products. " +
+		"openNow is someone selling there right now. Optionally each day's totals (from the day summaries), the top 20 products, and how many cups each person sold (sellers). " +
 		"For one store's day in full use day; for single orders use orders.",
 	Access: backofficeRead,
 	Routes: []string{"storesLive", "salesDays", "salesProducts"},
@@ -100,6 +109,7 @@ var salesTool = define(Tool{
 	if err := s.get(ctx, "/stores/live", q, &live.Body); err != nil {
 		return out, err
 	}
+	sold := map[string]*SellerCups{}
 	for _, st := range live.Body.Stores {
 		if storeID != "" && st.ID != storeID {
 			continue
@@ -116,7 +126,23 @@ var salesTool = define(Tool{
 		out.Total.Sales += st.Sales
 		out.Total.Orders += st.Orders
 		out.Total.Cups += st.Cups
+		for _, p := range st.Sellers {
+			// Who is on shift now comes too, with 0, whatever the range.
+			if !in.Sellers || p.Cups == 0 {
+				continue
+			}
+			if sold[p.UserID] == nil {
+				sold[p.UserID] = &SellerCups{Name: p.Name}
+			}
+			sold[p.UserID].Cups += p.Cups
+		}
 	}
+	for _, p := range sold {
+		out.Sellers = append(out.Sellers, *p)
+	}
+	slices.SortFunc(out.Sellers, func(a, b SellerCups) int {
+		return cmp.Or(cmp.Compare(b.Cups, a.Cups), cmp.Compare(a.Name, b.Name))
+	})
 	if storeID != "" {
 		q.Set("storeId", storeID)
 	}
@@ -330,7 +356,7 @@ var ordersTool = define(Tool{
 // --- pay ---
 
 type PayInput struct {
-	Period string `json:"period,omitempty" jsonschema:"current (default), previous, or any date inside the period"`
+	Period string `json:"period,omitempty" jsonschema:"current (default), previous, this_pay_period, last_pay_period, or any date inside the period"`
 	Person string `json:"person,omitempty" jsonschema:"one person's name; empty is everyone"`
 }
 
@@ -347,16 +373,17 @@ type PersonPay struct {
 	Name        string `json:"name"`
 	Status      string `json:"status" jsonschema:"pending, paid or skipped"`
 	PaidAt      string `json:"paidAt,omitempty"`
-	Commissions int64  `json:"commissions"`
-	Claims      int64  `json:"claims"`
+	Commissions int64  `json:"commissions" jsonschema:"approved only"`
+	Claims      int64  `json:"claims" jsonschema:"approved only"`
 	Total       int64  `json:"total"`
-	Cups        int64  `json:"cups"`
+	Cups        int64  `json:"approvedCups" jsonschema:"cups of the approved commissions only, not all they sold: for that use sales with sellers"`
 	ToReview    int    `json:"toReview" jsonschema:"commissions and claims still to approve or reject"`
 }
 
 var payTool = define(Tool{
 	Name: "pay",
-	Description: "A pay period and each person's payout: commissions, claims, total, paid or not, and how many still to review. " +
+	Description: "A pay period and each person's payout: commissions, claims and total (approved ones only), paid or not, and how many still to review. " +
+		"Rejected claims and commissions show in no tool: say you can't see them, never that there were none. How many cups someone sold is in sales (sellers), not here. " +
 		"current moves to the period before while someone there is still to be paid (the note says so). " +
 		"No bank details. The items still to approve themselves: waiting.",
 	Access: backofficeRead,
@@ -366,8 +393,12 @@ var payTool = define(Tool{
 	previous := start == "previous"
 	if start == "" || start == "current" || previous {
 		start = "current"
-	} else if _, _, err := dates(start); err != nil || strings.Contains(start, "..") {
-		return PayOutput{}, fmt.Errorf("period: current, previous, or a date 2026-12-20")
+	} else {
+		from, to, err := s.dates(start)
+		if err != nil || (from != to && !strings.HasSuffix(start, "_pay_period")) {
+			return PayOutput{}, fmt.Errorf("period: current, previous, this_pay_period, last_pay_period, or a date 2026-12-20")
+		}
+		start = from
 	}
 	var p contract.PayPeriodAtOutput
 	if err := s.get(ctx, "/pay/periods/"+url.PathEscape(start), nil, &p.Body); err != nil {

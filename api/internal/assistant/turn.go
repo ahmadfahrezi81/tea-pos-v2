@@ -302,7 +302,7 @@ func whoAndWhen(s *tools.Session, now time.Time) string {
 	}
 	fmt.Fprintf(&b, "You are helping %s (%s) in the business %s.\n", s.Name, role, s.Me.Name)
 	a := s.Me.Access
-	fmt.Fprintf(&b, "Their access: backoffice %s, chat %s.\n", orNone(a.Backoffice), orNone(a.Chat))
+	fmt.Fprintf(&b, "Their access: backoffice %s, chat %s, Finance %s.\n", orNone(a.Backoffice), orNone(a.Chat), orNone(a.Finance))
 	var stores []string
 	for _, st := range s.Me.Stores {
 		if st.Status == "active" {

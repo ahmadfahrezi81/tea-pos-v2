@@ -12,7 +12,8 @@
         "db:schema": "infisical run --env=staging --path=/app -- bash scripts/db-schema.sh",
         "test:e2e": "go test -tags e2e -count=1 ./tests/e2e/",
         "test:e2e:here": "bash scripts/e2e-here.sh",
-        "evals": "go test -tags integration,evals -count=1 -v -parallel 4 -timeout 30m ./tests/evals/",
+        "evals": "go test -tags integration,evals -run TestEvals -count=1 -v -parallel 4 -timeout 30m ./tests/evals/",
+        "evals:honesty": "go test -tags integration,evals -run TestHonesty -count=1 -v -parallel 8 -timeout 30m ./tests/evals/",
         "fake-sales": "ENV=staging infisical run --env=staging --path=/app -- go run ./tools/fakesales"
     }
 }

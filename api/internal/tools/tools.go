@@ -201,7 +201,7 @@ func define[In, Out any](t Tool, fn func(context.Context, *Session, In) (Out, er
 
 // All is every tool (tools/list sorts them by name).
 func All() []Tool {
-	return []Tool{salesTool, dayTool, ordersTool, payTool, findTool, waitingTool, helpTool, approveTool, postTool, confirmTool}
+	return []Tool{salesTool, dayTool, ordersTool, payTool, financeTool, findTool, waitingTool, helpTool, approveTool, postTool, confirmTool}
 }
 
 // Allowed says whether the person may use the tool: their level in its app is enough (the owner
@@ -230,6 +230,10 @@ func (t Tool) Allowed(s *Session) bool {
 		level = me.Access.Chat
 	case "seller":
 		level = me.Access.Seller
+	}
+	// An area asks for any backoffice level, then its own, as the routes do.
+	if level != "" && t.Access.Area != "" {
+		level = map[string]string{"finance": me.Access.Finance, "tasks": me.Access.Tasks}[t.Access.Area]
 	}
 	return level != "" && auth.Level(level).AtLeast(t.Access.Level)
 }
