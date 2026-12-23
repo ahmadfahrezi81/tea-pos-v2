@@ -20,11 +20,13 @@ type WaitingOutput struct {
 	More   bool  `json:"more" jsonschema:"there are more for this filter than listed"`
 	Amount int64 `json:"amount" jsonschema:"everything for this filter added up, listed or not, Rupiah"`
 	// Counted here, so the model never counts the list itself.
-	Commissions int           `json:"commissions" jsonschema:"how many commissions for this filter, listed or not"`
-	Claims      int           `json:"claims" jsonschema:"how many claims for this filter, listed or not"`
-	Zero        int           `json:"zero" jsonschema:"how many for this filter are worth Rp 0"`
-	Items       []WaitingItem `json:"items"`
-	Card        string        `json:"card,omitempty" jsonschema:"the card that lists everything waiting, whatever the filters"`
+	Commissions       int           `json:"commissions" jsonschema:"how many commissions for this filter, listed or not"`
+	Claims            int           `json:"claims" jsonschema:"how many claims for this filter, listed or not"`
+	CommissionsAmount int64         `json:"commissionsAmount" jsonschema:"those commissions added up, Rupiah"`
+	ClaimsAmount      int64         `json:"claimsAmount" jsonschema:"those claims added up, Rupiah"`
+	Zero              int           `json:"zero" jsonschema:"how many for this filter are worth Rp 0"`
+	Items             []WaitingItem `json:"items"`
+	Card              string        `json:"card,omitempty" jsonschema:"the card that lists everything waiting, whatever the filters"`
 }
 
 type WaitingItem struct {
@@ -83,8 +85,10 @@ var waitingTool = define(Tool{
 			out.Amount += it.Amount
 			if it.Kind == "claim" {
 				out.Claims++
+				out.ClaimsAmount += it.Amount
 			} else {
 				out.Commissions++
+				out.CommissionsAmount += it.Amount
 			}
 			if it.Amount == 0 {
 				out.Zero++

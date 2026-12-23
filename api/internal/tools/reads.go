@@ -139,6 +139,7 @@ var salesTool = define(Tool{
 			sold[p.UserID].Cups += p.Cups
 		}
 	}
+	slices.SortStableFunc(out.Stores, func(a, b StoreSales) int { return cmp.Compare(b.Sales, a.Sales) })
 	for _, p := range sold {
 		out.Sellers = append(out.Sellers, *p)
 	}
@@ -201,7 +202,7 @@ type DayInput struct {
 type DayOutput struct {
 	Store      string        `json:"store"`
 	Date       string        `json:"date"`
-	Open       bool          `json:"open" jsonschema:"not closed yet"`
+	Open       bool          `json:"stillOpen" jsonschema:"opened and not closed yet; false: opened and closed again"`
 	OpenedBy   string        `json:"openedBy,omitempty"`
 	OpenedAt   string        `json:"openedAt,omitempty"`
 	ClosedBy   string        `json:"closedBy,omitempty"`

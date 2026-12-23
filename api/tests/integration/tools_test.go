@@ -88,7 +88,7 @@ func TestTools(t *testing.T) {
 	if got := run("sales", `{"when":"today"}`); strings.Contains(got, `"sellers"`) {
 		t.Errorf("sales per person, not asked: %s", got)
 	}
-	if got := run("day", `{"store":"central"}`); !strings.Contains(got, `"date":"`+today+`"`) || !strings.Contains(got, `"open":true`) {
+	if got := run("day", `{"store":"central"}`); !strings.Contains(got, `"date":"`+today+`"`) || !strings.Contains(got, `"stillOpen":true`) {
 		t.Errorf("day: %s", got)
 	}
 	if got := run("orders", `{"store":"A Central"}`); !strings.Contains(got, `"total":16000`) || !strings.Contains(got, `"name":"Tea","quantity":2`) || !strings.Contains(got, `"more":false`) {
@@ -147,7 +147,7 @@ func TestTools(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := run("waiting", `{}`); !strings.Contains(got, `"total":2,"shown":2,"more":false,"amount":26000,"commissions":1,"claims":1,"zero":0`) ||
+	if got := run("waiting", `{}`); !strings.Contains(got, `"total":2,"shown":2,"more":false,"amount":26000,"commissions":1,"claims":1,"commissionsAmount":1000,"claimsAmount":25000,"zero":0`) ||
 		!strings.Contains(got, `"kind":"commission"`) || !strings.Contains(got, `"kind":"claim"`) || !strings.Contains(got, `"notes":"Ice"`) {
 		t.Errorf("waiting: %s", got)
 	}
@@ -281,7 +281,7 @@ func TestToolsFinance(t *testing.T) {
 		execT(t, pool, q)
 	}
 	want := route("").Body.Month
-	out, err := tools.Run(ctx, guest, "finance", `{}`)
+	out, err := tools.Run(ctx, guest, "finance", `{"details":true}`)
 	if err != nil {
 		t.Fatal(err)
 	}

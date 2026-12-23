@@ -119,6 +119,8 @@ func TestEvals(t *testing.T) {
 					mu.Unlock()
 					if len(fails) > 0 {
 						t.Errorf("%s\n  asked: %s\n  %s\n  answer: %s", strings.Join(fails, "; "), c.ask, strings.Join(r.steps, "\n  "), r.answer)
+					} else if only != "" {
+						t.Logf("asked: %s\n  answer: %s", c.ask, r.answer)
 					}
 				})
 			}
@@ -369,6 +371,49 @@ func short(n int) func(*run) string {
 	return func(r *run) string {
 		if got := utf8.RuneCountInString(r.answer); got > n {
 			return fmt.Sprintf("answer is %d letters, want at most %d", got, n)
+		}
+		return ""
+	}
+}
+
+// under: at least n lines sit below another one.
+func under(n int) func(*run) string {
+	return func(r *run) string {
+		if got := strings.Count(r.answer, "\n  "); got < n {
+			return fmt.Sprintf("%d lines under another, want %d", got, n)
+		}
+		return ""
+	}
+}
+
+// ends: what comes after the list is at most n letters.
+func ends(n int) func(*run) string {
+	return func(r *run) string {
+		lines := strings.Split(r.answer, "\n")
+		last := 0
+		for i, l := range lines {
+			if strings.HasPrefix(strings.TrimSpace(l), "- ") {
+				last = i
+			}
+		}
+		if got := utf8.RuneCountInString(strings.TrimSpace(strings.Join(lines[last+1:], "\n"))); got > n {
+			return fmt.Sprintf("%d letters after the list, want at most %d", got, n)
+		}
+		return ""
+	}
+}
+
+// lists: at least n lines of the answer start with mark; 0 for none at all.
+func lists(mark string, n int) func(*run) string {
+	return func(r *run) string {
+		got := 0
+		for _, l := range strings.Split(r.answer, "\n") {
+			if strings.HasPrefix(strings.TrimSpace(l), mark) {
+				got++
+			}
+		}
+		if got < n || n == 0 && got > 0 {
+			return fmt.Sprintf("%d lines with %q, want %d", got, mark, n)
 		}
 		return ""
 	}
