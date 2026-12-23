@@ -1,5 +1,8 @@
 {
     "uac": {
+        "push": "Notifikasi",
+        "pushOn": "Nyala · dibuka {day}",
+        "pushOff": "Mati",
         "owner": "Pemilik",
         "inactive": "Nonaktif",
         "apps": "Aplikasi",

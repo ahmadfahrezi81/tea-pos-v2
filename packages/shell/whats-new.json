@@ -5,11 +5,22 @@
         "apps": ["seller", "backoffice"],
         "lines": {
             "en": [
-                "Chats has a Notifications chat only you see: when you are paid, open your payslip from there."
+                "Chats has a Notifications chat only you see: when you are paid, open your payslip from there.",
+                "A phone stops getting chat notifications once its person signs out."
             ],
             "id": [
-                "Di Chat ada Notifikasi yang hanya kamu lihat: saat kamu dibayar, buka slip gajimu dari sana."
+                "Di Chat ada Notifikasi yang hanya kamu lihat: saat kamu dibayar, buka slip gajimu dari sana.",
+                "HP berhenti menerima notifikasi chat setelah orangnya keluar."
             ]
+        }
+    },
+    {
+        "version": "2026.12.18",
+        "date": "2026-12-24",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": ["A person's page in People shows whether their phone gets notifications."],
+            "id": ["Halaman seseorang di Orang menunjukkan apakah HP-nya menerima notifikasi."]
         }
     },
     {

@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -140,6 +142,112 @@ func TestChatPushOneAppPerPhone(t *testing.T) {
 	if len(targets) != 1 || targets[0].Endpoint != "https://push.example/office" {
 		t.Fatalf("targets: %+v", targets)
 	}
+}
+
+// A phone rings only while its person may use its app and is signed in to it (task 139); an admin
+// sees which on the person's page.
+func TestChatPushFollowsAccess(t *testing.T) {
+	db := testkit.DB(t)
+	giveChat(t, db, testkit.SellerA, "member")
+	giveChat(t, db, testkit.AdminA, "admin")
+	giveChat(t, db, testkit.GuestA, "member")
+	a := testkit.NewAPI(t, db, "")
+	general := channelOf(t, a, testkit.SellerA, "seller", "general", "")
+	q, ctx := store.New(db), context.Background()
+	var ch pgtype.UUID
+	_ = ch.Scan(general)
+	rings := func(endpoint string) bool {
+		t.Helper()
+		targets, err := q.ChatPushTargets(ctx, store.ChatPushTargetsParams{ChannelID: ch, At: pgtype.Timestamptz{Time: time.Now(), Valid: true}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(targets, func(x store.ChatPushTargetsRow) bool { return x.Endpoint == endpoint })
+	}
+	want := func(what, endpoint string, on bool) {
+		t.Helper()
+		if rings(endpoint) != on {
+			t.Errorf("%s: rings %v, want %v", what, !on, on)
+		}
+	}
+	phone := func(user, app, endpoint string) *http.Cookie {
+		t.Helper()
+		c := testkit.Session(a.SignIn(t, user, app))
+		if resp := a.Send(t, http.MethodPut, "/push/subscription", app, `{"endpoint":"`+endpoint+`","p256dh":"k","auth":"a"}`, nil, c); resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("subscribe: %d %s", resp.StatusCode, code(t, resp))
+		}
+		return c
+	}
+	const pos, office, guests = "https://push.example/pos", "https://push.example/office", "https://push.example/guest"
+	admin := phone(testkit.AdminA, "backoffice", office)
+	person := func(user string) []contract.UacPush {
+		t.Helper()
+		resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/uac/people/"+user, "backoffice", admin)
+		var out contract.UacPerson
+		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out.Push
+	}
+	if p := person(testkit.SellerA); len(p) != 1 || p[0].App != "seller" || p[0].On {
+		t.Errorf("before turning them on: %+v", p)
+	}
+	phone(testkit.SellerA, "seller", pos)
+	phone(testkit.GuestA, "backoffice", guests)
+	want("signed in", pos, true)
+	want("a guest", guests, true)
+	if p := person(testkit.SellerA); len(p) != 1 || !p[0].On || p[0].SeenAt == nil {
+		t.Errorf("turned on: %+v", p)
+	}
+
+	// Backoffice access removed, chat kept: quiet; given back: rings again.
+	execT(t, db, `UPDATE user_tenant_assignments SET levels_set = true WHERE user_id = $1`, testkit.GuestA)
+	execT(t, db, `DELETE FROM user_app_access WHERE user_id = $1 AND app <> 'chat'`, testkit.GuestA)
+	want("every app taken away", guests, false)
+	execT(t, db, `INSERT INTO user_app_access (tenant_id, user_id, app, access) VALUES ($1, $2, 'backoffice', 'guest')`, tenantA, testkit.GuestA)
+	want("given back", guests, true)
+
+	// Nobody's levels set: users.role speaks, as signing in does.
+	execT(t, db, `UPDATE user_tenant_assignments SET levels_set = false WHERE user_id = $1`, testkit.SellerA)
+	execT(t, db, `DELETE FROM user_app_access WHERE user_id = $1 AND app <> 'chat'`, testkit.SellerA)
+	want("only users.role", pos, true)
+
+	// The owner needs no level row.
+	execT(t, db, `DELETE FROM user_app_access WHERE user_id = $1`, testkit.AdminA)
+	execT(t, db, `UPDATE user_tenant_assignments SET levels_set = true WHERE user_id = $1`, testkit.AdminA)
+	want("an admin with nothing", office, false)
+	execT(t, db, `UPDATE tenants SET owner_id = $1 WHERE id = $2`, testkit.AdminA, tenantA)
+	want("the owner", office, true)
+
+	// A session that ran out, though its row is still there.
+	execT(t, db, `UPDATE sessions SET expires_at = now() - interval '1 minute' WHERE user_id = $1`, testkit.SellerA)
+	want("session ran out", pos, false)
+	if p := person(testkit.SellerA); len(p) != 1 || p[0].On {
+		t.Errorf("session ran out, on their page: %+v", p)
+	}
+	execT(t, db, `UPDATE sessions SET expires_at = now() + interval '1 day' WHERE user_id = $1`, testkit.SellerA)
+
+	// Saved by an older build, no session known: any live one of theirs in that app will do.
+	execT(t, db, `UPDATE push_subscriptions SET session_id = NULL WHERE endpoint = $1`, pos)
+	want("no session known", pos, true)
+
+	// Signed out: the subscription goes with its session, though another phone stays signed in.
+	seller := phone(testkit.SellerA, "seller", pos)
+	if resp := a.Send(t, http.MethodPost, "/auth/logout", "seller", "", nil, seller); resp.StatusCode >= 300 {
+		t.Fatalf("sign out: %d", resp.StatusCode)
+	}
+	want("signed out", pos, false)
+	if n := count(t, db, `SELECT count(*) FROM push_subscriptions WHERE endpoint = $1`, pos); n != 0 {
+		t.Errorf("%d subscriptions left after signing out", n)
+	}
+
+	// Signed out by an admin.
+	phone(testkit.SellerA, "seller", pos)
+	want("signed in again", pos, true)
+	if resp := a.Send(t, http.MethodPost, "/tenants/tenant-a/uac/people/"+testkit.SellerA+"/logout", "backoffice", "", []string{"Idempotency-Key: push-logout-1"}, admin); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("logout by an admin: %d", resp.StatusCode)
+	}
+	want("signed out by an admin", pos, false)
 }
 
 // TestChatSearch: a chat's search finds its own messages holding the words, newest first, with %

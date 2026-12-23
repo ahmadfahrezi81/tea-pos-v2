@@ -1,5 +1,8 @@
 {
     "uac": {
+        "push": "Notifications",
+        "pushOn": "On · seen {day}",
+        "pushOff": "Off",
         "owner": "Owner",
         "inactive": "Inactive",
         "apps": "Apps",

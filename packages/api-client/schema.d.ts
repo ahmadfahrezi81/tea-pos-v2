@@ -4209,6 +4209,8 @@ export interface components {
             name: string;
             owner: boolean;
             phone?: string;
+            /** @description Notifications in each app they may use; only for an admin reading one person with chat */
+            push?: components["schemas"]["UacPush"][] | null;
             /**
              * Format: date-time
              * @description When the account was made
@@ -4222,6 +4224,16 @@ export interface components {
             active: boolean;
             /** @description Exactly these of the tenant's stores */
             storeIds: string[];
+        };
+        UacPush: {
+            /** @enum {string} */
+            app: "seller" | "backoffice" | "center";
+            on: boolean;
+            /**
+             * Format: date-time
+             * @description When that phone last opened the app
+             */
+            seenAt?: string;
         };
         UacSession: {
             /** @enum {string} */

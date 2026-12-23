@@ -4695,6 +4695,13 @@ components:
           type: boolean
         phone:
           type: string
+        push:
+          description: Notifications in each app they may use; only for an admin reading one person with chat
+          items:
+            $ref: "#/components/schemas/UacPush"
+          type:
+            - array
+            - "null"
         since:
           description: When the account was made
           format: date-time
@@ -4732,6 +4739,25 @@ components:
         - access
         - storeIds
         - active
+      type: object
+    UacPush:
+      additionalProperties: false
+      properties:
+        app:
+          enum:
+            - seller
+            - backoffice
+            - center
+          type: string
+        "on":
+          type: boolean
+        seenAt:
+          description: When that phone last opened the app
+          format: date-time
+          type: string
+      required:
+        - app
+        - "on"
       type: object
     UacSession:
       additionalProperties: false

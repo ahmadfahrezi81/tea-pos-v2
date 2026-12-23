@@ -1,10 +1,10 @@
 -- name: UpsertPushSubscription :exec
 -- A phone's subscription, asked again on every start: one row per endpoint, whoever holds it now.
-INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent, app)
-VALUES (@user_id, @endpoint, @p256dh, @auth, @user_agent, @app)
+INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent, app, session_id)
+VALUES (@user_id, @endpoint, @p256dh, @auth, @user_agent, @app, @session_id)
 ON CONFLICT (endpoint) DO UPDATE
 SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
-    user_agent = excluded.user_agent, app = excluded.app, last_seen_at = now();
+    user_agent = excluded.user_agent, app = excluded.app, session_id = excluded.session_id, last_seen_at = now();
 
 -- name: DeletePushSubscription :exec
 DELETE FROM push_subscriptions WHERE endpoint = @endpoint AND user_id = @user_id;
@@ -34,12 +34,33 @@ LIMIT 1;
 -- with each of their phones (one app per phone), even with the app open. A message in the chat:
 -- those who have not read it yet. A thread reply (@root_id): only those in the thread, who
 -- wrote in it or are named in it, @everyone being all of them (task 102).
+-- A phone rings only while its person may use its app here (auth.LevelIn's rule, as in
+-- internal/auth/access.go) and is signed in to it (task 139).
+WITH phones AS (
+  SELECT ps.*
+  FROM chat_channels c
+  JOIN tenants t ON t.id = c.tenant_id
+  JOIN user_tenant_assignments a ON a.tenant_id = c.tenant_id AND a.status = 'active'
+  JOIN users u ON u.id = a.user_id
+  JOIN push_subscriptions ps ON ps.user_id = u.id
+  WHERE c.id = @channel_id
+    AND (t.owner_id = u.id
+      OR EXISTS (SELECT 1 FROM user_app_access l WHERE l.tenant_id = t.id AND l.user_id = u.id AND l.app = ps.app)
+      OR (NOT a.levels_set
+        AND NOT EXISTS (SELECT 1 FROM user_app_access l WHERE l.tenant_id = t.id AND l.user_id = u.id AND l.app IN ('seller', 'backoffice'))
+        AND ((ps.app = 'seller' AND u.role IN ('USER', 'ADMIN')) OR (ps.app = 'backoffice' AND u.role = 'ADMIN'))))
+    AND (ps.app <> 'seller' OR u.status = 'active')
+    AND EXISTS (
+        SELECT 1 FROM sessions s
+        WHERE s.expires_at > now() AND s.user_id = ps.user_id AND s.app = ps.app
+          AND (ps.session_id IS NULL OR s.id = ps.session_id))
+)
 SELECT u.id AS user_id, u.preferred_language, ps.endpoint, ps.p256dh, ps.auth
 FROM chat_channels c
 JOIN tenants t ON t.id = c.tenant_id
 JOIN user_tenant_assignments a ON a.tenant_id = c.tenant_id AND a.status = 'active'
 JOIN users u ON u.id = a.user_id
-JOIN push_subscriptions ps ON ps.user_id = u.id
+JOIN phones ps ON ps.user_id = u.id
 LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = a.user_id AND x.app = 'chat'
 LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = a.user_id
 WHERE c.id = @channel_id
@@ -63,9 +84,9 @@ WHERE c.id = @channel_id
   -- One app per phone (task 068d): with Tea-POS and Tea-Office both subscribed on one phone (the
   -- same user agent), only the app this person used last gets it.
   AND NOT EXISTS (
-    SELECT 1 FROM push_subscriptions other
+    SELECT 1 FROM phones other
     WHERE other.user_id = ps.user_id AND other.user_agent = ps.user_agent
-      AND other.app IS NOT NULL AND ps.app IS NOT NULL AND other.app <> ps.app
+      AND other.app <> ps.app
       AND (SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = other.app)
         > coalesce((SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = ps.app), '-infinity')
   );
@@ -113,3 +134,13 @@ JOIN tenants t ON t.id = c.tenant_id
 LEFT JOIN stores s ON s.id = c.store_id
 LEFT JOIN users u ON u.id = m.author_id
 WHERE m.id = @id AND m.in_thread AND m.deleted_at IS NULL;
+
+-- name: PersonPush :many
+-- The apps a person has notifications on in, signed in, and when that phone last opened the app.
+SELECT ps.app::text AS app, max(ps.last_seen_at)::timestamptz AS seen_at
+FROM push_subscriptions ps
+WHERE ps.user_id = @user_id AND EXISTS (
+    SELECT 1 FROM sessions s
+    WHERE s.expires_at > now() AND s.user_id = ps.user_id AND s.app = ps.app
+      AND (ps.session_id IS NULL OR s.id = ps.session_id))
+GROUP BY ps.app;

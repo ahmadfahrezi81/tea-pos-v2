@@ -1,6 +1,8 @@
 # Task 139 — Phone notifications follow access
 
-**Status: planned 2026-12-22, waiting on the owner's review. No code yet.**
+**Status: built 2026-12-23, in the same PR as 137 to 141. Still to try on staging with a real phone.**
+
+Also: the person's page shows this to admins only (it says when they last opened the app), and only for someone with chat.
 
 ## The goal
 

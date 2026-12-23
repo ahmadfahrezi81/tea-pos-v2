@@ -384,6 +384,7 @@ type PushSubscription struct {
 	CreatedAt  pgtype.Timestamptz
 	LastSeenAt pgtype.Timestamptz
 	App        pgtype.Text
+	SessionID  pgtype.UUID
 }
 
 type RiverRiverJob struct {

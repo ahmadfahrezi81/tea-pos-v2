@@ -36,7 +36,7 @@ func registerPush(api huma.API, d Deps) {
 			}
 			return nil, d.Queries.UpsertPushSubscription(ctx, store.UpsertPushSubscriptionParams{
 				UserID: caller.UserID, Endpoint: in.Body.Endpoint, P256dh: in.Body.P256dh, Auth: in.Body.Auth, UserAgent: ua,
-				App: pgtype.Text{String: caller.App, Valid: caller.App != ""},
+				App: pgtype.Text{String: caller.App, Valid: caller.App != ""}, SessionID: caller.SessionID,
 			})
 		})
 

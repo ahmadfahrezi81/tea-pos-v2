@@ -690,3 +690,10 @@ ALTER TABLE public.assistant_turns
 -- Chats from before this count as read.
 ALTER TABLE public.assistant_chats
     ADD COLUMN IF NOT EXISTS read_at timestamptz NOT NULL DEFAULT now();
+
+-- 20261223134320_push_subscription_session.sql
+-- A phone's notifications end with its session (task 139): signed out, by itself or by an admin,
+-- its subscription goes too. A link, not business data. Filled in as each phone starts the app.
+ALTER TABLE public.push_subscriptions ADD COLUMN IF NOT EXISTS session_id uuid
+    REFERENCES public.sessions (id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS push_subscriptions_session ON public.push_subscriptions (session_id);
