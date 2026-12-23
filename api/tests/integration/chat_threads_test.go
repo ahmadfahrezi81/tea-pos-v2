@@ -83,8 +83,8 @@ func TestChatThreads(t *testing.T) {
 		t.Error("Guest A sees a thread they are not in")
 	}
 	// Pushes: only the thread's people, never its author.
-	execT(t, pool, `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES
-		($1, 'https://push.test/seller', 'k', 'a'), ($2, 'https://push.test/guest', 'k', 'a'), ($3, 'https://push.test/admin', 'k', 'a')`,
+	execT(t, pool, `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, app) VALUES
+		($1, 'https://push.test/seller', 'k', 'a', 'seller'), ($2, 'https://push.test/guest', 'k', 'a', 'backoffice'), ($3, 'https://push.test/admin', 'k', 'a', 'backoffice')`,
 		testkit.SellerA, testkit.GuestA, testkit.AdminA)
 	q := store.New(pool)
 	var ch, rid, author pgtype.UUID

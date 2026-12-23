@@ -13,6 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
     ChevronRight,
+    ClipboardCheck,
     CloudRain,
     EllipsisVertical,
     Download,
@@ -392,6 +393,7 @@ export const hasScreen = (link: ChatLink) =>
         link.day ||
         link.period ||
         link.payslip ||
+        link.waiting ||
         (link.kind === "whats_new" && link.notes?.length)
     );
 
@@ -400,6 +402,7 @@ const OPEN: Partial<Record<ChatLink["kind"], MessageKey>> = {
     pay_period: "chat.openPeriod",
     payout: "chat.openPayslip",
     whats_new: "chat.openWhatsNew",
+    waiting: "chat.openPay",
 };
 
 /**
@@ -412,10 +415,7 @@ export function ScreenCard({ link }: { link: ChatLink }) {
     const slug = useSlug();
     const navigate = useNavigate();
     const { id: app } = useApp();
-    const where =
-        link.open && (app === "backoffice" || link.kind === "whats_new")
-            ? linkTo(link, slug)
-            : null;
+    const where = linkTo(link, slug, app);
     const open = where
         ? () =>
               void navigate({
@@ -461,11 +461,20 @@ export function ScreenCard({ link }: { link: ChatLink }) {
             status: s.status,
         };
         body = <PayslipScreen s={s} />;
+    } else if (link.waiting) {
+        const w = link.waiting;
+        head = {
+            icon: ClipboardCheck,
+            title: t("chat.linkWaiting"),
+            line: `${t("chat.waitingCount").replace("{n}", String(w.count))} · ${formatMoney(w.amount)}`,
+        };
+        if (w.people.length > 0)
+            body = <People people={w.people} value={(x) => formatMoney(x.value)} more={w.more} />;
     } else if (link.kind === "whats_new" && link.notes?.length) {
         head = { icon: Sparkles, title: link.id, line: t("chat.linkWhatsNew") };
         body = <ReleaseScreen link={link} />;
     }
-    if (!body || !head) return null;
+    if (!head) return null;
     return (
         <Frame
             head={head}

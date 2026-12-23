@@ -20,11 +20,19 @@ type UacPerson struct {
 	Access    MeAccess `json:"access"`
 	StoreIDs  []string `json:"storeIds" nullable:"false"`
 	// What the People list shows at a glance; set under Pay.
-	CommissionTypeID string   `json:"commissionTypeId,omitempty" format:"uuid"`
-	CommissionName   string   `json:"commissionName,omitempty"`
-	CommissionRate   int64    `json:"commissionRate" doc:"Rupiah per cup; 0 without a type"`
-	ClaimTypeIDs     []string `json:"claimTypeIds" nullable:"false" doc:"Enabled claim types they may claim"`
-	Bank             *Bank    `json:"bank,omitempty" doc:"Only when reading one person; set by them in the seller app"`
+	CommissionTypeID string    `json:"commissionTypeId,omitempty" format:"uuid"`
+	CommissionName   string    `json:"commissionName,omitempty"`
+	CommissionRate   int64     `json:"commissionRate" doc:"Rupiah per cup; 0 without a type"`
+	ClaimTypeIDs     []string  `json:"claimTypeIds" nullable:"false" doc:"Enabled claim types they may claim"`
+	Bank             *Bank     `json:"bank,omitempty" doc:"Only when reading one person; set by them in the seller app"`
+	Push             []UacPush `json:"push,omitempty" doc:"Notifications in each app they may use; only for an admin reading one person with chat"`
+}
+
+// UacPush is whether a person's phone gets notifications in one app.
+type UacPush struct {
+	App    string     `json:"app" enum:"seller,backoffice,center"`
+	On     bool       `json:"on"`
+	SeenAt *time.Time `json:"seenAt,omitempty" doc:"When that phone last opened the app"`
 }
 
 type UacPersonInput struct {

@@ -1,6 +1,6 @@
 import { api } from "@tea-pos/api-client";
 import { useMe } from "@tea-pos/api-client/me";
-import { addDays, formatDate, formatTime, localDate } from "@tea-pos/format";
+import { formatTime, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { FooterSlot } from "@tea-pos/shell/FooterSlotContext";
 import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
@@ -17,30 +17,19 @@ import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
-    ArrowDown,
     AtSign,
     Bell,
     Camera,
     CircleAlert,
     Clock,
-    Code,
     EllipsisVertical,
     Image as ImageIcon,
     MessagesSquare,
     Plus,
     Smile,
-    SendHorizontal,
     X,
 } from "lucide-react";
-import {
-    Fragment,
-    useEffect,
-    useLayoutEffect,
-    useRef,
-    useState,
-    useSyncExternalStore,
-    type ReactNode,
-} from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { askedEmoji, askedName } from "./asking";
 import { ChannelHeader } from "./ChannelInfo";
@@ -50,6 +39,17 @@ import { hasScreen, RainCard, ScreenCard } from "./screens";
 import { BotBadge, SystemFace, ViaAiBadge } from "./SystemFace";
 import { channelName, KIND_ICON, listTime } from "./labels";
 import { LinkCard } from "./links";
+import {
+    dayLabel,
+    DayLine,
+    DownArrow,
+    FloatingDay,
+    MessageList,
+    Row,
+    TEXT,
+    useGrowingBox,
+    SendButton,
+} from "./messages";
 import { doneTyping, sayTyping, stoppedTyping, typingText, useTyping } from "./typing";
 import { forget, retry, send, snapshot, subscribe, type Pending } from "./outbox";
 import { FailedMenu, MessageMenu, useHold } from "./menu";
@@ -63,6 +63,7 @@ import { Twemoji, withEmoji } from "./emoji/Twemoji";
 import { EmojiPicker } from "./emoji/Picker";
 import { noteUsed } from "./emoji/used";
 import {
+    loadEarlier,
     patchMessage,
     useChannel,
     useReplies,
@@ -73,11 +74,11 @@ import {
 import {
     goToMessage,
     rememberPlace,
-    repaint,
     takeAsked,
     takePlace,
     useChannelScroll,
     useEarlier,
+    useLeaveAtTop,
 } from "./scroll";
 
 type Member = { id: string; name: string; avatar?: string; readAt?: string };
@@ -88,27 +89,12 @@ const READ_EVERY_MS = 5000;
 const EDIT_MS = 15 * 60 * 1000;
 const MAX_LENGTH = 4000;
 
-/** A chat's or a thread's address: those screens scroll themselves to where they open. */
-const PLACES_ITSELF = /\/chats\/[^/]+(\/thread\/[^/]+)?$/;
-
 /**
  * One channel: messages newest at the bottom, the box to write in (RFC: Chat (v2), screen 2).
  * With `root`, one message's thread (task 079): it, then its replies, the box replying there.
  */
 export default function ChannelScreen({ channelId, root }: { channelId: string; root?: string }) {
-    // A chat leaves the page scrolled to its newest; the screen back keeps that unless reset
-    // (the iPhone painted it black until a scroll). Not for a chat or a thread next: those place
-    // themselves, and may already have (the new screen can mount before this one goes).
-    useLayoutEffect(
-        () => () => {
-            const s = document.getElementById("shell-scroll");
-            if (s && !PLACES_ITSELF.test(window.location.pathname)) {
-                s.scrollTop = 0;
-                repaint(s);
-            }
-        },
-        [],
-    );
+    useLeaveAtTop();
     return (
         <div className="chat">
             <Channel key={root} channelId={channelId} root={root} />
@@ -207,9 +193,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it opens
     }, [ready]);
     const { top: earlierTop, busy: earlierBusy } = useEarlier(
-        queryClient,
-        slug,
-        channelId,
+        () => loadEarlier(queryClient, slug, channelId),
         items[0]?.id,
         !!thread.data?.next,
     );
@@ -226,6 +210,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
         );
 
     const vips = new Set(channel.members.filter((m) => m.vip).map((m) => m.id));
+    const personal = channel.kind === "personal";
     const iAmAdmin = !!channel.members.find((m) => m.id === me)?.admin;
     const focusBox = () =>
         // In the tap itself, so the phone opens its keyboard.
@@ -236,34 +221,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     };
 
     return (
-        // As WhatsApp: a tap on the messages puts the keyboard away.
-        <div
-            className="pb-2"
-            onPointerDownCapture={(e) => {
-                if (!e.currentTarget.contains(e.target as Node)) return;
-                typingAtTap = document.activeElement instanceof HTMLTextAreaElement;
-            }}
-            // A finger dragging the messages down (reading back) puts the keyboard away too.
-            onTouchStart={(e) => {
-                dragFrom = e.touches[0]?.clientY ?? 0;
-            }}
-            onTouchMove={(e) => {
-                const a = document.activeElement;
-                // Not a drag in the box or a sheet (React passes their touches up from portals).
-                if (!e.currentTarget.contains(e.target as Node)) return;
-                if (
-                    a instanceof HTMLTextAreaElement &&
-                    (e.touches[0]?.clientY ?? 0) - dragFrom > 12
-                )
-                    a.blur();
-            }}
-            onClick={(e) => {
-                // React passes clicks up from portals (the box, sheets): only the messages' own count.
-                if (!e.currentTarget.contains(e.target as Node)) return;
-                const a = document.activeElement;
-                if (a instanceof HTMLTextAreaElement) a.blur();
-            }}
-        >
+        <MessageList>
             {root ? (
                 <ThreadHeader channel={channel} />
             ) : (
@@ -282,13 +240,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 <EmptyState
                     title={t("chat.noMessages")}
                     body={t(channel.readOnly ? "chat.noMessagesInbox" : "chat.noMessagesSub")}
-                    icon={
-                        channel.kind === "personal"
-                            ? Bell
-                            : channel.kind === "owner"
-                              ? Code
-                              : MessagesSquare
-                    }
+                    icon={personal ? Bell : MessagesSquare}
                     className="py-16"
                 />
             )}
@@ -330,7 +282,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                                       )
                         }
                         active={heldId === m.id}
-                        onThread={root ? undefined : () => openThread(m)}
+                        onThread={root || personal ? undefined : () => openThread(m)}
                         people={channel.members}
                         onPerson={() =>
                             setPerson(
@@ -469,7 +421,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 />
             )}
             {!root && <TypingRoom channelId={channelId} />}
-        </div>
+        </MessageList>
     );
 }
 
@@ -527,96 +479,6 @@ function PersonSheet({
                 </div>
             )}
         </Drawer>
-    );
-}
-
-function dayLabel(at: string, t: ReturnType<typeof useT>, locale: ReturnType<typeof useLocale>) {
-    const day = localDate(at);
-    const today = localDate();
-    if (day === today) return t("chat.today");
-    if (day === addDays(today, -1)) return t("chat.yesterday");
-    return formatDate(at, locale);
-}
-
-function DayLine({ at }: { at: string }) {
-    const t = useT();
-    const locale = useLocale();
-    return (
-        <div data-day className="flex justify-center py-2">
-            <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-gray-600">
-                {dayLabel(at, t, locale)}
-            </span>
-        </div>
-    );
-}
-
-/** Whether the box had the keyboard when this tap began: iOS takes the focus away before the click. */
-let typingAtTap = false;
-/** Where the finger on the messages started. */
-let dragFrom = 0;
-
-/**
- * As WhatsApp: while scrolling, the day of the messages at the top floats over them, and fades
- * a moment after the scrolling stops; hidden where that day's own line is already in sight. Only
- * for the person's own scroll: the app's (opening, sending, the keyboard) would leave it over names.
- */
-function FloatingDay() {
-    const t = useT();
-    const locale = useLocale();
-    const [at, setAt] = useState("");
-    const [shown, setShown] = useState(false);
-    useEffect(() => {
-        const s = document.getElementById("shell-scroll");
-        if (!s) return;
-        let timer = 0;
-        let byHand = false;
-        const hand = () => {
-            byHand = true;
-            // A tap that scrolls nothing: the app's next scroll is not the person's.
-            clearTimeout(timer);
-            timer = window.setTimeout(() => {
-                setShown(false);
-                byHand = false;
-            }, 1000);
-        };
-        const onScroll = () => {
-            if (!byHand) return;
-            const top = s.getBoundingClientRect().top;
-            const lineAtTop = [...s.querySelectorAll("[data-day]")].some((d) => {
-                const r = d.getBoundingClientRect();
-                return r.bottom > top && r.top < top + 48;
-            });
-            const first = [...s.querySelectorAll<HTMLElement>("[data-at]")].find(
-                (r) => r.getBoundingClientRect().bottom > top + 8,
-            );
-            setAt(first?.dataset.at ?? "");
-            setShown(!!first && !lineAtTop);
-            clearTimeout(timer);
-            timer = window.setTimeout(() => {
-                setShown(false);
-                byHand = false;
-            }, 1000);
-        };
-        s.addEventListener("touchstart", hand, { passive: true });
-        s.addEventListener("wheel", hand, { passive: true });
-        s.addEventListener("scroll", onScroll, { passive: true });
-        return () => {
-            s.removeEventListener("touchstart", hand);
-            s.removeEventListener("wheel", hand);
-            s.removeEventListener("scroll", onScroll);
-            clearTimeout(timer);
-        };
-    }, []);
-    return (
-        <div className="pointer-events-none sticky top-0 z-10 h-0">
-            <div
-                className={`flex justify-center pt-1 transition-opacity duration-300 ${shown && at ? "opacity-100" : "opacity-0"}`}
-            >
-                <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-gray-600 shadow-sm">
-                    {at && dayLabel(at, t, locale)}
-                </span>
-            </div>
-        </div>
     );
 }
 
@@ -737,12 +599,6 @@ function NewLine() {
     );
 }
 
-/**
- * The Slack row (task 079): no bubbles. The photo, then the name and the time on one line, the
- * text under it across the row; what a message carries (photos, a screen, reactions, a thread)
- * sits under the text, full width. Text the size Slack and WhatsApp use on a phone.
- */
-const TEXT = "text-[17px] leading-6 text-gray-900 whitespace-pre-wrap break-words";
 /** The same person again within this long, the same day: no new name line, as Slack. */
 const JOIN_MS = 5 * 60_000;
 
@@ -770,85 +626,6 @@ function joins(
         prev.authorId === m.authorId &&
         localDate(prev.at) === localDate(m.at) &&
         Date.parse(m.at) - Date.parse(prev.at) < JOIN_MS
-    );
-}
-
-/** One row: the photo (or room for it), the name line unless joined, then the message's parts. */
-function Row({
-    id,
-    at,
-    grouped,
-    face,
-    name,
-    time,
-    tint,
-    rising,
-    hold,
-    onTap,
-    big,
-    children,
-}: {
-    id: string;
-    at?: string;
-    grouped: boolean;
-    face: ReactNode;
-    name: ReactNode;
-    time: ReactNode;
-    /** The row's colour: held, its menu open, or mentioning me. */
-    tint?: string;
-    rising?: boolean;
-    hold?: object;
-    /** A tap on the row, not on something in it (a photo, a card, a reaction): its thread. */
-    onTap?: () => void;
-    /** A thread's first message, as Slack's: the photo, name and date on top, then its parts across. */
-    big?: boolean;
-    children: ReactNode;
-}) {
-    return (
-        <div
-            data-message-id={id}
-            data-at={at}
-            {...hold}
-            onClick={(e) => {
-                // With the keyboard up, a tap only puts it away (the screen's own handler); a tap in
-                // a portal (a photo's full preview, a sheet) is not on the row.
-                if (!onTap || typingAtTap || !e.currentTarget.contains(e.target as Node)) return;
-                const inner = (e.target as Element).closest("button, a, img, input");
-                if (inner && e.currentTarget.contains(inner)) return;
-                onTap();
-            }}
-            className={`-mx-4 flex gap-2.5 px-4 select-none transition-colors duration-200 [-webkit-touch-callout:none] ${grouped ? "py-1" : "py-2"} ${tint ?? ""} ${rising ? "animate-rise-in" : ""}`}
-        >
-            {big ? (
-                <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-3">
-                        {face}
-                        <div className="min-w-0">
-                            <p className="flex min-w-0 items-center gap-1.5 truncate text-[17px] font-bold leading-6 text-gray-900">
-                                {name}
-                            </p>
-                            <p className="text-[13px] text-gray-600">{time}</p>
-                        </div>
-                    </div>
-                    <div className="mt-2.5">{children}</div>
-                </div>
-            ) : (
-                <>
-                    <span className="w-9 shrink-0">{!grouped && face}</span>
-                    <div className="min-w-0 flex-1">
-                        {!grouped && (
-                            <p className="flex min-w-0 items-baseline gap-1.5">
-                                <span className="flex min-w-0 items-center gap-1.5 truncate text-[16px] font-bold leading-6 text-gray-900">
-                                    {name}
-                                </span>
-                                <span className="shrink-0 text-[12px] text-gray-600">{time}</span>
-                            </p>
-                        )}
-                        {children}
-                    </div>
-                </>
-            )}
-        </div>
     );
 }
 
@@ -1213,7 +990,7 @@ function Composer({
     // A link put back as text (✕): sent as text, never taken out again.
     const [dropped, setDropped] = useState("");
     const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
-    const box = useRef<HTMLTextAreaElement>(null);
+    const box = useGrowingBox(text);
     const lit = useRef<HTMLDivElement>(null);
     const camera = useRef<HTMLInputElement>(null);
     const gallery = useRef<HTMLInputElement>(null);
@@ -1235,13 +1012,6 @@ function Composer({
     useEffect(() => {
         if (!editing) saveDraft(draft, named ? text.replace(named.label, named.url) : text);
     }, [draft, editing, text, named]);
-    // The box grows with its text, up to about five lines: as typed, a kept draft, a link taken out or put back.
-    useLayoutEffect(() => {
-        const el = box.current;
-        if (!el) return;
-        el.style.height = "";
-        if (el.value) el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-    }, [text]);
     const body = text.trim();
     const pasted = editing ? "" : messageLinkIn(text);
     const ready = editing
@@ -1309,19 +1079,12 @@ function Composer({
             }
         },
     );
-    // As Slack: the keyboard stays up after sending. In the tap itself, so iOS allows it.
-    const typingAtSend = useRef(false);
-    const keepKeyboard = () => {
-        if (typingAtSend.current) box.current?.focus();
-        typingAtSend.current = false;
-    };
     const submit = () => {
         if (!ready) return;
         if (editing) {
             if (body !== editing.body) saveEdit.mutate({ m: editing, text: body });
             onSent();
             setText("");
-            keepKeyboard();
             return;
         }
         send(
@@ -1340,7 +1103,6 @@ function Composer({
         setText("");
         setLinked(null);
         doneTyping(channelId);
-        keepKeyboard();
     };
     const pick = (files: FileList | null) => {
         const chosen = [...(files ?? [])]
@@ -1378,28 +1140,14 @@ function Composer({
                         asked !== undefined ? mention(key) : putEmoji(key, caret, colon!.length + 1)
                     }
                 />
-                {down && (
-                    <button
-                        data-down
-                        onClick={down.go}
-                        aria-label={t("chat.latest")}
-                        className="absolute right-3 bottom-full mb-3 flex size-11 animate-pop-in items-center justify-center rounded-full bg-white text-gray-800 shadow-md active:opacity-70"
-                    >
-                        <ArrowDown size={22} />
-                        {down.fresh > 0 && (
-                            <span className="absolute -top-1.5 -right-1 min-w-5 rounded-full bg-brand px-1.5 text-center text-[11px] font-bold leading-5 text-white">
-                                {down.fresh > 99 ? "99+" : down.fresh}
-                            </span>
-                        )}
-                    </button>
-                )}
+                {down && <DownArrow {...down} />}
                 {/* As Slack's: full width, a grey border along its rounded top only (task 079). */}
                 <div className="overflow-hidden rounded-t-2xl border border-b-0 border-slate-300 bg-white px-3 py-2">
                     {readOnly || closed ? (
                         <p className="py-2 text-center text-sm text-gray-600">
                             {closed ??
                                 t(
-                                    kind === "personal" || kind === "owner"
+                                    kind === "personal"
                                         ? "chat.readOnly"
                                         : kind === "group"
                                           ? "chat.archivedGroup"
@@ -1598,23 +1346,12 @@ function Composer({
                                     >
                                         <AtSign size={19} />
                                     </button>
-                                    <button
-                                        onPointerDown={(e) => {
-                                            e.preventDefault();
-                                            typingAtSend.current =
-                                                document.activeElement === box.current;
-                                        }}
-                                        onClick={submit}
+                                    <SendButton
+                                        box={box}
                                         disabled={!ready}
-                                        aria-label={t("chat.send")}
-                                        className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand transition-colors active:opacity-70 disabled:bg-slate-100 disabled:text-gray-400"
-                                    >
-                                        <SendHorizontal
-                                            size={21}
-                                            strokeWidth={2.5}
-                                            className="translate-x-[1.5px]"
-                                        />
-                                    </button>
+                                        onSend={submit}
+                                        className="ml-auto"
+                                    />
                                 </div>
                             </div>
                             <EmojiPicker

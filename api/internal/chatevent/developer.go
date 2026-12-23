@@ -13,7 +13,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
 
-// The owner's Developer channel (task 123): each its own card.
+// The owner's Developer cards (task 123), in their Notifications: each its own card.
 const (
 	DevJoin      = "dev_join"       // someone signed in and waits to be let in
 	DevBackup    = "dev_backup"     // last night's backup failed or never ran
@@ -39,7 +39,7 @@ func (p Poster) Developer(ctx context.Context, now time.Time, backups bool) erro
 		return err
 	}
 	for _, d := range open {
-		if _, err := p.post(ctx, Event{Tenant: d.TenantID, Where: Developer(), Type: DevDayOpen, Key: "open:" + d.ID.String(), Data: map[string]any{
+		if _, err := p.post(ctx, Event{Tenant: d.TenantID, Where: Notifications(d.OwnerID), Type: DevDayOpen, Key: "open:" + d.ID.String(), Data: map[string]any{
 			"store": d.Store, "date": d.Date.Time.Format(time.DateOnly), "openedBy": d.OpenedBy,
 			"link": Link{Kind: LinkDay, ID: d.ID.String()},
 		}}); err != nil {
@@ -53,7 +53,7 @@ func (p Poster) Developer(ctx context.Context, now time.Time, backups bool) erro
 	}
 	for _, d := range off {
 		k := fmt.Sprintf("totals:%s:%d:%d", d.ID, d.Orders, d.Cups)
-		if _, err := p.post(ctx, Event{Tenant: d.TenantID, Where: Developer(), Type: DevTotalsOff, Key: k, Data: map[string]any{
+		if _, err := p.post(ctx, Event{Tenant: d.TenantID, Where: Notifications(d.OwnerID), Type: DevTotalsOff, Key: k, Data: map[string]any{
 			"store": d.Store, "date": d.Date.Time.Format(time.DateOnly),
 			"savedOrders": d.SavedOrders, "savedCups": d.SavedCups, "orders": d.Orders, "cups": d.Cups,
 			"link": Link{Kind: LinkDay, ID: d.ID.String()},
@@ -108,7 +108,7 @@ func backupCard(ctx context.Context, q *store.Queries, now time.Time) (Event, bo
 	return Event{Type: DevBackup, Data: data}, true, nil
 }
 
-// toDevelopers posts each card to every business's Developer (the test tenants have none).
+// toDevelopers posts each card to every business's owner (the test tenants have none).
 func (p Poster) toDevelopers(ctx context.Context, q *store.Queries, cards ...Event) error {
 	if len(cards) == 0 {
 		return nil
@@ -119,9 +119,9 @@ func (p Poster) toDevelopers(ctx context.Context, q *store.Queries, cards ...Eve
 	}
 	for _, t := range tenants {
 		for _, e := range cards {
-			e.Tenant, e.Where = t, Developer()
+			e.Tenant, e.Where = t.ID, Notifications(t.OwnerID)
 			if _, err := p.post(ctx, e); err != nil {
-				return fmt.Errorf("%s %s: %w", e.Type, t, err)
+				return fmt.Errorf("%s %s: %w", e.Type, t.ID, err)
 			}
 		}
 	}
@@ -140,10 +140,53 @@ func JoinWaiting(ctx context.Context, tx pgx.Tx, queue Queue, user pgtype.UUID) 
 		return err
 	}
 	for _, t := range tenants {
-		if _, err := Post(ctx, tx, queue, Event{Tenant: t, Where: Developer(), Type: DevJoin,
+		if _, err := Post(ctx, tx, queue, Event{Tenant: t.ID, Where: Notifications(t.OwnerID), Type: DevJoin,
 			Data: map[string]any{"name": u.FullName, "email": u.Email}}); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// MoveDeveloper empties the old Developer channels into their owner's Notifications (task 138),
+// as the worker starts and each morning: an older API may still post there during a deploy.
+func (p Poster) MoveDeveloper(ctx context.Context) error {
+	old, err := store.New(p.Pool).OldDeveloperChannels(ctx)
+	if err != nil {
+		return err
+	}
+	for _, c := range old {
+		if err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error { return moveDeveloper(ctx, store.New(tx), c) }); err != nil {
+			return fmt.Errorf("developer channel %s: %w", c.ID, err)
+		}
+	}
+	return nil
+}
+
+func moveDeveloper(ctx context.Context, q *store.Queries, c store.OldDeveloperChannelsRow) error {
+	to, err := q.EnsureChatChannel(ctx, store.EnsureChatChannelParams{TenantID: c.TenantID, Kind: "personal", UserID: c.OwnerID})
+	if err != nil {
+		return err
+	}
+	read, err := q.MergedReadMark(ctx, store.MergedReadMarkParams{UserID: c.OwnerID, FromID: c.ID, ToID: to})
+	if err != nil {
+		return err
+	}
+	moved, err := q.MoveChatMessages(ctx, store.MoveChatMessagesParams{ToID: to, FromID: c.ID})
+	if err != nil {
+		return err
+	}
+	if err := q.HideMovedCopies(ctx, store.HideMovedCopiesParams{FromID: c.ID, ToID: to}); err != nil {
+		return err
+	}
+	if err := q.CloseChatChannel(ctx, c.ID); err != nil || moved == 0 {
+		return err
+	}
+	if err := q.SetChatReadMark(ctx, store.SetChatReadMarkParams{UserID: c.OwnerID, ChannelID: to, At: read}); err != nil {
+		return err
+	}
+	if err := q.RefreshChatChannelLast(ctx, to); err != nil {
+		return err
+	}
+	return announce(ctx, q, to)
 }

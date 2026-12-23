@@ -36,3 +36,10 @@ ORDER BY last_seen_at DESC, created_at DESC;
 -- name: DeleteUserSession :execrows
 -- Ends one of a person's sessions; 0 when it is not theirs or already gone.
 DELETE FROM sessions WHERE id = $1 AND user_id = $2;
+
+-- name: EndSessionsIfOff :execrows
+-- Turned off (task 140): someone active in no business is signed out of every app, on every phone.
+DELETE FROM sessions s
+WHERE s.user_id = @user_id AND NOT EXISTS (
+    SELECT 1 FROM user_tenant_assignments a WHERE a.user_id = s.user_id AND a.status = 'active'
+);

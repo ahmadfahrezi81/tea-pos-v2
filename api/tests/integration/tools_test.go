@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/tools"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
 )
@@ -76,6 +78,16 @@ func TestTools(t *testing.T) {
 		!strings.Contains(got, `"store":"A Central"`) || !strings.Contains(got, `"name":"Tea","quantity":2`) {
 		t.Errorf("sales: %s", got)
 	}
+	// Cups per person: from the orders, not only what is approved, and nobody unless asked.
+	if got := run("sales", `{"when":"this_pay_period","sellers":true}`); !strings.Contains(got, `"sellers":[{"name":"Seller A","cups":2}]`) {
+		t.Errorf("sales per person: %s", got)
+	}
+	if got := run("sales", `{"when":"yesterday","sellers":true}`); strings.Contains(got, `"sellers"`) {
+		t.Errorf("who is on shift now shows in yesterday: %s", got)
+	}
+	if got := run("sales", `{"when":"today"}`); strings.Contains(got, `"sellers"`) {
+		t.Errorf("sales per person, not asked: %s", got)
+	}
 	if got := run("day", `{"store":"central"}`); !strings.Contains(got, `"date":"`+today+`"`) || !strings.Contains(got, `"open":true`) {
 		t.Errorf("day: %s", got)
 	}
@@ -87,6 +99,16 @@ func TestTools(t *testing.T) {
 	}
 	if got := run("pay", `{"period":"current"}`); !strings.Contains(got, `"from":"`+start.Format(time.DateOnly)+`"`) {
 		t.Errorf("pay current by name: %s", got)
+	}
+	if got := run("pay", `{"period":"this_pay_period"}`); !strings.Contains(got, `"from":"`+start.Format(time.DateOnly)+`"`) {
+		t.Errorf("pay this period: %s", got)
+	}
+	last := start.AddDate(0, 0, -1).Format(time.DateOnly)
+	if got := run("pay", `{"period":"last_pay_period"}`); !strings.Contains(got, `"to":"`+last+`"`) {
+		t.Errorf("pay last period: %s", got)
+	}
+	if _, err := tools.Run(ctx, guest, "pay", `{"period":"this_month"}`); err == nil {
+		t.Error("pay took a month")
 	}
 
 	// find: two people with one name both come back; no email or phone.
@@ -205,6 +227,88 @@ func TestTools(t *testing.T) {
 	}
 }
 
+// TestToolsFinance: the same numbers as the Finance route, only for those given Finance.
+func TestToolsFinance(t *testing.T) {
+	pool := testkit.DB(t)
+	ctx := context.Background()
+	a := testkit.NewAPI(t, pool, "")
+	session := func(user string) *tools.Session {
+		t.Helper()
+		s := &tools.Session{Handler: a.Mux, Cookie: testkit.Session(a.SignIn(t, user, "backoffice")), Tenant: "tenant-a", SigningKey: []byte(testkit.AssistantKey)}
+		if err := s.SignIn(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	offered := func(s *tools.Session) bool {
+		t.Helper()
+		list, err := tools.ForModel(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(list, func(m model.Tool) bool { return m.Function.Name == "finance" })
+	}
+
+	// A backoffice admin without Finance: not offered, and refused.
+	admin := session(testkit.AdminA)
+	if _, err := tools.Run(ctx, admin, "finance", `{}`); err == nil || offered(admin) {
+		t.Errorf("finance without the area: offered %v, %v", offered(admin), err)
+	}
+
+	grantArea(t, pool, testkit.GuestA, "finance", "guest")
+	guest := session(testkit.GuestA)
+	if !offered(guest) {
+		t.Error("a Finance guest is not offered finance")
+	}
+	cookie := testkit.Session(a.SignIn(t, testkit.GuestA, "backoffice"))
+	route := func(query string) contract.FinanceOutput {
+		t.Helper()
+		var f contract.FinanceOutput
+		if err := json.NewDecoder(a.Request(t, http.MethodGet, "/tenants/tenant-a/finance"+query, "backoffice", cookie).Body).Decode(&f.Body); err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	places := route("").Body.Places
+	for _, q := range []string{
+		`UPDATE finance_places SET starts_at = now() - interval '1 day', name = CASE kind WHEN 'bank' THEN 'BCA' ELSE '' END`,
+		`INSERT INTO store_daily_summaries (store_id, tenant_id, opened_by, date, opening_balance, total_sales, expected_cash, actual_cash, closed_at)
+			VALUES ('` + storeACentral + `', '` + tenantA + `', '` + testkit.SellerA + `', (now() AT TIME ZONE 'Asia/Jakarta')::date, 0, 900000, 900000, 900000, now() AT TIME ZONE 'UTC')`,
+		`INSERT INTO finance_entries (tenant_id, on_date, amount, from_place, type, created_by) VALUES
+			('` + tenantA + `', (now() AT TIME ZONE 'Asia/Jakarta')::date, 200000, '` + places[1].ID + `', 'rent', '` + testkit.AdminA + `'),
+			('` + tenantA + `', (now() AT TIME ZONE 'Asia/Jakarta')::date, 50000, '` + places[1].ID + `', 'owner', '` + testkit.AdminA + `')`,
+	} {
+		execT(t, pool, q)
+	}
+	want := route("").Body.Month
+	out, err := tools.Run(ctx, guest, "finance", `{}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := out.(tools.FinanceOutput)
+	if got.Sales != 900000 || got.Sales != want.In || got.AfterCosts != want.Left || got.AfterCosts != 700000 || got.Spent != 200000 || got.Ours != 50000 ||
+		len(got.SpentOn) != 1 || got.SpentOn[0] != (tools.FinanceSpent{Type: "rent", Amount: 200000}) {
+		t.Errorf("finance: %+v, the route: %+v", got, want)
+	}
+	if len(got.Pockets) != 3 || got.Pockets[0].Balance != 900000 || got.Pockets[1].Name != "BCA" || got.Pockets[1].Balance != -250000 || got.TotalNow != 650000 {
+		t.Errorf("pockets: %+v, total %d", got.Pockets, got.TotalNow)
+	}
+	out, err = tools.Run(ctx, guest, "finance", `{"month":"last_month"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().In(domain.WIB)
+	last := time.Date(now.Year(), now.Month()-1, 1, 0, 0, 0, 0, domain.WIB).Format("2006-01")
+	if got := out.(tools.FinanceOutput); got.Month != last || got.Sales != 0 || got.TotalNow != 650000 {
+		t.Errorf("last month: %+v", got)
+	}
+	for _, bad := range []string{"2026-13", "this_week..", "2026-11-20..2026-12-20", "someday"} {
+		if _, err := tools.Run(ctx, guest, "finance", `{"month":"`+bad+`"}`); err == nil {
+			t.Errorf("finance took %q", bad)
+		}
+	}
+}
+
 // assertWaiting: /pay/waiting's total and rows agree with the Pay badge (/pay/pending).
 func assertWaiting(t *testing.T, a *testkit.API, pool *pgxpool.Pool) {
 	t.Helper()
@@ -251,6 +355,10 @@ func TestToolsDeclareAccess(t *testing.T) {
 			if !ok {
 				t.Errorf("%s calls %s: no such route", tool.Name, id)
 				continue
+			}
+			// An area's route needs that area, whatever the backoffice level.
+			if r.Area != tool.Access.Area && r.Area != "" {
+				t.Errorf("%s calls %s, which needs the area %s", tool.Name, id, r.Area)
 			}
 			// Everyone /mcp lets in reads the backoffice at least as a guest (its session is the backoffice's).
 			if r.App == "backoffice" && r.Level == auth.Guest {

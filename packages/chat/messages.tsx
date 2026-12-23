@@ -1,0 +1,323 @@
+import { addDays, formatDate, localDate } from "@tea-pos/format";
+import { useLocale, useT } from "@tea-pos/i18n/react";
+import { ArrowDown, SendHorizontal } from "lucide-react";
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type ReactNode,
+    type RefObject,
+} from "react";
+
+// What every message list is made of: a chat's, a thread's, the Assistant's.
+
+/**
+ * The Slack row (task 079): no bubbles. The photo, then the name and the time on one line, the
+ * text under it across the row; what a message carries (photos, a screen, reactions, a thread)
+ * sits under the text, full width. Text the size Slack and WhatsApp use on a phone.
+ */
+export const TEXT = "text-[17px] leading-6 text-gray-900 whitespace-pre-wrap break-words";
+
+/** One row: the photo (or room for it), the name line unless joined, then the message's parts. */
+export function Row({
+    id,
+    at,
+    grouped,
+    face,
+    name,
+    time,
+    tint,
+    rising,
+    hold,
+    onTap,
+    big,
+    children,
+}: {
+    id: string;
+    at?: string;
+    grouped: boolean;
+    face: ReactNode;
+    name: ReactNode;
+    time: ReactNode;
+    /** The row's colour: held, its menu open, or mentioning me. */
+    tint?: string;
+    rising?: boolean;
+    hold?: object;
+    /** A tap on the row, not on something in it (a photo, a card, a reaction): its thread. */
+    onTap?: () => void;
+    /** A thread's first message, as Slack's: the photo, name and date on top, then its parts across. */
+    big?: boolean;
+    children: ReactNode;
+}) {
+    return (
+        <div
+            data-message-id={id}
+            data-at={at}
+            {...hold}
+            onClick={(e) => {
+                // With the keyboard up, a tap only puts it away (the screen's own handler); a tap in
+                // a portal (a photo's full preview, a sheet) is not on the row.
+                if (!onTap || typingAtTap || !e.currentTarget.contains(e.target as Node)) return;
+                const inner = (e.target as Element).closest("button, a, img, input");
+                if (inner && e.currentTarget.contains(inner)) return;
+                onTap();
+            }}
+            className={`-mx-4 flex gap-2.5 px-4 select-none transition-colors duration-200 [-webkit-touch-callout:none] ${grouped ? "py-1" : "py-2"} ${tint ?? ""} ${rising ? "animate-rise-in" : ""}`}
+        >
+            {big ? (
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-3">
+                        {face}
+                        <div className="min-w-0">
+                            <p className="flex min-w-0 items-center gap-1.5 truncate text-[17px] font-bold leading-6 text-gray-900">
+                                {name}
+                            </p>
+                            <p className="text-[13px] text-gray-600">{time}</p>
+                        </div>
+                    </div>
+                    <div className="mt-2.5">{children}</div>
+                </div>
+            ) : (
+                <>
+                    <span className="w-9 shrink-0">{!grouped && face}</span>
+                    <div className="min-w-0 flex-1">
+                        {!grouped && (
+                            <p className="flex min-w-0 items-baseline gap-1.5">
+                                <span className="flex min-w-0 items-center gap-1.5 truncate text-[16px] font-bold leading-6 text-gray-900">
+                                    {name}
+                                </span>
+                                <span className="shrink-0 text-[12px] text-gray-600">{time}</span>
+                            </p>
+                        )}
+                        {children}
+                    </div>
+                </>
+            )}
+        </div>
+    );
+}
+
+/** The messages of a chat: what a tap or a drag on them does to the keyboard. */
+export function MessageList({ children }: { children: ReactNode }) {
+    return (
+        // As WhatsApp: a tap on the messages puts the keyboard away.
+        <div
+            className="pb-2"
+            onPointerDownCapture={(e) => {
+                if (!e.currentTarget.contains(e.target as Node)) return;
+                typingAtTap = document.activeElement instanceof HTMLTextAreaElement;
+            }}
+            // A finger dragging the messages down (reading back) puts the keyboard away too.
+            onTouchStart={(e) => {
+                dragFrom = e.touches[0]?.clientY ?? 0;
+            }}
+            onTouchMove={(e) => {
+                const a = document.activeElement;
+                // Not a drag in the box or a sheet (React passes their touches up from portals).
+                if (!e.currentTarget.contains(e.target as Node)) return;
+                if (
+                    a instanceof HTMLTextAreaElement &&
+                    (e.touches[0]?.clientY ?? 0) - dragFrom > 12
+                )
+                    a.blur();
+            }}
+            onClick={(e) => {
+                // React passes clicks up from portals (the box, sheets): only the messages' own count.
+                if (!e.currentTarget.contains(e.target as Node)) return;
+                const a = document.activeElement;
+                if (a instanceof HTMLTextAreaElement) a.blur();
+            }}
+        >
+            {children}
+        </div>
+    );
+}
+
+export function dayLabel(
+    at: string,
+    t: ReturnType<typeof useT>,
+    locale: ReturnType<typeof useLocale>,
+) {
+    const day = localDate(at);
+    const today = localDate();
+    if (day === today) return t("chat.today");
+    if (day === addDays(today, -1)) return t("chat.yesterday");
+    return formatDate(at, locale);
+}
+
+export function DayLine({ at }: { at: string }) {
+    const t = useT();
+    const locale = useLocale();
+    return (
+        <div data-day className="flex justify-center py-2">
+            <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-gray-600">
+                {dayLabel(at, t, locale)}
+            </span>
+        </div>
+    );
+}
+
+/** Whether the box had the keyboard when this tap began: iOS takes the focus away before the click. */
+let typingAtTap = false;
+/** Where the finger on the messages started. */
+let dragFrom = 0;
+
+/**
+ * As WhatsApp: while scrolling, the day of the messages at the top floats over them, and fades
+ * a moment after the scrolling stops; hidden where that day's own line is already in sight. Only
+ * for the person's own scroll: the app's (opening, sending, the keyboard) would leave it over names.
+ */
+export function FloatingDay() {
+    const t = useT();
+    const locale = useLocale();
+    const [at, setAt] = useState("");
+    const [shown, setShown] = useState(false);
+    useEffect(() => {
+        const s = document.getElementById("shell-scroll");
+        if (!s) return;
+        let timer = 0;
+        let byHand = false;
+        const hand = () => {
+            byHand = true;
+            // A tap that scrolls nothing: the app's next scroll is not the person's.
+            clearTimeout(timer);
+            timer = window.setTimeout(() => {
+                setShown(false);
+                byHand = false;
+            }, 1000);
+        };
+        const onScroll = () => {
+            if (!byHand) return;
+            const top = s.getBoundingClientRect().top;
+            const lineAtTop = [...s.querySelectorAll("[data-day]")].some((d) => {
+                const r = d.getBoundingClientRect();
+                return r.bottom > top && r.top < top + 48;
+            });
+            const first = [...s.querySelectorAll<HTMLElement>("[data-at]")].find(
+                (r) => r.getBoundingClientRect().bottom > top + 8,
+            );
+            setAt(first?.dataset.at ?? "");
+            setShown(!!first && !lineAtTop);
+            clearTimeout(timer);
+            timer = window.setTimeout(() => {
+                setShown(false);
+                byHand = false;
+            }, 1000);
+        };
+        s.addEventListener("touchstart", hand, { passive: true });
+        s.addEventListener("wheel", hand, { passive: true });
+        s.addEventListener("scroll", onScroll, { passive: true });
+        return () => {
+            s.removeEventListener("touchstart", hand);
+            s.removeEventListener("wheel", hand);
+            s.removeEventListener("scroll", onScroll);
+            clearTimeout(timer);
+        };
+    }, []);
+    return (
+        <div className="pointer-events-none sticky top-0 z-10 h-0">
+            <div
+                className={`flex justify-center pt-1 transition-opacity duration-300 ${shown && at ? "opacity-100" : "opacity-0"}`}
+            >
+                <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-gray-600 shadow-sm">
+                    {at && dayLabel(at, t, locale)}
+                </span>
+            </div>
+        </div>
+    );
+}
+
+/** Scrolled up: the arrow back to the newest, with how many came meanwhile. */
+export function DownArrow({ fresh, go }: { fresh: number; go: () => void }) {
+    const t = useT();
+    return (
+        <button
+            data-down
+            onClick={go}
+            aria-label={t("chat.latest")}
+            className="absolute right-3 bottom-full mb-3 flex size-11 animate-pop-in items-center justify-center rounded-full bg-white text-gray-800 shadow-md active:opacity-70"
+        >
+            <ArrowDown size={22} />
+            {fresh > 0 && (
+                <span className="absolute -top-1.5 -right-1 min-w-5 rounded-full bg-brand px-1.5 text-center text-[11px] font-bold leading-5 text-white">
+                    {fresh > 99 ? "99+" : fresh}
+                </span>
+            )}
+        </button>
+    );
+}
+
+/** The box grows with its text, up to about five lines: as typed, a kept draft, a link taken out or put back. */
+export function useGrowingBox(text: string) {
+    const box = useRef<HTMLTextAreaElement>(null);
+    useLayoutEffect(() => {
+        const el = box.current;
+        if (!el) return;
+        el.style.height = "";
+        if (el.value) el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+    }, [text]);
+    return box;
+}
+
+/** Send. As Slack: the keyboard stays up after it, in the tap itself, so iOS allows it. */
+export function SendButton({
+    box,
+    disabled,
+    onSend,
+    className,
+}: {
+    box: RefObject<HTMLTextAreaElement | null>;
+    disabled: boolean;
+    onSend: () => void;
+    className: string;
+}) {
+    const t = useT();
+    const typing = useRef(false);
+    return (
+        <button
+            onPointerDown={(e) => {
+                e.preventDefault();
+                typing.current = document.activeElement === box.current;
+            }}
+            onClick={() => {
+                onSend();
+                if (typing.current) box.current?.focus();
+                typing.current = false;
+            }}
+            disabled={disabled}
+            aria-label={t("chat.send")}
+            className={`${className} flex size-9 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand transition-colors active:opacity-70 disabled:bg-slate-100 disabled:text-gray-400`}
+        >
+            <SendHorizontal size={21} strokeWidth={2.5} className="translate-x-[1.5px]" />
+        </button>
+    );
+}
+
+/** A chat's face, name and one line under it, in the header. */
+export function ChatTitle({
+    face,
+    name,
+    badge,
+    line,
+}: {
+    face: ReactNode;
+    name: string;
+    badge?: ReactNode;
+    line: string;
+}) {
+    return (
+        <span className="flex min-w-0 items-center gap-2.5">
+            {face}
+            <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5 text-lg font-bold leading-tight">
+                    <span className="truncate">{name}</span>
+                    {badge}
+                </span>
+                <span className="block truncate text-sm font-normal tracking-normal text-gray-900">
+                    {line}
+                </span>
+            </span>
+        </span>
+    );
+}

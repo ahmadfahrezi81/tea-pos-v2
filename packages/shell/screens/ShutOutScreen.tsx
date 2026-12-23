@@ -1,4 +1,5 @@
 import { $api } from "@tea-pos/api-client";
+import { forgetDrafts } from "@tea-pos/api-client/leave";
 import { ME_KEY, type Me } from "@tea-pos/api-client/me";
 import { useT } from "@tea-pos/i18n/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -7,6 +8,7 @@ import { useEffect } from "react";
 
 import { LogOutButton } from "../frame/Settings";
 import { useApp } from "../session/AppContext";
+import { showFailure } from "../session/failed";
 import { signOut } from "../session/session";
 
 /** Being let in reaches the page over the live socket; this asks too, in case the socket is down. */
@@ -37,6 +39,13 @@ export function ShutOutScreen({ me }: { me: Me }) {
                     : false,
         },
     );
+    // Nothing of the app they can no longer use stays on the phone (task 140).
+    useEffect(() => {
+        queryClient.removeQueries({
+            predicate: (q) => q.queryKey[0] !== ME_KEY[0] && q.queryKey[1] !== "/join-code",
+        });
+        forgetDrafts();
+    }, [queryClient]);
     useEffect(() => {
         const id = setInterval(() => {
             if (document.visibilityState === "visible")
@@ -80,7 +89,7 @@ export function ShutOutScreen({ me }: { me: Me }) {
                 <div className="mt-auto flex justify-center">
                     <LogOutButton
                         label={t("common.logout")}
-                        onClick={() => void signOut(queryClient)}
+                        onClick={() => void signOut().catch((e: unknown) => showFailure(t, e))}
                     />
                 </div>
             </div>

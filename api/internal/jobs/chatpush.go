@@ -84,15 +84,16 @@ func (w *ChatPushWorker) pushNewest(ctx context.Context, channel pgtype.UUID, ch
 	if err != nil {
 		return false, err
 	}
-	badges := map[pgtype.UUID]int{}
+	badges := map[store.ChatUnreadTotalParams]int{}
 	for _, t := range targets {
-		badge, ok := badges[t.UserID]
+		who := store.ChatUnreadTotalParams{UserID: t.UserID, TenantID: m.TenantID, Assistant: t.App == "backoffice"}
+		badge, ok := badges[who]
 		if !ok {
-			n, err := w.Queries.ChatUnreadTotal(ctx, store.ChatUnreadTotalParams{UserID: t.UserID, TenantID: m.TenantID})
+			n, err := w.Queries.ChatUnreadTotal(ctx, who)
 			if err != nil {
 				return false, err
 			}
-			badge, badges[t.UserID] = int(n), int(n)
+			badge, badges[who] = int(n), int(n)
 		}
 		msg := push.Message{
 			Badge: badge,
@@ -161,15 +162,16 @@ func (w *ChatThreadPushWorker) Work(ctx context.Context, j *river.Job[ChatThread
 		Photos: m.Photos, Kind: m.Kind, ChannelName: m.ChannelName, Slug: m.Slug, TenantID: m.TenantID,
 	}
 	channel, root := m.ChannelID.String(), m.ThreadRootID.String()
-	badges := map[pgtype.UUID]int{}
+	badges := map[store.ChatUnreadTotalParams]int{}
 	for _, t := range targets {
-		badge, ok := badges[t.UserID]
+		who := store.ChatUnreadTotalParams{UserID: t.UserID, TenantID: m.TenantID, Assistant: t.App == "backoffice"}
+		badge, ok := badges[who]
 		if !ok {
-			n, err := w.Queries.ChatUnreadTotal(ctx, store.ChatUnreadTotalParams{UserID: t.UserID, TenantID: m.TenantID})
+			n, err := w.Queries.ChatUnreadTotal(ctx, who)
 			if err != nil {
 				return err
 			}
-			badge, badges[t.UserID] = int(n), int(n)
+			badge, badges[who] = int(n), int(n)
 		}
 		msg := push.Message{
 			Badge: badge,

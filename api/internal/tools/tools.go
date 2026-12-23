@@ -21,7 +21,6 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
@@ -153,7 +152,7 @@ type Tool struct {
 	Saves string
 	// Confirms: offered to whoever may use a tool that makes previews (confirm).
 	Confirms bool
-	add      func(*mcp.Server, *Session)
+	add      mcpAdd
 	run      func(context.Context, *Session, json.RawMessage) (any, error)
 	schema   func() (json.RawMessage, error)
 }
@@ -170,16 +169,7 @@ func define[In, Out any](t Tool, fn func(context.Context, *Session, In) (Out, er
 		}()
 		return fn(ctx, s, in)
 	}
-	t.add = func(server *mcp.Server, s *Session) {
-		mcp.AddTool(server, &mcp.Tool{
-			Name:        t.Name,
-			Description: t.Description,
-			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: !t.Write, IdempotentHint: !t.Write},
-		}, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
-			out, err := safe(ctx, s, in)
-			return nil, out, err
-		})
-	}
+	t.add = forMCP(t, safe)
 	t.schema = sync.OnceValues(func() (json.RawMessage, error) {
 		js, err := jsonschema.For[In](nil)
 		if err != nil {
@@ -201,7 +191,7 @@ func define[In, Out any](t Tool, fn func(context.Context, *Session, In) (Out, er
 
 // All is every tool (tools/list sorts them by name).
 func All() []Tool {
-	return []Tool{salesTool, dayTool, ordersTool, payTool, findTool, waitingTool, helpTool, approveTool, postTool, confirmTool}
+	return []Tool{salesTool, dayTool, ordersTool, payTool, financeTool, findTool, waitingTool, helpTool, approveTool, postTool, confirmTool}
 }
 
 // Allowed says whether the person may use the tool: their level in its app is enough (the owner
@@ -231,16 +221,11 @@ func (t Tool) Allowed(s *Session) bool {
 	case "seller":
 		level = me.Access.Seller
 	}
-	return level != "" && auth.Level(level).AtLeast(t.Access.Level)
-}
-
-// Register adds to server the tools the person may use (item 37: the rest are not even listed).
-func Register(server *mcp.Server, s *Session) {
-	for _, t := range All() {
-		if t.Allowed(s) {
-			t.add(server, s)
-		}
+	// An area asks for any backoffice level, then its own, as the routes do.
+	if level != "" && t.Access.Area != "" {
+		level = map[string]string{"finance": me.Access.Finance, "tasks": me.Access.Tasks}[t.Access.Area]
 	}
+	return level != "" && auth.Level(level).AtLeast(t.Access.Level)
 }
 
 // Run calls one tool by name with JSON input, as /mcp would (the tests).
@@ -264,11 +249,22 @@ func find(s *Session, name string) (Tool, error) {
 	return Tool{}, fmt.Errorf("no tool %q", name)
 }
 
-// previewShown stands in for a preview's signed id in what the model reads.
-const previewShown = "shown to the person as a Confirm card: only they can tap Confirm"
+// Buttons are a card's button words, English then Indonesian, as packages/i18n/areas/chat has them.
+var Buttons = map[string][2]string{"approve": {"Approve", "Setujui"}, "reject": {"Reject", "Tolak"}, "post": {"Post", "Kirim"}}
+
+// previewShown stands in for a preview's signed id in what the model reads: the card's button, in
+// the language of the person's apps.
+func previewShown(s *Session, tool string, m map[string]any) string {
+	action := tool
+	if d, ok := m["decision"].(string); ok {
+		action = d
+	}
+	word := s.say(Buttons[action][0], Buttons[action][1])
+	return "shown to the person as a card: nothing is saved until they tap " + word + " on it"
+}
 
 // ForModel is what the Assistant's model may call: the person's tools but confirm (in chat the
-// person taps Confirm; the model never holds a preview's id, item 25), sorted by name.
+// person taps the card's button; the model never holds a preview's id, item 25), sorted by name.
 func ForModel(s *Session) ([]model.Tool, error) {
 	var out []model.Tool
 	for _, t := range All() {
@@ -286,7 +282,7 @@ func ForModel(s *Session) ([]model.Tool, error) {
 }
 
 // RunForModel calls a tool as the Assistant's model does: its answer as JSON, with a preview's
-// signed id taken out (preview), kept for the person's Confirm card (item 25). Confirm is never
+// signed id taken out (preview), kept for the person's card (item 25). Confirm is never
 // the model's, even if it names it.
 func RunForModel(ctx context.Context, s *Session, name, input string) (content, preview string, err error) {
 	t, err := find(s, name)
@@ -309,7 +305,7 @@ func RunForModel(ctx context.Context, s *Session, name, input string) (content, 
 		return "", "", err
 	}
 	if preview, _ = m["preview"].(string); preview != "" {
-		m["preview"] = previewShown
+		m["preview"] = previewShown(s, name, m)
 		// It asks for confirm, which the Assistant does not have.
 		delete(m, "ask")
 		raw, err = json.Marshal(m)

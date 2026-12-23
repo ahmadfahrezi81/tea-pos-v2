@@ -89,11 +89,10 @@ func registerChat(api huma.API, d Deps) {
 			out.Body.Channels = make([]contract.ChatChannel, len(rows))
 			for i, r := range rows {
 				c := contract.ChatChannel{
-					ID: r.ID.String(), Kind: r.Kind, Name: r.Name, Unread: int(r.Unread), Members: int(r.Members),
+					ID: r.ID.String(), Kind: r.Kind, Name: r.Name, Unread: int(r.Unread),
 					ReadOnly: readOnly(r.Kind, r.StoreStatus, r.Archived),
 					Mine:     r.Member || r.Following, Following: r.Following && !r.Member, Archived: r.Archived,
 				}
-				_ = json.Unmarshal(r.Faces, &c.Faces)
 				if r.LastMessageAt.Valid {
 					c.LastAt = nano(r.LastMessageAt)
 					c.Last = &contract.ChatPreview{
@@ -108,6 +107,13 @@ func registerChat(api huma.API, d Deps) {
 					}
 				}
 				out.Body.Channels[i] = c
+			}
+			if assistantOn(d, caller) {
+				n, err := d.Queries.CountAssistantUnread(ctx, store.CountAssistantUnreadParams{UserID: caller.UserID, TenantID: caller.TenantID})
+				if err != nil {
+					return nil, err
+				}
+				out.Body.Assistant = &contract.AssistantRow{Unread: int(n)}
 			}
 			return out, nil
 		})
@@ -797,9 +803,9 @@ func chatMessageIn(ctx context.Context, q *store.Queries, channel pgtype.UUID, i
 	return m, err
 }
 
-// readOnly: the system's inboxes (Notifications, Developer), a store no longer open, or an archived group; its history stays readable.
+// readOnly: the system's inbox (Notifications), a store no longer open, or an archived group; its history stays readable.
 func readOnly(kind, storeStatus string, archived bool) bool {
-	return kind == "personal" || kind == "owner" || (kind == "store" && storeStatus == "inactive") || archived
+	return kind == "personal" || (kind == "store" && storeStatus == "inactive") || archived
 }
 
 func data(raw []byte) map[string]any {

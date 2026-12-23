@@ -325,7 +325,7 @@ export function FailedMenu({
     );
 }
 
-const copy = (text: string, done: string) =>
+export const copy = (text: string, done: string) =>
     void navigator.clipboard
         ?.writeText(text)
         .then(() => toast(done, { kind: "success" }))

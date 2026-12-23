@@ -1,13 +1,3 @@
--- name: LatestAssistantChat :one
--- The person's newest chat in the business, to carry on when they come back within a while.
-SELECT id, last_at FROM assistant_chats
-WHERE user_id = $1 AND tenant_id = $2
-ORDER BY last_at DESC
-LIMIT 1;
-
--- name: GetAssistantChat :one
-SELECT id, last_at FROM assistant_chats WHERE id = $1 AND user_id = $2 AND tenant_id = $3;
-
 -- name: CreateAssistantChat :one
 INSERT INTO assistant_chats (tenant_id, user_id) VALUES ($1, $2) RETURNING id;
 
@@ -19,10 +9,6 @@ UPDATE assistant_chats SET last_at = now() WHERE id = $1;
 INSERT INTO assistant_turns (chat_id, tenant_id, user_id, session_id)
 VALUES ($1, $2, $3, $4)
 RETURNING id;
-
--- name: AddAssistantMessage :exec
-INSERT INTO assistant_messages (chat_id, turn_id, role, content, tool_calls, tool_call_id, tool_name, preview)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 
 -- name: GetAssistantTurn :one
 SELECT t.id, t.chat_id, t.tenant_id, t.user_id, t.session_id, t.status, t.created_at,
@@ -47,6 +33,21 @@ WITH t AS (
 )
 UPDATE assistant_chats c SET last_at = now() FROM t WHERE c.id = t.chat_id;
 
+-- name: AssistantSpentSince :one
+-- What a business's turns cost since a time (the daily cap).
+SELECT coalesce(sum(cost), 0)::float8 FROM assistant_turns WHERE tenant_id = $1 AND created_at >= $2;
+
+-- name: LatestAssistantChat :one
+-- The person's chat in the business: one long one (task 137), the newest where older ones exist.
+SELECT id FROM assistant_chats
+WHERE user_id = $1 AND tenant_id = $2
+ORDER BY last_at DESC
+LIMIT 1;
+
+-- name: AddAssistantMessage :exec
+INSERT INTO assistant_messages (chat_id, turn_id, role, content, tool_calls, tool_call_id, tool_name, preview, link)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+
 -- name: AssistantTurnMessages :many
 -- What this turn has said so far, in order: the question, then each saved step.
 SELECT role, content, tool_calls, tool_call_id, tool_name
@@ -55,45 +56,81 @@ WHERE turn_id = $1
 ORDER BY seq;
 
 -- name: AssistantEarlier :many
--- The chat's last questions and answers from turns that ended (no tool steps), newest first.
-SELECT m.role, m.content
+-- The chat's last questions and answers from turns that ended (no tool steps, no notes between them), newest first.
+SELECT m.role, m.content, m.created_at
 FROM assistant_messages m
 JOIN assistant_turns t ON t.id = m.turn_id
 WHERE m.chat_id = $1 AND t.status = 'done'
-    AND (m.role = 'user' OR (m.role = 'assistant' AND m.content <> ''))
+    AND (m.role = 'user' OR (m.role = 'assistant' AND m.content <> '' AND m.tool_calls IS NULL))
 ORDER BY m.seq DESC
 LIMIT $2;
 
 -- name: AssistantEarlierPreviews :many
--- The Confirm cards the chat's other turns made since a time (those that may still be open), in order.
-SELECT tool_name, content
-FROM assistant_messages
-WHERE chat_id = $1 AND turn_id <> $2 AND preview IS NOT NULL AND created_at > $3
-ORDER BY seq;
+-- The last cards the person was shown by other turns since a time and how each ended, newest first.
+SELECT m.tool_name, m.content, m.result, m.created_at
+FROM assistant_messages m
+JOIN assistant_turns t ON t.id = m.turn_id
+WHERE m.chat_id = $1 AND m.turn_id <> $2 AND t.status = 'done' AND m.preview IS NOT NULL AND m.created_at > $3
+ORDER BY m.seq DESC
+LIMIT $4;
 
 -- name: ListAssistantMessages :many
--- A chat as the phone shows it: questions, answers and previews, never the tools' raw steps.
-SELECT m.id, m.turn_id, m.role, m.content, m.tool_name, (m.preview IS NOT NULL)::boolean AS has_preview, m.created_at
+-- The person's messages in the business, newest first: questions, answers and cards, never the
+-- tools' raw steps or the model's notes between them.
+SELECT m.id, m.turn_id, m.role, m.content, m.tool_name, (m.preview IS NOT NULL)::boolean AS has_preview,
+    m.result, m.link, m.created_at, t.status, t.error, (t.marked_wrong_at IS NOT NULL)::boolean AS wrong
 FROM assistant_messages m
-WHERE m.chat_id = $1
-    AND (m.role = 'user' OR (m.role = 'assistant' AND m.content <> '') OR m.preview IS NOT NULL)
-ORDER BY m.seq;
+JOIN assistant_chats c ON c.id = m.chat_id
+JOIN assistant_turns t ON t.id = m.turn_id
+WHERE c.user_id = @user_id AND c.tenant_id = @tenant_id
+    AND (m.role = 'user' OR (m.role = 'assistant' AND m.content <> '' AND m.tool_calls IS NULL)
+        OR (m.preview IS NOT NULL AND t.status = 'done'))
+    AND (m.created_at, m.id) < (@cursor_at::timestamptz, @cursor_id::uuid)
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT @row_limit;
 
--- name: ListAssistantChatTurns :many
-SELECT id, status, error FROM assistant_turns WHERE chat_id = $1 ORDER BY created_at;
+-- name: CountAssistantUnread :one
+-- Answers since the person last read; stops at 100, as a channel's.
+SELECT count(*)::int FROM (
+    SELECT 1 FROM assistant_messages m
+    JOIN assistant_chats c ON c.id = m.chat_id
+    WHERE c.user_id = $1 AND c.tenant_id = $2 AND m.created_at > c.read_at
+        AND m.role = 'assistant' AND m.content <> '' AND m.tool_calls IS NULL
+    LIMIT 100
+) x;
 
--- name: AssistantSpentSince :one
--- What a business's turns cost since a time (the daily cap).
-SELECT coalesce(sum(cost), 0)::float8 FROM assistant_turns WHERE tenant_id = $1 AND created_at >= $2;
+-- name: ReadAssistant :execrows
+-- Read up to a time, never past now; only ever moves forward.
+UPDATE assistant_chats SET read_at = least(@at::timestamptz, now())
+WHERE user_id = @user_id AND tenant_id = @tenant_id AND read_at < least(@at::timestamptz, now());
+
+-- name: GetAssistantCard :one
+-- One of the person's own cards, with its signed id (Go's alone).
+SELECT m.id, m.preview::text AS preview, m.result
+FROM assistant_messages m
+JOIN assistant_chats c ON c.id = m.chat_id
+WHERE m.id = $1 AND c.user_id = $2 AND c.tenant_id = $3 AND m.preview IS NOT NULL;
+
+-- name: EndAssistantCard :execrows
+-- How a card ended, once; only a save that went through replaces another end.
+UPDATE assistant_messages SET result = @result, decided_at = now()
+WHERE id = @id AND (result IS NULL OR (@result = 'confirmed' AND result <> 'confirmed'));
+
+-- name: MarkAssistantTurnWrong :execrows
+UPDATE assistant_turns SET marked_wrong_at = coalesce(marked_wrong_at, now())
+WHERE id = $1 AND user_id = $2 AND tenant_id = $3 AND status = 'done';
 
 -- name: DeleteOldAssistantMessages :execrows
--- Chats unused for 30 days are removed: their messages, then turns, then the chats (item 55).
-DELETE FROM assistant_messages m USING assistant_chats c
-WHERE m.chat_id = c.id AND c.last_at < now() - interval '30 days';
+-- Messages go 30 days after they were written (one long chat is never unused), then turns and
+-- chats left with none (item 55).
+DELETE FROM assistant_messages WHERE created_at < now() - interval '30 days';
 
 -- name: DeleteOldAssistantTurns :execrows
-DELETE FROM assistant_turns t USING assistant_chats c
-WHERE t.chat_id = c.id AND c.last_at < now() - interval '30 days';
+DELETE FROM assistant_turns t
+WHERE t.created_at < now() - interval '30 days'
+    AND NOT EXISTS (SELECT 1 FROM assistant_messages m WHERE m.turn_id = t.id);
 
 -- name: DeleteOldAssistantChats :execrows
-DELETE FROM assistant_chats WHERE last_at < now() - interval '30 days';
+DELETE FROM assistant_chats c
+WHERE c.last_at < now() - interval '30 days'
+    AND NOT EXISTS (SELECT 1 FROM assistant_turns t WHERE t.chat_id = c.id);

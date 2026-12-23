@@ -5,29 +5,33 @@ import "github.com/ahmadfahrezi81/tea-pos-v2/api/internal/page"
 type ChatChannelsOutput struct {
 	Body struct {
 		Channels []ChatChannel `json:"channels" nullable:"false" doc:"The caller's channels, the newest message first"`
+		// Assistant: the caller's own chat with the Assistant; absent where it is off for them.
+		Assistant *AssistantRow `json:"assistant,omitempty"`
 	}
+}
+
+// AssistantRow is the Assistant on the Chats list.
+type AssistantRow struct {
+	Unread int `json:"unread" doc:"Answers since the caller last read; stops at 100"`
 }
 
 type ChatChannel struct {
 	ID   string `json:"id" format:"uuid"`
-	Kind string `json:"kind" enum:"general,store,group,admin,personal,owner"`
+	Kind string `json:"kind" enum:"general,store,group,admin,personal"`
 	// A store's name, or a group's; the others show a translated label from the kind.
 	Name     string       `json:"name,omitempty"`
 	ReadOnly bool         `json:"readOnly" doc:"Nobody posts: Notifications, or a store no longer open"`
 	LastAt   string       `json:"lastAt,omitempty" format:"date-time"`
 	Last     *ChatPreview `json:"last,omitempty"`
 	Unread   int          `json:"unread" doc:"Stops at 100: show 99+"`
-	Members  int          `json:"members,omitempty" doc:"How many are in it (the list; absent on one channel's own read)"`
 	// Mine: the caller is in it, or follows it; a chat admin's other channels are listed too
 	// (Other channels), without a badge.
 	Mine      bool `json:"mine" doc:"In it or following: its badge and pushes count"`
 	Following bool `json:"following,omitempty" doc:"A chat admin following a channel they are not in"`
 	Archived  bool `json:"archived,omitempty" doc:"An archived group: read only, its history kept"`
-	// The list only: the last people who wrote, newest first (at most 4).
-	Faces []ChatFace `json:"faces,omitempty"`
 }
 
-// ChatFace is someone who wrote lately, as a small overlapping photo on the list.
+// ChatFace is someone who replied in a thread, as a small photo under its message.
 type ChatFace struct {
 	Name   string `json:"name"`
 	Avatar string `json:"avatar,omitempty"`
@@ -115,7 +119,7 @@ type ChatMessage struct {
 // ChatForward is the card of a forwarded message: what it said when forwarded, and where it is.
 type ChatForward struct {
 	ChannelID   string         `json:"channelId" format:"uuid"`
-	ChannelKind string         `json:"channelKind" enum:"general,store,group,admin,personal,owner"`
+	ChannelKind string         `json:"channelKind" enum:"general,store,group,admin,personal"`
 	ChannelName string         `json:"channelName,omitempty"`
 	MessageID   string         `json:"messageId" format:"uuid"`
 	Root        string         `json:"root,omitempty" format:"uuid" doc:"Its thread's first message, when it was a reply in one"`
@@ -141,7 +145,7 @@ type ChatThreadSum struct {
 // ChatLink is a shared screen (Step 75). With Open, the reader may open it and the card's
 // details are filled; without, the phone shows a plain chip.
 type ChatLink struct {
-	Kind    string `json:"kind" enum:"day,pay_period,payout,whats_new"`
+	Kind    string `json:"kind" enum:"day,pay_period,payout,whats_new,waiting"`
 	ID      string `json:"id" doc:"A day's or a payout's id, a pay period's first day, a version"`
 	Open    bool   `json:"open,omitempty"`
 	Store   string `json:"store,omitempty"`
@@ -159,6 +163,7 @@ type ChatLink struct {
 	Day     *DayPreview     `json:"day,omitempty"`
 	Period  *PeriodPreview  `json:"period,omitempty"`
 	Payslip *PayslipPreview `json:"payslip,omitempty"`
+	Waiting *WaitingPreview `json:"waiting,omitempty"`
 	// What's new: that version's lines, per app (each app shows its own).
 	Notes []ReleaseNote `json:"notes,omitempty"`
 }
@@ -197,6 +202,14 @@ type PeriodPreview struct {
 	ToReview int             `json:"toReview"`
 	People   []PreviewPerson `json:"people" nullable:"false"`
 	More     int             `json:"more,omitempty" doc:"People left out of the list"`
+}
+
+// WaitingPreview is what is still to approve, each person with their money.
+type WaitingPreview struct {
+	Count  int             `json:"count" doc:"Commissions and claims"`
+	Amount int64           `json:"amount"`
+	People []PreviewPerson `json:"people" nullable:"false"`
+	More   int             `json:"more,omitempty" doc:"People left out of the list"`
 }
 
 // PayslipPreview is the top of a payslip.
@@ -312,7 +325,7 @@ type ChatActivityOutput struct {
 type ChatActivity struct {
 	ChatMessage
 	ChannelID   string               `json:"channelId" format:"uuid"`
-	ChannelKind string               `json:"channelKind" enum:"general,store,group,admin,personal,owner"`
+	ChannelKind string               `json:"channelKind" enum:"general,store,group,admin,personal"`
 	ChannelName string               `json:"channelName,omitempty"`
 	Unread      bool                 `json:"unread"`
 	ToMe        bool                 `json:"toMe,omitempty" doc:"A reply to one of the caller's messages"`

@@ -3,6 +3,8 @@
     "private": true,
     "type": "module",
     "exports": {
+        "./AssistantCardScreen": "./cards.tsx",
+        "./AssistantScreen": "./AssistantScreen.tsx",
         "./ChatsScreen": "./ChatsScreen.tsx",
         "./ChannelScreen": "./ChannelScreen.tsx",
         "./ChannelInfoScreen": "./ChannelInfo.tsx",

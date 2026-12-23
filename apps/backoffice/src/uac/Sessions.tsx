@@ -31,7 +31,7 @@ function useCanEnd(p: Person) {
 const LOOPBACK = new Set(["::1", "127.0.0.1"]);
 
 // "Today" and "Yesterday" mid-sentence; a date stays as it is.
-const day = (d: string) => (/\d/.test(d) ? d : d.toLowerCase());
+export const midSentence = (d: string) => (/\d/.test(d) ? d : d.toLowerCase());
 
 /** One session: the device and app, when it was last used and from where. */
 function SessionRow({ session: s, right }: { session: Session; right?: ReactNode }) {
@@ -41,7 +41,7 @@ function SessionRow({ session: s, right }: { session: Session; right?: ReactNode
     const Icon = phone ? Smartphone : Laptop;
     const seller = s.app === "seller";
     const details = [
-        t("uac.activeOn").replace("{day}", day(formatDay(s.lastSeenAt, locale))),
+        t("uac.activeOn").replace("{day}", midSentence(formatDay(s.lastSeenAt, locale))),
         // A session made on a laptop against staging has no outside address: nothing to show.
         s.ip && !LOOPBACK.has(s.ip) ? s.ip : "",
     ].filter(Boolean);

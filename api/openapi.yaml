@@ -122,13 +122,6 @@ components:
     AssistantAskInputBody:
       additionalProperties: false
       properties:
-        chat:
-          description: Carry on this chat; left out, the latest one if used in the last 30 minutes, else a new one
-          format: uuid
-          type: string
-        new:
-          description: Start a new chat
-          type: boolean
         text:
           maxLength: 2000
           minLength: 1
@@ -139,34 +132,89 @@ components:
     AssistantAskOutputBody:
       additionalProperties: false
       properties:
-        chat:
-          format: uuid
-          type: string
         turn:
           format: uuid
           type: string
       required:
-        - chat
         - turn
       type: object
-    AssistantChat:
+    AssistantCard:
       additionalProperties: false
       properties:
-        id:
-          format: uuid
+        action:
+          enum:
+            - approve
+            - reject
+            - post
           type: string
-        messages:
+        amount:
+          format: int64
+          type: integer
+        channel:
+          type: string
+        count:
+          format: int64
+          type: integer
+        expiresAt:
+          format: date-time
+          type: string
+        people:
           items:
-            $ref: "#/components/schemas/AssistantMessage"
-          type: array
-        turns:
+            $ref: "#/components/schemas/AssistantCardPerson"
+          type:
+            - array
+            - "null"
+        result:
+          description: "How it ended; empty while it waits. Changed: something in it changed first, nothing was saved"
+          enum:
+            - confirmed
+            - cancelled
+            - changed
+          type: string
+        screen:
+          description: The screen shared with the message, in words
+          type: string
+        tagged:
           items:
-            $ref: "#/components/schemas/AssistantTurn"
-          type: array
+            type: string
+          type:
+            - array
+            - "null"
+        text:
+          type: string
       required:
-        - id
-        - messages
-        - turns
+        - action
+        - expiresAt
+      type: object
+    AssistantCardOutputBody:
+      additionalProperties: false
+      properties:
+        result:
+          enum:
+            - confirmed
+            - cancelled
+            - changed
+          type: string
+      required:
+        - result
+      type: object
+    AssistantCardPerson:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          type: integer
+        claims:
+          format: int64
+          type: integer
+        commissions:
+          format: int64
+          type: integer
+        name:
+          type: string
+      required:
+        - name
+        - amount
       type: object
     AssistantMessage:
       additionalProperties: false
@@ -174,38 +222,22 @@ components:
         at:
           format: date-time
           type: string
+        card:
+          $ref: "#/components/schemas/AssistantCard"
+        error:
+          description: "Why the turn failed: assistant_unavailable, assistant_budget, assistant_too_much, assistant_cut_off, assistant_signed_out, assistant_failed"
+          type: string
         id:
           format: uuid
           type: string
+        link:
+          $ref: "#/components/schemas/ChatLink"
+          description: The screen the answer talks about
         role:
           enum:
             - user
             - assistant
-            - preview
-          type: string
-        text:
-          type: string
-        tool:
-          description: "A preview's tool: approve or post"
-          type: string
-        turn:
-          format: uuid
-          type: string
-      required:
-        - id
-        - turn
-        - role
-        - text
-        - at
-      type: object
-    AssistantTurn:
-      additionalProperties: false
-      properties:
-        error:
-          description: "Why it failed: assistant_unavailable, assistant_budget, assistant_too_much, assistant_cut_off, assistant_signed_out, assistant_failed"
-          type: string
-        id:
-          format: uuid
+            - card
           type: string
         status:
           enum:
@@ -214,9 +246,55 @@ components:
             - done
             - failed
           type: string
+        text:
+          description: The question or the answer
+          type: string
+        turn:
+          format: uuid
+          type: string
+        wrong:
+          description: The person marked this answer wrong
+          type: boolean
       required:
         - id
+        - turn
+        - role
+        - at
         - status
+      type: object
+    AssistantMessagesOutputBody:
+      additionalProperties: false
+      properties:
+        closed:
+          type: boolean
+        items:
+          items:
+            $ref: "#/components/schemas/AssistantMessage"
+          type: array
+        next:
+          type: string
+      required:
+        - items
+      type: object
+    AssistantReadInputBody:
+      additionalProperties: false
+      properties:
+        at:
+          description: The newest message shown
+          format: date-time
+          type: string
+      required:
+        - at
+      type: object
+    AssistantRow:
+      additionalProperties: false
+      properties:
+        unread:
+          description: Answers since the caller last read; stops at 100
+          format: int64
+          type: integer
+      required:
+        - unread
       type: object
     Bank:
       additionalProperties: false
@@ -273,7 +351,6 @@ components:
             - group
             - admin
             - personal
-            - owner
           type: string
         channelName:
           type: string
@@ -391,12 +468,6 @@ components:
         archived:
           description: "An archived group: read only, its history kept"
           type: boolean
-        faces:
-          items:
-            $ref: "#/components/schemas/ChatFace"
-          type:
-            - array
-            - "null"
         following:
           description: A chat admin following a channel they are not in
           type: boolean
@@ -410,17 +481,12 @@ components:
             - group
             - admin
             - personal
-            - owner
           type: string
         last:
           $ref: "#/components/schemas/ChatPreview"
         lastAt:
           format: date-time
           type: string
-        members:
-          description: How many are in it (the list; absent on one channel's own read)
-          format: int64
-          type: integer
         mine:
           description: "In it or following: its badge and pushes count"
           type: boolean
@@ -449,12 +515,6 @@ components:
         clearedAt:
           format: date-time
           type: string
-        faces:
-          items:
-            $ref: "#/components/schemas/ChatFace"
-          type:
-            - array
-            - "null"
         following:
           description: A chat admin following a channel they are not in
           type: boolean
@@ -468,7 +528,6 @@ components:
             - group
             - admin
             - personal
-            - owner
           type: string
         last:
           $ref: "#/components/schemas/ChatPreview"
@@ -508,6 +567,8 @@ components:
     ChatChannelsOutputBody:
       additionalProperties: false
       properties:
+        assistant:
+          $ref: "#/components/schemas/AssistantRow"
         channels:
           description: The caller's channels, the newest message first
           items:
@@ -549,7 +610,6 @@ components:
             - group
             - admin
             - personal
-            - owner
           type: string
         channelName:
           type: string
@@ -647,6 +707,7 @@ components:
             - pay_period
             - payout
             - whats_new
+            - waiting
           type: string
         notes:
           items:
@@ -679,6 +740,8 @@ components:
         userId:
           format: uuid
           type: string
+        waiting:
+          $ref: "#/components/schemas/WaitingPreview"
       required:
         - kind
         - id
@@ -1791,8 +1854,8 @@ components:
             - already_member
             - app_too_old
             - assistant_busy
-            - assistant_chat_not_found
             - assistant_daily_limit
+            - assistant_not_found
             - assistant_off
             - auto_needs_hours
             - bad_claim_code
@@ -1867,6 +1930,7 @@ components:
             - person_not_found
             - place_not_found
             - preview_changed
+            - preview_expired
             - product_changed
             - product_not_sold
             - proof_required
@@ -4615,6 +4679,13 @@ components:
           type: boolean
         phone:
           type: string
+        push:
+          description: Notifications in each app they may use; only for an admin reading one person with chat
+          items:
+            $ref: "#/components/schemas/UacPush"
+          type:
+            - array
+            - "null"
         since:
           description: When the account was made
           format: date-time
@@ -4652,6 +4723,25 @@ components:
         - access
         - storeIds
         - active
+      type: object
+    UacPush:
+      additionalProperties: false
+      properties:
+        app:
+          enum:
+            - seller
+            - backoffice
+            - center
+          type: string
+        "on":
+          type: boolean
+        seenAt:
+          description: When that phone last opened the app
+          format: date-time
+          type: string
+      required:
+        - app
+        - "on"
       type: object
     UacSession:
       additionalProperties: false
@@ -4811,6 +4901,29 @@ components:
           type: array
       required:
         - groups
+      type: object
+    WaitingPreview:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          type: integer
+        count:
+          description: Commissions and claims
+          format: int64
+          type: integer
+        more:
+          description: People left out of the list
+          format: int64
+          type: integer
+        people:
+          items:
+            $ref: "#/components/schemas/PreviewPerson"
+          type: array
+      required:
+        - count
+        - amount
+        - people
       type: object
     WeatherHour:
       additionalProperties: false
@@ -5179,9 +5292,9 @@ paths:
       x-access:
         repeatable: true
         signedIn: true
-  /tenants/{tenant}/assistant/chats/{id}:
-    get:
-      operationId: getAssistantChat
+  /tenants/{tenant}/assistant/cards/{id}/cancel:
+    post:
+      operationId: cancelAssistantCard
       parameters:
         - in: path
           name: tenant
@@ -5199,7 +5312,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantChat"
+                $ref: "#/components/schemas/AssistantCardOutputBody"
           description: OK
         default:
           content:
@@ -5207,7 +5320,99 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Error
-      summary: One of the caller's chats with the Assistant
+      summary: Put away one of the caller's own cards, unsaved
+      tags:
+        - assistant
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        repeatable: true
+        signedIn: true
+  /tenants/{tenant}/assistant/cards/{id}/confirm:
+    post:
+      operationId: confirmAssistantCard
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantCardOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Save what one of the caller's own cards shows
+      tags:
+        - assistant
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        repeatable: true
+        signedIn: true
+  /tenants/{tenant}/assistant/messages:
+    get:
+      operationId: listAssistantMessages
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - description: From the previous page's next; empty for the first
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: From the previous page's next; empty for the first
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 30
+            format: int64
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: Only rows changed after this (a list catching up)
+          explode: false
+          in: query
+          name: since
+          schema:
+            description: Only rows changed after this (a list catching up)
+            format: date-time
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantMessagesOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: The caller's own chat with the Assistant, newest first, a page at a time
       tags:
         - assistant
       x-access:
@@ -5215,7 +5420,6 @@ paths:
         level: admin
         tenant: true
         signedIn: true
-  /tenants/{tenant}/assistant/messages:
     post:
       operationId: askAssistant
       parameters:
@@ -5251,6 +5455,72 @@ paths:
         level: admin
         tenant: true
         idempotent: true
+        signedIn: true
+  /tenants/{tenant}/assistant/read:
+    post:
+      operationId: readAssistant
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantReadInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: The Assistant's answers up to a time are read; only ever moves forward
+      tags:
+        - assistant
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        repeatable: true
+        signedIn: true
+  /tenants/{tenant}/assistant/turns/{id}/wrong:
+    post:
+      operationId: markAssistantWrong
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "The person says an answer is wrong: its turn is marked, for us to read"
+      tags:
+        - assistant
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        repeatable: true
         signedIn: true
   /tenants/{tenant}/chat/activity:
     get:

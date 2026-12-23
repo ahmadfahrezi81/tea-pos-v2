@@ -41,7 +41,10 @@ const FRESH_MS = 60 * 60 * 1000;
 export const threadKey = (tenant: string, id: string) => ["chat-messages", tenant, id] as const;
 
 /** Adds messages to what is held, each once (a later copy replaces an earlier), in time order. */
-function merge(items: readonly ChatMessage[], more: readonly ChatMessage[]): ChatMessage[] {
+export function merge<T extends { id: string; at: string }>(
+    items: readonly T[],
+    more: readonly T[],
+): T[] {
     const byId = new Map(items.map((m) => [m.id, m]));
     for (const m of more) byId.set(m.id, m);
     return [...byId.values()].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
@@ -111,6 +114,7 @@ export function refreshThreads(queryClient: QueryClient) {
     for (const [key, data] of queryClient.getQueriesData<Thread>({ queryKey: ["chat-messages"] }))
         if (data) queryClient.setQueryData<Thread>(key, { ...data, fetchedAt: 0 });
     void queryClient.invalidateQueries({ queryKey: ["chat-messages"] });
+    void queryClient.invalidateQueries({ queryKey: ["assistant-messages"] });
 }
 
 /** A message the server saved, put where it belongs without asking again. */

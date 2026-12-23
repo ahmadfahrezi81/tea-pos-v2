@@ -1,5 +1,5 @@
 import type { MessageKey } from "@tea-pos/i18n";
-import { formatLongDate, formatMoney } from "@tea-pos/format";
+import { formatDay, formatLongDate, formatMoney } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Callout } from "@tea-pos/ui/Callout";
@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { SessionsCard } from "./Sessions";
+import { midSentence, SessionsCard } from "./Sessions";
 import { useClaimTypes, useCommissionTypes, usePayWrite, writes } from "../pay/pay";
 import {
     appsSummary,
@@ -210,6 +210,24 @@ export function PersonPage({ userId }: { userId: string }) {
                     )}
                 </InfoList>
             </section>
+
+            {p.push && (
+                <section className="space-y-2">
+                    <SectionLabel>{t("uac.push")}</SectionLabel>
+                    <InfoList>
+                        {p.push.map((x) => (
+                            <InfoRow key={x.app} label={t(APP_LABEL[x.app])}>
+                                {x.on
+                                    ? t("uac.pushOn").replace(
+                                          "{day}",
+                                          x.seenAt ? midSentence(formatDay(x.seenAt, locale)) : "",
+                                      )
+                                    : t("uac.pushOff")}
+                            </InfoRow>
+                        ))}
+                    </InfoList>
+                </section>
+            )}
 
             {canWrite && <SessionsCard person={p} />}
         </div>

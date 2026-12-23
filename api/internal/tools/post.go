@@ -144,8 +144,6 @@ func (s *Session) channelNames(ch contract.ChatChannel) []string {
 		return []string{"VIP"}
 	case "personal":
 		return []string{"Notifications", "Notifikasi"}
-	case "owner":
-		return []string{"Developer"}
 	}
 	return []string{ch.Name}
 }
@@ -214,7 +212,8 @@ func memberCalled(who string, members []contract.ChatMember, chat string) (contr
 	return match(who, members, func(m contract.ChatMember) string { return m.Name }, "person in "+chat)
 }
 
-// card is what a card opens: its kind, its id as chat links take it, and how the preview says it.
+// card is what a card opens: its kind, its id as chat links take it, and how the preview says it, in
+// the person's language: the phone shows it as it is.
 func (s *Session) card(ctx context.Context, c PostCard) (kind, id, label string, err error) {
 	switch c.Kind {
 	case "day":
@@ -229,14 +228,14 @@ func (s *Session) card(ctx context.Context, c PostCard) (kind, id, label string,
 		if from != to {
 			return "", "", "", errors.New("a day's card takes one date")
 		}
-		var list contract.DaysOutput
-		if err := s.get(ctx, "/days", url.Values{"from": {from}, "to": {to}, "storeId": {st.ID}}, &list.Body); err != nil {
+		id, err := s.dayID(ctx, st.ID, from)
+		if err != nil {
 			return "", "", "", err
 		}
-		if len(list.Body.Days) == 0 {
+		if id == "" {
 			return "", "", "", fmt.Errorf("%s did not open on %s", st.Name, from)
 		}
-		return "day", list.Body.Days[0].ID, "the day: " + st.Name + ", " + from, nil
+		return "day", id, s.say("the day: ", "hari: ") + st.Name + ", " + from, nil
 	case "pay_period", "payout":
 		when := c.When
 		if when == "" {
@@ -250,17 +249,25 @@ func (s *Session) card(ctx context.Context, c PostCard) (kind, id, label string,
 		if err := s.get(ctx, "/pay/periods/"+url.PathEscape(from), nil, &p.Body); err != nil {
 			return "", "", "", err
 		}
-		period := p.Body.Start + " to " + p.Body.End
+		period := p.Body.Start + s.say(" to ", " sampai ") + p.Body.End
 		if c.Kind == "pay_period" {
-			return "pay_period", p.Body.Start, "the pay period " + period, nil
+			return "pay_period", p.Body.Start, s.say("the pay period ", "periode gaji ") + period, nil
 		}
 		one, err := match(c.Person, p.Body.People, func(x contract.Payout) string { return x.Name }, "person in this period")
 		if err != nil {
 			return "", "", "", err
 		}
-		return "payout", one.ID, one.Name + "'s payout, " + period, nil
+		return "payout", one.ID, s.say(one.Name+"'s payout, ", "gaji "+one.Name+", ") + period, nil
 	}
 	return "", "", "", errors.New("card kind: day, pay_period or payout")
+}
+
+// say is en, or id for someone whose app is in Indonesian.
+func (s *Session) say(en, id string) string {
+	if s.Language == "id" {
+		return id
+	}
+	return en
 }
 
 func namesOf(members []contract.ChatMember) []string {

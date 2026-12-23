@@ -13,4 +13,5 @@ const (
 	LinkPayPeriod = "pay_period" // the period's first day, 2026-11-17
 	LinkPayout    = "payout"     // payroll_payouts.id
 	LinkWhatsNew  = "whats_new"  // a version in What's new
+	LinkWaiting   = "waiting"    // everything still to approve ("all"): the Assistant's only
 )

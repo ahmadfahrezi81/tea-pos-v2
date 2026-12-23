@@ -5,6 +5,8 @@ import {
     createQueryClient,
     PersistQueryClientProvider,
 } from "@tea-pos/api-client/query";
+import { guardWokenPages, savedUser } from "@tea-pos/api-client/leave";
+import { ME_KEY, type Me } from "@tea-pos/api-client/me";
 import { APP_TAG } from "@tea-pos/api-client/status";
 import type { AppConfig } from "@tea-pos/config/app";
 import { loadMessages, type Locale } from "@tea-pos/i18n";
@@ -18,7 +20,6 @@ import { AppContext } from "./AppContext";
 import { AppUpdateProvider } from "../frame/update/AppUpdate";
 import { refreshAll } from "../frame/refresh/refreshAll";
 import { whenIdle } from "../lib/idle";
-import { savedUser } from "./session";
 import { catchInstallOffer } from "../lib/install";
 import { hideSplash } from "../lib/splash";
 import { trackFirstLoads } from "../lib/trackFirstLoads";
@@ -103,6 +104,7 @@ function screenCheckWanted(): boolean {
 /** Loads the active language only, then draws the app. */
 export async function startApp(router: AppRouter, app: AppConfig) {
     catchInstallOffer();
+    guardWokenPages(() => queryClient.getQueryData<Me>(ME_KEY)?.user.id);
     await stackParents(router);
     // A screen that is ready on first draw (sign-in, not found) lifts the splash at once.
     const offRendered = router.subscribe("onRendered", () => {

@@ -12,6 +12,9 @@ import (
 
 var errSomeoneElses = errors.New("that preview was made for someone else: make it again")
 
+// ErrPreviewChanged: something in the preview changed since it was shown, so nothing was saved.
+var ErrPreviewChanged = errors.New("preview_changed: some of these changed since the preview, so nothing was saved; call approve again and show the new preview")
+
 type ConfirmInput struct {
 	Preview string `json:"preview" jsonschema:"the preview from approve or post, unchanged"`
 }
@@ -36,7 +39,11 @@ var confirmTool = define(Tool{
 	Write:    true,
 	Confirms: true,
 }, func(ctx context.Context, s *Session, in ConfirmInput) (ConfirmOutput, error) {
-	token := strings.TrimSpace(in.Preview)
+	return Confirm(ctx, s, strings.TrimSpace(in.Preview))
+})
+
+// Confirm saves a preview, once however often it is called: the person's tap on a card, or /mcp's confirm.
+func Confirm(ctx context.Context, s *Session, token string) (ConfirmOutput, error) {
 	kind, err := domain.PreviewKind(token, s.SigningKey)
 	if err != nil {
 		return ConfirmOutput{}, err
@@ -51,4 +58,4 @@ var confirmTool = define(Tool{
 		return confirmPost(ctx, s, token, key)
 	}
 	return ConfirmOutput{}, domain.ErrPreviewBad
-})
+}

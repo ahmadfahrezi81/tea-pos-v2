@@ -65,6 +65,11 @@ func registerUac(api huma.API, d Deps) {
 			}
 			out := uacPerson(p)
 			out.Bank = &contract.Bank{Name: p.BankName, AccountNumber: p.BankAccountNumber, AccountHolder: p.BankAccountHolder}
+			if caller.Level == auth.Admin && out.Access.Chat != "" {
+				if out.Push, err = personPush(ctx, d.Queries, p.ID, out.Access); err != nil {
+					return nil, err
+				}
+			}
 			return &contract.UacPersonOutput{Body: out}, nil
 		})
 
@@ -79,9 +84,8 @@ func registerUac(api huma.API, d Deps) {
 			if err := setPerson(ctx, q, caller, p, in.Body); err != nil {
 				return nil, err
 			}
-			// Go checks their access again on their next request, not a minute later. Turned off,
-			// they stay signed in and their phone shows why (task 111); Sessions signs them out.
-			d.Sessions.ForgetUser(p.ID)
+			// Go checks their access again on their next request, not a minute later.
+			idem.AfterCommit(ctx, func() { d.Sessions.ForgetUser(p.ID) })
 			p, err = person(ctx, q, caller.TenantID, in.UserID)
 			if err != nil {
 				return nil, err
@@ -207,7 +211,7 @@ func person(ctx context.Context, q *store.Queries, tenant pgtype.UUID, userID st
 
 // setPerson writes everything about one person on q (the write's transaction), checked first:
 // levels the apps offer, the tenant's own stores, the owner untouched, nobody turning themselves off.
-// off: no tenant has them active any more, so nothing they are signed in to can work.
+// Turned off with no other business: signed out everywhere, in the same save (task 140).
 func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p store.ListTenantPeopleRow, c contract.UacPersonChange) error {
 	if !c.Active {
 		// Off is off: None in every app and no stores, also after turning them back on.
@@ -279,7 +283,40 @@ func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p stor
 	if _, err := q.SyncUserStatus(ctx, p.ID); err != nil {
 		return err
 	}
+	if !c.Active {
+		ended, err := q.EndSessionsIfOff(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		if ended > 0 {
+			if err := realtime.Announce(ctx, q, realtime.Event{Topic: realtime.UserTopic(p.ID.String()), Kind: realtime.SignedOut}); err != nil {
+				return err
+			}
+		}
+	}
 	return announcePerson(ctx, q, caller, p.ID)
+}
+
+// personPush is where a person's notifications are on, for each app they may use.
+func personPush(ctx context.Context, q *store.Queries, id pgtype.UUID, access contract.MeAccess) ([]contract.UacPush, error) {
+	rows, err := q.PersonPush(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	var out []contract.UacPush
+	for _, a := range []struct{ app, level string }{{"seller", access.Seller}, {"backoffice", access.Backoffice}, {auth.Center, access.Center}} {
+		if a.level == "" {
+			continue
+		}
+		p := contract.UacPush{App: a.app}
+		for _, r := range rows {
+			if r.App == a.app {
+				p.On, p.SeenAt = true, &r.SeenAt.Time
+			}
+		}
+		out = append(out, p)
+	}
+	return out, nil
 }
 
 func sameStores(have []pgtype.UUID, want []string) bool {

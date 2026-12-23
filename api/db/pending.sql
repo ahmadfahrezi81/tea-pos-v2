@@ -675,3 +675,29 @@ ALTER TABLE public.assistant_messages ENABLE ROW LEVEL SECURITY;
 -- 20261220162822_assistant_turns_by_chat.sql
 -- A chat's turns are read whenever the chat opens, and checked when a chat is removed (task 135).
 CREATE INDEX IF NOT EXISTS assistant_turns_chat ON public.assistant_turns (chat_id, created_at);
+
+-- 20261223131945_assistant_in_chat.sql
+-- The Assistant in chat (task 137): a card remembers how it ended, an answer can carry one card
+-- that opens a screen, an answer can be marked wrong, and how far the person has read.
+ALTER TABLE public.assistant_messages
+    ADD COLUMN IF NOT EXISTS decided_at timestamptz,
+    ADD COLUMN IF NOT EXISTS result text CHECK (result IN ('confirmed', 'cancelled', 'changed')),
+    ADD COLUMN IF NOT EXISTS link jsonb;
+
+ALTER TABLE public.assistant_turns
+    ADD COLUMN IF NOT EXISTS marked_wrong_at timestamptz;
+
+-- Chats from before this count as read.
+ALTER TABLE public.assistant_chats
+    ADD COLUMN IF NOT EXISTS read_at timestamptz NOT NULL DEFAULT now();
+
+-- The chat is read newest first, on every change of it.
+CREATE INDEX IF NOT EXISTS assistant_messages_chat_created_idx
+    ON public.assistant_messages (chat_id, created_at DESC, id DESC);
+
+-- 20261223134320_push_subscription_session.sql
+-- A phone's notifications end with its session (task 139): signed out, by itself or by an admin,
+-- its subscription goes too. A link, not business data. Filled in as each phone starts the app.
+ALTER TABLE public.push_subscriptions ADD COLUMN IF NOT EXISTS session_id uuid
+    REFERENCES public.sessions (id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS push_subscriptions_session ON public.push_subscriptions (session_id);

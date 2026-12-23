@@ -11,11 +11,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const closeChatChannel = `-- name: CloseChatChannel :exec
+UPDATE chat_channels SET archived_at = coalesce(archived_at, now()), last_message_id = NULL, last_message_at = NULL
+WHERE id = $1
+`
+
+func (q *Queries) CloseChatChannel(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, closeChatChannel, id)
+	return err
+}
+
 const dayTotalsOff = `-- name: DayTotalsOff :many
 SELECT d.id, d.tenant_id, d.date, s.name AS store, d.total_orders AS saved_orders, d.total_cups AS saved_cups,
-    o.orders, o.cups
+    o.orders, o.cups, t.owner_id::uuid AS owner_id
 FROM store_daily_summaries d
 JOIN stores s ON s.id = d.store_id
+JOIN tenants t ON t.id = d.tenant_id AND t.owner_id IS NOT NULL
 CROSS JOIN LATERAL (
     SELECT count(DISTINCT x.id)::int AS orders, coalesce(sum(i.quantity), 0)::int AS cups
     FROM store_orders x LEFT JOIN store_order_items i ON i.order_id = x.id
@@ -34,6 +45,7 @@ type DayTotalsOffRow struct {
 	SavedCups   int32
 	Orders      int32
 	Cups        int32
+	OwnerID     pgtype.UUID
 }
 
 // Closed days of the past week whose saved orders or cups differ from their orders (task 122).
@@ -55,6 +67,7 @@ func (q *Queries) DayTotalsOff(ctx context.Context, since pgtype.Date) ([]DayTot
 			&i.SavedCups,
 			&i.Orders,
 			&i.Cups,
+			&i.OwnerID,
 		); err != nil {
 			return nil, err
 		}
@@ -67,9 +80,11 @@ func (q *Queries) DayTotalsOff(ctx context.Context, since pgtype.Date) ([]DayTot
 }
 
 const daysLeftOpen = `-- name: DaysLeftOpen :many
-SELECT d.id, d.tenant_id, d.date, s.name AS store, coalesce(u.full_name, '')::text AS opened_by
+SELECT d.id, d.tenant_id, d.date, s.name AS store, coalesce(u.full_name, '')::text AS opened_by,
+    t.owner_id::uuid AS owner_id
 FROM store_daily_summaries d
 JOIN stores s ON s.id = d.store_id
+JOIN tenants t ON t.id = d.tenant_id AND t.owner_id IS NOT NULL
 LEFT JOIN users u ON u.id = d.opened_by
 WHERE d.closed_at IS NULL AND d.date < $1::date AND d.date >= $2::date
   AND s.deleted_at IS NULL
@@ -86,6 +101,7 @@ type DaysLeftOpenRow struct {
 	Date     pgtype.Date
 	Store    string
 	OpenedBy string
+	OwnerID  pgtype.UUID
 }
 
 // Days of the past week still open after their date ended.
@@ -104,6 +120,7 @@ func (q *Queries) DaysLeftOpen(ctx context.Context, arg DaysLeftOpenParams) ([]D
 			&i.Date,
 			&i.Store,
 			&i.OpenedBy,
+			&i.OwnerID,
 		); err != nil {
 			return nil, err
 		}
@@ -117,29 +134,51 @@ func (q *Queries) DaysLeftOpen(ctx context.Context, arg DaysLeftOpenParams) ([]D
 
 const developerTenants = `-- name: DeveloperTenants :many
 
-SELECT id FROM tenants WHERE owner_id IS NOT NULL AND slug NOT LIKE 'test-%'
+SELECT id, owner_id::uuid AS owner_id FROM tenants WHERE owner_id IS NOT NULL AND slug NOT LIKE 'test-%'
 `
 
-// The owner's Developer channel (task 123): what the morning and weekly checks read.
+type DeveloperTenantsRow struct {
+	ID      pgtype.UUID
+	OwnerID pgtype.UUID
+}
+
+// The owner's Developer cards (task 123), in their Notifications (task 138): what the morning and weekly checks read.
 // Where the app's own news goes (new people, backups, usage): every business but the test tenants.
-func (q *Queries) DeveloperTenants(ctx context.Context) ([]pgtype.UUID, error) {
+func (q *Queries) DeveloperTenants(ctx context.Context) ([]DeveloperTenantsRow, error) {
 	rows, err := q.db.Query(ctx, developerTenants)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []pgtype.UUID
+	var items []DeveloperTenantsRow
 	for rows.Next() {
-		var id pgtype.UUID
-		if err := rows.Scan(&id); err != nil {
+		var i DeveloperTenantsRow
+		if err := rows.Scan(&i.ID, &i.OwnerID); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	return items, nil
+}
+
+const hideMovedCopies = `-- name: HideMovedCopies :exec
+UPDATE chat_messages m SET deleted_at = now()
+WHERE m.channel_id = $1 AND m.deleted_at IS NULL
+  AND EXISTS (SELECT 1 FROM chat_messages d WHERE d.channel_id = $2 AND d.event_key = m.event_key)
+`
+
+type HideMovedCopiesParams struct {
+	FromID pgtype.UUID
+	ToID   pgtype.UUID
+}
+
+// The cards the other channel already had.
+func (q *Queries) HideMovedCopies(ctx context.Context, arg HideMovedCopiesParams) error {
+	_, err := q.db.Exec(ctx, hideMovedCopies, arg.FromID, arg.ToID)
+	return err
 }
 
 const lastBackup = `-- name: LastBackup :one
@@ -169,6 +208,124 @@ func (q *Queries) LastGoodBackup(ctx context.Context) (pgtype.Timestamptz, error
 	var at pgtype.Timestamptz
 	err := row.Scan(&at)
 	return at, err
+}
+
+const mergedReadMark = `-- name: MergedReadMark :one
+WITH marks AS (
+    SELECT c.id, greatest(coalesce(r.last_read_at, '-infinity'), coalesce(c.cleared_at, '-infinity')) AS at
+    FROM chat_channels c
+    LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = $1
+    WHERE c.id IN ($2::uuid, $3::uuid)
+)
+SELECT coalesce(
+    (SELECT min(m.created_at) - interval '1 microsecond' FROM chat_messages m JOIN marks k ON k.id = m.channel_id
+        WHERE m.deleted_at IS NULL AND m.created_at > k.at),
+    (SELECT max(at) FROM marks))::timestamptz AS at
+`
+
+type MergedReadMarkParams struct {
+	UserID pgtype.UUID
+	FromID pgtype.UUID
+	ToID   pgtype.UUID
+}
+
+// How far someone has read two channels about to become one: just before the first message still
+// unread in either, else the later mark. Nothing unread is lost; a read message may show as new.
+func (q *Queries) MergedReadMark(ctx context.Context, arg MergedReadMarkParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, mergedReadMark, arg.UserID, arg.FromID, arg.ToID)
+	var at pgtype.Timestamptz
+	err := row.Scan(&at)
+	return at, err
+}
+
+const moveChatMessages = `-- name: MoveChatMessages :execrows
+UPDATE chat_messages m SET channel_id = $1, changed_at = now()
+FROM chat_channels c
+WHERE c.id = $2::uuid AND m.channel_id = c.id AND m.deleted_at IS NULL
+  AND m.created_at > coalesce(c.cleared_at, '-infinity')
+  AND NOT EXISTS (SELECT 1 FROM chat_messages d WHERE d.channel_id = $1 AND d.event_key = m.event_key)
+`
+
+type MoveChatMessagesParams struct {
+	ToID   pgtype.UUID
+	FromID pgtype.UUID
+}
+
+// One channel's messages into another, but a card the other already has; changed_at brings them
+// to phones that hold newer ones.
+func (q *Queries) MoveChatMessages(ctx context.Context, arg MoveChatMessagesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveChatMessages, arg.ToID, arg.FromID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const oldDeveloperChannels = `-- name: OldDeveloperChannels :many
+SELECT c.id, c.tenant_id, t.owner_id::uuid AS owner_id
+FROM chat_channels c
+JOIN tenants t ON t.id = c.tenant_id AND t.owner_id IS NOT NULL
+WHERE c.kind = 'owner' AND (c.archived_at IS NULL OR EXISTS (
+    SELECT 1 FROM chat_messages m WHERE m.channel_id = c.id AND m.deleted_at IS NULL
+      AND m.created_at > coalesce(c.cleared_at, '-infinity')))
+`
+
+type OldDeveloperChannelsRow struct {
+	ID       pgtype.UUID
+	TenantID pgtype.UUID
+	OwnerID  pgtype.UUID
+}
+
+// Developer channels not yet emptied into their owner's Notifications (task 138): never closed,
+// or an older build posted there since.
+func (q *Queries) OldDeveloperChannels(ctx context.Context) ([]OldDeveloperChannelsRow, error) {
+	rows, err := q.db.Query(ctx, oldDeveloperChannels)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OldDeveloperChannelsRow
+	for rows.Next() {
+		var i OldDeveloperChannelsRow
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.OwnerID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const refreshChatChannelLast = `-- name: RefreshChatChannelLast :exec
+UPDATE chat_channels c SET last_message_id = m.id, last_message_at = m.created_at
+FROM (SELECT id, created_at FROM chat_messages
+    WHERE channel_id = $1 AND deleted_at IS NULL AND NOT in_thread
+    ORDER BY created_at DESC, id DESC LIMIT 1) m
+WHERE c.id = $1
+`
+
+// A channel's last message, found again.
+func (q *Queries) RefreshChatChannelLast(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, refreshChatChannelLast, id)
+	return err
+}
+
+const setChatReadMark = `-- name: SetChatReadMark :exec
+INSERT INTO chat_reads (user_id, channel_id, last_read_at) VALUES ($1, $2, $3)
+ON CONFLICT (user_id, channel_id) DO UPDATE SET last_read_at = excluded.last_read_at, updated_at = now()
+`
+
+type SetChatReadMarkParams struct {
+	UserID    pgtype.UUID
+	ChannelID pgtype.UUID
+	At        pgtype.Timestamptz
+}
+
+func (q *Queries) SetChatReadMark(ctx context.Context, arg SetChatReadMarkParams) error {
+	_, err := q.db.Exec(ctx, setChatReadMark, arg.UserID, arg.ChannelID, arg.At)
+	return err
 }
 
 const supabaseUsage = `-- name: SupabaseUsage :one

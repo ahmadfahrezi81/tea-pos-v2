@@ -14,13 +14,25 @@ export function useChatChannels(tenant: string, enabled = true) {
         "get",
         "/tenants/{tenant}/chat/channels",
         { params: { path: { tenant } } },
-        { enabled: enabled && !!tenant, staleTime: STALE.QUICK, meta: { live: ["chat"] } },
+        {
+            enabled: enabled && !!tenant,
+            staleTime: STALE.QUICK,
+            meta: { live: ["chat", "assistant", "assistant_read"] },
+        },
     );
 }
 
-/** Unread across the caller's channels (not a chat admin's Other ones), as the tab and the app icon show it. */
-export function unreadTotal(channels: readonly ChatChannel[] | undefined): number {
-    return (channels ?? []).reduce((n, c) => n + (c.mine ? c.unread : 0), 0);
+/**
+ * Unread across the caller's channels (not a chat admin's Other ones) and the Assistant's answers,
+ * as the tab and the app icon show it.
+ */
+export function unreadTotal(
+    data: components["schemas"]["ChatChannelsOutputBody"] | undefined,
+): number {
+    return (data?.channels ?? []).reduce(
+        (n, c) => n + (c.mine ? c.unread : 0),
+        data?.assistant?.unread ?? 0,
+    );
 }
 
 /**

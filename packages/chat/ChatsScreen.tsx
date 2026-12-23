@@ -6,16 +6,16 @@ import { useTurnPushOn } from "@tea-pos/shell/push";
 import { isInstalled, isIPhone, showPermissionHelp } from "@tea-pos/ui/permissions";
 import { useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { useSearchParam } from "@tea-pos/shell/searchParam";
-import { Avatar } from "@tea-pos/ui/Avatar";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { Segmented, slideFrom, useSwitchFrom } from "@tea-pos/ui/form/Segmented";
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell, ChevronDown, Hash, Lock, MessagesSquare, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ActivityList, useActivityUnread } from "./ActivityList";
+import { AiBadge, AssistantFace } from "./AssistantFace";
 import { eventText } from "./events";
 import { useChatAdmin, useFollow } from "./groups";
 import { channelName, KIND_ICON, listTime } from "./labels";
@@ -65,8 +65,9 @@ function Chats() {
 }
 
 /**
- * Messages: every channel but Notifications, which belongs to Activity. A chat admin also sees
- * Other channels (RFC screen 1): not theirs, opened to read, followed to be told.
+ * Messages: what only this person sees first (the Assistant, their Notifications once it has a
+ * message), then their channels. A chat admin also sees Other channels (RFC screen 1): not
+ * theirs, opened to read, followed to be told.
  */
 function Channels() {
     const t = useT();
@@ -84,6 +85,8 @@ function Channels() {
             </ListCard>
         );
     const shown = data.channels.filter((c) => c.kind !== "personal");
+    const inbox = data.channels.find((c) => c.kind === "personal" && c.last);
+    const personal = !!data.assistant || !!inbox;
     const mine = shown.filter((c) => c.mine);
     // Other channels: stores' first, then groups, by name.
     const other = shown
@@ -93,10 +96,43 @@ function Channels() {
                 a.kind.localeCompare(b.kind) * -1 ||
                 channelName(a, t).localeCompare(channelName(b, t)),
         );
-    if (shown.length === 0 && !admin)
+    if (shown.length === 0 && !admin && !personal)
         return <EmptyState title={t("chat.noChats")} icon={MessagesSquare} />;
     return (
         <>
+            {personal && (
+                <section className="mb-4 space-y-1.5">
+                    <SectionLabel>{t("chat.onlyMine")}</SectionLabel>
+                    <ListCard>
+                        {data.assistant && (
+                            <PersonalRow
+                                to="assistant"
+                                face={<AssistantFace size={40} />}
+                                name={t("chat.assistant")}
+                                badge={<AiBadge />}
+                                unread={data.assistant.unread}
+                            />
+                        )}
+                        {inbox && (
+                            <PersonalRow
+                                to={inbox.id}
+                                face={
+                                    <span className="flex size-10 items-center justify-center rounded-xl bg-slate-100">
+                                        <Bell size={20} className="text-gray-900" />
+                                    </span>
+                                }
+                                name={channelName(inbox, t)}
+                                unread={inbox.unread}
+                            />
+                        )}
+                    </ListCard>
+                </section>
+            )}
+            {personal && mine.length > 0 && (
+                <div className="mb-1.5">
+                    <SectionLabel>{t("chat.channels")}</SectionLabel>
+                </div>
+            )}
             {mine.length > 0 && (
                 <ListCard>
                     {mine.map((c) => (
@@ -222,6 +258,43 @@ function PushCard() {
     );
 }
 
+/** Something only its person sees: smaller than a channel's row, its name and how much is unread. */
+function PersonalRow({
+    to,
+    face,
+    name,
+    badge,
+    unread,
+}: {
+    to: string;
+    face: ReactNode;
+    name: string;
+    badge?: ReactNode;
+    unread: number;
+}) {
+    const slug = useSlug();
+    const navigate = useNavigate();
+    return (
+        <ListRow
+            leading={face}
+            title={
+                <span className="flex min-w-0 items-center gap-1.5">
+                    <span className={`truncate ${unread > 0 ? "font-semibold" : ""}`}>{name}</span>
+                    {badge}
+                </span>
+            }
+            onClick={() => void navigate({ to: `/${slug}/chats/${to}` })}
+            trailing={unread > 0 && <Unread n={unread} />}
+        />
+    );
+}
+
+const Unread = ({ n }: { n: number }) => (
+    <span className="min-w-6 h-5 px-1.5 rounded-full bg-brand text-white text-xs font-bold leading-5 text-center">
+        {n > 99 ? "99+" : n}
+    </span>
+);
+
 function ChannelRow({ channel: c }: { channel: ChatChannel }) {
     const t = useT();
     const slug = useSlug();
@@ -239,8 +312,7 @@ function ChannelRow({ channel: c }: { channel: ChatChannel }) {
                     <Icon size={22} className="text-gray-900" />
                 </span>
             }
-            // As WhatsApp (owner, task 077): the name and the time; the last message and the count;
-            // who wrote lately and how many are in it.
+            // As WhatsApp (owner, task 077): the name and the time; the last message and the count.
             title={
                 <span className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-0.5">
                     <span
@@ -272,32 +344,13 @@ function ChannelRow({ channel: c }: { channel: ChatChannel }) {
                         )}
                     </span>
                     <span className="flex h-5 justify-end self-start">
-                        {unread && (
-                            <span className="min-w-6 h-5 px-1.5 rounded-full bg-brand text-white text-xs font-bold leading-5 text-center">
-                                {c.unread > 99 ? "99+" : c.unread}
-                            </span>
-                        )}
+                        {unread && <Unread n={c.unread} />}
                     </span>
-                    <span className="flex min-w-0 items-center gap-1.5 pt-0.5 text-sm font-normal text-gray-600">
-                        {!!c.faces?.length && (
-                            // Side by side with a thin gap, as Slack now (task 078).
-                            <span className="flex shrink-0 gap-0.5">
-                                {c.faces.map((f, i) => (
-                                    <Avatar key={i} url={f.avatar} size={22} />
-                                ))}
-                            </span>
-                        )}
-                        <span className="truncate">
-                            {[
-                                ...(c.archived ? [t("chat.archived")] : []),
-                                t(c.members === 1 ? "chat.oneMember" : "chat.memberCount").replace(
-                                    "{n}",
-                                    String(c.members ?? 0),
-                                ),
-                            ].join(" · ")}
+                    {c.archived && (
+                        <span className="truncate text-sm font-normal text-gray-600">
+                            {t("chat.archived")}
                         </span>
-                    </span>
-                    <span />
+                    )}
                 </span>
             }
             onClick={() => void navigate({ to: `/${slug}/chats/${c.id}` })}

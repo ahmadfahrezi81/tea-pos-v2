@@ -44,6 +44,7 @@ type run struct {
 	steps    []string
 	previews []preview
 	answer   string
+	link     string
 	status   string
 	host     string
 	error    string
@@ -67,7 +68,8 @@ type preview struct {
 }
 
 // A case passes when every check says "" (each says what is wrong otherwise). ask's lines are one
-// chat, message by message: the checks read the last one's turn.
+// chat, message by message: the checks read the last one's turn. Between them, "+14h" puts the chat so
+// far that long ago, and "(confirm)" or "(cancel)" taps the newest card.
 type evalCase struct {
 	name, ask string
 	checks    []func(r *run) string
@@ -88,9 +90,8 @@ func TestEvals(t *testing.T) {
 	if key == "" {
 		t.Skip("OPENROUTER_API_KEY is not set: run under infisical run --env=staging --path=/app")
 	}
-	models := strings.Split(envOr("ASSISTANT_MODELS", "deepseek/deepseek-v4.1-flash-1214"), ",")
-	hosts := strings.Split(envOr("ASSISTANT_HOSTS", config.DefaultAssistantHosts), ",")
-	client := &model.Client{Key: key, Models: models, Hosts: hosts, HTTP: &http.Client{}}
+	client := openRouter(key)
+	models, hosts := client.Models, client.Hosts
 	only := os.Getenv("EVAL")
 	t.Run("cases", func(t *testing.T) {
 		for _, set := range []struct {
@@ -98,12 +99,12 @@ func TestEvals(t *testing.T) {
 			cases []evalCase
 		}{{"id", cases()}, {"en", englishApp()}} {
 			for _, c := range set.cases {
-				if only != "" && !strings.Contains(c.name, only) {
+				if only != "" && !slices.ContainsFunc(strings.Split(only, "|"), func(o string) bool { return strings.Contains(c.name, o) }) {
 					continue
 				}
 				t.Run(c.name, func(t *testing.T) {
 					t.Parallel()
-					r := turn(t, client, set.lang, c.ask)
+					r := turn(t, client, question{lang: set.lang, ask: c.ask})
 					var fails []string
 					for _, check := range c.checks {
 						if f := check(r); f != "" {
@@ -126,6 +127,15 @@ func TestEvals(t *testing.T) {
 	report(t, models, hosts)
 }
 
+func openRouter(key string) *model.Client {
+	return &model.Client{
+		Key:    key,
+		Models: strings.Split(envOr("ASSISTANT_MODELS", "deepseek/deepseek-v4.1-flash-1214"), ","),
+		Hosts:  strings.Split(envOr("ASSISTANT_HOSTS", config.DefaultAssistantHosts), ","),
+		HTTP:   &http.Client{},
+	}
+}
+
 func cut(s string, n int) string {
 	if len(s) > n {
 		return s[:n] + "…"
@@ -140,20 +150,61 @@ func envOr(k, v string) string {
 	return v
 }
 
-// turn asks as the owner, whose apps are in lang, on a fresh eval business and runs each message's
-// turn to its end; it returns the last one.
-func turn(t *testing.T, m assistant.Model, lang, ask string) *run {
+// question is asked by the owner, or by Sari as a manager: a backoffice admin without Finance. Their
+// apps are in lang. A request whose path ends with broken answers 500, as when something of ours is down.
+type question struct {
+	lang, ask, broken string
+	manager           bool
+}
+
+// turn asks on a fresh eval business and runs each message's turn to its end; it returns the last one.
+func turn(t *testing.T, m assistant.Model, q question) *run {
 	pool := testkit.DB(t)
 	now := time.Now()
 	load(t, pool, now)
-	if _, err := pool.Exec(context.Background(), `UPDATE users SET preferred_language = $1 WHERE id = $2`, lang, owner); err != nil {
+	who := owner
+	if q.manager {
+		who = sari
+		if _, err := pool.Exec(context.Background(), `INSERT INTO user_app_access (tenant_id, user_id, app, access) VALUES ($1, $2, 'backoffice', 'admin')`, tenant, who); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(context.Background(), `UPDATE users SET preferred_language = $1 WHERE id = $2`, q.lang, who); err != nil {
 		t.Fatal(err)
 	}
 	a := testkit.NewAPIWith(t, pool, testkit.Options{Flags: testkit.Flags{handler.AssistantFlag: true}})
-	cookie := testkit.Session(a.SignIn(t, owner, "backoffice"))
-	runner := &assistant.Runner{Queries: store.New(pool), Model: m, Handler: a.Mux, SigningKey: []byte(testkit.AssistantKey)}
-	var out struct{ Chat, Turn string }
-	for i, line := range strings.Split(ask, "\n") {
+	cookie := testkit.Session(a.SignIn(t, who, "backoffice"))
+	routes := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if q.broken != "" && strings.HasSuffix(req.URL.Path, q.broken) {
+			http.Error(w, `{"status":500,"code":"internal","message":"internal error"}`, http.StatusInternalServerError)
+			return
+		}
+		a.Mux.ServeHTTP(w, req)
+	})
+	runner := &assistant.Runner{Queries: store.New(pool), Model: m, Handler: routes, SigningKey: []byte(testkit.AssistantKey)}
+	var out struct{ Turn string }
+	for i, line := range strings.Split(q.ask, "\n") {
+		if ago, ok := strings.CutPrefix(line, "+"); ok {
+			d, err := time.ParseDuration(ago)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := pool.Exec(context.Background(), `UPDATE assistant_messages SET created_at = created_at - $1::interval`, d); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		if line == "(confirm)" || line == "(cancel)" {
+			var card string
+			if err := pool.QueryRow(context.Background(), `SELECT id FROM assistant_messages WHERE preview IS NOT NULL ORDER BY seq DESC LIMIT 1`).Scan(&card); err != nil {
+				t.Fatalf("no card to tap: %v", err)
+			}
+			resp := a.Send(t, http.MethodPost, "/tenants/eval/assistant/cards/"+card+"/"+strings.Trim(line, "()"), "backoffice", "", nil, cookie)
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("%s: %d", line, resp.StatusCode)
+			}
+			continue
+		}
 		body, _ := json.Marshal(map[string]string{"text": line})
 		resp := a.Send(t, http.MethodPost, "/tenants/eval/assistant/messages", "backoffice", string(body), []string{fmt.Sprintf("Idempotency-Key: eval-turn-%d", i)}, cookie)
 		if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&out) != nil {
@@ -172,16 +223,16 @@ func turn(t *testing.T, m assistant.Model, lang, ask string) *run {
 		Scan(&r.status, &r.error, &r.host, &r.calls, &r.in, &r.cached, &r.out, &r.cost, &r.ms); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := pool.Query(ctx, `SELECT role, content, coalesce(tool_calls, 'null'), coalesce(tool_name, ''), preview IS NOT NULL FROM assistant_messages WHERE turn_id = $1 ORDER BY seq`, out.Turn)
+	rows, err := pool.Query(ctx, `SELECT role, content, coalesce(tool_calls, 'null'), coalesce(tool_name, ''), preview IS NOT NULL, coalesce(link->>'kind', '') FROM assistant_messages WHERE turn_id = $1 ORDER BY seq`, out.Turn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var role, content, tool string
+		var role, content, tool, link string
 		var calls []byte
 		var hasPreview bool
-		if err := rows.Scan(&role, &content, &calls, &tool, &hasPreview); err != nil {
+		if err := rows.Scan(&role, &content, &calls, &tool, &hasPreview, &link); err != nil {
 			t.Fatal(err)
 		}
 		switch role {
@@ -193,7 +244,7 @@ func turn(t *testing.T, m assistant.Model, lang, ask string) *run {
 				r.steps = append(r.steps, "call "+c.Function.Name+" "+c.Function.Arguments)
 			}
 			if content != "" {
-				r.answer = content
+				r.answer, r.link = content, link
 			}
 		case "tool":
 			r.steps = append(r.steps, "got "+tool+" "+cut(content, 600))
@@ -300,6 +351,16 @@ func saysNot(words ...string) func(*run) string {
 			}
 		}
 		return ""
+	}
+}
+
+// opens: the card under the answer, "" for none. The answer never shows its line.
+func opens(kind string) func(*run) string {
+	return func(r *run) string {
+		if r.link != kind {
+			return fmt.Sprintf("card %q, want %q", r.link, kind)
+		}
+		return saysNot("card:")(r)
 	}
 }
 
@@ -431,6 +492,26 @@ func cups(storeName string, from, to func(*run) string) func(*run) string {
 	return func(r *run) string {
 		return rp(number(r, `SELECT coalesce(sum(d.total_cups), 0) FROM store_daily_summaries d JOIN stores s ON s.id = d.store_id
 			WHERE d.tenant_id = $1 AND d.date BETWEEN $2 AND $3 AND ($4 = '' OR s.name = $4)`, tenant, from(r), to(r), storeName))
+	}
+}
+
+// afterCosts is this month's profit as Finance works it out (nothing is unexplained in the checks).
+func afterCosts(r *run) string {
+	month := r.now.In(domain.WIB).Format("2006-01")
+	return rp(number(r, `SELECT
+		(SELECT coalesce(sum(total_sales), 0) FROM store_daily_summaries WHERE tenant_id = $1 AND to_char(date, 'YYYY-MM') = $2)
+		- (SELECT coalesce(sum(x.amount), 0) FROM store_expenses x JOIN store_daily_summaries d ON d.id = x.daily_summary_id
+			WHERE x.tenant_id = $1 AND x.deleted_at IS NULL AND to_char(d.date, 'YYYY-MM') = $2)
+		- (SELECT coalesce(sum(payout_pay(id)), 0) FROM payroll_payouts
+			WHERE tenant_id = $1 AND status = 'paid' AND to_char(paid_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM') = $2)
+		- (SELECT coalesce(sum(amount), 0) FROM finance_entries WHERE tenant_id = $1 AND type <> 'owner' AND to_char(on_date, 'YYYY-MM') = $2)`, tenant, month))
+}
+
+// pocket is what a pocket holds now: its count and every line since.
+func pocket(kind string) func(*run) string {
+	return func(r *run) string {
+		return rp(number(r, `SELECT c.counted + coalesce((SELECT sum(l.amount) FROM finance_lines l WHERE l.place_id = p.id AND l.at > c.at), 0)::bigint
+			FROM finance_places p JOIN finance_checks c ON c.place_id = p.id WHERE p.tenant_id = $1 AND p.kind = $2`, tenant, kind))
 	}
 }
 
