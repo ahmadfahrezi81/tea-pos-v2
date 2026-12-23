@@ -468,12 +468,6 @@ components:
         archived:
           description: "An archived group: read only, its history kept"
           type: boolean
-        faces:
-          items:
-            $ref: "#/components/schemas/ChatFace"
-          type:
-            - array
-            - "null"
         following:
           description: A chat admin following a channel they are not in
           type: boolean
@@ -525,12 +519,6 @@ components:
         clearedAt:
           format: date-time
           type: string
-        faces:
-          items:
-            $ref: "#/components/schemas/ChatFace"
-          type:
-            - array
-            - "null"
         following:
           description: A chat admin following a channel they are not in
           type: boolean

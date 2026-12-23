@@ -30,11 +30,9 @@ type ChatChannel struct {
 	Mine      bool `json:"mine" doc:"In it or following: its badge and pushes count"`
 	Following bool `json:"following,omitempty" doc:"A chat admin following a channel they are not in"`
 	Archived  bool `json:"archived,omitempty" doc:"An archived group: read only, its history kept"`
-	// The list only: the last people who wrote, newest first (at most 4).
-	Faces []ChatFace `json:"faces,omitempty"`
 }
 
-// ChatFace is someone who wrote lately, as a small overlapping photo on the list.
+// ChatFace is someone who replied in a thread, as a small photo under its message.
 type ChatFace struct {
 	Name   string `json:"name"`
 	Avatar string `json:"avatar,omitempty"`

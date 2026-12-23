@@ -1,6 +1,6 @@
 # Task 141 — Chats: shorter rows, a clearer top bar, members first
 
-**Status: planned 2026-12-23, waiting on the owner's go. The look is decided (owner, 2026-12-23); no code yet.**
+**Status: built 2026-12-23, in the same PR as 137 to 140. Still to look at on staging on both phones.**
 
 ## The goal
 

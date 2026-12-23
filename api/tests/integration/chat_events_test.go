@@ -351,29 +351,24 @@ func TestChatShareLink(t *testing.T) {
 	}
 }
 
-// TestChatFacesAndCount: the list shows who wrote last, newest first; a chat's info counts its messages.
-func TestChatFacesAndCount(t *testing.T) {
+// TestChatCounts: the list counts a chat's members; its info counts its messages.
+func TestChatCounts(t *testing.T) {
 	pool := testkit.DB(t)
 	giveChat(t, pool, testkit.SellerA, "member")
 	giveChat(t, pool, testkit.AdminA, "admin")
 	a := testkit.NewAPI(t, pool, "")
 	general := channelOf(t, a, testkit.SellerA, "seller", "general", "")
-	// Nobody wrote yet: the members' faces still show.
-	if c := channelByID(chatChannels(t, a, testkit.AdminA, "backoffice"), general); c == nil || len(c.Faces) != 2 {
-		t.Fatalf("faces before any message: %+v", c)
+	if c := channelByID(chatChannels(t, a, testkit.AdminA, "backoffice"), general); c == nil || c.Members != 2 {
+		t.Fatalf("members: %+v", c)
 	}
 	for i, who := range []string{testkit.SellerA, testkit.AdminA, testkit.SellerA} {
 		app := "seller"
 		if who == testkit.AdminA {
 			app = "backoffice"
 		}
-		if resp, _ := post(t, a, who, app, general, "hi", "faces-key-"+string(rune('a'+i))+"-0000"); resp.StatusCode != http.StatusOK {
+		if resp, _ := post(t, a, who, app, general, "hi", "count-key-"+string(rune('a'+i))+"-0000"); resp.StatusCode != http.StatusOK {
 			t.Fatalf("post %d: %d", i, resp.StatusCode)
 		}
-	}
-	c := channelByID(chatChannels(t, a, testkit.AdminA, "backoffice"), general)
-	if c == nil || len(c.Faces) != 2 || c.Faces[0].Name != "Seller A" || c.Faces[1].Name != "Admin A" {
-		t.Fatalf("faces: %+v", c)
 	}
 	resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+general, "seller", testkit.Session(a.SignIn(t, testkit.SellerA, "seller")))
 	var out contract.ChatChannelOutput

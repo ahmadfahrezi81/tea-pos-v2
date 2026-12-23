@@ -93,7 +93,6 @@ func registerChat(api huma.API, d Deps) {
 					ReadOnly: readOnly(r.Kind, r.StoreStatus, r.Archived),
 					Mine:     r.Member || r.Following, Following: r.Following && !r.Member, Archived: r.Archived,
 				}
-				_ = json.Unmarshal(r.Faces, &c.Faces)
 				if r.LastMessageAt.Valid {
 					c.LastAt = nano(r.LastMessageAt)
 					c.Last = &contract.ChatPreview{

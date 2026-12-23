@@ -6,7 +6,6 @@ import { useTurnPushOn } from "@tea-pos/shell/push";
 import { isInstalled, isIPhone, showPermissionHelp } from "@tea-pos/ui/permissions";
 import { useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { useSearchParam } from "@tea-pos/shell/searchParam";
-import { Avatar } from "@tea-pos/ui/Avatar";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { Segmented, slideFrom, useSwitchFrom } from "@tea-pos/ui/form/Segmented";
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
@@ -313,8 +312,7 @@ function ChannelRow({ channel: c }: { channel: ChatChannel }) {
                     <Icon size={22} className="text-gray-900" />
                 </span>
             }
-            // As WhatsApp (owner, task 077): the name and the time; the last message and the count;
-            // who wrote lately and how many are in it.
+            // As WhatsApp (owner, task 077): the name and the time; the last message and the count.
             title={
                 <span className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-0.5">
                     <span
@@ -348,26 +346,11 @@ function ChannelRow({ channel: c }: { channel: ChatChannel }) {
                     <span className="flex h-5 justify-end self-start">
                         {unread && <Unread n={c.unread} />}
                     </span>
-                    <span className="flex min-w-0 items-center gap-1.5 pt-0.5 text-sm font-normal text-gray-600">
-                        {!!c.faces?.length && (
-                            // Side by side with a thin gap, as Slack now (task 078).
-                            <span className="flex shrink-0 gap-0.5">
-                                {c.faces.map((f, i) => (
-                                    <Avatar key={i} url={f.avatar} size={22} />
-                                ))}
-                            </span>
-                        )}
-                        <span className="truncate">
-                            {[
-                                ...(c.archived ? [t("chat.archived")] : []),
-                                t(c.members === 1 ? "chat.oneMember" : "chat.memberCount").replace(
-                                    "{n}",
-                                    String(c.members ?? 0),
-                                ),
-                            ].join(" · ")}
+                    {c.archived && (
+                        <span className="truncate text-sm font-normal text-gray-600">
+                            {t("chat.archived")}
                         </span>
-                    </span>
-                    <span />
+                    )}
                 </span>
             }
             onClick={() => void navigate({ to: `/${slug}/chats/${c.id}` })}

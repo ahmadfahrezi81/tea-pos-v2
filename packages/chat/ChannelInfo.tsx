@@ -43,20 +43,16 @@ import { useChannel } from "./queries";
 type Channel = components["schemas"]["ChatChannelOutputBody"];
 type Member = Channel["members"][number];
 
-const WHO: Record<Channel["kind"], MessageKey> = {
-    general: "chat.whoGeneral",
-    store: "chat.whoStore",
-    group: "chat.whoGroup",
-    admin: "chat.whoAdmin",
-    personal: "chat.onlyYou",
-};
-
 /** Me first, then by name; a chat admin only following it is not one of its people. */
 function sorted(members: Member[], me: string, locale: string): Member[] {
     return members
         .filter((m) => !m.follower)
         .sort((a, b) => +(b.id === me) - +(a.id === me) || a.name.localeCompare(b.name, locale));
 }
+
+/** "12 members", as the header and the info page say it. */
+const memberCount = (n: number, t: ReturnType<typeof useT>) =>
+    n === 1 ? t("chat.oneMember") : t("chat.memberCount").replace("{n}", formatCount(n));
 
 /**
  * The channel in the header, as WhatsApp: its icon, its name, how many are in it. Its name and
@@ -70,11 +66,7 @@ export function ChannelHeader({ channel, me }: { channel: Channel; me: string })
     const Icon = KIND_ICON[channel.kind];
     const members = sorted(channel.members, me, locale);
     const personal = channel.kind === "personal";
-    const who = personal
-        ? t("chat.onlyYou")
-        : members.length === 1
-          ? t("chat.oneMember")
-          : t("chat.memberCount").replace("{n}", String(members.length));
+    const who = personal ? t("chat.onlyYou") : memberCount(members.length, t);
     const info = `/${slug}/chats/${channel.id}/info`;
     return (
         <>
@@ -87,7 +79,7 @@ export function ChannelHeader({ channel, me }: { channel: Channel; me: string })
                         <span className="block truncate text-lg font-bold leading-tight">
                             {channelName(channel, t)}
                         </span>
-                        <span className="block truncate text-xs font-normal tracking-normal text-gray-600">
+                        <span className="block truncate text-sm font-normal tracking-normal text-gray-900">
                             {who}
                         </span>
                     </span>
@@ -121,8 +113,8 @@ const FEW_PHOTOS = 4;
 const FEW_SHARED = 2;
 
 /**
- * A chat's info, a page of its own (task 078): who it is for and how much was said, then a short
- * look at its photos, what was shared and its people, each with See all opening its own page
+ * A chat's info, a page of its own (task 078): who is in it and how much was said, then a short
+ * look at its people, its photos and what was shared, each with See all opening its own page
  * (as WhatsApp); the actions at the bottom, each only for who may.
  */
 export default function ChannelInfoScreen({ channelId }: { channelId: string }) {
@@ -141,6 +133,7 @@ export default function ChannelInfoScreen({ channelId }: { channelId: string }) 
             </div>
         );
     const Icon = KIND_ICON[channel.kind];
+    const personal = channel.kind === "personal";
     const members = sorted(channel.members, "", locale);
     const photos = media?.photos ?? [];
     const shared = media?.shared ?? [];
@@ -156,16 +149,31 @@ export default function ChannelInfoScreen({ channelId }: { channelId: string }) 
                     <span className="block truncate text-lg font-bold text-gray-900">
                         {channelName(channel, t)}
                     </span>
-                    <span className="block text-sm text-gray-600">
-                        {channel.archived ? t("chat.archivedGroup") : t(WHO[channel.kind])}
+                    <span className="block text-sm text-gray-900">
+                        {[
+                            personal ? t("chat.onlyYou") : memberCount(members.length, t),
+                            t(
+                                channel.messages === 1 ? "chat.oneMessage" : "chat.messageCount",
+                            ).replace("{n}", formatCount(channel.messages ?? 0)),
+                        ].join(" · ")}
                     </span>
-                    <span className="block text-sm text-gray-600">
-                        {t(
-                            channel.messages === 1 ? "chat.oneMessage" : "chat.messageCount",
-                        ).replace("{n}", formatCount(channel.messages ?? 0))}
-                    </span>
+                    {channel.archived && (
+                        <span className="block text-sm text-gray-600">
+                            {t("chat.archivedGroup")}
+                        </span>
+                    )}
                 </span>
             </div>
+
+            {!personal && (
+                <Section
+                    title={`${t("chat.members")} · ${members.length}`}
+                    more={members.length > FEW_MEMBERS}
+                    onMore={open("members")}
+                >
+                    <MemberList members={members.slice(0, FEW_MEMBERS)} />
+                </Section>
+            )}
 
             {photos.length > 0 && (
                 <Section
@@ -184,16 +192,6 @@ export default function ChannelInfoScreen({ channelId }: { channelId: string }) 
                     onMore={open("shared")}
                 >
                     <SharedList shared={shared.slice(0, FEW_SHARED)} />
-                </Section>
-            )}
-
-            {channel.kind !== "personal" && (
-                <Section
-                    title={`${t("chat.members")} · ${members.length}`}
-                    more={members.length > FEW_MEMBERS}
-                    onMore={open("members")}
-                >
-                    <MemberList members={members.slice(0, FEW_MEMBERS)} />
                 </Section>
             )}
 
