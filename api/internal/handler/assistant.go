@@ -191,11 +191,11 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 		})
 
 	route(api, huma.Operation{
-		OperationID: "markAssistantWrong", Method: http.MethodPost, Path: "/tenants/{tenant}/assistant/turns/{id}/wrong",
-		Summary: "The person says an answer is wrong: its turn is marked, for us to read", Tags: []string{"assistant"},
+		OperationID: "rateAssistant", Method: http.MethodPut, Path: "/tenants/{tenant}/assistant/turns/{id}/rating",
+		Summary: "Thumbs up or down on an answer, or taken back: its turn is marked, for us to read", Tags: []string{"assistant"},
 		DefaultStatus: http.StatusNoContent,
 	}, assistantAccess.Repeatable(),
-		func(ctx context.Context, in *contract.AssistantTurnInput) (*struct{}, error) {
+		func(ctx context.Context, in *contract.RateAssistantInput) (*struct{}, error) {
 			caller, err := assistantCaller(ctx, d)
 			if err != nil {
 				return nil, err
@@ -204,7 +204,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 			if err != nil {
 				return nil, err
 			}
-			n, err := d.Queries.MarkAssistantTurnWrong(ctx, store.MarkAssistantTurnWrongParams{ID: id, UserID: caller.UserID, TenantID: caller.TenantID})
+			n, err := d.Queries.RateAssistantTurn(ctx, store.RateAssistantTurnParams{Rating: in.Body.Rating, ID: id, UserID: caller.UserID, TenantID: caller.TenantID})
 			if err != nil {
 				return nil, err
 			}
@@ -212,7 +212,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 				return nil, errAssistantNotFound
 			}
 			// The turn's id alone: its text can hold names and pay, and stays in our database.
-			d.Telemetry.Capture(caller.UserID.String(), "assistant_wrong", map[string]any{"turn": in.ID}, time.Now())
+			d.Telemetry.Capture(caller.UserID.String(), "assistant_rated", map[string]any{"turn": in.ID, "rating": in.Body.Rating}, time.Now())
 			return nil, nil
 		})
 }
@@ -299,7 +299,7 @@ func assistantMessage(r store.ListAssistantMessagesRow) contract.AssistantMessag
 		m.Role, m.Text, m.Card = "card", "", assistantCardOf(r)
 	}
 	if r.Role == "assistant" {
-		m.Wrong = r.Wrong
+		m.Rating = r.Rating
 		var l chatevent.Link
 		if len(r.Link) > 0 && json.Unmarshal(r.Link, &l) == nil && l.Kind != "" {
 			m.Link = &contract.ChatLink{Kind: l.Kind, ID: l.ID}

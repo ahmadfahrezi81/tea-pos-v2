@@ -233,6 +233,12 @@ components:
         link:
           $ref: "#/components/schemas/ChatLink"
           description: The screen the answer talks about
+        rating:
+          description: "What the person thought of this answer; empty: not rated"
+          enum:
+            - good
+            - bad
+          type: string
         role:
           enum:
             - user
@@ -252,9 +258,6 @@ components:
         turn:
           format: uuid
           type: string
-        wrong:
-          description: The person marked this answer wrong
-          type: boolean
       required:
         - id
         - turn
@@ -493,7 +496,7 @@ components:
         name:
           type: string
         readOnly:
-          description: "Nobody posts: Notifications, or a store no longer open"
+          description: "Nobody posts: Inbox, or a store no longer open"
           type: boolean
         unread:
           description: "Stops at 100: show 99+"
@@ -549,7 +552,7 @@ components:
         name:
           type: string
         readOnly:
-          description: "Nobody posts: Notifications, or a store no longer open"
+          description: "Nobody posts: Inbox, or a store no longer open"
           type: boolean
         unread:
           description: "Stops at 100: show 99+"
@@ -3847,6 +3850,19 @@ components:
         - p256dh
         - auth
       type: object
+    RateAssistantInputBody:
+      additionalProperties: false
+      properties:
+        rating:
+          description: None takes it back
+          enum:
+            - good
+            - bad
+            - none
+          type: string
+      required:
+        - rating
+      type: object
     ReadChatInputBody:
       additionalProperties: false
       properties:
@@ -5489,9 +5505,9 @@ paths:
         tenant: true
         repeatable: true
         signedIn: true
-  /tenants/{tenant}/assistant/turns/{id}/wrong:
-    post:
-      operationId: markAssistantWrong
+  /tenants/{tenant}/assistant/turns/{id}/rating:
+    put:
+      operationId: rateAssistant
       parameters:
         - in: path
           name: tenant
@@ -5504,6 +5520,12 @@ paths:
           schema:
             format: uuid
             type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateAssistantInputBody"
+        required: true
       responses:
         "204":
           description: No Content
@@ -5513,7 +5535,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Error
-      summary: "The person says an answer is wrong: its turn is marked, for us to read"
+      summary: "Thumbs up or down on an answer, or taken back: its turn is marked, for us to read"
       tags:
         - assistant
       x-access:

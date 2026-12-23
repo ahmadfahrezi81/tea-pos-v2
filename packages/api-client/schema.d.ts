@@ -261,7 +261,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/tenants/{tenant}/assistant/turns/{id}/wrong": {
+    "/tenants/{tenant}/assistant/turns/{id}/rating": {
         parameters: {
             query?: never;
             header?: never;
@@ -269,9 +269,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
-        /** The person says an answer is wrong: its turn is marked, for us to read */
-        post: operations["markAssistantWrong"];
+        /** Thumbs up or down on an answer, or taken back: its turn is marked, for us to read */
+        put: operations["rateAssistant"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1996,6 +1996,11 @@ export interface components {
             id: string;
             /** @description The screen the answer talks about */
             link?: components["schemas"]["ChatLink"];
+            /**
+             * @description What the person thought of this answer; empty: not rated
+             * @enum {string}
+             */
+            rating?: "good" | "bad";
             /** @enum {string} */
             role: "user" | "assistant" | "card";
             /** @enum {string} */
@@ -2004,8 +2009,6 @@ export interface components {
             text?: string;
             /** Format: uuid */
             turn: string;
-            /** @description The person marked this answer wrong */
-            wrong?: boolean;
         };
         AssistantMessagesOutputBody: {
             closed?: boolean;
@@ -2128,7 +2131,7 @@ export interface components {
             /** @description In it or following: its badge and pushes count */
             mine: boolean;
             name?: string;
-            /** @description Nobody posts: Notifications, or a store no longer open */
+            /** @description Nobody posts: Inbox, or a store no longer open */
             readOnly: boolean;
             /**
              * Format: int64
@@ -2160,7 +2163,7 @@ export interface components {
             /** @description In it or following: its badge and pushes count */
             mine: boolean;
             name?: string;
-            /** @description Nobody posts: Notifications, or a store no longer open */
+            /** @description Nobody posts: Inbox, or a store no longer open */
             readOnly: boolean;
             /**
              * Format: int64
@@ -3757,6 +3760,13 @@ export interface components {
             endpoint: string;
             p256dh: string;
         };
+        RateAssistantInputBody: {
+            /**
+             * @description None takes it back
+             * @enum {string}
+             */
+            rating: "good" | "bad" | "none";
+        };
         ReadChatInputBody: {
             /**
              * Format: date-time
@@ -4889,7 +4899,7 @@ export interface operations {
             };
         };
     };
-    markAssistantWrong: {
+    rateAssistant: {
         parameters: {
             query?: never;
             header?: never;
@@ -4899,7 +4909,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateAssistantInputBody"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {

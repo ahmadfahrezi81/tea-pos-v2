@@ -105,6 +105,7 @@ type AssistantTurn struct {
 	CreatedAt     pgtype.Timestamptz
 	FinishedAt    pgtype.Timestamptz
 	MarkedWrongAt pgtype.Timestamptz
+	MarkedGoodAt  pgtype.Timestamptz
 }
 
 type AuthUser struct {

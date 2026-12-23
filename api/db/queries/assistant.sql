@@ -78,7 +78,8 @@ LIMIT $4;
 -- The person's messages in the business, newest first: questions, answers and cards, never the
 -- tools' raw steps or the model's notes between them.
 SELECT m.id, m.turn_id, m.role, m.content, m.tool_name, (m.preview IS NOT NULL)::boolean AS has_preview,
-    m.result, m.link, m.created_at, t.status, t.error, (t.marked_wrong_at IS NOT NULL)::boolean AS wrong
+    m.result, m.link, m.created_at, t.status, t.error,
+    (CASE WHEN t.marked_good_at IS NOT NULL THEN 'good' WHEN t.marked_wrong_at IS NOT NULL THEN 'bad' ELSE '' END)::text AS rating
 FROM assistant_messages m
 JOIN assistant_chats c ON c.id = m.chat_id
 JOIN assistant_turns t ON t.id = m.turn_id
@@ -116,9 +117,12 @@ WHERE m.id = $1 AND c.user_id = $2 AND c.tenant_id = $3 AND m.preview IS NOT NUL
 UPDATE assistant_messages SET result = @result, decided_at = now()
 WHERE id = @id AND (result IS NULL OR (@result = 'confirmed' AND result <> 'confirmed'));
 
--- name: MarkAssistantTurnWrong :execrows
-UPDATE assistant_turns SET marked_wrong_at = coalesce(marked_wrong_at, now())
-WHERE id = $1 AND user_id = $2 AND tenant_id = $3 AND status = 'done';
+-- name: RateAssistantTurn :execrows
+-- Good, bad, or taken back.
+UPDATE assistant_turns SET
+    marked_good_at = CASE WHEN @rating::text = 'good' THEN now() END,
+    marked_wrong_at = CASE WHEN @rating::text = 'bad' THEN now() END
+WHERE id = @id AND user_id = @user_id AND tenant_id = @tenant_id AND status = 'done';
 
 -- name: DeleteOldAssistantMessages :execrows
 -- Messages go 30 days after they were written (one long chat is never unused), then turns and

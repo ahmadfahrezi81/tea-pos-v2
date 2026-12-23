@@ -37,10 +37,10 @@ type AssistantMessage struct {
 	Role string `json:"role" enum:"user,assistant,card"`
 	Text string `json:"text,omitempty" doc:"The question or the answer"`
 	At   string `json:"at" format:"date-time"`
-	// The turn it belongs to: a question shows Thinking or why it failed; an answer, Wrong.
+	// The turn it belongs to: a question shows Thinking or why it failed; an answer, its rating.
 	Status string         `json:"status" enum:"queued,running,done,failed"`
 	Error  string         `json:"error,omitempty" doc:"Why the turn failed: assistant_unavailable, assistant_budget, assistant_too_much, assistant_cut_off, assistant_signed_out, assistant_failed"`
-	Wrong  bool           `json:"wrong,omitempty" doc:"The person marked this answer wrong"`
+	Rating string         `json:"rating,omitempty" enum:"good,bad" doc:"What the person thought of this answer; empty: not rated"`
 	Link   *ChatLink      `json:"link,omitempty" doc:"The screen the answer talks about"`
 	Card   *AssistantCard `json:"card,omitempty"`
 }
@@ -87,7 +87,10 @@ type AssistantReadInput struct {
 	}
 }
 
-type AssistantTurnInput struct {
+type RateAssistantInput struct {
 	Tenant string `path:"tenant"`
 	ID     string `path:"id" format:"uuid"`
+	Body   struct {
+		Rating string `json:"rating" enum:"good,bad,none" doc:"None takes it back"`
+	}
 }

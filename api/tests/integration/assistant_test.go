@@ -161,10 +161,15 @@ func (k *assistantKit) list(query string) (out struct {
 // post calls one of the chat's own routes: its status, and the code or the card's result.
 func (k *assistantKit) post(path, body string, cookies ...*http.Cookie) (int, string) {
 	k.t.Helper()
+	return k.send(http.MethodPost, path, body, cookies...)
+}
+
+func (k *assistantKit) send(method, path, body string, cookies ...*http.Cookie) (int, string) {
+	k.t.Helper()
 	if len(cookies) == 0 {
 		cookies = []*http.Cookie{k.cookie}
 	}
-	resp := k.a.Send(k.t, http.MethodPost, "/tenants/tenant-a/assistant"+path, "backoffice", body, nil, cookies...)
+	resp := k.a.Send(k.t, method, "/tenants/tenant-a/assistant"+path, "backoffice", body, nil, cookies...)
 	defer resp.Body.Close()
 	var out struct{ Code, Result string }
 	_ = json.NewDecoder(resp.Body).Decode(&out)
@@ -278,7 +283,7 @@ func TestAssistantTurn(t *testing.T) {
 	if got := k.list(""); len(got.Items) != 4 {
 		t.Errorf("with another person's chat: %+v", got.Items)
 	}
-	if status, code := k.post("/turns/"+theirs+"/wrong", ""); status != http.StatusNotFound || code != "assistant_not_found" {
+	if status, code := k.send(http.MethodPut, "/turns/"+theirs+"/rating", `{"rating":"bad"}`); status != http.StatusNotFound || code != "assistant_not_found" {
 		t.Errorf("another person's answer: %d %s", status, code)
 	}
 }
@@ -342,15 +347,15 @@ func TestAssistantUnread(t *testing.T) {
 			t.Errorf("badge, assistant %v: %d %v", on, n, err)
 		}
 	}
-	// Wrong: the answer's turn is marked, once and for good.
+	// Thumbs: one of the two, the last one tapped, or none once it is taken back.
 	last := k.list("").Items[0]
-	for range 2 {
-		if status, code := k.post("/turns/"+last.Turn+"/wrong", ""); status != http.StatusNoContent {
-			t.Fatalf("wrong: %d %s", status, code)
+	for _, c := range []struct{ send, want string }{{"bad", "bad"}, {"bad", "bad"}, {"good", "good"}, {"none", ""}} {
+		if status, code := k.send(http.MethodPut, "/turns/"+last.Turn+"/rating", `{"rating":"`+c.send+`"}`); status != http.StatusNoContent {
+			t.Fatalf("rate %s: %d %s", c.send, status, code)
 		}
-	}
-	if got := k.list("").Items; !got[0].Wrong || got[2].Wrong {
-		t.Errorf("marked wrong: %+v", got)
+		if got := k.list("").Items; got[0].Rating != c.want || got[2].Rating != "" {
+			t.Errorf("rated %s: %+v", c.send, got)
+		}
 	}
 }
 
