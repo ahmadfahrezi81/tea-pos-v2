@@ -169,7 +169,7 @@
         "confirmPay": "Konfirmasi pembayaran?",
         "confirmSkipSub": "{name} tidak punya tagihan periode ini.",
         "recordsTitle": "Yang dicatat",
-        "recordsPay": "Tangkapan layar transfer, nama Anda dan tanggal hari ini disimpan di slip gaji. Catatan tidak bisa diubah setelahnya.",
+        "recordsPay": "Tangkapan layar transfer, nama Anda dan tanggal hari ini disimpan di slip gaji.",
         "recordsSkip": "Periode ditutup tanpa transfer, atas nama Anda dan tanggal hari ini. Komisi dan klaimnya tidak bisa lagi disetujui atau ditolak.",
         "payDay": "Hari gajian: {n} harus dibayar",
         "waiting": "{n} menunggu",
