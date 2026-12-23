@@ -48,7 +48,6 @@ WHERE c.id = @channel_id
     WHEN 'general' THEN true
     WHEN 'admin' THEN t.owner_id = a.user_id OR x.access IN ('vip', 'admin')
     WHEN 'personal' THEN a.user_id = c.user_id
-    WHEN 'owner' THEN t.owner_id = a.user_id
     WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = a.user_id)
     WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = a.user_id)
     ELSE false
@@ -92,7 +91,6 @@ SELECT count(*)::int FROM (
         WHEN 'general' THEN true
         WHEN 'admin' THEN t.owner_id = @user_id OR x.access IN ('vip', 'admin')
         WHEN 'personal' THEN c.user_id = @user_id
-        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = @user_id)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
         ELSE false

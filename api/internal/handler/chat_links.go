@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -32,7 +33,7 @@ func linkOf(raw []byte) *contract.ChatLink {
 }
 
 // canOpenLinks: the shared screens are the backoffice's, so only it opens them for now (Step 75;
-// the seller app's views come with Step 71). What's new opens in either.
+// the seller app's views come with Step 71). What's new opens in either, and anyone's own payslip.
 func canOpenLinks(caller auth.Caller) bool {
 	return caller.App == "backoffice" && caller.Level != auth.None
 }
@@ -102,7 +103,7 @@ func resolveLinks(ctx context.Context, fs *files.Storage, q *store.Queries, call
 			m.Link.Notes = releaseNotes(m.Link.ID)
 			continue
 		}
-		if !canOpenLinks(caller) {
+		if !canOpenLinks(caller) && m.Link.Kind != chatevent.LinkPayout {
 			continue
 		}
 		var id pgtype.UUID
@@ -222,7 +223,8 @@ type payslipScreen struct {
 	userID string
 }
 
-// payslipPreviews is the top of each payslip: its week, numbers, and how it was paid.
+// payslipPreviews is the top of each payslip: its week, numbers, and how it was paid. Outside
+// the backoffice, only the caller's own.
 func payslipPreviews(ctx context.Context, fs *files.Storage, q *store.Queries, caller auth.Caller, ids []pgtype.UUID) (map[string]payslipScreen, error) {
 	out := map[string]payslipScreen{}
 	if len(ids) == 0 {
@@ -235,6 +237,9 @@ func payslipPreviews(ctx context.Context, fs *files.Storage, q *store.Queries, c
 	// The receipts live in a private bucket: signed in one call, as the payslip screen does (task 079).
 	bucket := files.Purposes["payroll_proof"].Bucket
 	var paths []string
+	if !canOpenLinks(caller) {
+		rows = slices.DeleteFunc(rows, func(r store.LinkPayoutsRow) bool { return r.UserID != caller.UserID })
+	}
 	for _, r := range rows {
 		if p := files.PathIn(bucket, r.Receipt); p != "" {
 			paths = append(paths, p)

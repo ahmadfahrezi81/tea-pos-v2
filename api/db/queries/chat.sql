@@ -1,7 +1,8 @@
 -- Chat (RFC: Chat (v2)). Who is in a channel is decided here, the same way in every query:
 -- an active member of the tenant with a chat level (the owner always), and by kind: everyone for
--- general, chat admins for admin, the person for personal, the tenant's owner for owner (Developer), whoever works the store for a store's,
--- the people picked for a group. A chat admin may open any channel but someone's Notifications or Developer;
+-- general, chat admins for admin, the person for personal, whoever works the store for a store's, the people picked for a
+-- group. A chat admin may open any channel but someone's Notifications; 'owner' is the old
+-- Developer channel (task 138), empty and shown to nobody;
 -- one they follow counts as theirs for badges, Activity and pushes (task 070).
 
 -- name: EnsureChatChannels :exec
@@ -12,7 +13,6 @@ WITH want AS (
     SELECT 'general'::text AS kind, NULL::uuid AS store_id, NULL::uuid AS user_id
     UNION SELECT 'personal', NULL, @user_id::uuid
     UNION SELECT 'admin', NULL, NULL WHERE @chat_vip::bool
-    UNION SELECT 'owner', NULL, NULL WHERE EXISTS (SELECT 1 FROM tenants WHERE id = @tenant_id AND owner_id = @user_id)
     UNION
     SELECT 'store', s.id, NULL
     FROM stores s
@@ -41,7 +41,6 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name,
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id
-        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = @user_id)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
         ELSE false
@@ -70,7 +69,6 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name,
             WHEN 'general' THEN true
             WHEN 'admin' THEN t.owner_id = ma.user_id OR mx.access IN ('vip', 'admin')
             WHEN 'personal' THEN ma.user_id = c.user_id
-            WHEN 'owner' THEN t.owner_id = ma.user_id
             WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = ma.user_id)
             WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = ma.user_id)
             ELSE false
@@ -90,7 +88,6 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name,
                     WHEN 'general' THEN true
                     WHEN 'admin' THEN t.owner_id = ma.user_id OR mx.access IN ('vip', 'admin')
                     WHEN 'personal' THEN ma.user_id = c.user_id
-                    WHEN 'owner' THEN t.owner_id = ma.user_id
                     WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = ma.user_id)
                     WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = ma.user_id)
                     ELSE false
@@ -119,7 +116,6 @@ WHERE c.tenant_id = @tenant_id AND s.deleted_at IS NULL AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id
-        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = @user_id)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
         ELSE false
@@ -135,7 +131,6 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name, coalesce(s.stat
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id
-        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = @user_id)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
         ELSE false
@@ -148,7 +143,6 @@ WHERE c.id = @id AND c.tenant_id = @tenant_id AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id
-        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = @user_id)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
         ELSE false
@@ -165,7 +159,6 @@ SELECT u.id, u.full_name, coalesce(u.avatar_url, '')::text AS avatar_url, r.last
         WHEN 'general' THEN true
         WHEN 'admin' THEN t.owner_id = a.user_id OR x.access IN ('vip', 'admin')
         WHEN 'personal' THEN a.user_id = c.user_id
-        WHEN 'owner' THEN t.owner_id = a.user_id
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = a.user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = a.user_id)
         ELSE false
@@ -182,7 +175,6 @@ WHERE c.id = @channel_id
     WHEN 'general' THEN true
     WHEN 'admin' THEN t.owner_id = a.user_id OR x.access IN ('vip', 'admin')
     WHEN 'personal' THEN a.user_id = c.user_id
-    WHEN 'owner' THEN t.owner_id = a.user_id
     WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = a.user_id)
     WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = a.user_id)
     ELSE false
@@ -348,7 +340,6 @@ WITH chans AS (
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id
-        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = @user_id)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
         ELSE false
@@ -428,7 +419,6 @@ SELECT count(*)::int FROM (
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id
-        WHEN 'owner' THEN EXISTS (SELECT 1 FROM tenants ot WHERE ot.id = c.tenant_id AND ot.owner_id = @user_id)
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
         ELSE false

@@ -22,7 +22,6 @@ import {
     Camera,
     CircleAlert,
     Clock,
-    Code,
     EllipsisVertical,
     Image as ImageIcon,
     MessagesSquare,
@@ -211,6 +210,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
         );
 
     const vips = new Set(channel.members.filter((m) => m.vip).map((m) => m.id));
+    const personal = channel.kind === "personal";
     const iAmAdmin = !!channel.members.find((m) => m.id === me)?.admin;
     const focusBox = () =>
         // In the tap itself, so the phone opens its keyboard.
@@ -240,13 +240,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 <EmptyState
                     title={t("chat.noMessages")}
                     body={t(channel.readOnly ? "chat.noMessagesInbox" : "chat.noMessagesSub")}
-                    icon={
-                        channel.kind === "personal"
-                            ? Bell
-                            : channel.kind === "owner"
-                              ? Code
-                              : MessagesSquare
-                    }
+                    icon={personal ? Bell : MessagesSquare}
                     className="py-16"
                 />
             )}
@@ -288,7 +282,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                                       )
                         }
                         active={heldId === m.id}
-                        onThread={root ? undefined : () => openThread(m)}
+                        onThread={root || personal ? undefined : () => openThread(m)}
                         people={channel.members}
                         onPerson={() =>
                             setPerson(
@@ -1161,7 +1155,7 @@ function Composer({
                         <p className="py-2 text-center text-sm text-gray-600">
                             {closed ??
                                 t(
-                                    kind === "personal" || kind === "owner"
+                                    kind === "personal"
                                         ? "chat.readOnly"
                                         : kind === "group"
                                           ? "chat.archivedGroup"

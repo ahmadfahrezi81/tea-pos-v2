@@ -17,7 +17,7 @@ type AssistantRow struct {
 
 type ChatChannel struct {
 	ID   string `json:"id" format:"uuid"`
-	Kind string `json:"kind" enum:"general,store,group,admin,personal,owner"`
+	Kind string `json:"kind" enum:"general,store,group,admin,personal"`
 	// A store's name, or a group's; the others show a translated label from the kind.
 	Name     string       `json:"name,omitempty"`
 	ReadOnly bool         `json:"readOnly" doc:"Nobody posts: Notifications, or a store no longer open"`
@@ -122,7 +122,7 @@ type ChatMessage struct {
 // ChatForward is the card of a forwarded message: what it said when forwarded, and where it is.
 type ChatForward struct {
 	ChannelID   string         `json:"channelId" format:"uuid"`
-	ChannelKind string         `json:"channelKind" enum:"general,store,group,admin,personal,owner"`
+	ChannelKind string         `json:"channelKind" enum:"general,store,group,admin,personal"`
 	ChannelName string         `json:"channelName,omitempty"`
 	MessageID   string         `json:"messageId" format:"uuid"`
 	Root        string         `json:"root,omitempty" format:"uuid" doc:"Its thread's first message, when it was a reply in one"`
@@ -328,7 +328,7 @@ type ChatActivityOutput struct {
 type ChatActivity struct {
 	ChatMessage
 	ChannelID   string               `json:"channelId" format:"uuid"`
-	ChannelKind string               `json:"channelKind" enum:"general,store,group,admin,personal,owner"`
+	ChannelKind string               `json:"channelKind" enum:"general,store,group,admin,personal"`
 	ChannelName string               `json:"channelName,omitempty"`
 	Unread      bool                 `json:"unread"`
 	ToMe        bool                 `json:"toMe,omitempty" doc:"A reply to one of the caller's messages"`

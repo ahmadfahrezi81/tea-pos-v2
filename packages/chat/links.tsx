@@ -38,8 +38,11 @@ export const LINK_ICON = Object.fromEntries(
 /** A link's kind in words: "Payout". */
 export const linkLabel = (kind: ChatLink["kind"]): MessageKey => (KINDS[kind] ?? KINDS.day).label;
 
-/** Where a link opens, under the tenant; only the backoffice has these screens for now. */
-export function linkTo(l: ChatLink, slug: string): string | null {
+/** Where a link opens, under the tenant; the seller app has only one's own payslip and What's new. */
+export function linkTo(l: ChatLink, slug: string, app: string): string | null {
+    if (!l.open) return null;
+    if (l.kind === "whats_new") return `/${slug}/whats-new`;
+    if (app !== "backoffice") return l.kind === "payout" ? `/${slug}/more/earnings/${l.id}` : null;
     switch (l.kind) {
         case "day":
             return l.storeId ? `/${slug}/store/${l.storeId}/analytics/days/${l.id}` : null;
@@ -47,8 +50,6 @@ export function linkTo(l: ChatLink, slug: string): string | null {
             return `/${slug}/pay/${l.id}`;
         case "payout":
             return l.start && l.userId ? `/${slug}/pay/${l.start}/${l.userId}` : null;
-        case "whats_new":
-            return `/${slug}/whats-new`;
         case "waiting":
             return `/${slug}/pay`;
     }
@@ -71,10 +72,7 @@ export function LinkCard({
     const navigate = useNavigate();
     const { id: app } = useApp();
     const { icon: Icon, label } = KINDS[link.kind] ?? KINDS.day;
-    const where =
-        link.open && (app === "backoffice" || link.kind === "whats_new")
-            ? linkTo(link, slug)
-            : null;
+    const where = linkTo(link, slug, app);
 
     let title = t(label);
     let line = link.open ? "" : t(app === "backoffice" ? "chat.linkGone" : "chat.linkInBackoffice");

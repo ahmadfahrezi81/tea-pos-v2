@@ -415,10 +415,7 @@ export function ScreenCard({ link }: { link: ChatLink }) {
     const slug = useSlug();
     const navigate = useNavigate();
     const { id: app } = useApp();
-    const where =
-        link.open && (app === "backoffice" || link.kind === "whats_new")
-            ? linkTo(link, slug)
-            : null;
+    const where = linkTo(link, slug, app);
     const open = where
         ? () =>
               void navigate({

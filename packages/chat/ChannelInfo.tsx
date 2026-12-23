@@ -48,8 +48,7 @@ const WHO: Record<Channel["kind"], MessageKey> = {
     store: "chat.whoStore",
     group: "chat.whoGroup",
     admin: "chat.whoAdmin",
-    personal: "chat.whoPersonal",
-    owner: "chat.whoOwner",
+    personal: "chat.onlyYou",
 };
 
 /** Me first, then by name; a chat admin only following it is not one of its people. */
@@ -70,16 +69,16 @@ export function ChannelHeader({ channel, me }: { channel: Channel; me: string })
     const navigate = useNavigate();
     const Icon = KIND_ICON[channel.kind];
     const members = sorted(channel.members, me, locale);
-    const who =
-        channel.kind === "personal" || channel.kind === "owner"
-            ? t(WHO[channel.kind])
-            : members.length === 1
-              ? t("chat.oneMember")
-              : t("chat.memberCount").replace("{n}", String(members.length));
+    const personal = channel.kind === "personal";
+    const who = personal
+        ? t("chat.onlyYou")
+        : members.length === 1
+          ? t("chat.oneMember")
+          : t("chat.memberCount").replace("{n}", String(members.length));
     const info = `/${slug}/chats/${channel.id}/info`;
     return (
         <>
-            <HeaderTitle onClick={() => void navigate({ to: info })}>
+            <HeaderTitle onClick={personal ? undefined : () => void navigate({ to: info })}>
                 <span className="flex min-w-0 items-center gap-2.5">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-200">
                         <Icon size={18} className="text-gray-900" />
@@ -94,12 +93,14 @@ export function ChannelHeader({ channel, me }: { channel: Channel; me: string })
                     </span>
                 </span>
             </HeaderTitle>
-            <HeaderActions
-                actions={[
-                    { kind: "search", to: `/${slug}/chats/${channel.id}/search` },
-                    { kind: "more", to: info },
-                ]}
-            />
+            {!personal && (
+                <HeaderActions
+                    actions={[
+                        { kind: "search", to: `/${slug}/chats/${channel.id}/search` },
+                        { kind: "more", to: info },
+                    ]}
+                />
+            )}
         </>
     );
 }
@@ -186,7 +187,7 @@ export default function ChannelInfoScreen({ channelId }: { channelId: string }) 
                 </Section>
             )}
 
-            {channel.kind !== "personal" && channel.kind !== "owner" && (
+            {channel.kind !== "personal" && (
                 <Section
                     title={`${t("chat.members")} · ${members.length}`}
                     more={members.length > FEW_MEMBERS}

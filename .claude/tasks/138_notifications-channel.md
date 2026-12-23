@@ -1,6 +1,8 @@
 # Task 138 — Notifications, a channel you only read, and Developer moves into it
 
-**Status: planned 2026-12-22, waiting on the owner's review. No code yet.**
+**Status: built 2026-12-23, in the same PR as 137 to 141. Still to see on staging.**
+
+Built a little differently: the move of the old messages (items 6 and 7) is one worker job, `move_developer`, on every start and each morning, instead of a migration and a job doing the same. The read mark goes just before the oldest message still unread in either channel. Remove the job once production has run it.
 
 ## The goal
 

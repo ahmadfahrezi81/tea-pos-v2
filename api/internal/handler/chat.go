@@ -804,9 +804,9 @@ func chatMessageIn(ctx context.Context, q *store.Queries, channel pgtype.UUID, i
 	return m, err
 }
 
-// readOnly: the system's inboxes (Notifications, Developer), a store no longer open, or an archived group; its history stays readable.
+// readOnly: the system's inbox (Notifications), a store no longer open, or an archived group; its history stays readable.
 func readOnly(kind, storeStatus string, archived bool) bool {
-	return kind == "personal" || kind == "owner" || (kind == "store" && storeStatus == "inactive") || archived
+	return kind == "personal" || (kind == "store" && storeStatus == "inactive") || archived
 }
 
 func data(raw []byte) map[string]any {

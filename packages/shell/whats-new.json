@@ -1,5 +1,18 @@
 [
     {
+        "version": "2026.12.18",
+        "date": "2026-12-24",
+        "apps": ["seller", "backoffice"],
+        "lines": {
+            "en": [
+                "Chats has a Notifications chat only you see: when you are paid, open your payslip from there."
+            ],
+            "id": [
+                "Di Chat ada Notifikasi yang hanya kamu lihat: saat kamu dibayar, buka slip gajimu dari sana."
+            ]
+        }
+    },
+    {
         "version": "2026.12.17",
         "date": "2026-12-19",
         "apps": ["seller", "backoffice"],

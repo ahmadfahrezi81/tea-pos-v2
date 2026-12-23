@@ -95,6 +95,18 @@ func TestChatPayoutPaid(t *testing.T) {
 	if len(mine) != 1 || mine[0].Body != "Your pay for 28 Sep–11 Oct was paid: Rp 15.000" {
 		t.Fatalf("Seller A's Notifications: %+v", mine)
 	}
+	// The payslip opens in the seller app for its own person only (task 138).
+	if l := mine[0].Link; l == nil || !l.Open || l.Payslip == nil || l.Payslip.Total != 15000 {
+		t.Errorf("Seller A's payslip: %+v", mine[0].Link)
+	}
+	general := channelOf(t, a, testkit.SellerA, "seller", "general", "")
+	execT(t, pool, `INSERT INTO chat_messages (tenant_id, channel_id, author_type, author_id, body, metadata)
+		VALUES ($1, $2, 'user', $3, 'look', '{"link": {"kind": "payout", "id": "00000000-0000-0000-9b01-00000000000a"}}')`, tenantA, general, testkit.AdminA)
+	for _, m := range messages(t, a, testkit.AdminA, "seller", general, "") {
+		if m.Link != nil && (m.Link.Open || m.Link.Payslip != nil) {
+			t.Errorf("the seller app shows someone else's payslip: %+v", m.Link)
+		}
+	}
 	// VIP: the period's message once (posted now, the morning's had not come), the payout and
 	// "Everyone is paid" in its thread, not in the chat (task 084).
 	admin := channelOf(t, a, testkit.AdminA, "backoffice", "admin", "")
@@ -450,7 +462,7 @@ func TestChatUnreadTotal(t *testing.T) {
 	}
 }
 
-// TestChatDeveloper: the morning's checks land in the owner's Developer once each (task 123).
+// TestChatDeveloper: the morning's checks land in the owner's Notifications once each (task 123).
 func TestChatDeveloper(t *testing.T) {
 	pool := testkit.DB(t)
 	execT(t, pool, `UPDATE tenants SET owner_id = $1 WHERE id = $2`, testkit.AdminA, tenantA)
@@ -475,12 +487,12 @@ func TestChatDeveloper(t *testing.T) {
 	}
 	for _, kind := range []string{chatevent.DevDayOpen, chatevent.DevTotalsOff, chatevent.DevBackup, chatevent.DevSupabase} {
 		if n := count(t, pool, `SELECT count(*) FROM chat_messages m JOIN chat_channels c ON c.id = m.channel_id
-			WHERE m.event_type = $1 AND c.kind = 'owner' AND c.tenant_id = $2`, kind, tenantA); n != 1 {
+			WHERE m.event_type = $1 AND c.kind = 'personal' AND c.user_id = $2 AND c.tenant_id = $3`, kind, testkit.AdminA, tenantA); n != 1 {
 			t.Errorf("%s: %d, want 1", kind, n)
 		}
 	}
 	if n := count(t, pool, `SELECT count(*) FROM chat_messages WHERE event_type LIKE 'dev_%' AND channel_id NOT IN (
-		SELECT id FROM chat_channels WHERE kind = 'owner')`); n != 0 {
-		t.Errorf("%d Developer cards outside Developer", n)
+		SELECT id FROM chat_channels WHERE kind = 'personal' AND user_id = $1)`, testkit.AdminA); n != 0 {
+		t.Errorf("%d Developer cards outside the owner's Notifications", n)
 	}
 }

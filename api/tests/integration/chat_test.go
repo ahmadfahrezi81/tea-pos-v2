@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"sort"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
@@ -139,40 +141,78 @@ func TestChatOwnerIsAlwaysAdmin(t *testing.T) {
 		}
 	}
 	got := kinds(mine)
-	want := []string{"admin", "general", "owner", "personal", "store:A North"}
-	if len(got) != len(want) || got[0] != want[0] || got[2] != want[2] || got[4] != want[4] {
+	want := []string{"admin", "general", "personal", "store:A North"}
+	if !slices.Equal(got, want) {
 		t.Fatalf("owner sees %v", got)
 	}
 }
 
-// Developer is the owner's alone (task 123): a chat admin neither lists nor opens it.
-func TestChatDeveloperOnlyForOwner(t *testing.T) {
+// The old Developer channel (task 138) moves into the owner's Notifications, once, and is shown
+// to nobody after.
+func TestChatDeveloperMoves(t *testing.T) {
 	db := testkit.DB(t)
-	if _, err := db.Exec(context.Background(), `UPDATE tenants SET owner_id = $1 WHERE id = $2`, testkit.AdminA, tenantA); err != nil {
-		t.Fatal(err)
-	}
+	ctx := context.Background()
+	execT(t, db, `UPDATE tenants SET owner_id = $1 WHERE id = $2`, testkit.AdminA, tenantA)
 	giveChat(t, db, testkit.SellerA, "admin")
+	const dev = "00000000-0000-0000-0c13-000000000001"
+	execT(t, db, `INSERT INTO chat_channels (id, tenant_id, kind) VALUES ($1, $2, 'owner')`, dev, tenantA)
+	card := func(channel, key, body, at string) {
+		execT(t, db, `INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, event_key, created_at)
+			VALUES ($1, $2, 'system', 'dev_day_open', $3, nullif($4, ''), $5)`, tenantA, channel, body, key, at)
+	}
+	card(dev, "open:1", "one, read", "2026-10-01 08:00+07")
+	card(dev, "open:2", "two", "2026-10-02 08:00+07")
+	card(dev, "", "three", "2026-10-03 08:00+07")
+	execT(t, db, `INSERT INTO chat_reads (user_id, channel_id, last_read_at) VALUES ($1, $2, '2026-10-01 09:00+07')`, testkit.AdminA, dev)
+
+	p := chatevent.Poster{Pool: db}
+	move := func() {
+		if err := p.MoveDeveloper(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	move()
 	a := testkit.NewAPI(t, db, "")
-	var dev string
+	inbox := channelOf(t, a, testkit.AdminA, "backoffice", "personal", "")
+	bodies := func() []string {
+		var out []string
+		for _, m := range messages(t, a, testkit.AdminA, "backoffice", inbox, "") {
+			out = append(out, m.Body)
+		}
+		return out
+	}
+	if got := bodies(); !slices.Equal(got, []string{"three", "two", "one, read"}) {
+		t.Fatalf("moved: %v", got)
+	}
 	for _, c := range chatChannels(t, a, testkit.AdminA, "backoffice") {
-		if c.Kind == "owner" {
-			dev = c.ID
-			if !c.ReadOnly {
-				t.Fatal("Developer takes no posts")
+		if c.ID == inbox && (c.Unread != 2 || c.Last == nil || c.Last.Body != "three") {
+			t.Errorf("Notifications: %d unread, last %+v; want 2 and three", c.Unread, c.Last)
+		}
+	}
+
+	// An older API posts there during the deploy: a new card, and one Notifications already has.
+	card(dev, "open:2", "two", "2026-10-04 08:00+07")
+	card(dev, "open:4", "four", "2026-10-05 08:00+07")
+	move()
+	move()
+	if got := bodies(); !slices.Equal(got, []string{"four", "three", "two", "one, read"}) {
+		t.Fatalf("moved again: %v", got)
+	}
+	if n := count(t, db, `SELECT count(*) FROM chat_messages WHERE channel_id = $1 AND deleted_at IS NULL`, dev); n != 0 {
+		t.Errorf("%d messages left in Developer", n)
+	}
+	for user, app := range map[string]string{testkit.AdminA: "backoffice", testkit.SellerA: "seller"} {
+		for _, c := range chatChannels(t, a, user, app) {
+			if c.ID == dev {
+				t.Errorf("%s still lists Developer", user)
 			}
 		}
-	}
-	if dev == "" {
-		t.Fatal("owner has no Developer")
-	}
-	for _, c := range chatChannels(t, a, testkit.SellerA, "seller") {
-		if c.Kind == "owner" {
-			t.Fatal("a chat admin lists Developer")
+		if resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+dev, app, testkit.Session(a.SignIn(t, user, app))); resp.StatusCode != http.StatusNotFound {
+			t.Errorf("%s opens Developer: %d", user, resp.StatusCode)
 		}
 	}
-	resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+dev, "seller", testkit.Session(a.SignIn(t, testkit.SellerA, "seller")))
-	if resp.StatusCode != http.StatusNotFound {
-		t.Fatalf("chat admin opens Developer: %d", resp.StatusCode)
+	if resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+inbox, "seller", testkit.Session(a.SignIn(t, testkit.SellerA, "seller"))); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("a chat admin opens the owner's Notifications: %d", resp.StatusCode)
 	}
 }
 

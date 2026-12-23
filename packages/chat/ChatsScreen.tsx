@@ -66,8 +66,9 @@ function Chats() {
 }
 
 /**
- * Messages: every channel but Notifications, which belongs to Activity. A chat admin also sees
- * Other channels (RFC screen 1): not theirs, opened to read, followed to be told.
+ * Messages: what only this person sees first (the Assistant, their Notifications once it has a
+ * message), then their channels. A chat admin also sees Other channels (RFC screen 1): not
+ * theirs, opened to read, followed to be told.
  */
 function Channels() {
     const t = useT();
@@ -85,6 +86,8 @@ function Channels() {
             </ListCard>
         );
     const shown = data.channels.filter((c) => c.kind !== "personal");
+    const inbox = data.channels.find((c) => c.kind === "personal" && c.last);
+    const personal = !!data.assistant || !!inbox;
     const mine = shown.filter((c) => c.mine);
     // Other channels: stores' first, then groups, by name.
     const other = shown
@@ -94,25 +97,39 @@ function Channels() {
                 a.kind.localeCompare(b.kind) * -1 ||
                 channelName(a, t).localeCompare(channelName(b, t)),
         );
-    if (shown.length === 0 && !admin && !data.assistant)
+    if (shown.length === 0 && !admin && !personal)
         return <EmptyState title={t("chat.noChats")} icon={MessagesSquare} />;
     return (
         <>
-            {data.assistant && (
+            {personal && (
                 <section className="mb-4 space-y-1.5">
                     <SectionLabel>{t("chat.onlyMine")}</SectionLabel>
                     <ListCard>
-                        <PersonalRow
-                            to="assistant"
-                            face={<AssistantFace size={40} />}
-                            name={t("chat.assistant")}
-                            badge={<AiBadge />}
-                            unread={data.assistant.unread}
-                        />
+                        {data.assistant && (
+                            <PersonalRow
+                                to="assistant"
+                                face={<AssistantFace size={40} />}
+                                name={t("chat.assistant")}
+                                badge={<AiBadge />}
+                                unread={data.assistant.unread}
+                            />
+                        )}
+                        {inbox && (
+                            <PersonalRow
+                                to={inbox.id}
+                                face={
+                                    <span className="flex size-10 items-center justify-center rounded-xl bg-slate-100">
+                                        <Bell size={20} className="text-gray-900" />
+                                    </span>
+                                }
+                                name={channelName(inbox, t)}
+                                unread={inbox.unread}
+                            />
+                        )}
                     </ListCard>
                 </section>
             )}
-            {data.assistant && mine.length > 0 && (
+            {personal && mine.length > 0 && (
                 <div className="mb-1.5">
                     <SectionLabel>{t("chat.channels")}</SectionLabel>
                 </div>

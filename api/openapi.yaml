@@ -351,7 +351,6 @@ components:
             - group
             - admin
             - personal
-            - owner
           type: string
         channelName:
           type: string
@@ -488,7 +487,6 @@ components:
             - group
             - admin
             - personal
-            - owner
           type: string
         last:
           $ref: "#/components/schemas/ChatPreview"
@@ -546,7 +544,6 @@ components:
             - group
             - admin
             - personal
-            - owner
           type: string
         last:
           $ref: "#/components/schemas/ChatPreview"
@@ -629,7 +626,6 @@ components:
             - group
             - admin
             - personal
-            - owner
           type: string
         channelName:
           type: string
