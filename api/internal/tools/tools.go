@@ -21,7 +21,6 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
@@ -153,7 +152,7 @@ type Tool struct {
 	Saves string
 	// Confirms: offered to whoever may use a tool that makes previews (confirm).
 	Confirms bool
-	add      func(*mcp.Server, *Session)
+	add      mcpAdd
 	run      func(context.Context, *Session, json.RawMessage) (any, error)
 	schema   func() (json.RawMessage, error)
 }
@@ -170,16 +169,7 @@ func define[In, Out any](t Tool, fn func(context.Context, *Session, In) (Out, er
 		}()
 		return fn(ctx, s, in)
 	}
-	t.add = func(server *mcp.Server, s *Session) {
-		mcp.AddTool(server, &mcp.Tool{
-			Name:        t.Name,
-			Description: t.Description,
-			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: !t.Write, IdempotentHint: !t.Write},
-		}, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
-			out, err := safe(ctx, s, in)
-			return nil, out, err
-		})
-	}
+	t.add = forMCP(t, safe)
 	t.schema = sync.OnceValues(func() (json.RawMessage, error) {
 		js, err := jsonschema.For[In](nil)
 		if err != nil {
@@ -236,15 +226,6 @@ func (t Tool) Allowed(s *Session) bool {
 		level = map[string]string{"finance": me.Access.Finance, "tasks": me.Access.Tasks}[t.Access.Area]
 	}
 	return level != "" && auth.Level(level).AtLeast(t.Access.Level)
-}
-
-// Register adds to server the tools the person may use (item 37: the rest are not even listed).
-func Register(server *mcp.Server, s *Session) {
-	for _, t := range All() {
-		if t.Allowed(s) {
-			t.add(server, s)
-		}
-	}
 }
 
 // Run calls one tool by name with JSON input, as /mcp would (the tests).
