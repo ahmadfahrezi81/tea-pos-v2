@@ -1,6 +1,6 @@
 # Task 144 — Turn a person's notifications off from the backoffice
 
-**Status: planned 2026-12-24, waiting on the owner's two answers.**
+**Status: approved 2026-12-24, in progress.**
 
 ## The goal
 
@@ -26,10 +26,10 @@ A person's page, in UAC
 5. **Tests:** off in one app and on in the other; signed in again; another business not touched; a guest is refused.
 6. **What's new:** one line for the backoffice.
 
-## Open questions
+## Decided (the owner, 2026-12-24)
 
-1. **Does the person see it?** Proposal: yes. Their Notifications screen says "Turned off by your manager", or they will think the app is broken.
-2. **Do messages about their own pay still ring?** Proposal: yes. "Your pay was paid" is about them, and comes once per pay period.
+1. **A phone rings only when both are on:** the person's own phone and the backoffice's switch. Off on either side is off, messages about their own pay included. No exceptions.
+2. **The person sees it:** their Notifications screen says a manager turned them off, or they will think the app is broken.
 
 ## Done when
 
