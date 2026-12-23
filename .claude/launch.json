@@ -61,6 +61,17 @@
             "port": 5173
         },
         {
+            "name": "seller-localdb",
+            "runtimeExecutable": "pnpm",
+            "runtimeArgs": [
+                "exec",
+                "bash",
+                "scripts/local-db.sh",
+                "seller"
+            ],
+            "port": 5174
+        },
+        {
             "name": "center-localdb",
             "runtimeExecutable": "pnpm",
             "runtimeArgs": [
