@@ -774,7 +774,7 @@ func registerChatTyping(api huma.API, d Deps) {
 		})
 }
 
-// chatChannel is one channel, only if the caller is in it or a chat admin (not someone's Notifications).
+// chatChannel is one channel, only if the caller is in it or a chat admin (not someone's Inbox).
 func chatChannel(ctx context.Context, q *store.Queries, caller auth.Caller, id string) (store.GetChatChannelRow, error) {
 	cid, err := uuid(id, errChannelNotFound)
 	if err != nil {
@@ -803,7 +803,7 @@ func chatMessageIn(ctx context.Context, q *store.Queries, channel pgtype.UUID, i
 	return m, err
 }
 
-// readOnly: the system's inbox (Notifications), a store no longer open, or an archived group; its history stays readable.
+// readOnly: someone's Inbox, a store no longer open, or an archived group; its history stays readable.
 func readOnly(kind, storeStatus string, archived bool) bool {
 	return kind == "personal" || (kind == "store" && storeStatus == "inactive") || archived
 }

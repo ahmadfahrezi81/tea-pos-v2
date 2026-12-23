@@ -143,7 +143,7 @@ func (s *Session) channelNames(ch contract.ChatChannel) []string {
 	case "admin":
 		return []string{"VIP"}
 	case "personal":
-		return []string{"Notifications", "Notifikasi"}
+		return []string{"Inbox"}
 	}
 	return []string{ch.Name}
 }

@@ -440,7 +440,7 @@ func payrollProof(caller auth.Caller, url string) (pgtype.Text, error) {
 	return pgtype.Text{String: url, Valid: true}, nil
 }
 
-// postPayoutPaid tells the person in their Notifications, and VIP in its pay period's thread, in the
+// postPayoutPaid tells the person in their Inbox, and VIP in its pay period's thread, in the
 // payout's transaction.
 func postPayoutPaid(ctx context.Context, d Deps, q *store.Queries, caller auth.Caller, p store.GetPayoutRow) error {
 	tx, ok := idem.Tx(ctx)
@@ -463,7 +463,7 @@ func postPayoutPaid(ctx context.Context, d Deps, q *store.Queries, caller auth.C
 	queue := jobs.ChatPushQueue(d.Jobs)
 	key := "payout:" + p.ID.String()
 	if _, err := chatevent.Post(ctx, tx, queue, chatevent.Event{
-		Tenant: caller.TenantID, Where: chatevent.Notifications(p.UserID), Type: chatevent.PayoutPaid, Data: data, Key: key,
+		Tenant: caller.TenantID, Where: chatevent.Inbox(p.UserID), Type: chatevent.PayoutPaid, Data: data, Key: key,
 	}); err != nil {
 		return err
 	}

@@ -1,5 +1,5 @@
 -- name: EnsureChatChannel :one
--- One channel of a tenant (General, VIP, a store's, someone's Notifications), made if missing.
+-- One channel of a tenant (General, VIP, a store's, someone's Inbox), made if missing.
 WITH made AS (
     INSERT INTO chat_channels (tenant_id, kind, store_id, user_id)
     SELECT @tenant_id, @kind, sqlc.narg(store_id)::uuid, sqlc.narg(user_id)::uuid

@@ -20,7 +20,7 @@ type ChatChannel struct {
 	Kind string `json:"kind" enum:"general,store,group,admin,personal"`
 	// A store's name, or a group's; the others show a translated label from the kind.
 	Name     string       `json:"name,omitempty"`
-	ReadOnly bool         `json:"readOnly" doc:"Nobody posts: Notifications, or a store no longer open"`
+	ReadOnly bool         `json:"readOnly" doc:"Nobody posts: Inbox, or a store no longer open"`
 	LastAt   string       `json:"lastAt,omitempty" format:"date-time"`
 	Last     *ChatPreview `json:"last,omitempty"`
 	Unread   int          `json:"unread" doc:"Stops at 100: show 99+"`

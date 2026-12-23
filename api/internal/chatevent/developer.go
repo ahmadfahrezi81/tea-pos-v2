@@ -13,7 +13,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
 
-// The owner's Developer cards (task 123), in their Notifications: each its own card.
+// The owner's Developer cards (task 123), in their Inbox: each its own card.
 const (
 	DevJoin      = "dev_join"       // someone signed in and waits to be let in
 	DevBackup    = "dev_backup"     // last night's backup failed or never ran
@@ -39,7 +39,7 @@ func (p Poster) Developer(ctx context.Context, now time.Time, backups bool) erro
 		return err
 	}
 	for _, d := range open {
-		if _, err := p.post(ctx, Event{Tenant: d.TenantID, Where: Notifications(d.OwnerID), Type: DevDayOpen, Key: "open:" + d.ID.String(), Data: map[string]any{
+		if _, err := p.post(ctx, Event{Tenant: d.TenantID, Where: Inbox(d.OwnerID), Type: DevDayOpen, Key: "open:" + d.ID.String(), Data: map[string]any{
 			"store": d.Store, "date": d.Date.Time.Format(time.DateOnly), "openedBy": d.OpenedBy,
 			"link": Link{Kind: LinkDay, ID: d.ID.String()},
 		}}); err != nil {
@@ -53,7 +53,7 @@ func (p Poster) Developer(ctx context.Context, now time.Time, backups bool) erro
 	}
 	for _, d := range off {
 		k := fmt.Sprintf("totals:%s:%d:%d", d.ID, d.Orders, d.Cups)
-		if _, err := p.post(ctx, Event{Tenant: d.TenantID, Where: Notifications(d.OwnerID), Type: DevTotalsOff, Key: k, Data: map[string]any{
+		if _, err := p.post(ctx, Event{Tenant: d.TenantID, Where: Inbox(d.OwnerID), Type: DevTotalsOff, Key: k, Data: map[string]any{
 			"store": d.Store, "date": d.Date.Time.Format(time.DateOnly),
 			"savedOrders": d.SavedOrders, "savedCups": d.SavedCups, "orders": d.Orders, "cups": d.Cups,
 			"link": Link{Kind: LinkDay, ID: d.ID.String()},
@@ -119,7 +119,7 @@ func (p Poster) toDevelopers(ctx context.Context, q *store.Queries, cards ...Eve
 	}
 	for _, t := range tenants {
 		for _, e := range cards {
-			e.Tenant, e.Where = t.ID, Notifications(t.OwnerID)
+			e.Tenant, e.Where = t.ID, Inbox(t.OwnerID)
 			if _, err := p.post(ctx, e); err != nil {
 				return fmt.Errorf("%s %s: %w", e.Type, t.ID, err)
 			}
@@ -140,7 +140,7 @@ func JoinWaiting(ctx context.Context, tx pgx.Tx, queue Queue, user pgtype.UUID) 
 		return err
 	}
 	for _, t := range tenants {
-		if _, err := Post(ctx, tx, queue, Event{Tenant: t.ID, Where: Notifications(t.OwnerID), Type: DevJoin,
+		if _, err := Post(ctx, tx, queue, Event{Tenant: t.ID, Where: Inbox(t.OwnerID), Type: DevJoin,
 			Data: map[string]any{"name": u.FullName, "email": u.Email}}); err != nil {
 			return err
 		}
@@ -148,7 +148,7 @@ func JoinWaiting(ctx context.Context, tx pgx.Tx, queue Queue, user pgtype.UUID) 
 	return nil
 }
 
-// MoveDeveloper empties the old Developer channels into their owner's Notifications (task 138),
+// MoveDeveloper empties the old Developer channels into their owner's Inbox (task 138),
 // as the worker starts and each morning: an older API may still post there during a deploy.
 func (p Poster) MoveDeveloper(ctx context.Context) error {
 	old, err := store.New(p.Pool).OldDeveloperChannels(ctx)

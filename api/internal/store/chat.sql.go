@@ -265,10 +265,10 @@ type EnsureChatChannelsParams struct {
 // Chat (RFC: Chat (v2)). Who is in a channel is decided here, the same way in every query:
 // an active member of the tenant with a chat level (the owner always), and by kind: everyone for
 // general, chat admins for admin, the person for personal, whoever works the store for a store's, the people picked for a
-// group. A chat admin may open any channel but someone's Notifications; 'owner' is the old
+// group. A chat admin may open any channel but someone's Inbox; 'owner' is the old
 // Developer channel (task 138), empty and shown to nobody;
 // one they follow counts as theirs for badges, Activity and pushes (task 070).
-// Makes whichever of the caller's channels do not exist yet: General, their Notifications, Admin
+// Makes whichever of the caller's channels do not exist yet: General, their Inbox, Admin
 // for a VIP (or admin: the VIP chat, kind admin), one per store they work (a chat admin: every
 // store, for Other channels). Reads only, once they all exist.
 func (q *Queries) EnsureChatChannels(ctx context.Context, arg EnsureChatChannelsParams) error {
@@ -858,7 +858,7 @@ type ListChatChannelsRow struct {
 
 // The caller's channels, the newest message first: the name (a store's read live), the last
 // message, and how many unread (stops at 100: "99+"). A chat admin also gets every other
-// channel but someone's Notifications: member and following say which are theirs.
+// channel but someone's Inbox: member and following say which are theirs.
 func (q *Queries) ListChatChannels(ctx context.Context, arg ListChatChannelsParams) ([]ListChatChannelsRow, error) {
 	rows, err := q.db.Query(ctx, listChatChannels,
 		arg.ChatVip,

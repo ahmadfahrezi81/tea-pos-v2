@@ -200,20 +200,16 @@ func chatTitle(kind, name, lang string) string {
 	if name != "" {
 		return name
 	}
-	en := lang == "en"
 	switch kind {
 	case "general":
-		if en {
+		if lang == "en" {
 			return "General"
 		}
 		return "Umum"
 	case "admin":
 		return "VIP"
 	default:
-		if en {
-			return "Notifications"
-		}
-		return "Notifikasi"
+		return "Inbox"
 	}
 }
 

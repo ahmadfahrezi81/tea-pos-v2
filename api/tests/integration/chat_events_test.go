@@ -73,7 +73,7 @@ func TestChatDaySummary(t *testing.T) {
 	}
 }
 
-// TestChatPayoutPaid: paying someone tells them in their Notifications and VIP (in the pay
+// TestChatPayoutPaid: paying someone tells them in their Inbox and VIP (in the pay
 // period's thread), nobody else.
 func TestChatPayoutPaid(t *testing.T) {
 	pool := testkit.DB(t)
@@ -93,7 +93,7 @@ func TestChatPayoutPaid(t *testing.T) {
 
 	mine := events(messages(t, a, testkit.SellerA, "seller", channelOf(t, a, testkit.SellerA, "seller", "personal", ""), ""), chatevent.PayoutPaid)
 	if len(mine) != 1 || mine[0].Body != "Your pay for 28 Sep–11 Oct was paid: Rp 15.000" {
-		t.Fatalf("Seller A's Notifications: %+v", mine)
+		t.Fatalf("Seller A's Inbox: %+v", mine)
 	}
 	// The payslip opens in the seller app for its own person only (task 138).
 	if l := mine[0].Link; l == nil || !l.Open || l.Payslip == nil || l.Payslip.Total != 15000 {
@@ -115,7 +115,7 @@ func TestChatPayoutPaid(t *testing.T) {
 		t.Errorf("payouts in VIP's chat: %d, want 0 (in the thread)", n)
 	}
 	period := events(all, chatevent.PayTotal)
-	if len(period) != 1 || period[0].Body != "Pay for 28 Sep–11 Oct: Rp 15.000 for 1 people" || !reflect.DeepEqual(period[0].Mentions, []string{"everyone"}) {
+	if len(period) != 1 || period[0].Body != "Pay for 28 Sep–11 Oct: Rp 15.000 for 1 person" || !reflect.DeepEqual(period[0].Mentions, []string{"everyone"}) {
 		t.Fatalf("VIP's period: %+v", period)
 	}
 	resp = a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+admin+"/threads/"+period[0].ID, "backoffice", testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice")))
@@ -454,7 +454,7 @@ func TestChatUnreadTotal(t *testing.T) {
 	}
 }
 
-// TestChatDeveloper: the morning's checks land in the owner's Notifications once each (task 123).
+// TestChatDeveloper: the morning's checks land in the owner's Inbox once each (task 123).
 func TestChatDeveloper(t *testing.T) {
 	pool := testkit.DB(t)
 	execT(t, pool, `UPDATE tenants SET owner_id = $1 WHERE id = $2`, testkit.AdminA, tenantA)
@@ -485,6 +485,6 @@ func TestChatDeveloper(t *testing.T) {
 	}
 	if n := count(t, pool, `SELECT count(*) FROM chat_messages WHERE event_type LIKE 'dev_%' AND channel_id NOT IN (
 		SELECT id FROM chat_channels WHERE kind = 'personal' AND user_id = $1)`, testkit.AdminA); n != 0 {
-		t.Errorf("%d Developer cards outside the owner's Notifications", n)
+		t.Errorf("%d Developer cards outside the owner's Inbox", n)
 	}
 }

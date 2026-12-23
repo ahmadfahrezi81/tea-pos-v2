@@ -85,7 +85,7 @@ func TestChatChannelsMadeOnceAndFollowStores(t *testing.T) {
 	}
 	for _, c := range first {
 		if c.Kind == "personal" && !c.ReadOnly {
-			t.Fatal("Notifications must be read only")
+			t.Fatal("Inbox must be read only")
 		}
 	}
 }
@@ -147,7 +147,7 @@ func TestChatOwnerIsAlwaysAdmin(t *testing.T) {
 	}
 }
 
-// The old Developer channel (task 138) moves into the owner's Notifications, once, and is shown
+// The old Developer channel (task 138) moves into the owner's Inbox, once, and is shown
 // to nobody after.
 func TestChatDeveloperMoves(t *testing.T) {
 	db := testkit.DB(t)
@@ -186,11 +186,11 @@ func TestChatDeveloperMoves(t *testing.T) {
 	}
 	for _, c := range chatChannels(t, a, testkit.AdminA, "backoffice") {
 		if c.ID == inbox && (c.Unread != 2 || c.Last == nil || c.Last.Body != "three") {
-			t.Errorf("Notifications: %d unread, last %+v; want 2 and three", c.Unread, c.Last)
+			t.Errorf("Inbox: %d unread, last %+v; want 2 and three", c.Unread, c.Last)
 		}
 	}
 
-	// An older API posts there during the deploy: a new card, and one Notifications already has.
+	// An older API posts there during the deploy: a new card, and one Inbox already has.
 	card(dev, "open:2", "two", "2026-10-04 08:00+07")
 	card(dev, "open:4", "four", "2026-10-05 08:00+07")
 	move()
@@ -212,7 +212,7 @@ func TestChatDeveloperMoves(t *testing.T) {
 		}
 	}
 	if resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+inbox, "seller", testkit.Session(a.SignIn(t, testkit.SellerA, "seller"))); resp.StatusCode != http.StatusNotFound {
-		t.Errorf("a chat admin opens the owner's Notifications: %d", resp.StatusCode)
+		t.Errorf("a chat admin opens the owner's Inbox: %d", resp.StatusCode)
 	}
 }
 

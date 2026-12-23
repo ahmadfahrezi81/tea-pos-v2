@@ -105,7 +105,7 @@ type EnsureChatChannelParams struct {
 	UserID   pgtype.UUID
 }
 
-// One channel of a tenant (General, VIP, a store's, someone's Notifications), made if missing.
+// One channel of a tenant (General, VIP, a store's, someone's Inbox), made if missing.
 func (q *Queries) EnsureChatChannel(ctx context.Context, arg EnsureChatChannelParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, ensureChatChannel,
 		arg.TenantID,
