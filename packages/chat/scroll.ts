@@ -147,15 +147,17 @@ export function useChannelScroll({
 
 /** Older history as the top comes near; what is on screen stays exactly where it was. */
 export function useEarlier(
-    queryClient: QueryClient,
-    tenant: string,
-    channel: string,
+    load: () => Promise<void>,
     firstId: string | undefined,
     hasMore: boolean,
 ) {
     const top = useRef<HTMLDivElement>(null);
     const before = useRef<{ height: number; top: number } | null>(null);
     const [busy, setBusy] = useState(false);
+    const latest = useRef(load);
+    useEffect(() => {
+        latest.current = load;
+    });
 
     useLayoutEffect(() => {
         const s = scroller();
@@ -175,7 +177,8 @@ export function useEarlier(
                 io.disconnect();
                 before.current = { height: s.scrollHeight, top: s.scrollTop };
                 setBusy(true);
-                void loadEarlier(queryClient, tenant, channel)
+                void latest
+                    .current()
                     .catch(() => (before.current = null))
                     .finally(() => setBusy(false));
             },
@@ -183,7 +186,7 @@ export function useEarlier(
         );
         io.observe(el);
         return () => io.disconnect();
-    }, [queryClient, tenant, channel, hasMore, busy]);
+    }, [hasMore, busy]);
 
     return { top, busy };
 }
@@ -295,9 +298,29 @@ export function takeAsked(channel: string): string | undefined {
  * Safari on an iPhone may not paint a scroll area after a jump far in it (a blank page until the
  * finger moves it, task 083): a one-pixel move on the next frame makes it.
  */
-export function repaint(s: HTMLElement) {
+function repaint(s: HTMLElement) {
     requestAnimationFrame(() => {
         s.scrollTop += 1;
         s.scrollTop -= 1;
     });
+}
+
+/** A chat's or a thread's address: those screens scroll themselves to where they open. */
+const PLACES_ITSELF = /\/chats\/[^/]+(\/thread\/[^/]+)?$/;
+
+/** On a chat's screen: what comes after it opens at its own top. */
+export function useLeaveAtTop() {
+    // A chat leaves the page scrolled to its newest; the screen back keeps that unless reset
+    // (the iPhone painted it black until a scroll). Not for a chat or a thread next: those place
+    // themselves, and may already have (the new screen can mount before this one goes).
+    useLayoutEffect(
+        () => () => {
+            const s = document.getElementById("shell-scroll");
+            if (s && !PLACES_ITSELF.test(window.location.pathname)) {
+                s.scrollTop = 0;
+                repaint(s);
+            }
+        },
+        [],
+    );
 }

@@ -8,6 +8,7 @@ import {
     Banknote,
     CalendarDays,
     ChevronRight,
+    ClipboardCheck,
     Sparkles,
     Wallet,
     type LucideIcon,
@@ -26,6 +27,7 @@ const KINDS: Record<ChatLink["kind"], { icon: LucideIcon; label: MessageKey }> =
     pay_period: { icon: Wallet, label: "chat.linkPayPeriod" },
     payout: { icon: Banknote, label: "chat.linkPayout" },
     whats_new: { icon: Sparkles, label: "chat.linkWhatsNew" },
+    waiting: { icon: ClipboardCheck, label: "chat.linkWaiting" },
 };
 
 /** A link's kind as an icon. */
@@ -47,6 +49,8 @@ export function linkTo(l: ChatLink, slug: string): string | null {
             return l.start && l.userId ? `/${slug}/pay/${l.start}/${l.userId}` : null;
         case "whats_new":
             return `/${slug}/whats-new`;
+        case "waiting":
+            return `/${slug}/pay`;
     }
 }
 
@@ -102,6 +106,9 @@ export function LinkCard({
                 ]
                     .filter(Boolean)
                     .join(" · ");
+                break;
+            case "waiting":
+                line = formatMoney(link.waiting?.amount ?? 0);
                 break;
             case "whats_new":
                 line = link.id;

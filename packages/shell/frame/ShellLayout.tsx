@@ -119,7 +119,7 @@ function Frame({
     const navigate = useNavigate();
     const hasChat = !!useTenant()?.tenant.access.chat;
     const channels = useChatChannels(slug, hasChat && own.some((t) => t.chat));
-    const unread = hasChat ? unreadTotal(channels.data?.channels) : 0;
+    const unread = hasChat ? unreadTotal(channels.data) : 0;
     useAppBadge(unread);
     const channelList = channels.data?.channels;
     useEffect(() => {

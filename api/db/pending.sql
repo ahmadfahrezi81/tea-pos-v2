@@ -675,3 +675,18 @@ ALTER TABLE public.assistant_messages ENABLE ROW LEVEL SECURITY;
 -- 20261220162822_assistant_turns_by_chat.sql
 -- A chat's turns are read whenever the chat opens, and checked when a chat is removed (task 135).
 CREATE INDEX IF NOT EXISTS assistant_turns_chat ON public.assistant_turns (chat_id, created_at);
+
+-- 20261223131945_assistant_in_chat.sql
+-- The Assistant in chat (task 137): a card remembers how it ended, an answer can carry one card
+-- that opens a screen, an answer can be marked wrong, and how far the person has read.
+ALTER TABLE public.assistant_messages
+    ADD COLUMN IF NOT EXISTS decided_at timestamptz,
+    ADD COLUMN IF NOT EXISTS result text CHECK (result IN ('confirmed', 'cancelled', 'changed')),
+    ADD COLUMN IF NOT EXISTS link jsonb;
+
+ALTER TABLE public.assistant_turns
+    ADD COLUMN IF NOT EXISTS marked_wrong_at timestamptz;
+
+-- Chats from before this count as read.
+ALTER TABLE public.assistant_chats
+    ADD COLUMN IF NOT EXISTS read_at timestamptz NOT NULL DEFAULT now();

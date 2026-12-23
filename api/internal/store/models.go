@@ -65,6 +65,7 @@ type AssistantChat struct {
 	UserID    pgtype.UUID
 	CreatedAt pgtype.Timestamptz
 	LastAt    pgtype.Timestamptz
+	ReadAt    pgtype.Timestamptz
 }
 
 type AssistantMessage struct {
@@ -79,27 +80,31 @@ type AssistantMessage struct {
 	ToolName   pgtype.Text
 	Preview    pgtype.Text
 	CreatedAt  pgtype.Timestamptz
+	DecidedAt  pgtype.Timestamptz
+	Result     pgtype.Text
+	Link       []byte
 }
 
 type AssistantTurn struct {
-	ID           pgtype.UUID
-	ChatID       pgtype.UUID
-	TenantID     pgtype.UUID
-	UserID       pgtype.UUID
-	SessionID    pgtype.UUID
-	Status       string
-	Error        pgtype.Text
-	Model        string
-	Host         string
-	ModelCalls   int32
-	ToolCalls    int32
-	TokensIn     int32
-	TokensCached int32
-	TokensOut    int32
-	Cost         pgtype.Numeric
-	Ms           int32
-	CreatedAt    pgtype.Timestamptz
-	FinishedAt   pgtype.Timestamptz
+	ID            pgtype.UUID
+	ChatID        pgtype.UUID
+	TenantID      pgtype.UUID
+	UserID        pgtype.UUID
+	SessionID     pgtype.UUID
+	Status        string
+	Error         pgtype.Text
+	Model         string
+	Host          string
+	ModelCalls    int32
+	ToolCalls     int32
+	TokensIn      int32
+	TokensCached  int32
+	TokensOut     int32
+	Cost          pgtype.Numeric
+	Ms            int32
+	CreatedAt     pgtype.Timestamptz
+	FinishedAt    pgtype.Timestamptz
+	MarkedWrongAt pgtype.Timestamptz
 }
 
 type AuthUser struct {

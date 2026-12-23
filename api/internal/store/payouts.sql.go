@@ -638,6 +638,56 @@ func (q *Queries) LogActivity(ctx context.Context, arg LogActivityParams) error 
 	return err
 }
 
+const payWaitingByPerson = `-- name: PayWaitingByPerson :many
+SELECT w.user_id, COALESCE(u.full_name, '')::text AS name, COALESCE(u.avatar_url, '')::text AS avatar,
+    count(*)::int AS items, sum(w.amount)::bigint AS amount
+FROM (
+    SELECT pc.user_id, pc.total_commission::bigint AS amount FROM payroll_commissions pc
+    WHERE pc.tenant_id = $1 AND pc.status = 'pending' AND pc.payout_id IS NOT NULL
+    UNION ALL
+    SELECT cl.user_id, cl.amount::bigint FROM payroll_claims cl
+    WHERE cl.tenant_id = $1 AND cl.status = 'pending' AND cl.payout_id IS NOT NULL
+) w
+LEFT JOIN users u ON u.id = w.user_id
+GROUP BY w.user_id, u.full_name, u.avatar_url
+ORDER BY amount DESC, name
+`
+
+type PayWaitingByPersonRow struct {
+	UserID pgtype.UUID
+	Name   string
+	Avatar string
+	Items  int32
+	Amount int64
+}
+
+// CountPayPending's rows per person, the most money first: the Assistant's waiting card.
+func (q *Queries) PayWaitingByPerson(ctx context.Context, tenantID pgtype.UUID) ([]PayWaitingByPersonRow, error) {
+	rows, err := q.db.Query(ctx, payWaitingByPerson, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PayWaitingByPersonRow
+	for rows.Next() {
+		var i PayWaitingByPersonRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Name,
+			&i.Avatar,
+			&i.Items,
+			&i.Amount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const payoutStatusOn = `-- name: PayoutStatusOn :one
 SELECT COALESCE((SELECT status FROM payroll_payouts
     WHERE tenant_id = $1 AND user_id = $2 AND start_date <= $3::date AND end_date >= $3::date

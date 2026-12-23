@@ -263,7 +263,7 @@ func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 	if err != nil {
 		return err
 	}
-	// The Assistant's chats are logs: removed 30 days after their last use (task 135, item 55).
+	// The Assistant's messages are logs: each is removed 30 days after it was written (tasks 135, 137).
 	messages, err := w.Queries.DeleteOldAssistantMessages(ctx)
 	if err != nil {
 		return err

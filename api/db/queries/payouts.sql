@@ -121,6 +121,21 @@ WHERE (sqlc.narg(user_id)::uuid IS NULL OR w.user_id = sqlc.narg(user_id)::uuid)
 ORDER BY w.date DESC, w.id DESC
 LIMIT @row_limit;
 
+-- name: PayWaitingByPerson :many
+-- CountPayPending's rows per person, the most money first: the Assistant's waiting card.
+SELECT w.user_id, COALESCE(u.full_name, '')::text AS name, COALESCE(u.avatar_url, '')::text AS avatar,
+    count(*)::int AS items, sum(w.amount)::bigint AS amount
+FROM (
+    SELECT pc.user_id, pc.total_commission::bigint AS amount FROM payroll_commissions pc
+    WHERE pc.tenant_id = @tenant_id AND pc.status = 'pending' AND pc.payout_id IS NOT NULL
+    UNION ALL
+    SELECT cl.user_id, cl.amount::bigint FROM payroll_claims cl
+    WHERE cl.tenant_id = @tenant_id AND cl.status = 'pending' AND cl.payout_id IS NOT NULL
+) w
+LEFT JOIN users u ON u.id = w.user_id
+GROUP BY w.user_id, u.full_name, u.avatar_url
+ORDER BY amount DESC, name;
+
 -- name: LockDecisionCommissions :many
 -- A bulk decision's commissions, locked until its transaction ends, with their payout's status.
 SELECT pc.id, pc.status, pc.total_commission::bigint AS amount, COALESCE(p.status, '')::text AS payout_status

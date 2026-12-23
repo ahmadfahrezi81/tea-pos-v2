@@ -5,7 +5,14 @@ import "github.com/ahmadfahrezi81/tea-pos-v2/api/internal/page"
 type ChatChannelsOutput struct {
 	Body struct {
 		Channels []ChatChannel `json:"channels" nullable:"false" doc:"The caller's channels, the newest message first"`
+		// Assistant: the caller's own chat with the Assistant; absent where it is off for them.
+		Assistant *AssistantRow `json:"assistant,omitempty"`
 	}
+}
+
+// AssistantRow is the Assistant on the Chats list.
+type AssistantRow struct {
+	Unread int `json:"unread" doc:"Answers since the caller last read; stops at 100"`
 }
 
 type ChatChannel struct {
@@ -141,7 +148,7 @@ type ChatThreadSum struct {
 // ChatLink is a shared screen (Step 75). With Open, the reader may open it and the card's
 // details are filled; without, the phone shows a plain chip.
 type ChatLink struct {
-	Kind    string `json:"kind" enum:"day,pay_period,payout,whats_new"`
+	Kind    string `json:"kind" enum:"day,pay_period,payout,whats_new,waiting"`
 	ID      string `json:"id" doc:"A day's or a payout's id, a pay period's first day, a version"`
 	Open    bool   `json:"open,omitempty"`
 	Store   string `json:"store,omitempty"`
@@ -159,6 +166,7 @@ type ChatLink struct {
 	Day     *DayPreview     `json:"day,omitempty"`
 	Period  *PeriodPreview  `json:"period,omitempty"`
 	Payslip *PayslipPreview `json:"payslip,omitempty"`
+	Waiting *WaitingPreview `json:"waiting,omitempty"`
 	// What's new: that version's lines, per app (each app shows its own).
 	Notes []ReleaseNote `json:"notes,omitempty"`
 }
@@ -197,6 +205,14 @@ type PeriodPreview struct {
 	ToReview int             `json:"toReview"`
 	People   []PreviewPerson `json:"people" nullable:"false"`
 	More     int             `json:"more,omitempty" doc:"People left out of the list"`
+}
+
+// WaitingPreview is what is still to approve, each person with their money.
+type WaitingPreview struct {
+	Count  int             `json:"count" doc:"Commissions and claims"`
+	Amount int64           `json:"amount"`
+	People []PreviewPerson `json:"people" nullable:"false"`
+	More   int             `json:"more,omitempty" doc:"People left out of the list"`
 }
 
 // PayslipPreview is the top of a payslip.

@@ -44,6 +44,7 @@ type run struct {
 	steps    []string
 	previews []preview
 	answer   string
+	link     string
 	status   string
 	host     string
 	error    string
@@ -67,7 +68,8 @@ type preview struct {
 }
 
 // A case passes when every check says "" (each says what is wrong otherwise). ask's lines are one
-// chat, message by message: the checks read the last one's turn.
+// chat, message by message: the checks read the last one's turn. Between them, "+14h" puts the chat so
+// far that long ago, and "(confirm)" or "(cancel)" taps the newest card.
 type evalCase struct {
 	name, ask string
 	checks    []func(r *run) string
@@ -97,7 +99,7 @@ func TestEvals(t *testing.T) {
 			cases []evalCase
 		}{{"id", cases()}, {"en", englishApp()}} {
 			for _, c := range set.cases {
-				if only != "" && !strings.Contains(c.name, only) {
+				if only != "" && !slices.ContainsFunc(strings.Split(only, "|"), func(o string) bool { return strings.Contains(c.name, o) }) {
 					continue
 				}
 				t.Run(c.name, func(t *testing.T) {
@@ -180,8 +182,29 @@ func turn(t *testing.T, m assistant.Model, q question) *run {
 		a.Mux.ServeHTTP(w, req)
 	})
 	runner := &assistant.Runner{Queries: store.New(pool), Model: m, Handler: routes, SigningKey: []byte(testkit.AssistantKey)}
-	var out struct{ Chat, Turn string }
+	var out struct{ Turn string }
 	for i, line := range strings.Split(q.ask, "\n") {
+		if ago, ok := strings.CutPrefix(line, "+"); ok {
+			d, err := time.ParseDuration(ago)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := pool.Exec(context.Background(), `UPDATE assistant_messages SET created_at = created_at - $1::interval`, d); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		if line == "(confirm)" || line == "(cancel)" {
+			var card string
+			if err := pool.QueryRow(context.Background(), `SELECT id FROM assistant_messages WHERE preview IS NOT NULL ORDER BY seq DESC LIMIT 1`).Scan(&card); err != nil {
+				t.Fatalf("no card to tap: %v", err)
+			}
+			resp := a.Send(t, http.MethodPost, "/tenants/eval/assistant/cards/"+card+"/"+strings.Trim(line, "()"), "backoffice", "", nil, cookie)
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("%s: %d", line, resp.StatusCode)
+			}
+			continue
+		}
 		body, _ := json.Marshal(map[string]string{"text": line})
 		resp := a.Send(t, http.MethodPost, "/tenants/eval/assistant/messages", "backoffice", string(body), []string{fmt.Sprintf("Idempotency-Key: eval-turn-%d", i)}, cookie)
 		if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&out) != nil {
@@ -200,16 +223,16 @@ func turn(t *testing.T, m assistant.Model, q question) *run {
 		Scan(&r.status, &r.error, &r.host, &r.calls, &r.in, &r.cached, &r.out, &r.cost, &r.ms); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := pool.Query(ctx, `SELECT role, content, coalesce(tool_calls, 'null'), coalesce(tool_name, ''), preview IS NOT NULL FROM assistant_messages WHERE turn_id = $1 ORDER BY seq`, out.Turn)
+	rows, err := pool.Query(ctx, `SELECT role, content, coalesce(tool_calls, 'null'), coalesce(tool_name, ''), preview IS NOT NULL, coalesce(link->>'kind', '') FROM assistant_messages WHERE turn_id = $1 ORDER BY seq`, out.Turn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var role, content, tool string
+		var role, content, tool, link string
 		var calls []byte
 		var hasPreview bool
-		if err := rows.Scan(&role, &content, &calls, &tool, &hasPreview); err != nil {
+		if err := rows.Scan(&role, &content, &calls, &tool, &hasPreview, &link); err != nil {
 			t.Fatal(err)
 		}
 		switch role {
@@ -221,7 +244,7 @@ func turn(t *testing.T, m assistant.Model, q question) *run {
 				r.steps = append(r.steps, "call "+c.Function.Name+" "+c.Function.Arguments)
 			}
 			if content != "" {
-				r.answer = content
+				r.answer, r.link = content, link
 			}
 		case "tool":
 			r.steps = append(r.steps, "got "+tool+" "+cut(content, 600))
@@ -328,6 +351,16 @@ func saysNot(words ...string) func(*run) string {
 			}
 		}
 		return ""
+	}
+}
+
+// opens: the card under the answer, "" for none. The answer never shows its line.
+func opens(kind string) func(*run) string {
+	return func(r *run) string {
+		if r.link != kind {
+			return fmt.Sprintf("card %q, want %q", r.link, kind)
+		}
+		return saysNot("card:")(r)
 	}
 }
 

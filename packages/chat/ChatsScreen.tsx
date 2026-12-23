@@ -13,9 +13,10 @@ import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell, ChevronDown, Hash, Lock, MessagesSquare, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ActivityList, useActivityUnread } from "./ActivityList";
+import { AiBadge, AssistantFace } from "./AssistantFace";
 import { eventText } from "./events";
 import { useChatAdmin, useFollow } from "./groups";
 import { channelName, KIND_ICON, listTime } from "./labels";
@@ -93,10 +94,29 @@ function Channels() {
                 a.kind.localeCompare(b.kind) * -1 ||
                 channelName(a, t).localeCompare(channelName(b, t)),
         );
-    if (shown.length === 0 && !admin)
+    if (shown.length === 0 && !admin && !data.assistant)
         return <EmptyState title={t("chat.noChats")} icon={MessagesSquare} />;
     return (
         <>
+            {data.assistant && (
+                <section className="mb-4 space-y-1.5">
+                    <SectionLabel>{t("chat.onlyMine")}</SectionLabel>
+                    <ListCard>
+                        <PersonalRow
+                            to="assistant"
+                            face={<AssistantFace size={40} />}
+                            name={t("chat.assistant")}
+                            badge={<AiBadge />}
+                            unread={data.assistant.unread}
+                        />
+                    </ListCard>
+                </section>
+            )}
+            {data.assistant && mine.length > 0 && (
+                <div className="mb-1.5">
+                    <SectionLabel>{t("chat.channels")}</SectionLabel>
+                </div>
+            )}
             {mine.length > 0 && (
                 <ListCard>
                     {mine.map((c) => (
@@ -222,6 +242,43 @@ function PushCard() {
     );
 }
 
+/** Something only its person sees: smaller than a channel's row, its name and how much is unread. */
+function PersonalRow({
+    to,
+    face,
+    name,
+    badge,
+    unread,
+}: {
+    to: string;
+    face: ReactNode;
+    name: string;
+    badge?: ReactNode;
+    unread: number;
+}) {
+    const slug = useSlug();
+    const navigate = useNavigate();
+    return (
+        <ListRow
+            leading={face}
+            title={
+                <span className="flex min-w-0 items-center gap-1.5">
+                    <span className={`truncate ${unread > 0 ? "font-semibold" : ""}`}>{name}</span>
+                    {badge}
+                </span>
+            }
+            onClick={() => void navigate({ to: `/${slug}/chats/${to}` })}
+            trailing={unread > 0 && <Unread n={unread} />}
+        />
+    );
+}
+
+const Unread = ({ n }: { n: number }) => (
+    <span className="min-w-6 h-5 px-1.5 rounded-full bg-brand text-white text-xs font-bold leading-5 text-center">
+        {n > 99 ? "99+" : n}
+    </span>
+);
+
 function ChannelRow({ channel: c }: { channel: ChatChannel }) {
     const t = useT();
     const slug = useSlug();
@@ -272,11 +329,7 @@ function ChannelRow({ channel: c }: { channel: ChatChannel }) {
                         )}
                     </span>
                     <span className="flex h-5 justify-end self-start">
-                        {unread && (
-                            <span className="min-w-6 h-5 px-1.5 rounded-full bg-brand text-white text-xs font-bold leading-5 text-center">
-                                {c.unread > 99 ? "99+" : c.unread}
-                            </span>
-                        )}
+                        {unread && <Unread n={c.unread} />}
                     </span>
                     <span className="flex min-w-0 items-center gap-1.5 pt-0.5 text-sm font-normal text-gray-600">
                         {!!c.faces?.length && (

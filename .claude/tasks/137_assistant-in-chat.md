@@ -1,6 +1,8 @@
 # Task 137 — The Assistant in chat
 
-**Status: planned 2026-12-23, after task 136. The design is decided in [RFC: The Assistant in chat](https://app.notion.com/p/43e95a7154058176904cf9ee74c2adc1) (sketches there); no code until the owner says so.**
+**Status: built 2026-12-23, in the same PR as 138 to 141. Checked on a local copy of staging: asked, approved on a card, worst-case cards on a 320 px phone. Still to see on staging, on a phone.**
+
+Built a little differently: the routes are `/assistant/cards/{id}/confirm` and `/cancel`; a question carries its time to the model, an answer does not (the model copied it into its own); "Wrong?" cannot be taken back.
 
 ## The goal
 

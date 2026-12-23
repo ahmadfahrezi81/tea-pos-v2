@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -13,31 +14,33 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/idem"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/page"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/realtime"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/tools"
 )
 
 // AssistantFlag turns the Assistant on, by business and role (item 42): off, every route refuses.
 const AssistantFlag = "feature-assistant"
 
-// assistantKeepChat: a question within this long of the last carries on the same chat (item 16).
-const assistantKeepChat = 30 * time.Minute
-
 var (
 	errAssistantOff        = httpx.New(http.StatusForbidden, "assistant_off", "The Assistant is off")
 	errAssistantBusy       = httpx.New(http.StatusConflict, "assistant_busy", "The Assistant is still answering: wait for it")
 	errAssistantDailyLimit = httpx.New(http.StatusTooManyRequests, "assistant_daily_limit", "The Assistant's limit for today is reached: try again tomorrow")
-	errAssistantNotFound   = httpx.New(http.StatusNotFound, "assistant_chat_not_found", "That chat was not found")
+	errAssistantNotFound   = httpx.New(http.StatusNotFound, "assistant_not_found", "That was not found")
+	errPreviewExpired      = httpx.New(http.StatusConflict, "preview_expired", "This card has ended: ask again")
 )
 
 // The Assistant lives in the backoffice, for its admins (item 7).
 var assistantAccess = auth.App("backoffice", auth.Admin)
 
-func registerAssistant(api huma.API, d Deps) {
+func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 	op := func(id, method, path, summary string) huma.Operation {
 		return huma.Operation{OperationID: id, Method: method, Path: "/tenants/{tenant}/assistant" + path, Summary: summary, Tags: []string{"assistant"}}
 	}
@@ -53,18 +56,14 @@ func registerAssistant(api huma.API, d Deps) {
 				return nil, errBlankMessage
 			}
 			q := idem.Queries(ctx, d.Queries)
-			now := time.Now().In(domain.WIB)
-			midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, domain.WIB)
-			spent, err := q.AssistantSpentSince(ctx, store.AssistantSpentSinceParams{
-				TenantID: caller.TenantID, CreatedAt: pgtype.Timestamptz{Time: midnight, Valid: true},
-			})
+			spent, err := assistantSpent(ctx, d, q, caller)
 			if err != nil {
 				return nil, err
 			}
-			if spent >= d.AssistantDailyCap {
+			if spent {
 				return nil, errAssistantDailyLimit
 			}
-			chat, err := assistantChat(ctx, q, caller, in.Body.Chat, in.Body.New)
+			chat, err := assistantChat(ctx, q, caller)
 			if err != nil {
 				return nil, err
 			}
@@ -87,89 +86,260 @@ func registerAssistant(api huma.API, d Deps) {
 				}
 			}
 			out := &contract.AssistantAskOutput{}
-			out.Body.Chat, out.Body.Turn = chat.String(), turn.String()
+			out.Body.Turn = turn.String()
 			return out, nil
 		})
 
-	route(api, op("getAssistantChat", http.MethodGet, "/chats/{id}", "One of the caller's chats with the Assistant"), assistantAccess,
-		func(ctx context.Context, in *contract.AssistantChatInput) (*contract.AssistantChatOutput, error) {
+	route(api, op("listAssistantMessages", http.MethodGet, "/messages", "The caller's own chat with the Assistant, newest first, a page at a time"), assistantAccess,
+		func(ctx context.Context, in *contract.AssistantMessagesInput) (*contract.AssistantMessagesOutput, error) {
 			caller, err := assistantCaller(ctx, d)
 			if err != nil {
 				return nil, err
 			}
-			chat, err := ownAssistantChat(ctx, d.Queries, caller, in.ID)
+			cursor, err := page.Decode(in.Cursor)
+			if err != nil {
+				return nil, errBadCursor
+			}
+			rows, err := d.Queries.ListAssistantMessages(ctx, store.ListAssistantMessagesParams{
+				UserID: caller.UserID, TenantID: caller.TenantID,
+				CursorAt: pgtype.Timestamptz{Time: cursor.At, Valid: true}, CursorID: cursor.ID, RowLimit: int32(in.Limit + 1),
+			})
 			if err != nil {
 				return nil, err
 			}
-			rows, err := d.Queries.ListAssistantMessages(ctx, chat.ID)
-			if err != nil {
+			out := &contract.AssistantMessagesOutput{}
+			out.Body.Output = page.Map(page.Rows(rows, in.Limit, func(r store.ListAssistantMessagesRow) page.Cursor {
+				return page.Cursor{At: r.CreatedAt.Time, ID: r.ID}
+			}), assistantMessage)
+			if err := assistantLinks(ctx, d, caller, out.Body.Items); err != nil {
 				return nil, err
 			}
-			turns, err := d.Queries.ListAssistantChatTurns(ctx, chat.ID)
-			if err != nil {
-				return nil, err
-			}
-			out := &contract.AssistantChatOutput{Body: contract.AssistantChat{ID: chat.ID.String(),
-				Messages: make([]contract.AssistantMessage, len(rows)), Turns: make([]contract.AssistantTurn, len(turns))}}
-			for i, r := range rows {
-				role := r.Role
-				if r.HasPreview {
-					role = "preview"
+			if in.Cursor == "" {
+				if out.Body.Closed, err = assistantSpent(ctx, d, d.Queries, caller); err != nil {
+					return nil, err
 				}
-				out.Body.Messages[i] = contract.AssistantMessage{ID: r.ID.String(), Turn: r.TurnID.String(), Role: role,
-					Text: r.Content, Tool: r.ToolName.String, At: tsz(r.CreatedAt)}
-			}
-			for i, t := range turns {
-				out.Body.Turns[i] = contract.AssistantTurn{ID: t.ID.String(), Status: t.Status, Error: t.Error.String}
 			}
 			return out, nil
 		})
+
+	route(api, huma.Operation{
+		OperationID: "readAssistant", Method: http.MethodPost, Path: "/tenants/{tenant}/assistant/read",
+		Summary: "The Assistant's answers up to a time are read; only ever moves forward", Tags: []string{"assistant"},
+		DefaultStatus: http.StatusNoContent,
+	}, assistantAccess.Repeatable(),
+		func(ctx context.Context, in *contract.AssistantReadInput) (*struct{}, error) {
+			caller, err := assistantCaller(ctx, d)
+			if err != nil {
+				return nil, err
+			}
+			at, err := time.Parse(time.RFC3339Nano, in.Body.At)
+			if err != nil {
+				return nil, errBadReadTime
+			}
+			n, err := d.Queries.ReadAssistant(ctx, store.ReadAssistantParams{
+				At: pgtype.Timestamptz{Time: at, Valid: true}, UserID: caller.UserID, TenantID: caller.TenantID,
+			})
+			if err != nil || n == 0 {
+				return nil, err
+			}
+			return nil, announceAssistant(ctx, d, caller)
+		})
+
+	// Repeatable, never Idempotent: the save inside has its own transaction and its own key (the
+	// card's), so a double tap saves once; an outer transaction would hold a second connection.
+	route(api, op("confirmAssistantCard", http.MethodPost, "/cards/{id}/confirm", "Save what one of the caller's own cards shows"), assistantAccess.Repeatable(),
+		func(ctx context.Context, in *contract.AssistantCardInput) (*contract.AssistantCardOutput, error) {
+			caller, card, err := assistantCard(ctx, d, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			if card.Result.Valid {
+				return cardResult(card.Result.String), nil
+			}
+			s := &tools.Session{Handler: mux, SessionID: caller.SessionID, Tenant: in.Tenant, UserID: caller.UserID.String(), SigningKey: []byte(d.AssistantKey)}
+			_, err = tools.Confirm(ctx, s, card.Preview)
+			var re *tools.RouteError
+			switch {
+			case errors.Is(err, domain.ErrPreviewExpired):
+				return nil, errPreviewExpired
+			case errors.Is(err, tools.ErrPreviewChanged), errors.As(err, &re) && re.Code == errPayoutSettled.Code:
+				if err := endCard(ctx, d, caller, card.ID, "changed"); err != nil {
+					return nil, err
+				}
+				return nil, errPreviewChanged
+			case errors.As(err, &re) && re.Status < 500:
+				return nil, &httpx.Error{Status: re.Status, Code: re.Code, Message: re.Message}
+			case err != nil:
+				return nil, err
+			}
+			return cardResult("confirmed"), endCard(ctx, d, caller, card.ID, "confirmed")
+		})
+
+	route(api, op("cancelAssistantCard", http.MethodPost, "/cards/{id}/cancel", "Put away one of the caller's own cards, unsaved"), assistantAccess.Repeatable(),
+		func(ctx context.Context, in *contract.AssistantCardInput) (*contract.AssistantCardOutput, error) {
+			caller, card, err := assistantCard(ctx, d, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			if card.Result.Valid {
+				return cardResult(card.Result.String), nil
+			}
+			return cardResult("cancelled"), endCard(ctx, d, caller, card.ID, "cancelled")
+		})
+
+	route(api, huma.Operation{
+		OperationID: "markAssistantWrong", Method: http.MethodPost, Path: "/tenants/{tenant}/assistant/turns/{id}/wrong",
+		Summary: "The person says an answer is wrong: its turn is marked, for us to read", Tags: []string{"assistant"},
+		DefaultStatus: http.StatusNoContent,
+	}, assistantAccess.Repeatable(),
+		func(ctx context.Context, in *contract.AssistantTurnInput) (*struct{}, error) {
+			caller, err := assistantCaller(ctx, d)
+			if err != nil {
+				return nil, err
+			}
+			id, err := uuid(in.ID, errAssistantNotFound)
+			if err != nil {
+				return nil, err
+			}
+			n, err := d.Queries.MarkAssistantTurnWrong(ctx, store.MarkAssistantTurnWrongParams{ID: id, UserID: caller.UserID, TenantID: caller.TenantID})
+			if err != nil {
+				return nil, err
+			}
+			if n == 0 {
+				return nil, errAssistantNotFound
+			}
+			// The turn's id alone: its text can hold names and pay, and stays in our database.
+			d.Telemetry.Capture(caller.UserID.String(), "assistant_wrong", map[string]any{"turn": in.ID, "tenantId": caller.TenantID.String()}, time.Now())
+			return nil, nil
+		})
+}
+
+// assistantOn: the caller may use the Assistant, and its flag is on for them.
+func assistantOn(d Deps, caller auth.Caller) bool {
+	return caller.App == "backoffice" && caller.Level.AtLeast(auth.Admin) &&
+		d.Flags.Enabled(AssistantFlag, caller.UserID.String(), auth.FlagProps(caller))
 }
 
 // assistantCaller is the caller, refused while the Assistant's flag is off for them.
 func assistantCaller(ctx context.Context, d Deps) (auth.Caller, error) {
 	caller, _ := auth.CallerFrom(ctx)
-	if !d.Flags.Enabled(AssistantFlag, caller.UserID.String(), auth.FlagProps(caller)) {
+	if !assistantOn(d, caller) {
 		return caller, errAssistantOff
 	}
 	return caller, nil
 }
 
-// ownAssistantChat is the chat with this id, only when it is the caller's in this business.
-func ownAssistantChat(ctx context.Context, q *store.Queries, caller auth.Caller, id string) (store.GetAssistantChatRow, error) {
-	var uid pgtype.UUID
-	if err := uid.Scan(id); err != nil {
-		return store.GetAssistantChatRow{}, errAssistantNotFound
-	}
-	c, err := q.GetAssistantChat(ctx, store.GetAssistantChatParams{ID: uid, UserID: caller.UserID, TenantID: caller.TenantID})
+// assistantChat is the person's one long chat in the business, made on their first question.
+func assistantChat(ctx context.Context, q *store.Queries, caller auth.Caller) (pgtype.UUID, error) {
+	id, err := q.LatestAssistantChat(ctx, store.LatestAssistantChatParams{UserID: caller.UserID, TenantID: caller.TenantID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return c, errAssistantNotFound
-	}
-	return c, err
-}
-
-// assistantChat is the chat a question goes to: the one named (the caller's own), a new one, or
-// the latest when it was used within assistantKeepChat. A chat carried on is marked used now.
-func assistantChat(ctx context.Context, q *store.Queries, caller auth.Caller, named string, fresh bool) (pgtype.UUID, error) {
-	var id pgtype.UUID
-	switch {
-	case named != "":
-		c, err := ownAssistantChat(ctx, q, caller, named)
-		if err != nil {
-			return id, err
-		}
-		id = c.ID
-	case !fresh:
-		c, err := q.LatestAssistantChat(ctx, store.LatestAssistantChatParams{UserID: caller.UserID, TenantID: caller.TenantID})
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return id, err
-		}
-		if err == nil && time.Since(c.LastAt.Time) < assistantKeepChat {
-			id = c.ID
-		}
-	}
-	if !id.Valid {
 		return q.CreateAssistantChat(ctx, store.CreateAssistantChatParams{TenantID: caller.TenantID, UserID: caller.UserID})
 	}
+	if err != nil {
+		return id, err
+	}
 	return id, q.TouchAssistantChat(ctx, id)
+}
+
+// assistantSpent: the business reached what its Assistant may cost in a day.
+func assistantSpent(ctx context.Context, d Deps, q *store.Queries, caller auth.Caller) (bool, error) {
+	now := time.Now().In(domain.WIB)
+	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, domain.WIB)
+	spent, err := q.AssistantSpentSince(ctx, store.AssistantSpentSinceParams{
+		TenantID: caller.TenantID, CreatedAt: pgtype.Timestamptz{Time: midnight, Valid: true},
+	})
+	return spent >= d.AssistantDailyCap, err
+}
+
+// assistantCard is one of the caller's own cards.
+func assistantCard(ctx context.Context, d Deps, id string) (auth.Caller, store.GetAssistantCardRow, error) {
+	caller, err := assistantCaller(ctx, d)
+	if err != nil {
+		return caller, store.GetAssistantCardRow{}, err
+	}
+	uid, err := uuid(id, errAssistantNotFound)
+	if err != nil {
+		return caller, store.GetAssistantCardRow{}, err
+	}
+	card, err := d.Queries.GetAssistantCard(ctx, store.GetAssistantCardParams{ID: uid, UserID: caller.UserID, TenantID: caller.TenantID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return caller, card, errAssistantNotFound
+	}
+	return caller, card, err
+}
+
+func cardResult(result string) *contract.AssistantCardOutput {
+	out := &contract.AssistantCardOutput{}
+	out.Body.Result = result
+	return out
+}
+
+func endCard(ctx context.Context, d Deps, caller auth.Caller, id pgtype.UUID, result string) error {
+	if _, err := d.Queries.EndAssistantCard(ctx, store.EndAssistantCardParams{ID: id, Result: pgtype.Text{String: result, Valid: true}}); err != nil {
+		return err
+	}
+	return announceAssistant(ctx, d, caller)
+}
+
+// announceAssistant tells the caller's phones their chat with the Assistant changed.
+func announceAssistant(ctx context.Context, d Deps, caller auth.Caller) error {
+	return realtime.Announce(ctx, d.Queries, realtime.Event{Topic: realtime.UserTopic(caller.UserID.String()), Kind: realtime.KindAssistant})
+}
+
+func assistantMessage(r store.ListAssistantMessagesRow) contract.AssistantMessage {
+	m := contract.AssistantMessage{ID: r.ID.String(), Turn: r.TurnID.String(), Role: r.Role, Text: r.Content,
+		At: nano(r.CreatedAt), Status: r.Status, Error: r.Error.String}
+	if r.HasPreview {
+		m.Role, m.Text, m.Card = "card", "", assistantCardOf(r)
+	}
+	if r.Role == "assistant" {
+		m.Wrong = r.Wrong
+		var l chatevent.Link
+		if len(r.Link) > 0 && json.Unmarshal(r.Link, &l) == nil && l.Kind != "" {
+			m.Link = &contract.ChatLink{Kind: l.Kind, ID: l.ID}
+		}
+	}
+	return m
+}
+
+// assistantCardOf is a card as the phone draws it, from the tool's answer it was made by.
+func assistantCardOf(r store.ListAssistantMessagesRow) *contract.AssistantCard {
+	c := &contract.AssistantCard{Action: "post", Result: r.Result.String,
+		ExpiresAt: r.CreatedAt.Time.Add(domain.PreviewTTL).UTC().Format(time.RFC3339)}
+	if r.ToolName.String == "post" {
+		var p tools.PostOutput
+		_ = json.Unmarshal([]byte(r.Content), &p)
+		c.Channel, c.Text, c.Tagged, c.Screen = p.Channel, p.Text, p.Tagged, p.Card
+		return c
+	}
+	var p tools.ApproveOutput
+	_ = json.Unmarshal([]byte(r.Content), &p)
+	c.Action, c.Count, c.Amount = p.Decision, p.Count, p.Amount
+	for _, x := range p.People {
+		c.People = append(c.People, contract.AssistantCardPerson(x))
+	}
+	return c
+}
+
+// assistantLinks fills the screens under answers as chat's links are; one the caller can no longer
+// open (gone since) is left out.
+func assistantLinks(ctx context.Context, d Deps, caller auth.Caller, items []contract.AssistantMessage) error {
+	var links []contract.ChatMessage
+	for _, m := range items {
+		if m.Link != nil {
+			links = append(links, contract.ChatMessage{Link: m.Link})
+		}
+	}
+	if len(links) == 0 {
+		return nil
+	}
+	if err := resolveLinks(ctx, d.Files, d.Queries, caller, links); err != nil {
+		return err
+	}
+	for i := range items {
+		if l := items[i].Link; l != nil && !l.Open {
+			items[i].Link = nil
+		}
+	}
+	return nil
 }

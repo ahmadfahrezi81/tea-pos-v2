@@ -268,11 +268,23 @@ func find(s *Session, name string) (Tool, error) {
 	return Tool{}, fmt.Errorf("no tool %q", name)
 }
 
-// previewShown stands in for a preview's signed id in what the model reads.
-const previewShown = "shown to the person as a Confirm card: only they can tap Confirm"
+// previewShown stands in for a preview's signed id in what the model reads: the card's button, in
+// the language of the person's apps.
+func previewShown(s *Session, tool string, m map[string]any) string {
+	button := map[string][2]string{"approve": {"Approve", "Setujui"}, "reject": {"Reject", "Tolak"}, "post": {"Post", "Kirim"}}
+	action := tool
+	if d, ok := m["decision"].(string); ok {
+		action = d
+	}
+	word := button[action][0]
+	if s.Language == "id" {
+		word = button[action][1]
+	}
+	return "shown to the person as a card: nothing is saved until they tap " + word + " on it"
+}
 
 // ForModel is what the Assistant's model may call: the person's tools but confirm (in chat the
-// person taps Confirm; the model never holds a preview's id, item 25), sorted by name.
+// person taps the card's button; the model never holds a preview's id, item 25), sorted by name.
 func ForModel(s *Session) ([]model.Tool, error) {
 	var out []model.Tool
 	for _, t := range All() {
@@ -290,7 +302,7 @@ func ForModel(s *Session) ([]model.Tool, error) {
 }
 
 // RunForModel calls a tool as the Assistant's model does: its answer as JSON, with a preview's
-// signed id taken out (preview), kept for the person's Confirm card (item 25). Confirm is never
+// signed id taken out (preview), kept for the person's card (item 25). Confirm is never
 // the model's, even if it names it.
 func RunForModel(ctx context.Context, s *Session, name, input string) (content, preview string, err error) {
 	t, err := find(s, name)
@@ -313,7 +325,7 @@ func RunForModel(ctx context.Context, s *Session, name, input string) (content, 
 		return "", "", err
 	}
 	if preview, _ = m["preview"].(string); preview != "" {
-		m["preview"] = previewShown
+		m["preview"] = previewShown(s, name, m)
 		// It asks for confirm, which the Assistant does not have.
 		delete(m, "ask")
 		raw, err = json.Marshal(m)

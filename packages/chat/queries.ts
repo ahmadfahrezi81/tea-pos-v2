@@ -111,6 +111,7 @@ export function refreshThreads(queryClient: QueryClient) {
     for (const [key, data] of queryClient.getQueriesData<Thread>({ queryKey: ["chat-messages"] }))
         if (data) queryClient.setQueryData<Thread>(key, { ...data, fetchedAt: 0 });
     void queryClient.invalidateQueries({ queryKey: ["chat-messages"] });
+    void queryClient.invalidateQueries({ queryKey: ["assistant-messages"] });
 }
 
 /** A message the server saved, put where it belongs without asking again. */

@@ -55,6 +55,11 @@ PGOPTIONS='-c client_min_messages=warning' "$PG/psql" "$URL" -q -f api/db/pendin
 if ! lsof -ti:"$GO_PORT" -sTCP:LISTEN >/dev/null; then
     (cd api && infisical run --silent --env=staging --path=/app -- \
         env DATABASE_URL="$URL" PORT="$GO_PORT" go run ./cmd/api) &
+    # The worker, so the Assistant answers here too. The copy holds staging's phones and queued jobs: no
+    # push keys, no schedules, and an empty queue, so no real phone rings.
+    "$PG/psql" "$URL" -q -c "TRUNCATE river.river_job CASCADE" >/dev/null
+    (cd api && infisical run --silent --env=staging --path=/app -- \
+        env -u VAPID_PUBLIC_KEY -u VAPID_PRIVATE_KEY DATABASE_URL="$URL" JOBS_SCHEDULE=off go run ./cmd/worker) &
 fi
 # The live updates' hub: it listens to this database's notifications, not staging's.
 if ! lsof -ti:"$HUB_PORT" -sTCP:LISTEN >/dev/null; then

@@ -12,8 +12,8 @@ import (
 )
 
 const addAssistantMessage = `-- name: AddAssistantMessage :exec
-INSERT INTO assistant_messages (chat_id, turn_id, role, content, tool_calls, tool_call_id, tool_name, preview)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO assistant_messages (chat_id, turn_id, role, content, tool_calls, tool_call_id, tool_name, preview, link)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type AddAssistantMessageParams struct {
@@ -25,6 +25,7 @@ type AddAssistantMessageParams struct {
 	ToolCallID pgtype.Text
 	ToolName   pgtype.Text
 	Preview    pgtype.Text
+	Link       []byte
 }
 
 func (q *Queries) AddAssistantMessage(ctx context.Context, arg AddAssistantMessageParams) error {
@@ -37,16 +38,17 @@ func (q *Queries) AddAssistantMessage(ctx context.Context, arg AddAssistantMessa
 		arg.ToolCallID,
 		arg.ToolName,
 		arg.Preview,
+		arg.Link,
 	)
 	return err
 }
 
 const assistantEarlier = `-- name: AssistantEarlier :many
-SELECT m.role, m.content
+SELECT m.role, m.content, m.created_at
 FROM assistant_messages m
 JOIN assistant_turns t ON t.id = m.turn_id
 WHERE m.chat_id = $1 AND t.status = 'done'
-    AND (m.role = 'user' OR (m.role = 'assistant' AND m.content <> ''))
+    AND (m.role = 'user' OR (m.role = 'assistant' AND m.content <> '' AND m.tool_calls IS NULL))
 ORDER BY m.seq DESC
 LIMIT $2
 `
@@ -57,11 +59,12 @@ type AssistantEarlierParams struct {
 }
 
 type AssistantEarlierRow struct {
-	Role    string
-	Content string
+	Role      string
+	Content   string
+	CreatedAt pgtype.Timestamptz
 }
 
-// The chat's last questions and answers from turns that ended (no tool steps), newest first.
+// The chat's last questions and answers from turns that ended (no tool steps, no notes between them), newest first.
 func (q *Queries) AssistantEarlier(ctx context.Context, arg AssistantEarlierParams) ([]AssistantEarlierRow, error) {
 	rows, err := q.db.Query(ctx, assistantEarlier, arg.ChatID, arg.Limit)
 	if err != nil {
@@ -71,7 +74,7 @@ func (q *Queries) AssistantEarlier(ctx context.Context, arg AssistantEarlierPara
 	var items []AssistantEarlierRow
 	for rows.Next() {
 		var i AssistantEarlierRow
-		if err := rows.Scan(&i.Role, &i.Content); err != nil {
+		if err := rows.Scan(&i.Role, &i.Content, &i.CreatedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -83,26 +86,35 @@ func (q *Queries) AssistantEarlier(ctx context.Context, arg AssistantEarlierPara
 }
 
 const assistantEarlierPreviews = `-- name: AssistantEarlierPreviews :many
-SELECT tool_name, content
+SELECT tool_name, content, result, created_at
 FROM assistant_messages
 WHERE chat_id = $1 AND turn_id <> $2 AND preview IS NOT NULL AND created_at > $3
-ORDER BY seq
+ORDER BY seq DESC
+LIMIT $4
 `
 
 type AssistantEarlierPreviewsParams struct {
 	ChatID    pgtype.UUID
 	TurnID    pgtype.UUID
 	CreatedAt pgtype.Timestamptz
+	Limit     int32
 }
 
 type AssistantEarlierPreviewsRow struct {
-	ToolName pgtype.Text
-	Content  string
+	ToolName  pgtype.Text
+	Content   string
+	Result    pgtype.Text
+	CreatedAt pgtype.Timestamptz
 }
 
-// The Confirm cards the chat's other turns made since a time (those that may still be open), in order.
+// The last cards the chat's other turns made since a time and how each ended, newest first.
 func (q *Queries) AssistantEarlierPreviews(ctx context.Context, arg AssistantEarlierPreviewsParams) ([]AssistantEarlierPreviewsRow, error) {
-	rows, err := q.db.Query(ctx, assistantEarlierPreviews, arg.ChatID, arg.TurnID, arg.CreatedAt)
+	rows, err := q.db.Query(ctx, assistantEarlierPreviews,
+		arg.ChatID,
+		arg.TurnID,
+		arg.CreatedAt,
+		arg.Limit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +122,12 @@ func (q *Queries) AssistantEarlierPreviews(ctx context.Context, arg AssistantEar
 	var items []AssistantEarlierPreviewsRow
 	for rows.Next() {
 		var i AssistantEarlierPreviewsRow
-		if err := rows.Scan(&i.ToolName, &i.Content); err != nil {
+		if err := rows.Scan(
+			&i.ToolName,
+			&i.Content,
+			&i.Result,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -180,6 +197,29 @@ func (q *Queries) AssistantTurnMessages(ctx context.Context, turnID pgtype.UUID)
 	return items, nil
 }
 
+const countAssistantUnread = `-- name: CountAssistantUnread :one
+SELECT count(*)::int FROM (
+    SELECT 1 FROM assistant_messages m
+    JOIN assistant_chats c ON c.id = m.chat_id
+    WHERE c.user_id = $1 AND c.tenant_id = $2 AND m.created_at > c.read_at
+        AND m.role = 'assistant' AND m.content <> '' AND m.tool_calls IS NULL
+    LIMIT 100
+) x
+`
+
+type CountAssistantUnreadParams struct {
+	UserID   pgtype.UUID
+	TenantID pgtype.UUID
+}
+
+// Answers since the person last read; stops at 100, as a channel's.
+func (q *Queries) CountAssistantUnread(ctx context.Context, arg CountAssistantUnreadParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countAssistantUnread, arg.UserID, arg.TenantID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createAssistantChat = `-- name: CreateAssistantChat :one
 INSERT INTO assistant_chats (tenant_id, user_id) VALUES ($1, $2) RETURNING id
 `
@@ -223,7 +263,9 @@ func (q *Queries) CreateAssistantTurn(ctx context.Context, arg CreateAssistantTu
 }
 
 const deleteOldAssistantChats = `-- name: DeleteOldAssistantChats :execrows
-DELETE FROM assistant_chats WHERE last_at < now() - interval '30 days'
+DELETE FROM assistant_chats c
+WHERE c.last_at < now() - interval '30 days'
+    AND NOT EXISTS (SELECT 1 FROM assistant_turns t WHERE t.chat_id = c.id)
 `
 
 func (q *Queries) DeleteOldAssistantChats(ctx context.Context) (int64, error) {
@@ -235,11 +277,11 @@ func (q *Queries) DeleteOldAssistantChats(ctx context.Context) (int64, error) {
 }
 
 const deleteOldAssistantMessages = `-- name: DeleteOldAssistantMessages :execrows
-DELETE FROM assistant_messages m USING assistant_chats c
-WHERE m.chat_id = c.id AND c.last_at < now() - interval '30 days'
+DELETE FROM assistant_messages WHERE created_at < now() - interval '30 days'
 `
 
-// Chats unused for 30 days are removed: their messages, then turns, then the chats (item 55).
+// Messages go 30 days after they were written (one long chat is never unused), then turns and
+// chats left with none (item 55).
 func (q *Queries) DeleteOldAssistantMessages(ctx context.Context) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteOldAssistantMessages)
 	if err != nil {
@@ -249,12 +291,32 @@ func (q *Queries) DeleteOldAssistantMessages(ctx context.Context) (int64, error)
 }
 
 const deleteOldAssistantTurns = `-- name: DeleteOldAssistantTurns :execrows
-DELETE FROM assistant_turns t USING assistant_chats c
-WHERE t.chat_id = c.id AND c.last_at < now() - interval '30 days'
+DELETE FROM assistant_turns t
+WHERE t.created_at < now() - interval '30 days'
+    AND NOT EXISTS (SELECT 1 FROM assistant_messages m WHERE m.turn_id = t.id)
 `
 
 func (q *Queries) DeleteOldAssistantTurns(ctx context.Context) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteOldAssistantTurns)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const endAssistantCard = `-- name: EndAssistantCard :execrows
+UPDATE assistant_messages SET result = $1, decided_at = now()
+WHERE id = $2 AND (result IS NULL OR ($1 = 'confirmed' AND result <> 'confirmed'))
+`
+
+type EndAssistantCardParams struct {
+	Result pgtype.Text
+	ID     pgtype.UUID
+}
+
+// How a card ended, once; only a save that went through replaces another end.
+func (q *Queries) EndAssistantCard(ctx context.Context, arg EndAssistantCardParams) (int64, error) {
+	result, err := q.db.Exec(ctx, endAssistantCard, arg.Result, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -307,25 +369,30 @@ func (q *Queries) FinishAssistantTurn(ctx context.Context, arg FinishAssistantTu
 	return err
 }
 
-const getAssistantChat = `-- name: GetAssistantChat :one
-SELECT id, last_at FROM assistant_chats WHERE id = $1 AND user_id = $2 AND tenant_id = $3
+const getAssistantCard = `-- name: GetAssistantCard :one
+SELECT m.id, m.preview::text AS preview, m.result
+FROM assistant_messages m
+JOIN assistant_chats c ON c.id = m.chat_id
+WHERE m.id = $1 AND c.user_id = $2 AND c.tenant_id = $3 AND m.preview IS NOT NULL
 `
 
-type GetAssistantChatParams struct {
+type GetAssistantCardParams struct {
 	ID       pgtype.UUID
 	UserID   pgtype.UUID
 	TenantID pgtype.UUID
 }
 
-type GetAssistantChatRow struct {
-	ID     pgtype.UUID
-	LastAt pgtype.Timestamptz
+type GetAssistantCardRow struct {
+	ID      pgtype.UUID
+	Preview string
+	Result  pgtype.Text
 }
 
-func (q *Queries) GetAssistantChat(ctx context.Context, arg GetAssistantChatParams) (GetAssistantChatRow, error) {
-	row := q.db.QueryRow(ctx, getAssistantChat, arg.ID, arg.UserID, arg.TenantID)
-	var i GetAssistantChatRow
-	err := row.Scan(&i.ID, &i.LastAt)
+// One of the person's own cards, with its signed id (Go's alone).
+func (q *Queries) GetAssistantCard(ctx context.Context, arg GetAssistantCardParams) (GetAssistantCardRow, error) {
+	row := q.db.QueryRow(ctx, getAssistantCard, arg.ID, arg.UserID, arg.TenantID)
+	var i GetAssistantCardRow
+	err := row.Scan(&i.ID, &i.Preview, &i.Result)
 	return i, err
 }
 
@@ -365,7 +432,7 @@ func (q *Queries) GetAssistantTurn(ctx context.Context, id pgtype.UUID) (GetAssi
 }
 
 const latestAssistantChat = `-- name: LatestAssistantChat :one
-SELECT id, last_at FROM assistant_chats
+SELECT id FROM assistant_chats
 WHERE user_id = $1 AND tenant_id = $2
 ORDER BY last_at DESC
 LIMIT 1
@@ -376,56 +443,35 @@ type LatestAssistantChatParams struct {
 	TenantID pgtype.UUID
 }
 
-type LatestAssistantChatRow struct {
-	ID     pgtype.UUID
-	LastAt pgtype.Timestamptz
-}
-
-// The person's newest chat in the business, to carry on when they come back within a while.
-func (q *Queries) LatestAssistantChat(ctx context.Context, arg LatestAssistantChatParams) (LatestAssistantChatRow, error) {
+// The person's chat in the business: one long one (task 137), the newest where older ones exist.
+func (q *Queries) LatestAssistantChat(ctx context.Context, arg LatestAssistantChatParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, latestAssistantChat, arg.UserID, arg.TenantID)
-	var i LatestAssistantChatRow
-	err := row.Scan(&i.ID, &i.LastAt)
-	return i, err
-}
-
-const listAssistantChatTurns = `-- name: ListAssistantChatTurns :many
-SELECT id, status, error FROM assistant_turns WHERE chat_id = $1 ORDER BY created_at
-`
-
-type ListAssistantChatTurnsRow struct {
-	ID     pgtype.UUID
-	Status string
-	Error  pgtype.Text
-}
-
-func (q *Queries) ListAssistantChatTurns(ctx context.Context, chatID pgtype.UUID) ([]ListAssistantChatTurnsRow, error) {
-	rows, err := q.db.Query(ctx, listAssistantChatTurns, chatID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListAssistantChatTurnsRow
-	for rows.Next() {
-		var i ListAssistantChatTurnsRow
-		if err := rows.Scan(&i.ID, &i.Status, &i.Error); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const listAssistantMessages = `-- name: ListAssistantMessages :many
-SELECT m.id, m.turn_id, m.role, m.content, m.tool_name, (m.preview IS NOT NULL)::boolean AS has_preview, m.created_at
+SELECT m.id, m.turn_id, m.role, m.content, m.tool_name, (m.preview IS NOT NULL)::boolean AS has_preview,
+    m.result, m.link, m.created_at, t.status, t.error, (t.marked_wrong_at IS NOT NULL)::boolean AS wrong
 FROM assistant_messages m
-WHERE m.chat_id = $1
-    AND (m.role = 'user' OR (m.role = 'assistant' AND m.content <> '') OR m.preview IS NOT NULL)
-ORDER BY m.seq
+JOIN assistant_chats c ON c.id = m.chat_id
+JOIN assistant_turns t ON t.id = m.turn_id
+WHERE c.user_id = $1 AND c.tenant_id = $2
+    AND (m.role = 'user' OR (m.role = 'assistant' AND m.content <> '' AND m.tool_calls IS NULL)
+        OR (m.preview IS NOT NULL AND t.status = 'done'))
+    AND (m.created_at, m.id) < ($3::timestamptz, $4::uuid)
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT $5
 `
+
+type ListAssistantMessagesParams struct {
+	UserID   pgtype.UUID
+	TenantID pgtype.UUID
+	CursorAt pgtype.Timestamptz
+	CursorID pgtype.UUID
+	RowLimit int32
+}
 
 type ListAssistantMessagesRow struct {
 	ID         pgtype.UUID
@@ -434,12 +480,24 @@ type ListAssistantMessagesRow struct {
 	Content    string
 	ToolName   pgtype.Text
 	HasPreview bool
+	Result     pgtype.Text
+	Link       []byte
 	CreatedAt  pgtype.Timestamptz
+	Status     string
+	Error      pgtype.Text
+	Wrong      bool
 }
 
-// A chat as the phone shows it: questions, answers and previews, never the tools' raw steps.
-func (q *Queries) ListAssistantMessages(ctx context.Context, chatID pgtype.UUID) ([]ListAssistantMessagesRow, error) {
-	rows, err := q.db.Query(ctx, listAssistantMessages, chatID)
+// The person's messages in the business, newest first: questions, answers and cards, never the
+// tools' raw steps or the model's notes between them.
+func (q *Queries) ListAssistantMessages(ctx context.Context, arg ListAssistantMessagesParams) ([]ListAssistantMessagesRow, error) {
+	rows, err := q.db.Query(ctx, listAssistantMessages,
+		arg.UserID,
+		arg.TenantID,
+		arg.CursorAt,
+		arg.CursorID,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +512,12 @@ func (q *Queries) ListAssistantMessages(ctx context.Context, chatID pgtype.UUID)
 			&i.Content,
 			&i.ToolName,
 			&i.HasPreview,
+			&i.Result,
+			&i.Link,
 			&i.CreatedAt,
+			&i.Status,
+			&i.Error,
+			&i.Wrong,
 		); err != nil {
 			return nil, err
 		}
@@ -464,6 +527,45 @@ func (q *Queries) ListAssistantMessages(ctx context.Context, chatID pgtype.UUID)
 		return nil, err
 	}
 	return items, nil
+}
+
+const markAssistantTurnWrong = `-- name: MarkAssistantTurnWrong :execrows
+UPDATE assistant_turns SET marked_wrong_at = coalesce(marked_wrong_at, now())
+WHERE id = $1 AND user_id = $2 AND tenant_id = $3 AND status = 'done'
+`
+
+type MarkAssistantTurnWrongParams struct {
+	ID       pgtype.UUID
+	UserID   pgtype.UUID
+	TenantID pgtype.UUID
+}
+
+func (q *Queries) MarkAssistantTurnWrong(ctx context.Context, arg MarkAssistantTurnWrongParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markAssistantTurnWrong, arg.ID, arg.UserID, arg.TenantID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const readAssistant = `-- name: ReadAssistant :execrows
+UPDATE assistant_chats SET read_at = least($1::timestamptz, now())
+WHERE user_id = $2 AND tenant_id = $3 AND read_at < least($1::timestamptz, now())
+`
+
+type ReadAssistantParams struct {
+	At       pgtype.Timestamptz
+	UserID   pgtype.UUID
+	TenantID pgtype.UUID
+}
+
+// Read up to a time, never past now; only ever moves forward.
+func (q *Queries) ReadAssistant(ctx context.Context, arg ReadAssistantParams) (int64, error) {
+	result, err := q.db.Exec(ctx, readAssistant, arg.At, arg.UserID, arg.TenantID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const startAssistantTurn = `-- name: StartAssistantTurn :execrows

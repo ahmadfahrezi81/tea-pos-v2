@@ -190,7 +190,7 @@ func confirmDecision(ctx context.Context, s *Session, token, key string) (Confir
 	replayed, err := s.post(ctx, "/pay/decisions", body, key, &res.Body)
 	var re *RouteError
 	if errors.As(err, &re) && re.Code == "preview_changed" {
-		return ConfirmOutput{}, errors.New("preview_changed: some of these changed since the preview, so nothing was saved; call approve again and show the new preview")
+		return ConfirmOutput{}, ErrPreviewChanged
 	}
 	if err != nil {
 		return ConfirmOutput{}, err

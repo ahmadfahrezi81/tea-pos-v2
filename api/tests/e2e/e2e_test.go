@@ -342,6 +342,12 @@ func TestAssistant_OffWithoutTheFlag(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden || body["code"] != "assistant_off" {
 		t.Errorf("status %d %v, want 403 assistant_off", resp.StatusCode, body["code"])
 	}
+	if resp, body := p.do(http.MethodGet, "/tenants/test-b/assistant/messages", "", nil); resp.StatusCode != http.StatusForbidden || body["code"] != "assistant_off" {
+		t.Errorf("reading: status %d %v, want 403 assistant_off", resp.StatusCode, body["code"])
+	}
+	if _, body := p.do(http.MethodGet, "/tenants/test-b/chat/channels", "", nil); body["assistant"] != nil {
+		t.Errorf("the Assistant's row shows while it is off: %v", body["assistant"])
+	}
 }
 
 // A seller's whole day on Test A Central. seed.sql leaves today open with nobody selling, every run.

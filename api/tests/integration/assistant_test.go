@@ -7,15 +7,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/assistant"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
@@ -144,11 +147,41 @@ func (k *assistantKit) row(id string) turnRow {
 	return r
 }
 
-func (k *assistantKit) chat(id string) contract.AssistantChat {
+// list is the person's chat as the phone reads it, newest first.
+func (k *assistantKit) list(query string) (out struct {
+	Items  []contract.AssistantMessage
+	Next   string
+	Closed bool
+}) {
 	k.t.Helper()
-	var out contract.AssistantChat
-	decode(k.t, k.a.Request(k.t, http.MethodGet, "/tenants/tenant-a/assistant/chats/"+id, "backoffice", k.cookie), &out)
+	decode(k.t, k.a.Request(k.t, http.MethodGet, "/tenants/tenant-a/assistant/messages"+query, "backoffice", k.cookie), &out)
 	return out
+}
+
+// post calls one of the chat's own routes: its status, and the code or the card's result.
+func (k *assistantKit) post(path, body string, cookies ...*http.Cookie) (int, string) {
+	k.t.Helper()
+	if len(cookies) == 0 {
+		cookies = []*http.Cookie{k.cookie}
+	}
+	resp := k.a.Send(k.t, http.MethodPost, "/tenants/tenant-a/assistant"+path, "backoffice", body, nil, cookies...)
+	defer resp.Body.Close()
+	var out struct{ Code, Result string }
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	return resp.StatusCode, out.Code + out.Result
+}
+
+// unread is the count on the Chats list; -1 when the Assistant is not there.
+func (k *assistantKit) unread() int {
+	k.t.Helper()
+	var out struct {
+		Assistant *contract.AssistantRow
+	}
+	decode(k.t, k.a.Request(k.t, http.MethodGet, "/tenants/tenant-a/chat/channels", "backoffice", k.cookie), &out)
+	if out.Assistant == nil {
+		return -1
+	}
+	return out.Assistant.Unread
 }
 
 func uuid(t *testing.T, s string) pgtype.UUID {
@@ -178,6 +211,10 @@ func TestAssistantTurn(t *testing.T) {
 		t.Fatalf("flag off: %d %s", status, out.Body.Turn)
 	}
 
+	if status, code := off.post("/read", `{"at":"2026-12-23T10:00:00Z"}`); status != http.StatusForbidden || code != "assistant_off" || off.unread() != -1 {
+		t.Errorf("flag off: read %d %s, on the list %d", status, code, off.unread())
+	}
+
 	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
 	status, first := k.ask(`{"text":"What is waiting?"}`)
 	if status != http.StatusOK {
@@ -199,8 +236,7 @@ func TestAssistantTurn(t *testing.T) {
 	if r := k.row(first.Body.Turn); r.Status != "done" || r.Calls != 2 || r.Tools != 1 || r.In != 2000 || r.Cost != 0.001 {
 		t.Errorf("turn: %+v", r)
 	}
-	if got := k.chat(first.Body.Chat); len(got.Messages) != 2 || got.Messages[0].Role != "user" || got.Messages[1].Text != "Nothing is waiting." ||
-		len(got.Turns) != 1 || got.Turns[0].Status != "done" {
+	if got := k.list(""); len(got.Items) != 2 || got.Items[1].Role != "user" || got.Items[0].Text != "Nothing is waiting." || got.Items[0].Status != "done" || got.Closed {
 		t.Errorf("chat: %+v", got)
 	}
 	sent := m.sent[0]
@@ -221,33 +257,120 @@ func TestAssistantTurn(t *testing.T) {
 		t.Errorf("the tool's answer: %+v", tool)
 	}
 
-	// The next question carries on the chat, with the last question and answer.
+	// The next question carries on the chat, with the last question, when it was asked, and its answer.
 	m2 := &script{steps: []func(int) (model.Answer, error){say("Still nothing.")}}
-	next, _ := k.turn(m2, `{"text":"And now?"}`)
-	if next.Body.Chat != first.Body.Chat {
-		t.Errorf("a new chat within 30 minutes")
-	}
+	k.turn(m2, `{"text":"And now?"}`)
 	var said []string
 	for _, msg := range m2.sent[0] {
 		said = append(said, msg.Role+":"+msg.Content)
 	}
-	if got := strings.Join(said[1:], "|"); !strings.HasPrefix(got, "user:What is waiting?|assistant:Nothing is waiting.|system:Now:") || !strings.HasSuffix(got, "|user:And now?") {
+	if got := strings.Join(said[1:], "|"); !regexp.MustCompile(`^user:\[\w{3} \d+ \w{3}, \d\d:\d\d\] What is waiting\?\|assistant:Nothing is waiting\.\|system:Now:`).MatchString(got) || !strings.HasSuffix(got, "|user:And now?") {
 		t.Errorf("carried on: %s", got)
 	}
-	if fresh, _ := k.turn(&script{}, `{"text":"hello","new":true}`); fresh.Body.Chat == first.Body.Chat {
-		t.Errorf("new: same chat")
-	}
-	// Someone else's chat is not found.
+	// Someone else's chat is never in the list.
 	var theirs string
-	if err := k.pool.QueryRow(context.Background(), `INSERT INTO assistant_chats (tenant_id, user_id) VALUES ($1, $2) RETURNING id`,
+	if err := k.pool.QueryRow(context.Background(), `WITH c AS (INSERT INTO assistant_chats (tenant_id, user_id) VALUES ($1, $2) RETURNING id),
+		t AS (INSERT INTO assistant_turns (chat_id, tenant_id, user_id, session_id, status) SELECT id, $1, $2, gen_random_uuid(), 'done' FROM c RETURNING id, chat_id)
+		INSERT INTO assistant_messages (chat_id, turn_id, role, content) SELECT chat_id, id, 'user', 'theirs' FROM t RETURNING turn_id`,
 		tenantA, testkit.SellerA).Scan(&theirs); err != nil {
 		t.Fatal(err)
 	}
-	if r := k.a.Request(t, http.MethodGet, "/tenants/tenant-a/assistant/chats/"+theirs, "backoffice", k.cookie); r.StatusCode != http.StatusNotFound {
-		t.Errorf("another person's chat: %d", r.StatusCode)
+	if got := k.list(""); len(got.Items) != 4 {
+		t.Errorf("with another person's chat: %+v", got.Items)
 	}
-	if status, out := k.ask(`{"text":"hi","chat":"` + theirs + `"}`); status != http.StatusNotFound {
-		t.Errorf("asking in another person's chat: %d %s", status, out.Body.Turn)
+	if status, code := k.post("/turns/"+theirs+"/wrong", ""); status != http.StatusNotFound || code != "assistant_not_found" {
+		t.Errorf("another person's answer: %d %s", status, code)
+	}
+}
+
+// TestAssistantLongChat: one chat that never starts over. The 12th question still has all its model
+// calls (the chat's earlier answers never count as this turn's), and the list pages.
+func TestAssistantLongChat(t *testing.T) {
+	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	for i := range 12 {
+		m := &script{steps: []func(int) (model.Answer, error){use(`help {"question":"pay"}`), use(`help {"question":"close a day"}`), say(fmt.Sprintf("answer %d", i))}}
+		if _, r := k.turn(m, fmt.Sprintf(`{"text":"question %d"}`, i)); r.Status != "done" || r.Calls != 3 || r.Tools != 2 {
+			t.Fatalf("question %d: %+v", i, r)
+		}
+	}
+	if n := count(t, k.pool, `SELECT count(*) FROM assistant_chats`); n != 1 {
+		t.Errorf("%d chats, want one long one", n)
+	}
+	var got []string
+	next := ""
+	for {
+		p := k.list("?limit=5&cursor=" + next)
+		for _, m := range p.Items {
+			got = append(got, m.Text)
+		}
+		if next = p.Next; next == "" {
+			break
+		}
+	}
+	if len(got) != 24 || got[0] != "answer 11" || got[23] != "question 0" {
+		t.Errorf("paged: %v", got)
+	}
+}
+
+// TestAssistantUnread: an answer counts on the Chats list until it is read, never past now.
+func TestAssistantUnread(t *testing.T) {
+	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	if n := k.unread(); n != 0 {
+		t.Errorf("no chat yet: %d", n)
+	}
+	k.turn(&script{steps: []func(int) (model.Answer, error){use(`help {"question":"pay"}`), say("one")}}, `{"text":"first"}`)
+	if n := k.unread(); n != 1 {
+		t.Errorf("after an answer: %d, want 1 (no question, no tool step)", n)
+	}
+	at := k.list("").Items[0].At
+	if status, code := k.post("/read", `{"at":"`+at+`"}`); status != http.StatusNoContent || k.unread() != 0 {
+		t.Errorf("read: %d %s, %d left", status, code, k.unread())
+	}
+	if status, _ := k.post("/read", `{"at":"2099-01-01T00:00:00Z"}`); status != http.StatusNoContent {
+		t.Errorf("read the future: %d", status)
+	}
+	k.turn(&script{}, `{"text":"second"}`)
+	if n := k.unread(); n != 1 {
+		t.Errorf("after reading past now: %d, want 1", n)
+	}
+	// Wrong: the answer's turn is marked, once and for good.
+	last := k.list("").Items[0]
+	for range 2 {
+		if status, code := k.post("/turns/"+last.Turn+"/wrong", ""); status != http.StatusNoContent {
+			t.Fatalf("wrong: %d %s", status, code)
+		}
+	}
+	if got := k.list("").Items; !got[0].Wrong || got[2].Wrong {
+		t.Errorf("marked wrong: %+v", got)
+	}
+}
+
+// seedDay opens a store today: the day's id and the store's name.
+func seedDay(t *testing.T, pool *pgxpool.Pool) (id, store string) {
+	t.Helper()
+	if err := pool.QueryRow(context.Background(), `WITH d AS (INSERT INTO store_daily_summaries (store_id, opened_by, date, tenant_id)
+		VALUES ($1, $2, (now() AT TIME ZONE 'Asia/Jakarta')::date, $3) RETURNING id, store_id)
+		SELECT d.id, s.name FROM d JOIN stores s ON s.id = d.store_id`, storeACentral, testkit.SellerA, tenantA).Scan(&id, &store); err != nil {
+		t.Fatal(err)
+	}
+	return id, store
+}
+
+// TestAssistantLink: the card the model picks opens the screen a tool of its own turn named; one
+// from anywhere else is dropped, and its line never shows.
+func TestAssistantLink(t *testing.T) {
+	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	day, name := seedDay(t, k.pool)
+	k.turn(&script{steps: []func(int) (model.Answer, error){
+		use(fmt.Sprintf(`day {"store":%q}`, name)), say("It sold well.\n\ncard: day:" + day),
+	}}, `{"text":"how was it?"}`)
+	got := k.list("").Items[0]
+	if got.Text != "It sold well." || got.Link == nil || got.Link.Kind != "day" || !got.Link.Open || got.Link.Day == nil || got.Link.Store != name {
+		t.Errorf("with its card: %+v %+v", got, got.Link)
+	}
+	k.turn(&script{steps: []func(int) (model.Answer, error){say("Same as before.\n`card: day:" + day + "`")}}, `{"text":"again?"}`)
+	if got := k.list("").Items[0]; got.Text != "Same as before." || got.Link != nil {
+		t.Errorf("a card no tool of this turn named: %+v", got)
 	}
 }
 
@@ -259,7 +382,7 @@ func TestAssistantPreview(t *testing.T) {
 	makeGroup(t, k.a, "Office", testkit.SellerA)
 	m := &script{steps: []func(int) (model.Answer, error){
 		use(`post {"channel":"Office","message":"Please check the cups","tag":["Seller A"]}`),
-		say("Ready: tap Confirm to post it."),
+		say("Ready: tap Post on the card."),
 	}}
 	out, r := k.turn(m, `{"text":"Tell Seller A in Office to check the cups"}`)
 	if r.Status != "done" {
@@ -274,31 +397,133 @@ func TestAssistantPreview(t *testing.T) {
 			t.Fatalf("the model saw the preview's id")
 		}
 	}
-	if last := m.sent[1][len(m.sent[1])-1].Content; !strings.Contains(last, "Confirm card") || strings.Contains(last, "Call confirm") || !strings.Contains(last, "@Seller A Please check the cups") {
+	if last := m.sent[1][len(m.sent[1])-1].Content; !strings.Contains(last, "until they tap Post on it") || strings.Contains(last, "Call confirm") || !strings.Contains(last, "@Seller A Please check the cups") {
 		t.Errorf("what the model read: %s", last)
 	}
-	got := k.chat(out.Body.Chat)
-	if len(got.Messages) != 3 || got.Messages[1].Role != "preview" || got.Messages[1].Tool != "post" || strings.Contains(got.Messages[1].Text, token) {
-		t.Errorf("chat: %+v", got.Messages)
+	got := k.list("").Items
+	card := got[1]
+	if len(got) != 3 || card.Role != "card" || card.Text != "" || card.Card.Action != "post" || card.Card.Channel != "Office" ||
+		card.Card.Text != "@Seller A Please check the cups" || card.Card.Result != "" {
+		t.Fatalf("chat: %+v %+v", got, card.Card)
 	}
-	if n := count(t, k.pool, `SELECT count(*) FROM chat_messages WHERE body LIKE '%check the cups%'`); n != 0 {
-		t.Errorf("posted without Confirm: %d", n)
+	posted := func() int {
+		return count(t, k.pool, `SELECT count(*) FROM chat_messages WHERE body LIKE '%check the cups%'`)
+	}
+	if n := posted(); n != 0 {
+		t.Errorf("posted without a tap: %d", n)
 	}
 
-	// The next question knows of the card, but not its signed id; a new chat knows nothing of it.
-	for _, c := range []struct {
-		body  string
-		knows bool
-	}{{`{"text":"wait no"}`, true}, {`{"text":"wait no","new":true}`, false}} {
+	// told is what the next question's model hears of the card.
+	told := func() string {
 		next := &script{}
-		k.turn(next, c.body)
+		k.turn(next, `{"text":"did that go through?"}`)
 		var all strings.Builder
 		for _, msg := range next.sent[0] {
 			all.WriteString(msg.Content)
 		}
-		if strings.Contains(all.String(), `- post: {"channel":"Office"`) != c.knows || strings.Contains(all.String(), token) {
-			t.Errorf("%s: sent %s", c.body, all.String())
+		if strings.Contains(all.String(), token) {
+			t.Fatal("the model saw the preview's id")
 		}
+		_, after, _ := strings.Cut(all.String(), "- post, made ")
+		return after
+	}
+	if got := told(); !strings.Contains(got, "still waiting for their tap") || !strings.Contains(got, `{"channel":"Office"`) {
+		t.Errorf("waiting: %s", got)
+	}
+
+	// Someone else's tap finds no card; the person's own saves once, however often.
+	execT(t, k.pool, `INSERT INTO user_app_access (tenant_id, user_id, app, access) VALUES ($1, $2, 'backoffice', 'admin')`, tenantA, testkit.DriverA)
+	theirs := testkit.Session(k.a.SignIn(t, testkit.DriverA, "backoffice"))
+	for _, what := range []string{"confirm", "cancel"} {
+		if status, code := k.post("/cards/"+card.ID+"/"+what, "", theirs); status != http.StatusNotFound || code != "assistant_not_found" {
+			t.Errorf("%s someone else's card: %d %s", what, status, code)
+		}
+	}
+	for range 2 {
+		if status, code := k.post("/cards/"+card.ID+"/confirm", ""); status != http.StatusOK || code != "confirmed" {
+			t.Fatalf("confirm: %d %s", status, code)
+		}
+	}
+	// The save went through but its mark did not: the next tap repairs it, and posts nothing new.
+	if _, err := k.pool.Exec(context.Background(), `UPDATE assistant_messages SET result = NULL, decided_at = NULL WHERE id = $1`, card.ID); err != nil {
+		t.Fatal(err)
+	}
+	if status, code := k.post("/cards/"+card.ID+"/confirm", ""); status != http.StatusOK || code != "confirmed" {
+		t.Errorf("the tap after: %d %s", status, code)
+	}
+	if n := posted(); n != 1 {
+		t.Errorf("posted %d times", n)
+	}
+	if n := count(t, k.pool, `SELECT count(*) FROM chat_messages WHERE body LIKE '%check the cups%' AND metadata->>'via' = 'assistant'`); n != 1 {
+		t.Errorf("not marked via Assistant")
+	}
+	if status, code := k.post("/cards/"+card.ID+"/cancel", ""); status != http.StatusOK || code != "confirmed" {
+		t.Errorf("cancel after the save: %d %s", status, code)
+	}
+	if got := told(); !strings.Contains(got, "tapped the button: saved") {
+		t.Errorf("saved: %s", got)
+	}
+}
+
+// TestAssistantCards: a card cancelled, ended or changed saves nothing, and says which.
+func TestAssistantCards(t *testing.T) {
+	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	start, end, _ := domain.PayWindow(time.Now().In(domain.WIB), "bi_weekly")
+	execT(t, k.pool, `WITH p AS (INSERT INTO payroll_payouts (tenant_id, user_id, status, start_date, end_date) VALUES ($1, $2, 'pending', $3, $4) RETURNING id)
+		INSERT INTO payroll_claims (tenant_id, user_id, amount, date, payout_id) SELECT $1, $2, 20000, (now() AT TIME ZONE 'Asia/Jakarta')::date, id FROM p`,
+		tenantA, testkit.SellerA, start.Format(time.DateOnly), end.Format(time.DateOnly))
+	card := func() contract.AssistantMessage {
+		k.turn(&script{steps: []func(int) (model.Answer, error){use(`approve {"decision":"approve","all":true}`), say("Tap Approve on the card.")}}, `{"text":"approve all"}`)
+		c := k.list("").Items[1]
+		if c.Role != "card" || c.Card.Action != "approve" || c.Card.Count == 0 || c.Card.Amount == 0 || len(c.Card.People) == 0 {
+			t.Fatalf("card: %+v %+v", c, c.Card)
+		}
+		return c
+	}
+	left := func() int {
+		return count(t, k.pool, `SELECT (SELECT count(*) FROM payroll_commissions WHERE status = 'pending') + (SELECT count(*) FROM payroll_claims WHERE status = 'pending')`)
+	}
+	before := left()
+
+	c := card()
+	for _, what := range []string{"cancel", "confirm"} {
+		if status, code := k.post("/cards/"+c.ID+"/"+what, ""); status != http.StatusOK || code != "cancelled" {
+			t.Errorf("%s: %d %s", what, status, code)
+		}
+	}
+
+	c = card()
+	if _, err := k.pool.Exec(context.Background(), `UPDATE payroll_claims SET amount = amount + 1 WHERE status = 'pending'`); err != nil {
+		t.Fatal(err)
+	}
+	if status, code := k.post("/cards/"+c.ID+"/confirm", ""); status != http.StatusConflict || code != "preview_changed" {
+		t.Errorf("changed: %d %s", status, code)
+	}
+	if got := k.list("").Items[1].Card.Result; got != "changed" {
+		t.Errorf("changed card: %q", got)
+	}
+
+	// Signed an hour and a bit ago.
+	c = card()
+	p := domain.NewDecisionPreview(testkit.AdminA, "tenant-a", time.Now().Add(-domain.PreviewTTL-time.Minute))
+	p.Status, p.Digest = "approved", domain.DecisionDigest(nil)
+	token, err := p.Sign([]byte(testkit.AssistantKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.pool.Exec(context.Background(), `UPDATE assistant_messages SET preview = $2 WHERE id = $1`, c.ID, token); err != nil {
+		t.Fatal(err)
+	}
+	if status, code := k.post("/cards/"+c.ID+"/confirm", ""); status != http.StatusConflict || code != "preview_expired" {
+		t.Errorf("ended: %d %s", status, code)
+	}
+	if n := left(); n != before {
+		t.Errorf("%d still waiting, want %d: nothing was saved", n, before)
+	}
+
+	c = card()
+	if status, code := k.post("/cards/"+c.ID+"/confirm", ""); status != http.StatusOK || code != "confirmed" || left() != 0 {
+		t.Errorf("confirm: %d %s, %d still waiting", status, code, left())
 	}
 }
 
@@ -326,7 +551,7 @@ func TestAssistantFailures(t *testing.T) {
 		{"refused input", &script{steps: []func(int) (model.Answer, error){use(`sales {"when":"someday"}`), say("Which day?")}}, "done", "", 2, 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			_, r := k.turn(c.model, `{"text":"`+c.name+`","new":true}`)
+			_, r := k.turn(c.model, `{"text":"`+c.name+`"}`)
 			if r.Status != c.status || r.Error != c.code || r.Calls != c.calls || r.Tools != c.tools {
 				t.Errorf("got %+v, want %s %s, %d calls, %d tools", r, c.status, c.code, c.calls, c.tools)
 			}
@@ -340,7 +565,7 @@ func TestAssistantFailures(t *testing.T) {
 
 	// Signed out since asking: the turn ends without calling the model.
 	m := &script{}
-	status, out := k.ask(`{"text":"hello","new":true}`)
+	status, out := k.ask(`{"text":"hello"}`)
 	if status != http.StatusOK {
 		t.Fatal(status)
 	}
@@ -359,7 +584,7 @@ func TestAssistantFailures(t *testing.T) {
 	if _, err := k.pool.Exec(context.Background(), `UPDATE assistant_turns SET cost = 1`); err != nil {
 		t.Fatal(err)
 	}
-	if status, out := k.ask(`{"text":"hello","new":true}`); status != http.StatusTooManyRequests || out.Body.Turn != "assistant_daily_limit" {
+	if status, out := k.ask(`{"text":"hello"}`); status != http.StatusTooManyRequests || out.Body.Turn != "assistant_daily_limit" {
 		t.Errorf("daily cap: %d %s", status, out.Body.Turn)
 	}
 }
@@ -413,16 +638,26 @@ func TestAssistantCarriesOn(t *testing.T) {
 	}
 }
 
-// TestAssistantCleanup: chats unused for 30 days go, with their turns and messages; newer stay.
+// TestAssistantCleanup: messages go 30 days after they were written, though the chat is still in
+// use; a chat left with none goes too.
 func TestAssistantCleanup(t *testing.T) {
 	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
 	old, _ := k.turn(&script{}, `{"text":"old"}`)
-	recent, _ := k.turn(&script{}, `{"text":"recent","new":true}`)
-	if _, err := k.pool.Exec(context.Background(), `UPDATE assistant_chats SET last_at = now() - interval '31 days' WHERE id = $1`, old.Body.Chat); err != nil {
+	k.turn(&script{}, `{"text":"recent"}`)
+	ctx := context.Background()
+	for _, q := range []string{
+		`UPDATE assistant_messages SET created_at = now() - interval '31 days' WHERE turn_id = $1`,
+		`UPDATE assistant_turns SET created_at = now() - interval '31 days' WHERE id = $1`,
+	} {
+		if _, err := k.pool.Exec(ctx, q, old.Body.Turn); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := k.pool.Exec(ctx, `INSERT INTO assistant_chats (tenant_id, user_id, last_at) VALUES ($1, $2, now() - interval '31 days')`, tenantA, testkit.SellerA); err != nil {
 		t.Fatal(err)
 	}
 	w := &jobs.CleanupWorker{Queries: store.New(k.pool)}
-	if err := w.Work(context.Background(), nil); err != nil {
+	if err := w.Work(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
 	for table, want := range map[string]int{"assistant_chats": 1, "assistant_turns": 1, "assistant_messages": 2} {
@@ -430,7 +665,7 @@ func TestAssistantCleanup(t *testing.T) {
 			t.Errorf("%s: %d left, want %d", table, n, want)
 		}
 	}
-	if n := count(t, k.pool, `SELECT count(*) FROM assistant_chats WHERE id = $1`, recent.Body.Chat); n != 1 {
-		t.Errorf("the recent chat went")
+	if got := k.list("").Items; len(got) != 2 || got[1].Text != "recent" {
+		t.Errorf("left: %+v", got)
 	}
 }

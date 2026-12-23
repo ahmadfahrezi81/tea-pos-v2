@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 )
 
@@ -23,6 +24,7 @@ type WaitingOutput struct {
 	Claims      int           `json:"claims" jsonschema:"how many claims for this filter, listed or not"`
 	Zero        int           `json:"zero" jsonschema:"how many for this filter are worth Rp 0"`
 	Items       []WaitingItem `json:"items"`
+	Card        string        `json:"card,omitempty" jsonschema:"the card that lists everything waiting, whatever the filters"`
 }
 
 type WaitingItem struct {
@@ -95,6 +97,9 @@ var waitingTool = define(Tool{
 			break
 		}
 		q.Set("cursor", w.Body.Next)
+	}
+	if out.Total > 0 {
+		out.Card = cardRef(chatevent.LinkWaiting, "all")
 	}
 	out.Shown = len(out.Items)
 	out.More = out.Commissions+out.Claims > out.Shown

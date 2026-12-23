@@ -92,6 +92,7 @@ func sharedLink(ctx context.Context, q *store.Queries, caller auth.Caller, in *c
 func resolveLinks(ctx context.Context, fs *files.Storage, q *store.Queries, caller auth.Caller, items []contract.ChatMessage) error {
 	var days, payouts []pgtype.UUID
 	periods := map[string]bool{}
+	waits := false
 	for _, m := range items {
 		if m.Link == nil {
 			continue
@@ -116,6 +117,8 @@ func resolveLinks(ctx context.Context, fs *files.Storage, q *store.Queries, call
 			}
 		case chatevent.LinkPayPeriod:
 			periods[m.Link.ID] = true
+		case chatevent.LinkWaiting:
+			waits = true
 		}
 	}
 	dayScreens, err := dayPreviews(ctx, q, caller, days)
@@ -129,6 +132,12 @@ func resolveLinks(ctx context.Context, fs *files.Storage, q *store.Queries, call
 	periodScreens, err := periodPreviews(ctx, q, caller, periods)
 	if err != nil {
 		return err
+	}
+	var waiting *contract.WaitingPreview
+	if waits {
+		if waiting, err = waitingPreview(ctx, q, caller); err != nil {
+			return err
+		}
 	}
 	for _, m := range items {
 		l := m.Link
@@ -150,6 +159,8 @@ func resolveLinks(ctx context.Context, fs *files.Storage, q *store.Queries, call
 				total, people := p.ToPay+p.Paid, int64(len(p.People)+p.More)
 				l.Open, l.Start, l.End, l.Total, l.People, l.Period = true, l.ID, p.End, &total, &people, p
 			}
+		case chatevent.LinkWaiting:
+			l.Open, l.Waiting = waiting != nil, waiting
 		}
 	}
 	return fillForwards(ctx, fs, q, caller, items)
@@ -292,6 +303,23 @@ func periodPreviews(ctx context.Context, q *store.Queries, caller auth.Caller, s
 		out[s] = p
 	}
 	return out, nil
+}
+
+// waitingPreview is everything still to approve now, the most money first.
+func waitingPreview(ctx context.Context, q *store.Queries, caller auth.Caller) (*contract.WaitingPreview, error) {
+	rows, err := q.PayWaitingByPerson(ctx, caller.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	w := &contract.WaitingPreview{}
+	people := make([]contract.PreviewPerson, len(rows))
+	for i, r := range rows {
+		w.Count += int(r.Items)
+		w.Amount += r.Amount
+		people[i] = contract.PreviewPerson{UserID: r.UserID.String(), Name: r.Name, Avatar: r.Avatar, Value: r.Amount}
+	}
+	w.People, w.More = shortList(people)
+	return w, nil
 }
 
 // releaseNotes is a What's new version's lines, per app, from Go's copy of the file.

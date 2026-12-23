@@ -109,6 +109,13 @@ func registerChat(api huma.API, d Deps) {
 				}
 				out.Body.Channels[i] = c
 			}
+			if assistantOn(d, caller) {
+				n, err := d.Queries.CountAssistantUnread(ctx, store.CountAssistantUnreadParams{UserID: caller.UserID, TenantID: caller.TenantID})
+				if err != nil {
+					return nil, err
+				}
+				out.Body.Assistant = &contract.AssistantRow{Unread: int(n)}
+			}
 			return out, nil
 		})
 

@@ -1,51 +1,93 @@
 package contract
 
+import "github.com/ahmadfahrezi81/tea-pos-v2/api/internal/page"
+
 // AssistantAskInput is one question to the Assistant (task 135). It is answered in the
-// background: the phone hears of the answer through live updates (kind assistant) and reads the chat.
+// background: the phone hears of the answer through live updates (kind assistant) and reads the list.
 type AssistantAskInput struct {
 	Tenant string `path:"tenant"`
 	Body   struct {
 		Text string `json:"text" minLength:"1" maxLength:"2000"`
-		Chat string `json:"chat,omitempty" format:"uuid" doc:"Carry on this chat; left out, the latest one if used in the last 30 minutes, else a new one"`
-		New  bool   `json:"new,omitempty" doc:"Start a new chat"`
 	}
 }
 
 type AssistantAskOutput struct {
 	Body struct {
-		Chat string `json:"chat" format:"uuid"`
 		Turn string `json:"turn" format:"uuid"`
 	}
 }
 
-type AssistantChatInput struct {
+type AssistantMessagesInput struct {
+	Tenant string `path:"tenant"`
+	page.Input
+}
+
+type AssistantMessagesOutput struct {
+	Body struct {
+		page.Output[AssistantMessage]
+		// Closed: the business's limit for today is reached; the box is closed until tomorrow.
+		Closed bool `json:"closed,omitempty"`
+	}
+}
+
+// AssistantMessage is a question, an answer or a card, as the phone shows it.
+type AssistantMessage struct {
+	ID   string `json:"id" format:"uuid"`
+	Turn string `json:"turn" format:"uuid"`
+	Role string `json:"role" enum:"user,assistant,card"`
+	Text string `json:"text,omitempty" doc:"The question or the answer"`
+	At   string `json:"at" format:"date-time"`
+	// The turn it belongs to: a question shows Thinking or why it failed; an answer, Wrong.
+	Status string         `json:"status" enum:"queued,running,done,failed"`
+	Error  string         `json:"error,omitempty" doc:"Why the turn failed: assistant_unavailable, assistant_budget, assistant_too_much, assistant_cut_off, assistant_signed_out, assistant_failed"`
+	Wrong  bool           `json:"wrong,omitempty" doc:"The person marked this answer wrong"`
+	Link   *ChatLink      `json:"link,omitempty" doc:"The screen the answer talks about"`
+	Card   *AssistantCard `json:"card,omitempty"`
+}
+
+// AssistantCard is a change that waits for the person's own tap: commissions and claims to
+// approve or reject, or a message to post.
+type AssistantCard struct {
+	Action    string `json:"action" enum:"approve,reject,post"`
+	ExpiresAt string `json:"expiresAt" format:"date-time"`
+	Result    string `json:"result,omitempty" enum:"confirmed,cancelled,changed" doc:"How it ended; empty while it waits. Changed: something in it changed first, nothing was saved"`
+	// Approve and reject.
+	Count  int                   `json:"count,omitempty"`
+	Amount int64                 `json:"amount,omitempty"`
+	People []AssistantCardPerson `json:"people,omitempty"`
+	// Post.
+	Channel string   `json:"channel,omitempty"`
+	Text    string   `json:"text,omitempty"`
+	Tagged  []string `json:"tagged,omitempty"`
+	Screen  string   `json:"screen,omitempty" doc:"The screen shared with the message, in words"`
+}
+
+type AssistantCardPerson struct {
+	Name        string `json:"name"`
+	Commissions int    `json:"commissions,omitempty"`
+	Claims      int    `json:"claims,omitempty"`
+	Amount      int64  `json:"amount"`
+}
+
+type AssistantCardInput struct {
 	Tenant string `path:"tenant"`
 	ID     string `path:"id" format:"uuid"`
 }
 
-type AssistantChatOutput struct {
-	Body AssistantChat
+type AssistantCardOutput struct {
+	Body struct {
+		Result string `json:"result" enum:"confirmed,cancelled,changed"`
+	}
 }
 
-// AssistantChat is one of the person's chats with the Assistant, as the phone shows it.
-type AssistantChat struct {
-	ID       string             `json:"id" format:"uuid"`
-	Messages []AssistantMessage `json:"messages" nullable:"false"`
-	Turns    []AssistantTurn    `json:"turns" nullable:"false"`
+type AssistantReadInput struct {
+	Tenant string `path:"tenant"`
+	Body   struct {
+		At string `json:"at" format:"date-time" doc:"The newest message shown"`
+	}
 }
 
-type AssistantMessage struct {
-	ID   string `json:"id" format:"uuid"`
-	Turn string `json:"turn" format:"uuid"`
-	Role string `json:"role" enum:"user,assistant,preview"`
-	// Text is the question or the answer; for a preview, what the tool showed, as JSON.
-	Text string `json:"text"`
-	Tool string `json:"tool,omitempty" doc:"A preview's tool: approve or post"`
-	At   string `json:"at" format:"date-time"`
-}
-
-type AssistantTurn struct {
-	ID     string `json:"id" format:"uuid"`
-	Status string `json:"status" enum:"queued,running,done,failed"`
-	Error  string `json:"error,omitempty" doc:"Why it failed: assistant_unavailable, assistant_budget, assistant_too_much, assistant_cut_off, assistant_signed_out, assistant_failed"`
+type AssistantTurnInput struct {
+	Tenant string `path:"tenant"`
+	ID     string `path:"id" format:"uuid"`
 }

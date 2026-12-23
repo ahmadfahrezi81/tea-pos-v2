@@ -42,6 +42,7 @@
         "./StoreLabel": "./frame/StoreLabel.tsx",
         "./tasks": "./session/tasks.ts",
         "./tenant": "./session/tenant.tsx",
+        "./failed": "./session/failed.ts",
         "./useApiMutation": "./session/useApiMutation.ts",
         "./WhatsNewScreen": "./screens/WhatsNewScreen.tsx"
     },
