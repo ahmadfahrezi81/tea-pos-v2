@@ -10,7 +10,8 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Check, ClipboardCheck, X } from "lucide-react";
 
 import { useCard, useCardMessage, type AssistantCard, type CardEnd } from "./assistant";
-import { withEmoji } from "./emoji/Twemoji";
+import { peopleCount } from "./events";
+import { keepMoney, MessageText } from "./messages";
 import { rememberPlace } from "./scroll";
 
 // The Assistant's card (task 137): what will change, and the only button that saves it. It only
@@ -41,6 +42,14 @@ const words = (t: Translate, key: MessageKey, c: AssistantCard) =>
         .replace("{amount}", formatMoney(c.amount ?? 0))
         .replace("{name}", () => c.channel ?? "");
 
+/** Who and how much a cancelled card was about, or which chat. */
+function cancelled(t: Translate, c: AssistantCard) {
+    const people = c.people ?? [];
+    if (c.action === "post" || !people.length) return words(t, TITLE[c.action], c);
+    const who = people.length === 1 ? people[0]!.name : peopleCount(people.length, t);
+    return `${who}, ${keepMoney(formatMoney(c.amount ?? 0))}`;
+}
+
 /** "2 commissions, 1 claim". */
 function waitingLine(t: Translate, p: Person) {
     const part = (n: number | undefined, one: MessageKey, many: MessageKey) =>
@@ -56,12 +65,19 @@ function PeopleToDecide({ people }: { people: Person[] }) {
     return (
         <ul>
             {people.map((p, i) => (
-                <li key={i} className="border-b border-slate-100 py-2.5 last:border-b-0">
-                    <p className="text-[16px] font-semibold wrap-anywhere text-gray-900">
-                        {p.name}
-                    </p>
-                    <p className="text-[14px] wrap-anywhere text-gray-700">{waitingLine(t, p)}</p>
-                    <p className="text-right text-[16px] font-semibold wrap-anywhere text-gray-900">
+                <li
+                    key={i}
+                    className="flex flex-wrap items-center gap-x-3 border-b border-slate-100 py-2.5 last:border-b-0"
+                >
+                    <div className="min-w-0 flex-1 basis-32">
+                        <p className="text-[16px] font-semibold wrap-anywhere text-gray-900">
+                            {p.name}
+                        </p>
+                        <p className="text-[14px] wrap-anywhere text-gray-700">
+                            {waitingLine(t, p)}
+                        </p>
+                    </div>
+                    <p className="ml-auto text-right text-[16px] font-semibold wrap-anywhere text-gray-900">
                         {formatMoney(p.amount)}
                     </p>
                 </li>
@@ -118,9 +134,7 @@ function Ended({
                 <span className="min-w-0 wrap-anywhere">
                     {end === "confirmed"
                         ? words(t, DONE[c.action], c)
-                        : t("chat.cancelledLine").replace("{what}", () =>
-                              words(t, TITLE[c.action], c),
-                          )}
+                        : t("chat.cancelledLine").replace("{what}", () => cancelled(t, c))}
                 </span>
             </p>
         );
@@ -170,9 +184,10 @@ export function DecisionCard({
             </p>
             {c.action === "post" ? (
                 <>
-                    <p className="border-l-4 border-slate-200 pl-3 text-[16px] leading-6 wrap-anywhere whitespace-pre-wrap text-gray-900">
-                        {withEmoji(c.text ?? "")}
-                    </p>
+                    <MessageText
+                        text={c.text ?? ""}
+                        className="border-l-4 border-slate-200 pl-3 text-[16px] leading-6 wrap-anywhere whitespace-pre-wrap text-gray-900"
+                    />
                     {!!c.tagged?.length && (
                         <p className="text-[14px] wrap-anywhere text-gray-700">
                             {t("chat.cardTagged").replace("{names}", () => c.tagged!.join(", "))}

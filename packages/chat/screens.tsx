@@ -1,4 +1,4 @@
-import { formatCalendarDay, formatCount, formatMoney, formatTime, weeks } from "@tea-pos/format";
+import { formatCalendarDay, formatCount, formatMoney, localDate, weeks } from "@tea-pos/format";
 import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { useApp } from "@tea-pos/shell/AppContext";
@@ -72,14 +72,16 @@ function Frame({
                         <Icon size={20} />
                     </span>
                     <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[16px] font-bold leading-5 text-gray-900">
-                            {head.title}
+                        <span className="flex items-start gap-2.5">
+                            <span className="min-w-0 flex-1 break-words text-[16px] font-bold leading-5 text-gray-900">
+                                {head.title}
+                            </span>
+                            {head.status && <Status status={head.status} />}
                         </span>
-                        <span className="block truncate text-[13px] leading-5 text-gray-600">
+                        <span className="block text-[13px] leading-5 wrap-anywhere text-gray-600">
                             {head.line}
                         </span>
                     </span>
-                    {head.status && <Status status={head.status} />}
                     <button
                         type="button"
                         aria-label={t("chat.cardMenu")}
@@ -136,10 +138,24 @@ function Frame({
     );
 }
 
-const Tile = ({ label, value, tone }: { label: string; value: string; tone: string }) => (
-    <div className={`min-w-0 rounded-xl px-3 py-2 ${tone}`}>
-        <p className="truncate text-xs font-medium">{label}</p>
-        <p className="truncate text-[17px] font-bold">{value}</p>
+/** Number boxes side by side; one that would be cut short goes to the next line instead. */
+const TILES = "flex flex-wrap gap-1.5 *:grow";
+const HALF = "basis-[calc(50%-0.25rem)]";
+
+const Tile = ({
+    label,
+    value,
+    tone,
+    half,
+}: {
+    label: string;
+    value: string;
+    tone: string;
+    half?: boolean;
+}) => (
+    <div className={`rounded-xl px-3 py-2 whitespace-nowrap ${half ? HALF : ""} ${tone}`}>
+        <p className="text-xs font-medium">{label}</p>
+        <p className="text-[17px] font-bold">{value}</p>
     </div>
 );
 
@@ -194,11 +210,10 @@ function People({
                         className={`flex w-full items-center gap-2.5 border-b border-slate-100 py-2 text-left last:border-b-0 ${go ? "active:opacity-60" : ""}`}
                     >
                         <Avatar url={p.avatar} size={28} />
-                        <span className="min-w-0 flex-1 truncate text-[15px] text-gray-900">
-                            {p.name}
-                        </span>
-                        <span className="shrink-0 text-[15px] font-semibold text-gray-900">
-                            {value(p)}
+                        {/* On a small phone the amount goes under the name, not over it. */}
+                        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 text-[15px] text-gray-900">
+                            <span className="min-w-0 grow basis-24 break-words">{p.name}</span>
+                            <span className="shrink-0 font-semibold">{value(p)}</span>
                         </span>
                         {p.status && <Status status={p.status} />}
                         {go && <ChevronRight size={18} className="shrink-0 text-gray-600" />}
@@ -214,76 +229,52 @@ function People({
     );
 }
 
-/** A store's day, as the top of its day screen. */
+function Line({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div className="flex items-baseline justify-between gap-3">
+            <span className="text-[15px] text-gray-700">{label}</span>
+            <span className="whitespace-nowrap text-[15px] font-semibold text-gray-900">
+                {children}
+            </span>
+        </div>
+    );
+}
+
+/** A store's day in short: the money, the cash, who sold. The rest is on its page. */
 function DayScreen({ d }: { d: NonNullable<ChatLink["day"]> }) {
     const t = useT();
-    const locale = useLocale();
+    const off = (d.counted ?? d.expected) - d.expected;
     return (
-        <>
-            {d.openedBy && (
-                <p className="text-[13px] text-gray-600">
-                    {t("chat.openedBy")
-                        .replace("{name}", d.openedBy)
-                        .replace("{time}", d.openedAt ? formatTime(d.openedAt, locale) : "")}
-                </p>
-            )}
-            <div className="grid grid-cols-3 gap-1.5">
-                <Tile
-                    label={t("chat.sales")}
-                    value={formatMoney(d.sales)}
-                    tone="bg-green-50 text-green-900"
-                />
-                <Tile
-                    label={t("chat.orders")}
-                    value={formatCount(d.orders)}
-                    tone="bg-violet-50 text-violet-900"
-                />
-                <Tile
-                    label={t("chat.cupsLabel")}
-                    value={formatCount(d.cups)}
-                    tone="bg-orange-50 text-orange-900"
-                />
+        <div className="-my-2.5 divide-y divide-slate-200">
+            <div className="space-y-1.5 py-2.5">
+                <Line label={t("chat.sales")}>{formatMoney(d.sales)}</Line>
+                <Line label={t("chat.expenses")}>{formatMoney(d.expenses)}</Line>
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
-                <Tile
-                    label={t("chat.expenses")}
-                    value={formatMoney(d.expenses)}
-                    tone="bg-red-50 text-red-900"
-                />
-                <Tile
-                    label={t("chat.expected")}
-                    value={formatMoney(d.expected)}
-                    tone="bg-blue-50 text-blue-900"
-                />
-            </div>
-            {d.counted !== undefined && d.counted !== null && (
-                <div className="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2 text-amber-900">
-                    <span className="text-xs font-medium">{t("chat.counted")}</span>
-                    <span className="text-[15px] font-bold">
-                        {formatMoney(d.counted)}
-                        {d.counted !== d.expected && (
-                            <span
-                                className={`ml-1.5 text-xs ${d.counted < d.expected ? "text-red-700" : "text-green-700"}`}
-                            >
-                                {d.counted < d.expected ? "−" : "+"}
-                                {formatMoney(Math.abs(d.counted - d.expected)).replace("Rp ", "")}
-                            </span>
+            <div className="space-y-1.5 py-2.5">
+                <Line label={t("chat.expected")}>{formatMoney(d.expected)}</Line>
+                {d.counted !== undefined && d.counted !== null && (
+                    <>
+                        <Line label={t("chat.counted")}>{formatMoney(d.counted)}</Line>
+                        {off !== 0 && (
+                            <Line label={t("chat.difference")}>
+                                <span className={off < 0 ? "text-red-700" : "text-green-700"}>
+                                    {off < 0 ? "−" : "+"}
+                                    {formatMoney(Math.abs(off))}
+                                </span>
+                            </Line>
                         )}
-                    </span>
-                </div>
-            )}
+                    </>
+                )}
+            </div>
             {d.sellers.length > 0 && (
-                <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-gray-600">
-                        {t("chat.whoWorked")}
-                    </p>
+                <div className="py-1">
                     <People
                         people={d.sellers}
                         value={(p) => t("chat.cups").replace("{n}", formatCount(p.value))}
                     />
                 </div>
             )}
-        </>
+        </div>
     );
 }
 
@@ -300,15 +291,17 @@ function PeriodScreen({
     const done = p.toPay === 0 && p.toReview === 0 && p.paid > 0;
     return (
         <>
-            <div className={`grid gap-1.5 ${done ? "grid-cols-1" : "grid-cols-2"}`}>
+            <div className={TILES}>
                 {!done && (
                     <Tile
+                        half
                         label={t("chat.toPay")}
                         value={formatMoney(p.toPay)}
                         tone="bg-amber-50 text-amber-900"
                     />
                 )}
                 <Tile
+                    half
                     label={t("chat.paidTotal")}
                     value={formatMoney(p.paid)}
                     tone="bg-green-50 text-green-900"
@@ -335,32 +328,30 @@ function PayslipScreen({ s }: { s: NonNullable<ChatLink["payslip"]> }) {
     const locale = useLocale();
     return (
         <>
-            <div className="grid grid-cols-4 gap-1.5">
-                <Tile
-                    label={t("chat.orders")}
-                    value={formatCount(s.orders)}
-                    tone="bg-violet-50 text-violet-900"
-                />
-                <Tile
-                    label={t("chat.cupsLabel")}
-                    value={formatCount(s.cups)}
-                    tone="bg-orange-50 text-orange-900"
-                />
-                <div className="col-span-2">
+            <div className={TILES}>
+                <div className={`${TILES} ${HALF}`}>
                     <Tile
-                        label={t("chat.totalPay")}
-                        value={formatMoney(s.total)}
-                        tone="bg-green-50 text-green-900"
+                        label={t("chat.orders")}
+                        value={formatCount(s.orders)}
+                        tone="bg-violet-50 text-violet-900"
+                    />
+                    <Tile
+                        label={t("chat.cupsLabel")}
+                        value={formatCount(s.cups)}
+                        tone="bg-orange-50 text-orange-900"
                     />
                 </div>
+                <Tile
+                    half
+                    label={t("chat.totalPay")}
+                    value={formatMoney(s.total)}
+                    tone="bg-green-50 text-green-900"
+                />
             </div>
             {s.paidAt && (
                 <p className="text-[13px] text-gray-900">
                     {t("chat.paidOn")
-                        .replace(
-                            "{date}",
-                            formatCalendarDay(s.paidAt.slice(0, 10), locale, "short"),
-                        )
+                        .replace("{date}", formatCalendarDay(localDate(s.paidAt), locale, "short"))
                         .replace("{name}", s.paidBy || "—")}
                 </p>
             )}

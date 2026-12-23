@@ -15,6 +15,10 @@ export function period(start: string, end: string, locale: Locale): string {
     return `${formatCalendarDay(start, locale, same ? "day" : "dayMonth")}–${formatCalendarDay(end, locale, "dayMonth")}`;
 }
 
+/** `1 person`, `5 people`. */
+export const peopleCount = (n: number, t: T) =>
+    n === 1 ? t("chat.onePerson") : t("chat.people").replace("{n}", formatCount(n));
+
 // What a fix to a day changed (task 106).
 const FIX_KIND: Record<string, MessageKey> = {
     opening: "chat.evFixOpening",
@@ -136,7 +140,7 @@ export function eventText(
             return fill("chat.evPayTotal", {
                 period: period(str(d?.start), str(d?.end), locale),
                 total: formatMoney(num(d?.total)),
-                n: formatCount(num(d?.people)),
+                who: peopleCount(num(d?.people), t),
             });
         case "pay_all_paid":
             return fill("chat.evPayAllPaid", {

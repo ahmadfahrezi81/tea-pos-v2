@@ -16,9 +16,11 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { ActivityList, useActivityUnread } from "./ActivityList";
 import { AiBadge, AssistantFace } from "./AssistantFace";
+import { ChannelFace } from "./ChannelFace";
 import { eventText } from "./events";
+import { keepMoney } from "./messages";
 import { useChatAdmin, useFollow } from "./groups";
-import { channelName, KIND_ICON, listTime } from "./labels";
+import { channelName, listTime } from "./labels";
 import { useChannel } from "./queries";
 import { typingText, useTyping } from "./typing";
 import { withEmoji } from "./emoji/Twemoji";
@@ -64,8 +66,11 @@ function Chats() {
     );
 }
 
+/** Every row's picture is the same size, so the names line up. */
+const FACE = 44;
+
 /**
- * Messages: what only this person sees first (the Assistant, their Notifications once it has a
+ * Messages: what only this person sees first (the Assistant, their Inbox once it has a
  * message), then their channels. A chat admin also sees Other channels (RFC screen 1): not
  * theirs, opened to read, followed to be told.
  */
@@ -107,7 +112,7 @@ function Channels() {
                         {data.assistant && (
                             <PersonalRow
                                 to="assistant"
-                                face={<AssistantFace size={40} />}
+                                face={<AssistantFace size={FACE} />}
                                 name={t("chat.assistant")}
                                 badge={<AiBadge />}
                                 unread={data.assistant.unread}
@@ -116,11 +121,7 @@ function Channels() {
                         {inbox && (
                             <PersonalRow
                                 to={inbox.id}
-                                face={
-                                    <span className="flex size-10 items-center justify-center rounded-xl bg-slate-100">
-                                        <Bell size={20} className="text-gray-900" />
-                                    </span>
-                                }
+                                face={<ChannelFace kind="personal" size={FACE} />}
                                 name={channelName(inbox, t)}
                                 unread={inbox.unread}
                             />
@@ -146,9 +147,7 @@ function Channels() {
                     onClick={() => void navigate({ to: `/${slug}/chats/new-group` })}
                     className="mt-3 flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-left active:opacity-70"
                 >
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-brand/10 text-brand">
-                        <Plus size={20} />
-                    </span>
+                    <ChannelFace kind="group" size={FACE} icon={Plus} />
                     <span className="text-[16px] font-medium text-gray-900">
                         {t("chat.newGroup")}
                     </span>
@@ -258,7 +257,7 @@ function PushCard() {
     );
 }
 
-/** Something only its person sees: smaller than a channel's row, its name and how much is unread. */
+/** Something only its person sees: one line, its name and how much is unread. */
 function PersonalRow({
     to,
     face,
@@ -299,7 +298,6 @@ function ChannelRow({ channel: c }: { channel: ChatChannel }) {
     const t = useT();
     const slug = useSlug();
     const navigate = useNavigate();
-    const Icon = KIND_ICON[c.kind];
     const typers = useTyping(c.id);
     const typing = typers.length > 0;
     const locale = useLocale();
@@ -307,11 +305,7 @@ function ChannelRow({ channel: c }: { channel: ChatChannel }) {
     return (
         <ListRow
             top
-            leading={
-                <span className="flex size-12 items-center justify-center rounded-xl bg-slate-100">
-                    <Icon size={22} className="text-gray-900" />
-                </span>
-            }
+            leading={<ChannelFace kind={c.kind} size={FACE} />}
             // As WhatsApp (owner, task 077): the name and the time; the last message and the count.
             title={
                 <span className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-0.5">
@@ -340,7 +334,7 @@ function ChannelRow({ channel: c }: { channel: ChatChannel }) {
                         {typing ? (
                             <TypingWho channelId={c.id} ids={typers} />
                         ) : (
-                            withEmoji(lastLine(c, t, locale))
+                            withEmoji(keepMoney(lastLine(c, t, locale)))
                         )}
                     </span>
                     <span className="flex h-5 justify-end self-start">

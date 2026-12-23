@@ -14,7 +14,7 @@ import {
     type LucideIcon,
 } from "lucide-react";
 
-import { period } from "./events";
+import { peopleCount, period } from "./events";
 import type { ChatMessage } from "./queries";
 
 // Links between the apps (Step 75): a message points at a screen by {kind, id}; Go fills the
@@ -89,10 +89,7 @@ export function LinkCard({
                 break;
             case "pay_period":
                 title = `${t(label)} ${period(link.start ?? "", link.end ?? "", locale)}`;
-                line = [
-                    formatMoney(link.total ?? 0),
-                    t("chat.people").replace("{n}", formatCount(link.people ?? 0)),
-                ]
+                line = [formatMoney(link.total ?? 0), peopleCount(link.people ?? 0, t)]
                     .filter(Boolean)
                     .join(" · ");
                 break;

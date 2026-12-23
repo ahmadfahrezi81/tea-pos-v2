@@ -18,12 +18,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
     AtSign,
-    Bell,
     Camera,
     CircleAlert,
     Clock,
     EllipsisVertical,
     Image as ImageIcon,
+    Inbox,
     MessagesSquare,
     Plus,
     Smile,
@@ -36,7 +36,7 @@ import { ChannelHeader } from "./ChannelInfo";
 import { DevCard } from "./developer";
 import { eventText, weatherRecap, weatherSummary } from "./events";
 import { hasScreen, RainCard, ScreenCard } from "./screens";
-import { BotBadge, SystemFace, ViaAiBadge } from "./SystemFace";
+import { BotBadge, SentViaAssistant, SystemFace } from "./SystemFace";
 import { channelName, KIND_ICON, listTime } from "./labels";
 import { LinkCard } from "./links";
 import {
@@ -45,7 +45,9 @@ import {
     DownArrow,
     FloatingDay,
     MessageList,
+    MessageText,
     Row,
+    keepMoney,
     TEXT,
     useGrowingBox,
     SendButton,
@@ -240,7 +242,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 <EmptyState
                     title={t("chat.noMessages")}
                     body={t(channel.readOnly ? "chat.noMessagesInbox" : "chat.noMessagesSub")}
-                    icon={personal ? Bell : MessagesSquare}
+                    icon={personal ? Inbox : MessagesSquare}
                     className="py-16"
                 />
             )}
@@ -387,7 +389,8 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     }
                     // In a thread, Reply is its box; in the chat, it opens the message's thread.
                     onReply={() => (root ? focusBox() : openThread(menuOf))}
-                    onSeen={() => setSeenOf(menuOf)}
+                    onSeen={personal ? undefined : () => setSeenOf(menuOf)}
+                    canLink={!personal && !menuOf.deleted}
                     onForward={menuOf.deleted ? undefined : () => setForwardOf(menuOf)}
                     onClose={() => {
                         setMenuOf(null);
@@ -732,7 +735,7 @@ function Message({
                 <p className={TEXT}>
                     {/* System's @everyone (task 102), lit as a person's mention of everyone. */}
                     {m.mentions?.includes("everyone") && <>{withMentions("@everyone", [])} </>}
-                    {eventText(m, t, locale)}
+                    {keepMoney(eventText(m, t, locale))}
                 </p>
                 {m.event?.startsWith("dev_") && <DevCard m={m} />}
                 {/* Everyone paid: a plain line, its period's card is the thread's first message. */}
@@ -784,7 +787,6 @@ function Message({
                             {t("chat.vip")}
                         </Badge>
                     )}
-                    {m.via && <ViaAiBadge />}
                 </>
             }
             time={time}
@@ -817,14 +819,16 @@ function Message({
                 <p className={`${TEXT} italic text-gray-600`}>{t("chat.deleted")}</p>
             ) : (
                 m.body && (
-                    <p className={TEXT}>
-                        {withMentions(m.body, names, false, myName)}
+                    <MessageText
+                        text={m.body}
+                        draw={(line) => withMentions(line, names, false, myName)}
+                    >
                         {m.editedAt && (
                             <span className="ml-1 text-[13px] text-gray-600">
                                 ({t("chat.edited")})
                             </span>
                         )}
-                    </p>
+                    </MessageText>
                 )
             )}
             {!m.deleted && !!m.photos?.length && (
@@ -839,6 +843,7 @@ function Message({
             )}
             {!m.deleted && m.link && !screen && <LinkCard link={m.link} />}
             {!m.deleted && m.forward && <ForwardCard fw={m.forward} />}
+            {!m.deleted && m.via && <SentViaAssistant />}
             {!m.deleted && reactions}
             {!m.deleted && threadLine}
         </Row>
@@ -903,7 +908,9 @@ function Outgoing({
         >
             <div onClick={() => failed && setMenu(true)} className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
-                    {p.body && <p className={TEXT}>{withMentions(p.body, names)}</p>}
+                    {p.body && (
+                        <MessageText text={p.body} draw={(line) => withMentions(line, names)} />
+                    )}
                     {p.photos.length > 0 && (
                         <div className="mt-1.5">
                             <PhotoGrid
@@ -1350,7 +1357,7 @@ function Composer({
                                         box={box}
                                         disabled={!ready}
                                         onSend={submit}
-                                        className="ml-auto"
+                                        className="ml-auto bg-brand"
                                     />
                                 </div>
                             </div>
