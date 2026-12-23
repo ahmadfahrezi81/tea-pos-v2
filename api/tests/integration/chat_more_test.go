@@ -5,6 +5,7 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -198,6 +199,44 @@ func TestChatPushFollowsAccess(t *testing.T) {
 	want("a guest", guests, true)
 	if p := person(testkit.SellerA); len(p) != 1 || !p[0].On || p[0].SeenAt == nil {
 		t.Errorf("turned on: %+v", p)
+	}
+
+	// Turned off by an admin (task 144): quiet, still after signing in again, until turned on; the
+	// other person's phone rings on.
+	key := 0
+	turn := func(by *http.Cookie, user string, off bool) *http.Response {
+		t.Helper()
+		key++
+		return a.Send(t, http.MethodPut, "/tenants/tenant-a/uac/people/"+user+"/push/seller", "backoffice",
+			fmt.Sprintf(`{"off":%v}`, off), []string{fmt.Sprintf("Idempotency-Key: push-off-%d", key)}, by)
+	}
+	told := func(c *http.Cookie) bool {
+		t.Helper()
+		var me contract.Me
+		if err := json.NewDecoder(a.Request(t, http.MethodGet, "/me", "seller", c).Body).Decode(&me); err != nil {
+			t.Fatal(err)
+		}
+		return me.Tenants[0].PushOff
+	}
+	for range 2 {
+		if resp := turn(admin, testkit.SellerA, true); resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("turn off: %d %s", resp.StatusCode, code(t, resp))
+		}
+	}
+	want("turned off", pos, false)
+	want("turned off for someone else", guests, true)
+	again := phone(testkit.SellerA, "seller", pos)
+	want("turned off, signed in again", pos, false)
+	if p := person(testkit.SellerA); !p[0].On || !p[0].Off || !told(again) {
+		t.Errorf("turned off, as they and the admin see it: %+v, %v", p, told(again))
+	}
+	if resp := turn(testkit.Session(a.SignIn(t, testkit.GuestA, "backoffice")), testkit.SellerA, false); resp.StatusCode != http.StatusForbidden {
+		t.Errorf("a guest turns it on: %d", resp.StatusCode)
+	}
+	turn(admin, testkit.SellerA, false)
+	want("turned on again", pos, true)
+	if told(again) {
+		t.Error("turned on again, but they are told it is off")
 	}
 
 	// Backoffice access removed, chat kept: quiet; given back: rings again.

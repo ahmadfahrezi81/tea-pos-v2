@@ -1,6 +1,6 @@
 # Task 144 — Turn a person's notifications off from the backoffice
 
-**Status: approved 2026-12-24, in progress.**
+**Status: built 2026-12-24, tested and tried on a local copy of staging. Still to try on staging with a real phone.**
 
 ## The goal
 

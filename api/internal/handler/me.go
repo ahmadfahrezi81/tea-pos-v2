@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -99,8 +100,9 @@ func registerMe(api huma.API, d Deps) {
 					Tasks:      string(auth.GrantedLevel(t.Status, t.IsOwner, t.TasksAccess)),
 					Finance:    string(auth.GrantedLevel(t.Status, t.IsOwner, t.FinanceAccess)),
 				},
-				Owner:  t.IsOwner,
-				Stores: append([]contract.MeStore{}, byTenant[id]...),
+				PushOff: slices.Contains(t.PushOff, caller.App),
+				Owner:   t.IsOwner,
+				Stores:  append([]contract.MeStore{}, byTenant[id]...),
 			})
 		}
 		return out, nil

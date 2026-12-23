@@ -37,12 +37,14 @@ import {
     useSetChatGroups,
     useSetDetails,
     useSetPerson,
+    useSetPush,
     useUacChatGroups,
     useUacPerson,
     APP_LABEL,
     APPS,
     type Change,
     type Person,
+    type Push,
 } from "./uac";
 
 /** The levels each app offers (auth.Levels in Go); '' is no access. */
@@ -214,22 +216,52 @@ export function PersonPage({ userId }: { userId: string }) {
             {p.push && (
                 <section className="space-y-2">
                     <SectionLabel>{t("uac.push")}</SectionLabel>
-                    <InfoList>
+                    <div className="rounded-2xl bg-white px-4 py-1">
                         {p.push.map((x) => (
-                            <InfoRow key={x.app} label={t(APP_LABEL[x.app])}>
-                                {x.on
-                                    ? t("uac.pushOn").replace(
-                                          "{day}",
-                                          x.seenAt ? midSentence(formatDay(x.seenAt, locale)) : "",
-                                      )
-                                    : t("uac.pushOff")}
-                            </InfoRow>
+                            <PushRow
+                                key={x.app}
+                                person={p}
+                                push={x}
+                                editable={canWrite && (!p.owner || owner)}
+                            />
                         ))}
-                    </InfoList>
+                    </div>
                 </section>
             )}
 
             {canWrite && <SessionsCard person={p} />}
+        </div>
+    );
+}
+
+/** One app's notifications: the switch is ours, the line under the name says what their phone does. */
+function PushRow({ person, push, editable }: { person: Person; push: Push; editable: boolean }) {
+    const t = useT();
+    const locale = useLocale();
+    const save = useSetPush(person.id);
+    // Where the tap put it, until it is saved.
+    const off = save.isPending ? save.variables.off : push.off;
+    const app = t(APP_LABEL[push.app]);
+    let line = t("uac.pushPhoneOff");
+    if (off) line = t("uac.pushOff");
+    else if (push.on)
+        line = t("uac.pushOn").replace(
+            "{day}",
+            push.seenAt ? midSentence(formatDay(push.seenAt, locale)) : "",
+        );
+    return (
+        <div className="flex items-center gap-3 border-b-2 border-slate-100 py-3.5 last:border-b-0">
+            <div className="min-w-0 flex-1">
+                <p className="text-[17px] font-medium text-gray-800">{app}</p>
+                <p className="text-[14px] text-gray-700">{line}</p>
+            </div>
+            {editable && (
+                <Switch
+                    on={!off}
+                    label={`${t("uac.push")}, ${app}`}
+                    onChange={(on) => !save.isPending && save.mutate({ app: push.app, off: !on })}
+                />
+            )}
         </div>
     );
 }

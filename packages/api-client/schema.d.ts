@@ -1830,6 +1830,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/uac/people/{userId}/push/{app}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn a person's notifications off in one app, or on again */
+        put: operations["setUacPush"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/uac/people/{userId}/sessions": {
         parameters: {
             query?: never;
@@ -3216,6 +3233,8 @@ export interface components {
             owner: boolean;
             /** @example bi_weekly */
             payFrequency: string;
+            /** @description An admin turned this app's notifications off for them here */
+            pushOff?: boolean;
             /**
              * Format: date
              * @description When the tenant began: no picker goes before it
@@ -3896,6 +3915,9 @@ export interface components {
             /** @description Empty clears it */
             phone: string;
         };
+        SetUacPushInputBody: {
+            off: boolean;
+        };
         SetUserChatGroupsInputBody: {
             /** @description Every group the person is in, the whole list */
             groups: string[] | null;
@@ -4231,6 +4253,9 @@ export interface components {
         UacPush: {
             /** @enum {string} */
             app: "seller" | "backoffice" | "center";
+            /** @description An admin turned them off */
+            off: boolean;
+            /** @description Their phone has them on */
             on: boolean;
             /**
              * Format: date-time
@@ -8726,6 +8751,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setUacPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                userId: string;
+                app: "seller" | "backoffice" | "center";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetUacPushInputBody"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {

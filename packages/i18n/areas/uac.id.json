@@ -2,7 +2,8 @@
     "uac": {
         "push": "Notifikasi",
         "pushOn": "Nyala · dibuka {day}",
-        "pushOff": "Mati",
+        "pushOff": "Dimatikan",
+        "pushPhoneOff": "Mati di HP-nya",
         "owner": "Pemilik",
         "inactive": "Nonaktif",
         "apps": "Aplikasi",

@@ -375,6 +375,14 @@ type PayrollUserInfo struct {
 	UpdatedAt          pgtype.Timestamptz
 }
 
+type PushOff struct {
+	TenantID  pgtype.UUID
+	UserID    pgtype.UUID
+	App       string
+	OffBy     pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
 type PushSubscription struct {
 	ID         pgtype.UUID
 	UserID     pgtype.UUID

@@ -209,6 +209,7 @@ function FollowButton({ id }: { id: string }) {
  */
 function PushCard() {
     const t = useT();
+    const offByManager = !!useTenant()?.tenant.pushOff;
     const [state, setState] = useState<PushState | null>(null);
     const { turnOn, busy } = useTurnPushOn(setState);
     useEffect(() => {
@@ -216,7 +217,7 @@ function PushCard() {
     }, []);
     // An iPhone in Safari: notifications come only once the app is on the Home Screen.
     const iphoneTab = state === "unsupported" && isIPhone() && !isInstalled();
-    if (state !== "off" && state !== "blocked" && !iphoneTab) return null;
+    if (offByManager || (state !== "off" && state !== "blocked" && !iphoneTab)) return null;
     return (
         <div className="mt-3 flex items-start gap-3 rounded-2xl bg-white p-4">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand">

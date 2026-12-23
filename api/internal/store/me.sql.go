@@ -170,6 +170,7 @@ SELECT t.id, t.slug, t.name, t.pay_frequency, t.created_at, a.status,
         SELECT x.access FROM user_app_access x
         WHERE x.tenant_id = t.id AND x.user_id = a.user_id AND x.app = 'finance'
     ), '')::text AS finance_access,
+    ARRAY(SELECT o.app FROM push_off o WHERE o.tenant_id = t.id AND o.user_id = a.user_id)::text[] AS push_off,
     (a.levels_set OR EXISTS (
         SELECT 1 FROM user_app_access x WHERE x.tenant_id = t.id AND x.user_id = a.user_id AND x.app IN ('seller', 'backoffice')
     ))::bool AS has_levels
@@ -193,6 +194,7 @@ type ListUserTenantsRow struct {
 	TasksAccess      string
 	CenterAccess     string
 	FinanceAccess    string
+	PushOff          []string
 	HasLevels        bool
 }
 
@@ -220,6 +222,7 @@ func (q *Queries) ListUserTenants(ctx context.Context, userID pgtype.UUID) ([]Li
 			&i.TasksAccess,
 			&i.CenterAccess,
 			&i.FinanceAccess,
+			&i.PushOff,
 			&i.HasLevels,
 		); err != nil {
 			return nil, err

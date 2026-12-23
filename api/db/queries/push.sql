@@ -35,7 +35,7 @@ LIMIT 1;
 -- those who have not read it yet. A thread reply (@root_id): only those in the thread, who
 -- wrote in it or are named in it, @everyone being all of them (task 102).
 -- A phone rings only while its person may use its app here (auth.LevelIn's rule, as in
--- internal/auth/access.go) and is signed in to it (task 139).
+-- internal/auth/access.go) and is signed in to it (task 139), and no admin turned it off (task 144).
 WITH phones AS (
   SELECT ps.*, u.preferred_language
   FROM chat_channels c
@@ -50,6 +50,7 @@ WITH phones AS (
         AND NOT EXISTS (SELECT 1 FROM user_app_access l WHERE l.tenant_id = t.id AND l.user_id = u.id AND l.app IN ('seller', 'backoffice'))
         AND ((ps.app = 'seller' AND u.role IN ('USER', 'ADMIN')) OR (ps.app = 'backoffice' AND u.role = 'ADMIN'))))
     AND (ps.app <> 'seller' OR u.status = 'active')
+    AND NOT EXISTS (SELECT 1 FROM push_off o WHERE o.tenant_id = t.id AND o.user_id = u.id AND o.app = ps.app)
     AND EXISTS (
         SELECT 1 FROM sessions s
         WHERE s.expires_at > now() AND s.user_id = ps.user_id AND s.app = ps.app
@@ -147,3 +148,14 @@ WHERE ps.user_id = @user_id AND EXISTS (
     WHERE s.expires_at > now() AND s.user_id = ps.user_id AND s.app = ps.app
       AND (ps.session_id IS NULL OR s.id = ps.session_id))
 GROUP BY ps.app;
+
+-- name: PersonPushOff :many
+-- The apps an admin turned a person's notifications off in, here.
+SELECT app FROM push_off WHERE tenant_id = @tenant_id AND user_id = @user_id;
+
+-- name: TurnPushOff :exec
+INSERT INTO push_off (tenant_id, user_id, app, off_by) VALUES (@tenant_id, @user_id, @app, @off_by)
+ON CONFLICT DO NOTHING;
+
+-- name: TurnPushOn :exec
+DELETE FROM push_off WHERE tenant_id = @tenant_id AND user_id = @user_id AND app = @app;

@@ -26,6 +26,7 @@ WITH phones AS (
         AND NOT EXISTS (SELECT 1 FROM user_app_access l WHERE l.tenant_id = t.id AND l.user_id = u.id AND l.app IN ('seller', 'backoffice'))
         AND ((ps.app = 'seller' AND u.role IN ('USER', 'ADMIN')) OR (ps.app = 'backoffice' AND u.role = 'ADMIN'))))
     AND (ps.app <> 'seller' OR u.status = 'active')
+    AND NOT EXISTS (SELECT 1 FROM push_off o WHERE o.tenant_id = t.id AND o.user_id = u.id AND o.app = ps.app)
     AND EXISTS (
         SELECT 1 FROM sessions s
         WHERE s.expires_at > now() AND s.user_id = ps.user_id AND s.app = ps.app
@@ -87,7 +88,7 @@ type ChatPushTargetsRow struct {
 // those who have not read it yet. A thread reply (@root_id): only those in the thread, who
 // wrote in it or are named in it, @everyone being all of them (task 102).
 // A phone rings only while its person may use its app here (auth.LevelIn's rule, as in
-// internal/auth/access.go) and is signed in to it (task 139).
+// internal/auth/access.go) and is signed in to it (task 139), and no admin turned it off (task 144).
 func (q *Queries) ChatPushTargets(ctx context.Context, arg ChatPushTargetsParams) ([]ChatPushTargetsRow, error) {
 	rows, err := q.db.Query(ctx, chatPushTargets,
 		arg.ChannelID,
@@ -356,6 +357,73 @@ func (q *Queries) PersonPush(ctx context.Context, userID pgtype.UUID) ([]PersonP
 		return nil, err
 	}
 	return items, nil
+}
+
+const personPushOff = `-- name: PersonPushOff :many
+SELECT app FROM push_off WHERE tenant_id = $1 AND user_id = $2
+`
+
+type PersonPushOffParams struct {
+	TenantID pgtype.UUID
+	UserID   pgtype.UUID
+}
+
+// The apps an admin turned a person's notifications off in, here.
+func (q *Queries) PersonPushOff(ctx context.Context, arg PersonPushOffParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, personPushOff, arg.TenantID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var app string
+		if err := rows.Scan(&app); err != nil {
+			return nil, err
+		}
+		items = append(items, app)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const turnPushOff = `-- name: TurnPushOff :exec
+INSERT INTO push_off (tenant_id, user_id, app, off_by) VALUES ($1, $2, $3, $4)
+ON CONFLICT DO NOTHING
+`
+
+type TurnPushOffParams struct {
+	TenantID pgtype.UUID
+	UserID   pgtype.UUID
+	App      string
+	OffBy    pgtype.UUID
+}
+
+func (q *Queries) TurnPushOff(ctx context.Context, arg TurnPushOffParams) error {
+	_, err := q.db.Exec(ctx, turnPushOff,
+		arg.TenantID,
+		arg.UserID,
+		arg.App,
+		arg.OffBy,
+	)
+	return err
+}
+
+const turnPushOn = `-- name: TurnPushOn :exec
+DELETE FROM push_off WHERE tenant_id = $1 AND user_id = $2 AND app = $3
+`
+
+type TurnPushOnParams struct {
+	TenantID pgtype.UUID
+	UserID   pgtype.UUID
+	App      string
+}
+
+func (q *Queries) TurnPushOn(ctx context.Context, arg TurnPushOnParams) error {
+	_, err := q.db.Exec(ctx, turnPushOn, arg.TenantID, arg.UserID, arg.App)
+	return err
 }
 
 const upsertPushSubscription = `-- name: UpsertPushSubscription :exec

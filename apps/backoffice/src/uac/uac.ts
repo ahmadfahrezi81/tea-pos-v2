@@ -95,6 +95,31 @@ export function useSetDetails(userId: string) {
     );
 }
 
+/** Turns a person's notifications off in one app, or on again. */
+export function useSetPush(userId: string) {
+    const tenant = useSlug();
+    const queryClient = useQueryClient();
+    return useApiMutation<unknown, { app: Push["app"]; off: boolean }>(
+        async ({ app, off }, headers) => {
+            const { error } = await api.PUT("/tenants/{tenant}/uac/people/{userId}/push/{app}", {
+                params: { path: { tenant, userId, app } },
+                body: { off },
+                headers,
+            });
+            if (error) throw error;
+        },
+        {
+            // Awaited, so the switch waits for the new state.
+            onSuccess: () =>
+                queryClient.invalidateQueries({
+                    predicate: (q) =>
+                        String(q.queryKey[1] ?? "").includes("/uac") || q.queryKey[0] === "me",
+                }),
+        },
+    );
+}
+
+export type Push = NonNullable<components["schemas"]["UacPerson"]["push"]>[number];
 export type Session = components["schemas"]["UacSession"];
 
 const sessionsPath = "/tenants/{tenant}/uac/people/{userId}/sessions";
