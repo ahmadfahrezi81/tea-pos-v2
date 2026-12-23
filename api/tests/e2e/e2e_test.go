@@ -451,14 +451,14 @@ func TestMCP_ToolsAnswerAsThePerson(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	slices.Sort(names)
-	if strings.Join(names, ",") != "approve,confirm,day,find,help,orders,pay,post,sales,waiting" {
+	if strings.Join(names, ",") != "approve,confirm,day,finance,find,help,orders,pay,post,sales,waiting" {
 		t.Fatalf("tools: %v", names)
 	}
 	// Each answers, within about 2,000 tokens (8,000 bytes) on the seed's data.
 	for _, call := range []struct{ name, args string }{
 		{"sales", `{"when":"this_month","byDay":true,"products":true}`}, {"orders", `{"limit":50}`}, {"pay", `{}`},
 		{"day", `{"store":"Test A Central","when":"yesterday"}`}, {"find", `{"name":"test"}`}, {"waiting", `{"limit":50}`},
-		{"help", `{"question":"how do I close a day?"}`},
+		{"help", `{"question":"how do I close a day?"}`}, {"finance", `{}`},
 	} {
 		var args map[string]any
 		_ = json.Unmarshal([]byte(call.args), &args)
