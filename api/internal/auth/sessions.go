@@ -155,8 +155,9 @@ func (s *Sessions) Forget(token string) {
 // DeleteAll ends every session of the user; other processes' caches drop theirs within cacheTTL,
 // the realtime hub at once (it is told).
 func (s *Sessions) DeleteAll(ctx context.Context, userID pgtype.UUID) error {
+	err := s.q.DeleteUserSessions(ctx, userID)
 	s.ForgetUser(userID)
-	return s.q.DeleteUserSessions(ctx, userID)
+	return err
 }
 
 // ForgetUser drops the user's sessions from the cache, so a change to their status or access
@@ -173,8 +174,8 @@ func (s *Sessions) ForgetUser(userID pgtype.UUID) {
 
 // DeleteOne ends one of the user's sessions; false when it is not theirs or already gone.
 func (s *Sessions) DeleteOne(ctx context.Context, userID, id pgtype.UUID) (bool, error) {
-	s.ForgetUser(userID)
 	n, err := s.q.DeleteUserSession(ctx, store.DeleteUserSessionParams{ID: id, UserID: userID})
+	s.ForgetUser(userID)
 	return n > 0, err
 }
 

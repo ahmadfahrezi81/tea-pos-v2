@@ -2125,11 +2125,6 @@ export interface components {
             last?: components["schemas"]["ChatPreview"];
             /** Format: date-time */
             lastAt?: string;
-            /**
-             * Format: int64
-             * @description How many are in it (the list; absent on one channel's own read)
-             */
-            members?: number;
             /** @description In it or following: its badge and pushes count */
             mine: boolean;
             name?: string;

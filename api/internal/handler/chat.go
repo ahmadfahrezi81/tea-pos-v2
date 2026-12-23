@@ -89,7 +89,7 @@ func registerChat(api huma.API, d Deps) {
 			out.Body.Channels = make([]contract.ChatChannel, len(rows))
 			for i, r := range rows {
 				c := contract.ChatChannel{
-					ID: r.ID.String(), Kind: r.Kind, Name: r.Name, Unread: int(r.Unread), Members: int(r.Members),
+					ID: r.ID.String(), Kind: r.Kind, Name: r.Name, Unread: int(r.Unread),
 					ReadOnly: readOnly(r.Kind, r.StoreStatus, r.Archived),
 					Mine:     r.Member || r.Following, Following: r.Following && !r.Member, Archived: r.Archived,
 				}

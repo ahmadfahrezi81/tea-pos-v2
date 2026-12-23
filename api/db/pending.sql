@@ -691,6 +691,10 @@ ALTER TABLE public.assistant_turns
 ALTER TABLE public.assistant_chats
     ADD COLUMN IF NOT EXISTS read_at timestamptz NOT NULL DEFAULT now();
 
+-- The chat is read newest first, on every change of it.
+CREATE INDEX IF NOT EXISTS assistant_messages_chat_created_idx
+    ON public.assistant_messages (chat_id, created_at DESC, id DESC);
+
 -- 20261223134320_push_subscription_session.sql
 -- A phone's notifications end with its session (task 139): signed out, by itself or by an admin,
 -- its subscription goes too. A link, not business data. Filled in as each phone starts the app.

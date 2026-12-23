@@ -9,8 +9,16 @@ import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { Sheet, SheetMenu } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
-import { Clock, Copy, Lock, SendHorizontal } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Clock, Copy, Lock } from "lucide-react";
+import {
+    Fragment,
+    useEffect,
+    useImperativeHandle,
+    useRef,
+    useState,
+    type ReactNode,
+    type Ref,
+} from "react";
 
 import {
     isWorking,
@@ -19,7 +27,6 @@ import {
     useAssistantChat,
     useReadAnswers,
     useWrong,
-    type AssistantCard,
     type AssistantMessage,
 } from "./assistant";
 import { AiBadge, AssistantFace } from "./AssistantFace";
@@ -27,7 +34,17 @@ import { DecisionCard } from "./cards";
 import { draftKey, readDraft, saveDraft } from "./draft";
 import { withEmoji } from "./emoji/Twemoji";
 import { copy, useHold } from "./menu";
-import { DayLine, DownArrow, FloatingDay, MessageList, Row, TEXT, useGrowingBox } from "./messages";
+import {
+    ChatTitle,
+    DayLine,
+    DownArrow,
+    FloatingDay,
+    MessageList,
+    Row,
+    SendButton,
+    TEXT,
+    useGrowingBox,
+} from "./messages";
 import { ScreenCard } from "./screens";
 import { takePlace, useChannelScroll, useEarlier, useLeaveAtTop } from "./scroll";
 import { groupTurns, type Turn } from "./turns";
@@ -53,7 +70,7 @@ function AssistantChat() {
     const me = useMe().data?.user;
     const chat = useAssistantChat();
     const draft = draftKey(me?.id ?? "", `assistant-${slug}`);
-    const [text, setText] = useState(() => readDraft(draft));
+    const box = useRef<AskBoxHandle>(null);
     const [sent, setSent] = useState(0);
     const [held, setHeld] = useState<AssistantMessage | null>(null);
     const ask = useAsk(
@@ -61,7 +78,7 @@ function AssistantChat() {
             if (readDraft(draft) === asked) saveDraft(draft, "");
         },
         // Not saved: its words go back in the box, before anything typed since.
-        (failed) => setText((now) => [failed, now].filter(Boolean).join("\n")),
+        (failed) => box.current?.putBack(failed),
     );
     const items = chat.data?.items ?? [];
     const turns = groupTurns(items);
@@ -78,10 +95,6 @@ function AssistantChat() {
         setSent((n) => n + 1);
     };
     const again = working || closed ? undefined : put;
-
-    // What waits to be saved is kept too, so closing the app right after Send loses nothing.
-    const unsaved = text || (ask.isPending ? ask.variables.text : "");
-    useEffect(() => saveDraft(draft, unsaved), [draft, unsaved]);
 
     useReadAnswers(items.findLast((m) => m.role !== "user")?.at);
     // Back from a long card's own page: where the reader was.
@@ -163,14 +176,12 @@ function AssistantChat() {
             )}
             <div ref={end} />
             <AskBox
-                text={text}
-                onText={setText}
+                ref={box}
+                draft={draft}
+                saving={ask.isPending ? ask.variables.text : ""}
                 closed={closed}
                 working={working}
-                onSend={() => {
-                    put(text.trim());
-                    setText("");
-                }}
+                onSend={put}
                 down={away ? { fresh, go: toBottom } : undefined}
             />
             <Sheet open={!!held} onClose={() => setHeld(null)} title={t("chat.message")}>
@@ -199,18 +210,12 @@ function Header() {
     const t = useT();
     return (
         <HeaderTitle>
-            <span className="flex min-w-0 items-center gap-2.5">
-                <AssistantFace size={36} />
-                <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 text-lg font-bold leading-tight">
-                        <span className="truncate">{t("chat.assistant")}</span>
-                        <AiBadge />
-                    </span>
-                    <span className="block truncate text-sm font-normal tracking-normal text-gray-900">
-                        {t("chat.onlyYou")}
-                    </span>
-                </span>
-            </span>
+            <ChatTitle
+                face={<AssistantFace size={36} />}
+                name={t("chat.assistant")}
+                badge={<AiBadge />}
+                line={t("chat.onlyYou")}
+            />
         </HeaderTitle>
     );
 }
@@ -316,10 +321,7 @@ function Answer({
                     (m) =>
                         m.card && (
                             <div key={m.id} className="mt-2">
-                                <DecisionCard
-                                    m={m as AssistantMessage & { card: AssistantCard }}
-                                    onAskAgain={askAgain}
-                                />
+                                <DecisionCard id={m.id} card={m.card} onAskAgain={askAgain} />
                             </div>
                         ),
                 )}
@@ -382,25 +384,46 @@ function Thinking({ since }: { since: string }) {
     );
 }
 
-/** Text and Send, nothing else; it stays open for typing while an answer is on its way. */
+interface AskBoxHandle {
+    /** A question that was not saved: its words, before anything typed since. */
+    putBack: (text: string) => void;
+}
+
+/**
+ * Text and Send, nothing else; it stays open for typing while an answer is on its way. The text
+ * lives here, so a key press never draws the whole chat again.
+ */
 function AskBox({
-    text,
-    onText,
+    ref,
+    draft,
+    saving,
     closed,
     working,
     onSend,
     down,
 }: {
-    text: string;
-    onText: (text: string) => void;
+    ref: Ref<AskBoxHandle>;
+    draft: string;
+    /** A question on its way to being saved. */
+    saving: string;
     closed: boolean;
     working: boolean;
-    onSend: () => void;
+    onSend: (text: string) => void;
     down?: { fresh: number; go: () => void };
 }) {
     const t = useT();
+    const [text, setText] = useState(() => readDraft(draft));
     const box = useGrowingBox(text);
-    const typingAtSend = useRef(false);
+    useImperativeHandle(
+        ref,
+        () => ({
+            putBack: (failed) => setText((now) => [failed, now].filter(Boolean).join("\n")),
+        }),
+        [],
+    );
+    // What waits to be saved is kept too, so closing the app right after Send loses nothing.
+    const unsaved = text || saving;
+    useEffect(() => saveDraft(draft, unsaved), [draft, unsaved]);
     return (
         <FooterSlot>
             <div className="chat relative bg-white">
@@ -418,30 +441,19 @@ function AskBox({
                                 rows={1}
                                 value={text}
                                 maxLength={MAX_LENGTH}
-                                onChange={(e) => onText(e.target.value)}
+                                onChange={(e) => setText(e.target.value)}
                                 placeholder={t("chat.askAssistant")}
                                 className="block h-10 max-h-32 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-[16px] leading-5 text-gray-900 outline-none placeholder:text-gray-600"
                             />
-                            <button
-                                // As in the chats: the keyboard stays up after sending.
-                                onPointerDown={(e) => {
-                                    e.preventDefault();
-                                    typingAtSend.current = document.activeElement === box.current;
-                                }}
-                                onClick={() => {
-                                    onSend();
-                                    if (typingAtSend.current) box.current?.focus();
-                                }}
+                            <SendButton
+                                box={box}
                                 disabled={working || !text.trim()}
-                                aria-label={t("chat.send")}
-                                className="mb-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand transition-colors active:opacity-70 disabled:bg-slate-100 disabled:text-gray-400"
-                            >
-                                <SendHorizontal
-                                    size={21}
-                                    strokeWidth={2.5}
-                                    className="translate-x-[1.5px]"
-                                />
-                            </button>
+                                onSend={() => {
+                                    onSend(text.trim());
+                                    setText("");
+                                }}
+                                className="mb-0.5"
+                            />
                         </>
                     )}
                 </div>

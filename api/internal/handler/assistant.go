@@ -142,7 +142,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 			if err != nil || n == 0 {
 				return nil, err
 			}
-			return nil, announceAssistant(ctx, d, caller)
+			return nil, announceAssistant(ctx, d, caller, realtime.KindAssistantRead)
 		})
 
 	// Repeatable, never Idempotent: the save inside has its own transaction and its own key (the
@@ -157,12 +157,15 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 				return cardResult(card.Result.String), nil
 			}
 			s := &tools.Session{Handler: mux, SessionID: caller.SessionID, Tenant: in.Tenant, UserID: caller.UserID.String(), SigningKey: []byte(d.AssistantKey)}
+			// Finished even if the phone goes away, so what was saved is never shown as not saved.
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), confirmTimeout)
+			defer cancel()
 			_, err = tools.Confirm(ctx, s, card.Preview)
 			var re *tools.RouteError
 			switch {
-			case errors.Is(err, domain.ErrPreviewExpired):
+			case errors.Is(err, domain.ErrPreviewExpired), errors.Is(err, domain.ErrPreviewBad):
 				return nil, errPreviewExpired
-			case errors.Is(err, tools.ErrPreviewChanged), errors.As(err, &re) && re.Code == errPayoutSettled.Code:
+			case errors.Is(err, tools.ErrPreviewChanged):
 				if err := endCard(ctx, d, caller, card.ID, "changed"); err != nil {
 					return nil, err
 				}
@@ -209,14 +212,17 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 				return nil, errAssistantNotFound
 			}
 			// The turn's id alone: its text can hold names and pay, and stays in our database.
-			d.Telemetry.Capture(caller.UserID.String(), "assistant_wrong", map[string]any{"turn": in.ID, "tenantId": caller.TenantID.String()}, time.Now())
+			d.Telemetry.Capture(caller.UserID.String(), "assistant_wrong", map[string]any{"turn": in.ID}, time.Now())
 			return nil, nil
 		})
 }
 
+// confirmTimeout is how long a tap on a card may take to save.
+const confirmTimeout = 20 * time.Second
+
 // assistantOn: the caller may use the Assistant, and its flag is on for them.
 func assistantOn(d Deps, caller auth.Caller) bool {
-	return caller.App == "backoffice" && caller.Level.AtLeast(auth.Admin) &&
+	return caller.App == assistantAccess.App && caller.Level.AtLeast(assistantAccess.Level) &&
 		d.Flags.Enabled(AssistantFlag, caller.UserID.String(), auth.FlagProps(caller))
 }
 
@@ -275,15 +281,15 @@ func cardResult(result string) *contract.AssistantCardOutput {
 }
 
 func endCard(ctx context.Context, d Deps, caller auth.Caller, id pgtype.UUID, result string) error {
-	if _, err := d.Queries.EndAssistantCard(ctx, store.EndAssistantCardParams{ID: id, Result: pgtype.Text{String: result, Valid: true}}); err != nil {
+	if _, err := d.Queries.EndAssistantCard(ctx, store.EndAssistantCardParams{ID: id, Result: text(result)}); err != nil {
 		return err
 	}
-	return announceAssistant(ctx, d, caller)
+	return announceAssistant(ctx, d, caller, realtime.KindAssistant)
 }
 
-// announceAssistant tells the caller's phones their chat with the Assistant changed.
-func announceAssistant(ctx context.Context, d Deps, caller auth.Caller) error {
-	return realtime.Announce(ctx, d.Queries, realtime.Event{Topic: realtime.UserTopic(caller.UserID.String()), Kind: realtime.KindAssistant})
+// announceAssistant tells the caller's phones their chat with the Assistant changed, or was read.
+func announceAssistant(ctx context.Context, d Deps, caller auth.Caller, kind string) error {
+	return realtime.Announce(ctx, d.Queries, realtime.Event{Topic: realtime.UserTopic(caller.UserID.String()), Kind: kind})
 }
 
 func assistantMessage(r store.ListAssistantMessagesRow) contract.AssistantMessage {

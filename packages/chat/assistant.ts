@@ -7,7 +7,7 @@ import { useT } from "@tea-pos/i18n/react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { groupTurns } from "./turns";
+import { merge } from "./queries";
 
 // The chat with the Assistant (task 137): its own routes, apart from the channels'.
 
@@ -29,13 +29,6 @@ const keyOf = (tenant: string) => ["assistant-messages", tenant] as const;
 
 export const isWorking = (status: AssistantMessage["status"] | undefined) =>
     status === "queued" || status === "running";
-
-/** Oldest first, each once; a page read again replaces what was held of it. */
-function merge(held: readonly AssistantMessage[], page: readonly AssistantMessage[]) {
-    const byId = new Map(held.map((m) => [m.id, m]));
-    for (const m of page) byId.set(m.id, m);
-    return [...byId.values()].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
-}
 
 async function readPage(tenant: string, cursor?: string, signal?: AbortSignal) {
     const { data, error } = await api.GET("/tenants/{tenant}/assistant/messages", {
@@ -211,12 +204,8 @@ export function useReadAnswers(newest: string | undefined) {
     }, [tenant, newest]);
 }
 
-/** One card and the question it answers, for its own page. */
+/** One card, for its own page. */
 export function useCardMessage(id: string) {
     const { data } = useAssistantChat();
-    const turn = groupTurns(data?.items ?? []).find((x) => x.cards.some((c) => c.id === id));
-    return {
-        loading: !data,
-        card: turn?.cards.find((c) => c.id === id)?.card,
-    };
+    return { loading: !data, card: data?.items.find((m) => m.id === id)?.card };
 }

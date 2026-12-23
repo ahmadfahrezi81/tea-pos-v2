@@ -1,7 +1,14 @@
 import { addDays, formatDate, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
-import { ArrowDown } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, SendHorizontal } from "lucide-react";
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type ReactNode,
+    type RefObject,
+} from "react";
 
 // What every message list is made of: a chat's, a thread's, the Assistant's.
 
@@ -251,4 +258,66 @@ export function useGrowingBox(text: string) {
         if (el.value) el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
     }, [text]);
     return box;
+}
+
+/** Send. As Slack: the keyboard stays up after it, in the tap itself, so iOS allows it. */
+export function SendButton({
+    box,
+    disabled,
+    onSend,
+    className,
+}: {
+    box: RefObject<HTMLTextAreaElement | null>;
+    disabled: boolean;
+    onSend: () => void;
+    className: string;
+}) {
+    const t = useT();
+    const typing = useRef(false);
+    return (
+        <button
+            onPointerDown={(e) => {
+                e.preventDefault();
+                typing.current = document.activeElement === box.current;
+            }}
+            onClick={() => {
+                onSend();
+                if (typing.current) box.current?.focus();
+                typing.current = false;
+            }}
+            disabled={disabled}
+            aria-label={t("chat.send")}
+            className={`${className} flex size-9 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand transition-colors active:opacity-70 disabled:bg-slate-100 disabled:text-gray-400`}
+        >
+            <SendHorizontal size={21} strokeWidth={2.5} className="translate-x-[1.5px]" />
+        </button>
+    );
+}
+
+/** A chat's face, name and one line under it, in the header. */
+export function ChatTitle({
+    face,
+    name,
+    badge,
+    line,
+}: {
+    face: ReactNode;
+    name: string;
+    badge?: ReactNode;
+    line: string;
+}) {
+    return (
+        <span className="flex min-w-0 items-center gap-2.5">
+            {face}
+            <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5 text-lg font-bold leading-tight">
+                    <span className="truncate">{name}</span>
+                    {badge}
+                </span>
+                <span className="block truncate text-sm font-normal tracking-normal text-gray-900">
+                    {line}
+                </span>
+            </span>
+        </span>
+    );
 }

@@ -11,3 +11,7 @@ ALTER TABLE public.assistant_turns
 -- Chats from before this count as read.
 ALTER TABLE public.assistant_chats
     ADD COLUMN IF NOT EXISTS read_at timestamptz NOT NULL DEFAULT now();
+
+-- The chat is read newest first, on every change of it.
+CREATE INDEX IF NOT EXISTS assistant_messages_chat_created_idx
+    ON public.assistant_messages (chat_id, created_at DESC, id DESC);

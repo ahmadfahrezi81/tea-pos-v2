@@ -13,7 +13,7 @@ import (
 
 const chatPushTargets = `-- name: ChatPushTargets :many
 WITH phones AS (
-  SELECT ps.id, ps.user_id, ps.endpoint, ps.p256dh, ps.auth, ps.user_agent, ps.created_at, ps.last_seen_at, ps.app, ps.session_id
+  SELECT ps.id, ps.user_id, ps.endpoint, ps.p256dh, ps.auth, ps.user_agent, ps.created_at, ps.last_seen_at, ps.app, ps.session_id, u.preferred_language
   FROM chat_channels c
   JOIN tenants t ON t.id = c.tenant_id
   JOIN user_tenant_assignments a ON a.tenant_id = c.tenant_id AND a.status = 'active'
@@ -31,31 +31,28 @@ WITH phones AS (
         WHERE s.expires_at > now() AND s.user_id = ps.user_id AND s.app = ps.app
           AND (ps.session_id IS NULL OR s.id = ps.session_id))
 )
-SELECT u.id AS user_id, u.preferred_language, ps.endpoint, ps.p256dh, ps.auth
-FROM chat_channels c
+SELECT ps.user_id, ps.preferred_language, ps.app::text AS app, ps.endpoint, ps.p256dh, ps.auth
+FROM phones ps
+JOIN chat_channels c ON c.id = $1
 JOIN tenants t ON t.id = c.tenant_id
-JOIN user_tenant_assignments a ON a.tenant_id = c.tenant_id AND a.status = 'active'
-JOIN users u ON u.id = a.user_id
-JOIN phones ps ON ps.user_id = u.id
-LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = a.user_id AND x.app = 'chat'
-LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = a.user_id
-WHERE c.id = $1
-  AND (t.owner_id = a.user_id OR x.access IS NOT NULL)
+LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = ps.user_id AND x.app = 'chat'
+LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = ps.user_id
+WHERE (t.owner_id = ps.user_id OR x.access IS NOT NULL)
   AND (CASE c.kind
     WHEN 'general' THEN true
-    WHEN 'admin' THEN t.owner_id = a.user_id OR x.access IN ('vip', 'admin')
-    WHEN 'personal' THEN a.user_id = c.user_id
-    WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = a.user_id)
-    WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = a.user_id)
+    WHEN 'admin' THEN t.owner_id = ps.user_id OR x.access IN ('vip', 'admin')
+    WHEN 'personal' THEN ps.user_id = c.user_id
+    WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = ps.user_id)
+    WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = ps.user_id)
     ELSE false
-  END OR (r.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner') AND (t.owner_id = a.user_id OR x.access = 'admin')))
-  AND u.id IS DISTINCT FROM $2::uuid
+  END OR (r.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner') AND (t.owner_id = ps.user_id OR x.access = 'admin')))
+  AND ps.user_id IS DISTINCT FROM $2::uuid
   AND coalesce(r.notify_level, 'all') <> 'none'
   AND NOT (coalesce(r.notify_level, 'all') = 'humans' AND $3::bool)
   AND (CASE WHEN $4::uuid IS NULL THEN coalesce(r.last_read_at, '-infinity') < $5::timestamptz
     ELSE EXISTS (SELECT 1 FROM chat_messages tm
       WHERE (tm.id = $4::uuid OR (tm.thread_root_id = $4::uuid AND tm.in_thread)) AND tm.deleted_at IS NULL
-        AND (tm.author_id = a.user_id OR tm.mention_everyone OR a.user_id = ANY(tm.mentioned)))
+        AND (tm.author_id = ps.user_id OR tm.mention_everyone OR ps.user_id = ANY(tm.mentioned)))
   END)
   -- One app per phone (task 068d): with Tea-POS and Tea-Office both subscribed on one phone (the
   -- same user agent), only the app this person used last gets it.
@@ -79,6 +76,7 @@ type ChatPushTargetsParams struct {
 type ChatPushTargetsRow struct {
 	UserID            pgtype.UUID
 	PreferredLanguage string
+	App               string
 	Endpoint          string
 	P256dh            string
 	Auth              string
@@ -108,6 +106,7 @@ func (q *Queries) ChatPushTargets(ctx context.Context, arg ChatPushTargetsParams
 		if err := rows.Scan(
 			&i.UserID,
 			&i.PreferredLanguage,
+			&i.App,
 			&i.Endpoint,
 			&i.P256dh,
 			&i.Auth,
@@ -181,37 +180,44 @@ func (q *Queries) ChatThreadMessage(ctx context.Context, id pgtype.UUID) (ChatTh
 }
 
 const chatUnreadTotal = `-- name: ChatUnreadTotal :one
-SELECT count(*)::int FROM (
+SELECT (count(*) + CASE WHEN $1::bool THEN (SELECT count(*) FROM (
+    SELECT 1 FROM assistant_messages am
+    JOIN assistant_chats ac ON ac.id = am.chat_id
+    WHERE ac.user_id = $2 AND ac.tenant_id = $3 AND am.created_at > ac.read_at
+        AND am.role = 'assistant' AND am.content <> '' AND am.tool_calls IS NULL
+    LIMIT 100) an) ELSE 0 END)::int FROM (
     SELECT 1
     FROM chat_channels c
     JOIN tenants t ON t.id = c.tenant_id
     JOIN chat_messages m ON m.channel_id = c.id
-    LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = $1 AND x.app = 'chat'
-    LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = $1
-    WHERE c.tenant_id = $2
+    LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = $2 AND x.app = 'chat'
+    LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = $2
+    WHERE c.tenant_id = $3
       AND (CASE c.kind
         WHEN 'general' THEN true
-        WHEN 'admin' THEN t.owner_id = $1 OR x.access IN ('vip', 'admin')
-        WHEN 'personal' THEN c.user_id = $1
-        WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = $1)
-        WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = $1)
+        WHEN 'admin' THEN t.owner_id = $2 OR x.access IN ('vip', 'admin')
+        WHEN 'personal' THEN c.user_id = $2
+        WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = $2)
+        WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = $2)
         ELSE false
-      END OR (r.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner')))
+      END OR (r.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner') AND (t.owner_id = $2 OR x.access = 'admin')))
       AND m.created_at > greatest(coalesce(r.last_read_at, '-infinity'), coalesce(c.cleared_at, '-infinity'))
-      AND m.deleted_at IS NULL AND NOT m.in_thread AND m.author_id IS DISTINCT FROM $1
+      AND m.deleted_at IS NULL AND NOT m.in_thread AND m.author_id IS DISTINCT FROM $2
     LIMIT 100
 ) u
 `
 
 type ChatUnreadTotalParams struct {
-	UserID   pgtype.UUID
-	TenantID pgtype.UUID
+	Assistant bool
+	UserID    pgtype.UUID
+	TenantID  pgtype.UUID
 }
 
 // A person's unread messages across their chats (stops at 100), carried in each push so the
-// phone's app badge is right even with the app closed (task 079); as the Chats tab counts them.
+// phone's app badge is right even with the app closed (task 079); as the Chats tab counts them,
+// with the Assistant's unread answers in the app that has it (@assistant).
 func (q *Queries) ChatUnreadTotal(ctx context.Context, arg ChatUnreadTotalParams) (int32, error) {
-	row := q.db.QueryRow(ctx, chatUnreadTotal, arg.UserID, arg.TenantID)
+	row := q.db.QueryRow(ctx, chatUnreadTotal, arg.Assistant, arg.UserID, arg.TenantID)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err

@@ -268,18 +268,17 @@ func find(s *Session, name string) (Tool, error) {
 	return Tool{}, fmt.Errorf("no tool %q", name)
 }
 
+// Buttons are a card's button words, English then Indonesian, as packages/i18n/areas/chat has them.
+var Buttons = map[string][2]string{"approve": {"Approve", "Setujui"}, "reject": {"Reject", "Tolak"}, "post": {"Post", "Kirim"}}
+
 // previewShown stands in for a preview's signed id in what the model reads: the card's button, in
 // the language of the person's apps.
 func previewShown(s *Session, tool string, m map[string]any) string {
-	button := map[string][2]string{"approve": {"Approve", "Setujui"}, "reject": {"Reject", "Tolak"}, "post": {"Post", "Kirim"}}
 	action := tool
 	if d, ok := m["decision"].(string); ok {
 		action = d
 	}
-	word := button[action][0]
-	if s.Language == "id" {
-		word = button[action][1]
-	}
+	word := s.say(Buttons[action][0], Buttons[action][1])
 	return "shown to the person as a card: nothing is saved until they tap " + word + " on it"
 }
 

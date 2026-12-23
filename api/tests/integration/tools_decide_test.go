@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -182,7 +183,7 @@ func TestToolsDecide(t *testing.T) {
 	// The payout settled between them (v1 can): refused, nothing saved.
 	again := preview(mustRun(t, run, admin, `{"decision":"reject","all":true}`))
 	execT(t, pool, `UPDATE payroll_payouts SET status = 'skipped' WHERE id = '00000000-0000-0000-0092-00000000000a'`)
-	if _, err := run(admin, "confirm", again); err == nil || !strings.Contains(err.Error(), "payout_settled") {
+	if _, err := run(admin, "confirm", again); err == nil || !strings.Contains(err.Error(), "preview_changed") {
 		t.Errorf("confirm after settling: %v", err)
 	}
 	if s := statuses(); s != "approved,pending,approved,approved" {
@@ -215,5 +216,26 @@ func assertDecisionsRoute(t *testing.T, a *testkit.API, id string) {
 	}
 	if code := send(`{"status":"approved","expect":"`+strings.Repeat("0", 64)+`","items":[{"kind":"commission","id":"`+id+`"}]}`, "wrong-digest"); code != http.StatusConflict {
 		t.Errorf("wrong digest: %d", code)
+	}
+}
+
+// TestToolsButtonWords: what the Assistant calls a card's button is what the button says.
+func TestToolsButtonWords(t *testing.T) {
+	for i, lang := range []string{"en", "id"} {
+		raw, err := os.ReadFile("../../../packages/i18n/areas/chat." + lang + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var words struct {
+			Chat map[string]any `json:"chat"`
+		}
+		if err := json.Unmarshal(raw, &words); err != nil {
+			t.Fatal(err)
+		}
+		for key, w := range tools.Buttons {
+			if words.Chat[key] != w[i] {
+				t.Errorf("%s, chat.%s: the app says %q, the Assistant %q", lang, key, words.Chat[key], w[i])
+			}
+		}
 	}
 }

@@ -37,7 +37,7 @@ LIMIT 1;
 -- A phone rings only while its person may use its app here (auth.LevelIn's rule, as in
 -- internal/auth/access.go) and is signed in to it (task 139).
 WITH phones AS (
-  SELECT ps.*
+  SELECT ps.*, u.preferred_language
   FROM chat_channels c
   JOIN tenants t ON t.id = c.tenant_id
   JOIN user_tenant_assignments a ON a.tenant_id = c.tenant_id AND a.status = 'active'
@@ -55,31 +55,28 @@ WITH phones AS (
         WHERE s.expires_at > now() AND s.user_id = ps.user_id AND s.app = ps.app
           AND (ps.session_id IS NULL OR s.id = ps.session_id))
 )
-SELECT u.id AS user_id, u.preferred_language, ps.endpoint, ps.p256dh, ps.auth
-FROM chat_channels c
+SELECT ps.user_id, ps.preferred_language, ps.app::text AS app, ps.endpoint, ps.p256dh, ps.auth
+FROM phones ps
+JOIN chat_channels c ON c.id = @channel_id
 JOIN tenants t ON t.id = c.tenant_id
-JOIN user_tenant_assignments a ON a.tenant_id = c.tenant_id AND a.status = 'active'
-JOIN users u ON u.id = a.user_id
-JOIN phones ps ON ps.user_id = u.id
-LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = a.user_id AND x.app = 'chat'
-LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = a.user_id
-WHERE c.id = @channel_id
-  AND (t.owner_id = a.user_id OR x.access IS NOT NULL)
+LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = ps.user_id AND x.app = 'chat'
+LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = ps.user_id
+WHERE (t.owner_id = ps.user_id OR x.access IS NOT NULL)
   AND (CASE c.kind
     WHEN 'general' THEN true
-    WHEN 'admin' THEN t.owner_id = a.user_id OR x.access IN ('vip', 'admin')
-    WHEN 'personal' THEN a.user_id = c.user_id
-    WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = a.user_id)
-    WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = a.user_id)
+    WHEN 'admin' THEN t.owner_id = ps.user_id OR x.access IN ('vip', 'admin')
+    WHEN 'personal' THEN ps.user_id = c.user_id
+    WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = ps.user_id)
+    WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = ps.user_id)
     ELSE false
-  END OR (r.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner') AND (t.owner_id = a.user_id OR x.access = 'admin')))
-  AND u.id IS DISTINCT FROM @author_id::uuid
+  END OR (r.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner') AND (t.owner_id = ps.user_id OR x.access = 'admin')))
+  AND ps.user_id IS DISTINCT FROM @author_id::uuid
   AND coalesce(r.notify_level, 'all') <> 'none'
   AND NOT (coalesce(r.notify_level, 'all') = 'humans' AND @system::bool)
   AND (CASE WHEN sqlc.narg(root_id)::uuid IS NULL THEN coalesce(r.last_read_at, '-infinity') < @at::timestamptz
     ELSE EXISTS (SELECT 1 FROM chat_messages tm
       WHERE (tm.id = sqlc.narg(root_id)::uuid OR (tm.thread_root_id = sqlc.narg(root_id)::uuid AND tm.in_thread)) AND tm.deleted_at IS NULL
-        AND (tm.author_id = a.user_id OR tm.mention_everyone OR a.user_id = ANY(tm.mentioned)))
+        AND (tm.author_id = ps.user_id OR tm.mention_everyone OR ps.user_id = ANY(tm.mentioned)))
   END)
   -- One app per phone (task 068d): with Tea-POS and Tea-Office both subscribed on one phone (the
   -- same user agent), only the app this person used last gets it.
@@ -99,8 +96,14 @@ RETURNING id;
 
 -- name: ChatUnreadTotal :one
 -- A person's unread messages across their chats (stops at 100), carried in each push so the
--- phone's app badge is right even with the app closed (task 079); as the Chats tab counts them.
-SELECT count(*)::int FROM (
+-- phone's app badge is right even with the app closed (task 079); as the Chats tab counts them,
+-- with the Assistant's unread answers in the app that has it (@assistant).
+SELECT (count(*) + CASE WHEN @assistant::bool THEN (SELECT count(*) FROM (
+    SELECT 1 FROM assistant_messages am
+    JOIN assistant_chats ac ON ac.id = am.chat_id
+    WHERE ac.user_id = @user_id AND ac.tenant_id = @tenant_id AND am.created_at > ac.read_at
+        AND am.role = 'assistant' AND am.content <> '' AND am.tool_calls IS NULL
+    LIMIT 100) an) ELSE 0 END)::int FROM (
     SELECT 1
     FROM chat_channels c
     JOIN tenants t ON t.id = c.tenant_id
@@ -115,7 +118,7 @@ SELECT count(*)::int FROM (
         WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = @user_id)
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = @user_id)
         ELSE false
-      END OR (r.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner')))
+      END OR (r.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner') AND (t.owner_id = @user_id OR x.access = 'admin')))
       AND m.created_at > greatest(coalesce(r.last_read_at, '-infinity'), coalesce(c.cleared_at, '-infinity'))
       AND m.deleted_at IS NULL AND NOT m.in_thread AND m.author_id IS DISTINCT FROM @user_id
     LIMIT 100

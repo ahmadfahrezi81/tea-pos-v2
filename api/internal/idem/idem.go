@@ -39,19 +39,38 @@ var (
 
 type txKey struct{}
 
+// work is the write's transaction, and what waits for its commit.
+type work struct {
+	tx    pgx.Tx
+	after []func()
+}
+
 // Queries is q inside the write's transaction on an Idempotent route (its change and its saved
 // answer commit together), q itself anywhere else.
 func Queries(ctx context.Context, q *store.Queries) *store.Queries {
-	if tx, ok := ctx.Value(txKey{}).(pgx.Tx); ok {
-		return q.WithTx(tx)
+	if w, ok := ctx.Value(txKey{}).(*work); ok {
+		return q.WithTx(w.tx)
 	}
 	return q
 }
 
 // Tx is the write's transaction on an Idempotent route (to queue a job with it: jobs.Insert).
 func Tx(ctx context.Context) (pgx.Tx, bool) {
-	tx, ok := ctx.Value(txKey{}).(pgx.Tx)
-	return tx, ok
+	w, ok := ctx.Value(txKey{}).(*work)
+	if !ok {
+		return nil, false
+	}
+	return w.tx, true
+}
+
+// AfterCommit runs fn once the write's change is saved, never if it is undone; at once outside an
+// Idempotent route.
+func AfterCommit(ctx context.Context, fn func()) {
+	if w, ok := ctx.Value(txKey{}).(*work); ok {
+		w.after = append(w.after, fn)
+		return
+	}
+	fn()
 }
 
 // Middleware runs after the access check, on routes whose Access is Idempotent.
@@ -110,7 +129,8 @@ func run(ctx huma.Context, next func(huma.Context), pool *pgxpool.Pool, user pgt
 		write(ctx, errInternal)
 		return
 	}
-	held := &capture{inner: huma.WithValue(ctx, txKey{}, tx), body: bytes.NewReader(body), status: http.StatusOK}
+	w := &work{tx: tx}
+	held := &capture{inner: huma.WithValue(ctx, txKey{}, w), body: bytes.NewReader(body), status: http.StatusOK}
 	next(held)
 	// A failure that may be passing (5xx) is not kept: the next try runs again.
 	if held.status >= 500 {
@@ -124,6 +144,7 @@ func run(ctx huma.Context, next func(huma.Context), pool *pgxpool.Pool, user pgt
 			write(ctx, errInternal)
 			return
 		}
+		w.after = nil
 	}
 	err = q.SaveIdempotentAnswer(c, store.SaveIdempotentAnswerParams{
 		UserID: user, Key: key,
@@ -138,6 +159,9 @@ func run(ctx huma.Context, next func(huma.Context), pool *pgxpool.Pool, user pgt
 		slog.ErrorContext(c, "idempotency: save", "err", err)
 		write(ctx, errInternal)
 		return
+	}
+	for _, fn := range w.after {
+		fn()
 	}
 	flush(ctx, held.status, held.out.Bytes())
 }

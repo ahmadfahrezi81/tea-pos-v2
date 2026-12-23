@@ -351,16 +351,13 @@ func TestChatShareLink(t *testing.T) {
 	}
 }
 
-// TestChatCounts: the list counts a chat's members; its info counts its messages.
+// TestChatCounts: a chat's info counts its messages.
 func TestChatCounts(t *testing.T) {
 	pool := testkit.DB(t)
 	giveChat(t, pool, testkit.SellerA, "member")
 	giveChat(t, pool, testkit.AdminA, "admin")
 	a := testkit.NewAPI(t, pool, "")
 	general := channelOf(t, a, testkit.SellerA, "seller", "general", "")
-	if c := channelByID(chatChannels(t, a, testkit.AdminA, "backoffice"), general); c == nil || c.Members != 2 {
-		t.Fatalf("members: %+v", c)
-	}
 	for i, who := range []string{testkit.SellerA, testkit.AdminA, testkit.SellerA} {
 		app := "seller"
 		if who == testkit.AdminA {

@@ -13,7 +13,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
 
-// The owner's Developer channel (task 123): each its own card.
+// The owner's Developer cards (task 123), in their Notifications: each its own card.
 const (
 	DevJoin      = "dev_join"       // someone signed in and waits to be let in
 	DevBackup    = "dev_backup"     // last night's backup failed or never ran

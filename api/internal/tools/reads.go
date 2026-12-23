@@ -149,12 +149,12 @@ var salesTool = define(Tool{
 		q.Set("storeId", storeID)
 	}
 	if storeID != "" && from == to {
-		var day contract.DaysOutput
-		if err := s.get(ctx, "/days", q, &day.Body); err != nil {
+		id, err := s.dayID(ctx, storeID, from)
+		if err != nil {
 			return out, err
 		}
-		if len(day.Body.Days) > 0 {
-			out.Card = cardRef(chatevent.LinkDay, day.Body.Days[0].ID)
+		if id != "" {
+			out.Card = cardRef(chatevent.LinkDay, id)
 		}
 	}
 	if in.ByDay {
@@ -182,6 +182,16 @@ var salesTool = define(Tool{
 })
 
 // --- day ---
+
+// dayID is a store's day on a date; "" when it did not open.
+func (s *Session) dayID(ctx context.Context, storeID, date string) (string, error) {
+	var list contract.DaysOutput
+	err := s.get(ctx, "/days", url.Values{"from": {date}, "to": {date}, "storeId": {storeID}}, &list.Body)
+	if err != nil || len(list.Body.Days) == 0 {
+		return "", err
+	}
+	return list.Body.Days[0].ID, nil
+}
 
 type DayInput struct {
 	Store string `json:"store" jsonschema:"the store's name"`
@@ -253,14 +263,13 @@ var dayTool = define(Tool{
 	if from != to {
 		return DayOutput{}, fmt.Errorf("day takes one date; for a range use sales")
 	}
-	var list contract.DaysOutput
-	if err := s.get(ctx, "/days", url.Values{"from": {from}, "to": {to}, "storeId": {st.ID}}, &list.Body); err != nil {
+	id, err := s.dayID(ctx, st.ID, from)
+	if err != nil {
 		return DayOutput{}, err
 	}
-	if len(list.Body.Days) == 0 {
+	if id == "" {
 		return DayOutput{}, fmt.Errorf("%s did not open on %s", st.Name, from)
 	}
-	id := url.PathEscape(list.Body.Days[0].ID)
 	var d contract.DayOutput
 	if err := s.get(ctx, "/days/"+id, nil, &d.Body); err != nil {
 		return DayOutput{}, err

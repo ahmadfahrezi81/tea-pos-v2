@@ -333,6 +333,15 @@ func TestAssistantUnread(t *testing.T) {
 	if n := k.unread(); n != 1 {
 		t.Errorf("after reading past now: %d, want 1", n)
 	}
+	// A push's app badge counts it too, in the app that has the Assistant.
+	for _, on := range []bool{true, false} {
+		n, err := store.New(k.pool).ChatUnreadTotal(context.Background(), store.ChatUnreadTotalParams{
+			UserID: uuid(t, testkit.AdminA), TenantID: uuid(t, tenantA), Assistant: on,
+		})
+		if err != nil || (n == 1) != on {
+			t.Errorf("badge, assistant %v: %d %v", on, n, err)
+		}
+	}
 	// Wrong: the answer's turn is marked, once and for good.
 	last := k.list("").Items[0]
 	for range 2 {
@@ -519,6 +528,28 @@ func TestAssistantCards(t *testing.T) {
 	}
 	if n := left(); n != before {
 		t.Errorf("%d still waiting, want %d: nothing was saved", n, before)
+	}
+
+	// One we can no longer read (the key changed) has ended too, not broken.
+	c = card()
+	if _, err := k.pool.Exec(context.Background(), `UPDATE assistant_messages SET preview = 'other' WHERE id = $1`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if status, code := k.post("/cards/"+c.ID+"/confirm", ""); status != http.StatusConflict || code != "preview_expired" {
+		t.Errorf("unreadable: %d %s", status, code)
+	}
+
+	// Its turn failed, so the person never saw this one: the model does not hear of it.
+	if _, err := k.pool.Exec(context.Background(), `DELETE FROM assistant_messages`); err != nil {
+		t.Fatal(err)
+	}
+	k.turn(&script{steps: []func(int) (model.Answer, error){use(`approve {"decision":"approve","all":true}`), fail(model.Unavailable)}}, `{"text":"approve all"}`)
+	next := &script{}
+	k.turn(next, `{"text":"and now?"}`)
+	for _, m := range next.sent[0] {
+		if strings.Contains(m.Content, "Cards you made earlier") {
+			t.Errorf("told of a card nobody saw: %s", m.Content)
+		}
 	}
 
 	c = card()

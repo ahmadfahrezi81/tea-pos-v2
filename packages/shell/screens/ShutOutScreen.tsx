@@ -8,6 +8,7 @@ import { useEffect } from "react";
 
 import { LogOutButton } from "../frame/Settings";
 import { useApp } from "../session/AppContext";
+import { showFailure } from "../session/failed";
 import { signOut } from "../session/session";
 
 /** Being let in reaches the page over the live socket; this asks too, in case the socket is down. */
@@ -86,7 +87,10 @@ export function ShutOutScreen({ me }: { me: Me }) {
                     )}
                 </div>
                 <div className="mt-auto flex justify-center">
-                    <LogOutButton label={t("common.logout")} onClick={() => void signOut()} />
+                    <LogOutButton
+                        label={t("common.logout")}
+                        onClick={() => void signOut().catch((e: unknown) => showFailure(t, e))}
+                    />
                 </div>
             </div>
         </div>

@@ -86,10 +86,11 @@ func (q *Queries) AssistantEarlier(ctx context.Context, arg AssistantEarlierPara
 }
 
 const assistantEarlierPreviews = `-- name: AssistantEarlierPreviews :many
-SELECT tool_name, content, result, created_at
-FROM assistant_messages
-WHERE chat_id = $1 AND turn_id <> $2 AND preview IS NOT NULL AND created_at > $3
-ORDER BY seq DESC
+SELECT m.tool_name, m.content, m.result, m.created_at
+FROM assistant_messages m
+JOIN assistant_turns t ON t.id = m.turn_id
+WHERE m.chat_id = $1 AND m.turn_id <> $2 AND t.status = 'done' AND m.preview IS NOT NULL AND m.created_at > $3
+ORDER BY m.seq DESC
 LIMIT $4
 `
 
@@ -107,7 +108,7 @@ type AssistantEarlierPreviewsRow struct {
 	CreatedAt pgtype.Timestamptz
 }
 
-// The last cards the chat's other turns made since a time and how each ended, newest first.
+// The last cards the person was shown by other turns since a time and how each ended, newest first.
 func (q *Queries) AssistantEarlierPreviews(ctx context.Context, arg AssistantEarlierPreviewsParams) ([]AssistantEarlierPreviewsRow, error) {
 	rows, err := q.db.Query(ctx, assistantEarlierPreviews,
 		arg.ChatID,

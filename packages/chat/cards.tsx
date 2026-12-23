@@ -9,13 +9,7 @@ import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Check, ClipboardCheck, X } from "lucide-react";
 
-import {
-    useCard,
-    useCardMessage,
-    type AssistantCard,
-    type AssistantMessage,
-    type CardEnd,
-} from "./assistant";
+import { useCard, useCardMessage, type AssistantCard, type CardEnd } from "./assistant";
 import { withEmoji } from "./emoji/Twemoji";
 import { rememberPlace } from "./scroll";
 
@@ -153,18 +147,19 @@ function Ended({
 }
 
 export function DecisionCard({
-    m,
+    id,
+    card: c,
     onAskAgain,
 }: {
-    m: AssistantMessage & { card: AssistantCard };
+    id: string;
+    card: AssistantCard;
     /** Absent while it can't be asked. */
     onAskAgain?: () => void;
 }) {
     const t = useT();
     const slug = useSlug();
     const navigate = useNavigate();
-    const c = m.card;
-    const { end, decide } = useCard(m.id, c);
+    const { end, decide } = useCard(id, c);
     if (end) return <Ended card={c} end={end} onAskAgain={onAskAgain} />;
     const people = c.people ?? [];
     const many = people.length > FEW;
@@ -207,7 +202,7 @@ export function DecisionCard({
                         type="button"
                         onClick={() => {
                             rememberPlace("assistant");
-                            void navigate({ to: `/${slug}/chats/assistant/card/${m.id}` });
+                            void navigate({ to: `/${slug}/chats/assistant/card/${id}` });
                         }}
                         className={`${BIG} bg-brand text-white`}
                     >

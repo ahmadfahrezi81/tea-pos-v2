@@ -85,7 +85,7 @@ func registerUac(api huma.API, d Deps) {
 				return nil, err
 			}
 			// Go checks their access again on their next request, not a minute later.
-			d.Sessions.ForgetUser(p.ID)
+			idem.AfterCommit(ctx, func() { d.Sessions.ForgetUser(p.ID) })
 			p, err = person(ctx, q, caller.TenantID, in.UserID)
 			if err != nil {
 				return nil, err

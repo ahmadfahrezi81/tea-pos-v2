@@ -27,7 +27,6 @@ import {
     MessagesSquare,
     Plus,
     Smile,
-    SendHorizontal,
     X,
 } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -49,6 +48,7 @@ import {
     Row,
     TEXT,
     useGrowingBox,
+    SendButton,
 } from "./messages";
 import { doneTyping, sayTyping, stoppedTyping, typingText, useTyping } from "./typing";
 import { forget, retry, send, snapshot, subscribe, type Pending } from "./outbox";
@@ -1079,19 +1079,12 @@ function Composer({
             }
         },
     );
-    // As Slack: the keyboard stays up after sending. In the tap itself, so iOS allows it.
-    const typingAtSend = useRef(false);
-    const keepKeyboard = () => {
-        if (typingAtSend.current) box.current?.focus();
-        typingAtSend.current = false;
-    };
     const submit = () => {
         if (!ready) return;
         if (editing) {
             if (body !== editing.body) saveEdit.mutate({ m: editing, text: body });
             onSent();
             setText("");
-            keepKeyboard();
             return;
         }
         send(
@@ -1110,7 +1103,6 @@ function Composer({
         setText("");
         setLinked(null);
         doneTyping(channelId);
-        keepKeyboard();
     };
     const pick = (files: FileList | null) => {
         const chosen = [...(files ?? [])]
@@ -1354,23 +1346,12 @@ function Composer({
                                     >
                                         <AtSign size={19} />
                                     </button>
-                                    <button
-                                        onPointerDown={(e) => {
-                                            e.preventDefault();
-                                            typingAtSend.current =
-                                                document.activeElement === box.current;
-                                        }}
-                                        onClick={submit}
+                                    <SendButton
+                                        box={box}
                                         disabled={!ready}
-                                        aria-label={t("chat.send")}
-                                        className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand transition-colors active:opacity-70 disabled:bg-slate-100 disabled:text-gray-400"
-                                    >
-                                        <SendHorizontal
-                                            size={21}
-                                            strokeWidth={2.5}
-                                            className="translate-x-[1.5px]"
-                                        />
-                                    </button>
+                                        onSend={submit}
+                                        className="ml-auto"
+                                    />
                                 </div>
                             </div>
                             <EmojiPicker

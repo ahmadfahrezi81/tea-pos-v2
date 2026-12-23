@@ -41,7 +41,10 @@ const FRESH_MS = 60 * 60 * 1000;
 export const threadKey = (tenant: string, id: string) => ["chat-messages", tenant, id] as const;
 
 /** Adds messages to what is held, each once (a later copy replaces an earlier), in time order. */
-function merge(items: readonly ChatMessage[], more: readonly ChatMessage[]): ChatMessage[] {
+export function merge<T extends { id: string; at: string }>(
+    items: readonly T[],
+    more: readonly T[],
+): T[] {
     const byId = new Map(items.map((m) => [m.id, m]));
     for (const m of more) byId.set(m.id, m);
     return [...byId.values()].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));

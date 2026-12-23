@@ -38,6 +38,7 @@ import {
 } from "./groups";
 import { channelName, KIND_ICON } from "./labels";
 import { LinkCard } from "./links";
+import { ChatTitle } from "./messages";
 import { useChannel } from "./queries";
 
 type Channel = components["schemas"]["ChatChannelOutputBody"];
@@ -71,19 +72,15 @@ export function ChannelHeader({ channel, me }: { channel: Channel; me: string })
     return (
         <>
             <HeaderTitle onClick={personal ? undefined : () => void navigate({ to: info })}>
-                <span className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-200">
-                        <Icon size={18} className="text-gray-900" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                        <span className="block truncate text-lg font-bold leading-tight">
-                            {channelName(channel, t)}
+                <ChatTitle
+                    face={
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-200">
+                            <Icon size={18} className="text-gray-900" />
                         </span>
-                        <span className="block truncate text-sm font-normal tracking-normal text-gray-900">
-                            {who}
-                        </span>
-                    </span>
-                </span>
+                    }
+                    name={channelName(channel, t)}
+                    line={who}
+                />
             </HeaderTitle>
             {!personal && (
                 <HeaderActions

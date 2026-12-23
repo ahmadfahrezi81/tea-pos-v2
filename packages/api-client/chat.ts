@@ -17,7 +17,7 @@ export function useChatChannels(tenant: string, enabled = true) {
         {
             enabled: enabled && !!tenant,
             staleTime: STALE.QUICK,
-            meta: { live: ["chat", "assistant"] },
+            meta: { live: ["chat", "assistant", "assistant_read"] },
         },
     );
 }

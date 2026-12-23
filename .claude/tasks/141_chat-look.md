@@ -31,7 +31,7 @@ Shared · 6                 See all
 1. **The row** (`ChatsScreen.tsx`, `ChannelRow`): the line with the faces and "12 members" goes. An archived chat keeps its word "Archived". Follow, the unread count and the time stay as they are.
 2. **The top bar** (`ChannelInfo.tsx`, `ChannelHeader`): the line under the name goes from 12 to 14 px and from grey to almost black (`gray-900`). The name stays bigger and bold.
 3. **The info page** (`ChannelInfoScreen`): no description. Under the name one line, "12 members · 240 messages", in the same style; it wraps on a small phone, never cut off. Then Members, Photos, Shared, and the actions at the bottom as now. An archived group still says so.
-4. **Clean up:** if nothing else shows the faces, the API stops sending them and their part of the query goes, which makes the list lighter. An app that is not updated yet must still open without them.
+4. **Clean up:** if nothing else shows the faces, the API stops sending them and their part of the query goes, which makes the list lighter. An app that is not updated yet must still open without them. The list's member count, shown nowhere else, goes too.
 5. **What's new,** one line in both languages.
 
 ## Done when

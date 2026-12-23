@@ -4,6 +4,8 @@ import { clear } from "idb-keyval";
 
 const USER_KEY = "tea-pos:user";
 
+let leaving: Promise<void> | undefined;
+
 /** The last signed-in user on this phone; it picks whose saved cache opens. */
 export function savedUser(): string | undefined {
     try {
@@ -14,6 +16,7 @@ export function savedUser(): string | undefined {
 }
 
 export function rememberUser(id: string | undefined) {
+    if (id && leaving) return;
     try {
         if (id) localStorage.setItem(USER_KEY, id);
         else localStorage.removeItem(USER_KEY);
@@ -34,8 +37,6 @@ export function forgetDrafts() {
 
 /** Sign in must come even if the phone's storage never answers. */
 const CLEAR_MS = 1000;
-
-let leaving: Promise<void> | undefined;
 
 /** Whether this page is on its way out: nothing of it is saved or shown again. */
 export const isLeaving = () => !!leaving;
@@ -67,7 +68,15 @@ export function leave(): Promise<void> {
 export function guardWokenPages(shownUser: () => string | undefined) {
     window.addEventListener("pageshow", (e) => {
         if (!e.persisted || window.location.pathname === "/login") return;
-        const now = savedUser();
+        let now: string | null;
+        try {
+            now = localStorage.getItem(USER_KEY);
+        } catch {
+            // Storage off: only the server knows who is signed in.
+            hide();
+            window.location.reload();
+            return;
+        }
         const shown = shownUser();
         if (now && !leaving && (!shown || shown === now)) return;
         hide();
