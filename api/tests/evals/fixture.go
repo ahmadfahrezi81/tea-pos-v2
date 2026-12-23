@@ -274,6 +274,9 @@ func load(t *testing.T, pool *pgxpool.Pool, now time.Time) {
 	w(`INSERT INTO finance_entries (tenant_id, on_date, amount, from_place, type, note, created_by) VALUES
 		('%[1]s', '%[2]s', 1500000, '%[3]s', 'rent', '', '%[5]s'),
 		('%[1]s', '%[2]s', 2400000, '%[3]s', 'supply', 'Daun teh dan gula', '%[5]s'),
+		('%[1]s', '%[2]s', 145000, '%[3]s', 'transport', '', '%[5]s'),
+		('%[1]s', '%[2]s', 90000, '%[3]s', 'utilities', '', '%[5]s'),
+		('%[1]s', '%[2]s', 60000, '%[3]s', 'equipment', '', '%[5]s'),
 		('%[1]s', '%[2]s', 500000, '%[4]s', 'owner', '', '%[5]s')`, tenant, date(today), pockets["bank"], pockets["cash"], owner)
 	// Payout totals as the app keeps them: the approved rows.
 	w(`UPDATE payroll_payouts p SET

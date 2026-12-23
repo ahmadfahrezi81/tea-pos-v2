@@ -1,7 +1,7 @@
 import type { ChatChannel } from "@tea-pos/api-client/chat";
 import { formatDate, formatTime, localDate } from "@tea-pos/format";
 import type { Locale, MessageKey } from "@tea-pos/i18n";
-import { Bell, Crown, Globe, Store, Users, type LucideIcon } from "lucide-react";
+import { Crown, Globe, Inbox, Store, Users, type LucideIcon } from "lucide-react";
 
 type Kind = ChatChannel["kind"];
 
@@ -22,7 +22,7 @@ export const KIND_ICON: Record<Kind, LucideIcon> = {
     store: Store,
     group: Users,
     admin: Crown,
-    personal: Bell,
+    personal: Inbox,
 };
 
 /** A message's time on a list: the time today, else the day. */

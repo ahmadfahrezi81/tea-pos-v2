@@ -1,6 +1,6 @@
 import { addDays, formatDate, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
-import { ArrowDown, SendHorizontal } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 import {
     useEffect,
     useLayoutEffect,
@@ -10,6 +10,9 @@ import {
     type RefObject,
 } from "react";
 
+import { withEmoji } from "./emoji/Twemoji";
+import { splitLists } from "./lists";
+
 // What every message list is made of: a chat's, a thread's, the Assistant's.
 
 /**
@@ -18,6 +21,75 @@ import {
  * sits under the text, full width. Text the size Slack and WhatsApp use on a phone.
  */
 export const TEXT = "text-[17px] leading-6 text-gray-900 whitespace-pre-wrap break-words";
+
+/** Rp stays on the same line as its number. */
+export const keepMoney = (text: string) => text.replace(/\bRp (?=\d)/g, "Rp\u00a0");
+
+/** What someone wrote, its lists drawn as lists. `draw` lights a line's mentions and emoji. */
+export function MessageText({
+    text,
+    draw = withEmoji,
+    className = TEXT,
+    children,
+}: {
+    text: string;
+    draw?: (line: string) => ReactNode;
+    className?: string;
+    /** After the last word: "(edited)". */
+    children?: ReactNode;
+}) {
+    const blocks = splitLists(text);
+    if (!blocks.some((b) => b.kind === "list"))
+        return (
+            <p className={className}>
+                {draw(text)}
+                {children}
+            </p>
+        );
+    return (
+        <div className={className}>
+            {blocks.map((b, i) => {
+                const tail = i === blocks.length - 1 && children;
+                if (b.kind === "text")
+                    return (
+                        <p key={i} className={b.gap ? "mt-2" : ""}>
+                            {draw(b.text)}
+                            {tail}
+                        </p>
+                    );
+                // Each level as wide as its longest marker, so the words line up at 9 and at 10,
+                // and a list inside starts under its parent's words.
+                const wide = [0, 0, 0];
+                for (const x of b.items)
+                    wide[x.depth] = Math.max(wide[x.depth]!, x.marker.length + 0.1, 1.75);
+                return (
+                    <ul key={i} className={`space-y-1 pl-2.5 ${b.gap ? "mt-2" : "mt-1"}`}>
+                        {b.items.map((x, j) => (
+                            <li
+                                key={j}
+                                className={`flex ${x.gap ? "pt-1" : ""}`}
+                                style={{
+                                    paddingLeft: `${wide.slice(0, x.depth).reduce((a, n) => a + n, 0)}ch`,
+                                }}
+                            >
+                                <span
+                                    className="shrink-0 tabular-nums"
+                                    style={{ width: `${wide[x.depth]}ch` }}
+                                >
+                                    {x.marker}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                    {draw(x.text)}
+                                    {j === b.items.length - 1 && tail}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                );
+            })}
+        </div>
+    );
+}
 
 /** One row: the photo (or room for it), the name line unless joined, then the message's parts. */
 export function Row({
@@ -270,6 +342,7 @@ export function SendButton({
     box: RefObject<HTMLTextAreaElement | null>;
     disabled: boolean;
     onSend: () => void;
+    /** Its colour too: the chat's, or the Assistant's. */
     className: string;
 }) {
     const t = useT();
@@ -287,9 +360,20 @@ export function SendButton({
             }}
             disabled={disabled}
             aria-label={t("chat.send")}
-            className={`${className} flex size-9 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand transition-colors active:opacity-70 disabled:bg-slate-100 disabled:text-gray-400`}
+            className={`${className} flex size-9 shrink-0 items-center justify-center rounded-full text-white transition-opacity active:opacity-70 disabled:opacity-35`}
         >
-            <SendHorizontal size={21} strokeWidth={2.5} className="translate-x-[1.5px]" />
+            {/* A filled paper plane with its fold cut out, as WhatsApp's: lucide's has no filled one. */}
+            <svg
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                stroke="currentColor"
+                strokeWidth={1.25}
+                strokeLinejoin="round"
+                className="size-[22px] translate-x-px"
+                aria-hidden
+            >
+                <path d="M2 4 22.5 12 2 20 4 14.6 18.5 12 4 9.4Z" />
+            </svg>
         </button>
     );
 }

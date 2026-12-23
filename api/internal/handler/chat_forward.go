@@ -112,7 +112,7 @@ func forwardOf(raw []byte) *contract.ChatForward {
 		return nil
 	}
 	c := m.Forward
-	// The old Developer channel, now Notifications (task 138).
+	// The old Developer channel, now Inbox (task 138).
 	if c.Kind == "owner" {
 		c.Kind = "personal"
 	}

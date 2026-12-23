@@ -107,6 +107,7 @@ WHERE tenant_id = '0000e2e0-0000-0000-0000-00000000000a' AND status = 'active';
 -- the Assistant's e2e posts go into, so they never pile up in General or a store's chat.
 INSERT INTO public.user_app_access (tenant_id, user_id, app, access) VALUES
     ('0000e2e0-0000-0000-0000-00000000000a', '0000e2e0-0000-0000-0002-00000000000a', 'chat', 'admin'),
+    ('0000e2e0-0000-0000-0000-00000000000a', '0000e2e0-0000-0000-0002-00000000000a', 'finance', 'admin'),
     ('0000e2e0-0000-0000-0000-00000000000a', '0000e2e0-0000-0000-0001-00000000000a', 'chat', 'member')
 ON CONFLICT (tenant_id, user_id, app) DO NOTHING;
 

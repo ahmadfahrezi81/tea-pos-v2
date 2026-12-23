@@ -1,6 +1,8 @@
 # Task 138 — Notifications, a channel you only read, and Developer moves into it
 
-**Status: built 2026-12-23, in the same PR as 137 to 141. Still to see on staging.**
+**Status: merged into staging 2026-12-23 (#298). Still to see on staging.**
+
+**Renamed Inbox (Indonesian too), with a tray icon (the owner, 2026-12-23):** Notifications was too close to Activity, which has the bell, and to the phone's own notifications. Below, Notifications means Inbox.
 
 Built a little differently: the move of the old messages (items 6 and 7) is one worker job, `move_developer`, on every start and each morning, instead of a migration and a job doing the same. The read mark goes just before the oldest message still unread in either channel. Remove the job once production has run it.
 

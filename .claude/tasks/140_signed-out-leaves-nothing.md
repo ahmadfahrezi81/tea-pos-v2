@@ -1,6 +1,6 @@
 # Task 140 — Turned off or signed out leaves nothing on the phone
 
-**Status: built 2026-12-23, in the same PR as 137 to 141. Signing out and Back checked in a browser; the swipe back and being turned off are still to try on staging with a real phone.**
+**Status: merged into staging 2026-12-23 (#298). Signing out and Back checked in a browser; the swipe back and being turned off are still to try on staging with a real phone.**
 
 ## The goal
 

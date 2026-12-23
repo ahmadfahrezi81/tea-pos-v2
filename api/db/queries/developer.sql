@@ -1,4 +1,4 @@
--- The owner's Developer cards (task 123), in their Notifications (task 138): what the morning and weekly checks read.
+-- The owner's Developer cards (task 123), in their Inbox (task 138): what the morning and weekly checks read.
 
 -- name: DeveloperTenants :many
 -- Where the app's own news goes (new people, backups, usage): every business but the test tenants.
@@ -46,7 +46,7 @@ SELECT pg_database_size(current_database())::bigint AS db,
 SELECT full_name, email FROM users WHERE id = @id;
 
 -- name: OldDeveloperChannels :many
--- Developer channels not yet emptied into their owner's Notifications (task 138): never closed,
+-- Developer channels not yet emptied into their owner's Inbox (task 138): never closed,
 -- or an older build posted there since.
 SELECT c.id, c.tenant_id, t.owner_id::uuid AS owner_id
 FROM chat_channels c

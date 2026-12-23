@@ -5,12 +5,12 @@
         "apps": ["seller", "backoffice"],
         "lines": {
             "en": [
-                "Chats has a Notifications chat only you see: when you are paid, open your payslip from there.",
+                "Chats has an Inbox only you see: when you are paid, open your payslip from there.",
                 "Chats fits more chats on the screen, and a chat's members come first on its page.",
                 "A phone stops getting chat notifications once its person signs out."
             ],
             "id": [
-                "Di Chat ada Notifikasi yang hanya kamu lihat: saat kamu dibayar, buka slip gajimu dari sana.",
+                "Di Chat ada Inbox yang hanya kamu lihat: saat kamu dibayar, buka slip gajimu dari sana.",
                 "Daftar Chat memuat lebih banyak chat di layar, dan anggota tampil paling atas di halaman chat.",
                 "HP berhenti menerima notifikasi chat setelah orangnya keluar."
             ]

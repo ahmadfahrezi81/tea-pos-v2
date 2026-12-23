@@ -1,6 +1,6 @@
 # Task 137 — The Assistant in chat
 
-**Status: built 2026-12-23, in the same PR as 138 to 141. Checked on a local copy of staging: asked, approved on a card, worst-case cards on a 320 px phone. Still to see on staging, on a phone.**
+**Status: merged into staging 2026-12-23 (#298). Checked on a local copy of staging: asked, approved on a card, worst-case cards on a 320 px phone. Still to see on staging, on a phone.**
 
 Built a little differently: the routes are `/assistant/cards/{id}/confirm` and `/cancel`; a question carries its time to the model, an answer does not (the model copied it into its own); "Wrong?" cannot be taken back.
 

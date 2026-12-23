@@ -80,7 +80,11 @@ func Text(event string, d map[string]any, lang string) string {
 			str(d["payer"]), str(d["name"]), Period(str(d["start"]), str(d["end"]), lang), Money(num(d["before"])), Money(num(d["total"])))
 	case PayTotal:
 		period := Period(str(d["start"]), str(d["end"]), lang)
-		return fmt.Sprintf(pick("Pay for %s: %s for %s people", "Gaji %s: %s untuk %s orang"), period, Money(num(d["total"])), count(num(d["people"])))
+		who := count(num(d["people"])) + pick(" people", " orang")
+		if num(d["people"]) == 1 {
+			who = pick("1 person", "1 orang")
+		}
+		return fmt.Sprintf(pick("Pay for %s: %s for %s", "Gaji %s: %s untuk %s"), period, Money(num(d["total"])), who)
 	case PayAllPaid:
 		period := Period(str(d["start"]), str(d["end"]), lang)
 		return fmt.Sprintf(pick("Everyone is paid for %s: %s 🎉\nThank you all for this week, see you next week!",

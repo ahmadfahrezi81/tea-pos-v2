@@ -142,7 +142,7 @@ type DeveloperTenantsRow struct {
 	OwnerID pgtype.UUID
 }
 
-// The owner's Developer cards (task 123), in their Notifications (task 138): what the morning and weekly checks read.
+// The owner's Developer cards (task 123), in their Inbox (task 138): what the morning and weekly checks read.
 // Where the app's own news goes (new people, backups, usage): every business but the test tenants.
 func (q *Queries) DeveloperTenants(ctx context.Context) ([]DeveloperTenantsRow, error) {
 	rows, err := q.db.Query(ctx, developerTenants)
@@ -276,7 +276,7 @@ type OldDeveloperChannelsRow struct {
 	OwnerID  pgtype.UUID
 }
 
-// Developer channels not yet emptied into their owner's Notifications (task 138): never closed,
+// Developer channels not yet emptied into their owner's Inbox (task 138): never closed,
 // or an older build posted there since.
 func (q *Queries) OldDeveloperChannels(ctx context.Context) ([]OldDeveloperChannelsRow, error) {
 	rows, err := q.db.Query(ctx, oldDeveloperChannels)

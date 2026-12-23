@@ -1,6 +1,6 @@
 # Task 136 — The Assistant: honest when it can't see, and two missing tools
 
-**Status: built 2026-12-23, not merged yet. Honesty test: 31 questions, 3 times each, nothing made up. Evals: 65 of 65. Left: the numbers against the screens on staging, after the merge.**
+**Status: merged into staging 2026-12-23 (#298). Honesty test: 31 questions, 3 times each, nothing made up. Evals: 65 of 65. The numbers were checked against the screens 2026-12-24.**
 
 ## The goal
 

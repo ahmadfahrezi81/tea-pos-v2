@@ -454,7 +454,8 @@ func (q *Queries) LatestAssistantChat(ctx context.Context, arg LatestAssistantCh
 
 const listAssistantMessages = `-- name: ListAssistantMessages :many
 SELECT m.id, m.turn_id, m.role, m.content, m.tool_name, (m.preview IS NOT NULL)::boolean AS has_preview,
-    m.result, m.link, m.created_at, t.status, t.error, (t.marked_wrong_at IS NOT NULL)::boolean AS wrong
+    m.result, m.link, m.created_at, t.status, t.error,
+    (CASE WHEN t.marked_good_at IS NOT NULL THEN 'good' WHEN t.marked_wrong_at IS NOT NULL THEN 'bad' ELSE '' END)::text AS rating
 FROM assistant_messages m
 JOIN assistant_chats c ON c.id = m.chat_id
 JOIN assistant_turns t ON t.id = m.turn_id
@@ -486,7 +487,7 @@ type ListAssistantMessagesRow struct {
 	CreatedAt  pgtype.Timestamptz
 	Status     string
 	Error      pgtype.Text
-	Wrong      bool
+	Rating     string
 }
 
 // The person's messages in the business, newest first: questions, answers and cards, never the
@@ -518,7 +519,7 @@ func (q *Queries) ListAssistantMessages(ctx context.Context, arg ListAssistantMe
 			&i.CreatedAt,
 			&i.Status,
 			&i.Error,
-			&i.Wrong,
+			&i.Rating,
 		); err != nil {
 			return nil, err
 		}
@@ -530,19 +531,28 @@ func (q *Queries) ListAssistantMessages(ctx context.Context, arg ListAssistantMe
 	return items, nil
 }
 
-const markAssistantTurnWrong = `-- name: MarkAssistantTurnWrong :execrows
-UPDATE assistant_turns SET marked_wrong_at = coalesce(marked_wrong_at, now())
-WHERE id = $1 AND user_id = $2 AND tenant_id = $3 AND status = 'done'
+const rateAssistantTurn = `-- name: RateAssistantTurn :execrows
+UPDATE assistant_turns SET
+    marked_good_at = CASE WHEN $1::text = 'good' THEN now() END,
+    marked_wrong_at = CASE WHEN $1::text = 'bad' THEN now() END
+WHERE id = $2 AND user_id = $3 AND tenant_id = $4 AND status = 'done'
 `
 
-type MarkAssistantTurnWrongParams struct {
+type RateAssistantTurnParams struct {
+	Rating   string
 	ID       pgtype.UUID
 	UserID   pgtype.UUID
 	TenantID pgtype.UUID
 }
 
-func (q *Queries) MarkAssistantTurnWrong(ctx context.Context, arg MarkAssistantTurnWrongParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markAssistantTurnWrong, arg.ID, arg.UserID, arg.TenantID)
+// Good, bad, or taken back.
+func (q *Queries) RateAssistantTurn(ctx context.Context, arg RateAssistantTurnParams) (int64, error) {
+	result, err := q.db.Exec(ctx, rateAssistantTurn,
+		arg.Rating,
+		arg.ID,
+		arg.UserID,
+		arg.TenantID,
+	)
 	if err != nil {
 		return 0, err
 	}

@@ -169,7 +169,7 @@
         "confirmPay": "Confirm payment?",
         "confirmSkipSub": "{name} is owed nothing for this period.",
         "recordsTitle": "What this records",
-        "recordsPay": "The transfer screenshot, your name and today's date are saved to the payslip. The note cannot be edited afterwards.",
+        "recordsPay": "The transfer screenshot, your name and today's date are saved to the payslip.",
         "recordsSkip": "The period closes with no transfer, against your name and today's date. Its commissions and claims can no longer be approved or rejected.",
         "payDay": "Pay day: {n} to pay",
         "waiting": "{n} waiting",

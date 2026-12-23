@@ -27,6 +27,7 @@ type ApproveInput struct {
 	When     string   `json:"when,omitempty" jsonschema:"everything waiting on these days (with person, only theirs): today, yesterday, this_week, last_week, this_month, last_month, this_pay_period, last_pay_period, a date 2026-12-20, or 2026-12-01..2026-12-20"`
 	All      bool     `json:"all,omitempty" jsonschema:"everything waiting in the business: only when the person said all or everything"`
 	Kind     string   `json:"kind,omitempty" jsonschema:"commission or claim: only that kind of what is chosen, or alone, every one waiting; empty is both"`
+	Amount   int64    `json:"amount,omitempty" jsonschema:"of what is chosen, only those of exactly this amount in Rupiah: the 35rb claim is 35000. Always pass it when they name an amount; not with ids"`
 }
 
 type ApproveOutput struct {
@@ -49,7 +50,7 @@ type PersonChoice struct {
 var approveTool = define(Tool{
 	Name: "approve",
 	Description: "Prepares approving or rejecting commissions and claims that are waiting, chosen one way: ids from waiting; " +
-		"a person, days (when), or both; or all. kind keeps it to commissions or to claims (all claims: kind claim). Saves nothing: it returns a preview (who, how many, how much) to show the person; " +
+		"a person, days (when), or both; or all. kind keeps it to commissions or to claims (all claims: kind claim), amount to those of that amount. Saves nothing: it returns a preview (who, how many, how much) to show the person; " +
 		"only after they say yes, call confirm with the preview. At most 50 at once; more is refused (approve in smaller groups).",
 	Access: payAdmin,
 	Routes: []string{"getUac", "listPayWaiting"},
@@ -66,10 +67,13 @@ var approveTool = define(Tool{
 	}
 	byIDs, byFilter := len(in.IDs) > 0, in.Person != "" || in.When != ""
 	switch n := btoi(byIDs) + btoi(byFilter) + btoi(in.All); {
-	case n == 0 && kind == "":
+	case n == 0 && kind == "" && in.Amount == 0:
 		return ApproveOutput{}, errors.New("say which: ids from waiting, a person and/or when, a kind, or all: true")
 	case n > 1:
 		return ApproveOutput{}, errors.New("choose one way only: ids from waiting, a person and/or when, or all: true")
+	}
+	if byIDs && in.Amount != 0 {
+		return ApproveOutput{}, errors.New("amount goes with a person, days or all, not with ids: pass the ids of only the ones they mean")
 	}
 	if len(in.IDs) > maxDecisions {
 		return ApproveOutput{}, fmt.Errorf("at most %d at once: approve in smaller groups", maxDecisions)
@@ -105,7 +109,7 @@ var approveTool = define(Tool{
 			return ApproveOutput{}, err
 		}
 		for _, it := range w.Body.Items {
-			if (!byIDs || want[it.ID]) && (kind == "" || it.Kind == kind) {
+			if (!byIDs || want[it.ID]) && (kind == "" || it.Kind == kind) && (in.Amount == 0 || it.Amount == in.Amount) {
 				rows = append(rows, it)
 			}
 		}

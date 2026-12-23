@@ -64,7 +64,7 @@ func TestChatForward(t *testing.T) {
 	if f.Forward == nil || f.Forward.Body != "Gaji naik" || f.Forward.ChannelKind != "admin" || f.Forward.Open {
 		t.Fatalf("the forward in General: %+v", f.Forward)
 	}
-	// Forwarded from the old Developer channel: it says Notifications now (task 138).
+	// Forwarded from the old Developer channel: it says Inbox now (task 138).
 	execT(t, pool, `UPDATE chat_messages SET metadata = jsonb_set(metadata, '{forward,kind}', '"owner"') WHERE channel_id = $1 AND metadata ? 'forward'`, general)
 	if f = forwarded(t, messages(t, a, testkit.GuestA, "backoffice", general, "")); f.Forward == nil || f.Forward.ChannelKind != "personal" {
 		t.Errorf("from the Developer channel: %+v", f.Forward)

@@ -6,10 +6,9 @@ import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
-import { Sheet, SheetMenu } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
-import { Clock, Copy, Lock } from "lucide-react";
+import { Asterisk, Clock, Lock, ThumbsDown, ThumbsUp } from "lucide-react";
 import {
     Fragment,
     useEffect,
@@ -26,22 +25,24 @@ import {
     useAsk,
     useAssistantChat,
     useReadAnswers,
-    useWrong,
+    useRate,
     type AssistantMessage,
+    type Rating,
 } from "./assistant";
 import { AiBadge, AssistantFace } from "./AssistantFace";
 import { DecisionCard } from "./cards";
 import { draftKey, readDraft, saveDraft } from "./draft";
-import { withEmoji } from "./emoji/Twemoji";
-import { copy, useHold } from "./menu";
+import { AssistantMenu, useHold } from "./menu";
 import {
     ChatTitle,
     DayLine,
     DownArrow,
     FloatingDay,
     MessageList,
+    MessageText,
     Row,
     SendButton,
+    keepMoney,
     TEXT,
     useGrowingBox,
 } from "./messages";
@@ -73,6 +74,7 @@ function AssistantChat() {
     const box = useRef<AskBoxHandle>(null);
     const [sent, setSent] = useState(0);
     const [held, setHeld] = useState<AssistantMessage | null>(null);
+    const rate = useRate();
     const ask = useAsk(
         (asked) => {
             if (readDraft(draft) === asked) saveDraft(draft, "");
@@ -137,6 +139,14 @@ function AssistantChat() {
                     {earlierBusy && t("chat.earlier")}
                 </div>
             )}
+            {chat.data && turns.length === 0 && !asking && (
+                <EmptyState
+                    title={t("chat.noMessages")}
+                    body={t("chat.noAnswersSub")}
+                    icon={Asterisk}
+                    className="py-16"
+                />
+            )}
             {turns.map((turn, i) => {
                 const at = startOf(turn);
                 const before = turns[i - 1];
@@ -162,6 +172,7 @@ function AssistantChat() {
                             active={!!turn.answer && held?.id === turn.answer.id}
                             onHold={setHeld}
                             onAsk={again}
+                            onRate={(m, rating) => rate.mutate({ m, rating })}
                         />
                     </Fragment>
                 );
@@ -184,23 +195,45 @@ function AssistantChat() {
                 onSend={put}
                 down={away ? { fresh, go: toBottom } : undefined}
             />
-            <Sheet open={!!held} onClose={() => setHeld(null)} title={t("chat.message")}>
-                <div className="chat pb-2">
-                    <SheetMenu
-                        rows={[
-                            {
-                                icon: Copy,
-                                label: t("chat.copy"),
-                                onClick: () => {
-                                    copy(held?.text ?? "", t("chat.copied"));
-                                    setHeld(null);
-                                },
-                            },
-                        ]}
-                    />
-                </div>
-            </Sheet>
+            {held && (
+                <AssistantMenu
+                    text={held.text ?? ""}
+                    rating={held.rating}
+                    onRate={
+                        held.role === "user"
+                            ? undefined
+                            : (rating) => rate.mutate({ m: held, rating })
+                    }
+                    onClose={() => setHeld(null)}
+                />
+            )}
         </MessageList>
+    );
+}
+
+const THUMBS = [
+    ["good", ThumbsUp, "chat.goodAnswer"],
+    ["bad", ThumbsDown, "chat.badAnswer"],
+] as const;
+
+/** Good or bad, under the newest answer: one tap, and the same tap takes it back. */
+function Thumbs({ rating, onRate }: { rating?: Rating; onRate: (rating: Rating) => void }) {
+    const t = useT();
+    return (
+        <div className="-ml-2.5 flex">
+            {THUMBS.map(([value, Icon, label]) => (
+                <button
+                    key={value}
+                    type="button"
+                    aria-label={t(label)}
+                    aria-pressed={rating === value}
+                    onClick={() => onRate(value)}
+                    className={`flex size-10 items-center justify-center active:opacity-60 ${rating === value ? "text-violet-600" : "text-gray-600"}`}
+                >
+                    <Icon size={20} fill={rating === value ? "currentColor" : "none"} />
+                </button>
+            ))}
+        </div>
     );
 }
 
@@ -257,12 +290,10 @@ function Question({
             tint={pressing || active ? "bg-brand/10" : undefined}
             hold={onHold && handlers}
         >
-            <p className={TEXT}>{withEmoji(text)}</p>
+            <MessageText text={text} />
         </Row>
     );
 }
-
-const SMALL = "text-[14px] font-semibold active:opacity-60 disabled:opacity-60";
 
 function Answer({
     turn,
@@ -271,21 +302,22 @@ function Answer({
     active,
     onHold,
     onAsk,
+    onRate,
 }: {
     turn: Turn;
-    /** The last question: only its failure offers Try again. */
+    /** The last question: only it shows Try again and the thumbs; a held older answer has them too. */
     newest: boolean;
     closed: boolean;
     active: boolean;
     onHold: (m: AssistantMessage) => void;
     /** Asks something again; absent while it can't. */
     onAsk?: (text: string) => void;
+    onRate: (m: AssistantMessage, rating: Rating) => void;
 }) {
     const t = useT();
     const locale = useLocale();
     const { question: q, answer: a, cards } = turn;
     const { handlers, pressing } = useHold(() => a && onHold(a));
-    const wrong = useWrong();
     const failed = q?.status === "failed";
     const askAgain = q?.text && onAsk ? () => onAsk(q.text!) : undefined;
     const shownAt = a?.at ?? cards[0]?.at;
@@ -316,7 +348,7 @@ function Answer({
     else
         body = (
             <>
-                {a?.text && <p className={TEXT}>{withEmoji(a.text)}</p>}
+                {a?.text && <MessageText text={keepMoney(a.text)} />}
                 {cards.map(
                     (m) =>
                         m.card && (
@@ -330,18 +362,7 @@ function Answer({
                         <ScreenCard link={a.link} />
                     </div>
                 )}
-                {a &&
-                    (a.wrong ? (
-                        <p className="py-1.5 text-[14px] text-gray-700">{t("chat.wrongSent")}</p>
-                    ) : (
-                        <button
-                            type="button"
-                            onClick={() => wrong.mutate(a)}
-                            className={`${SMALL} -ml-2 px-2 py-1.5 text-gray-600`}
-                        >
-                            {t("chat.wrong")}
-                        </button>
-                    ))}
+                {a && newest && <Thumbs rating={a.rating} onRate={(r) => onRate(a, r)} />}
             </>
         );
     return (
@@ -452,7 +473,7 @@ function AskBox({
                                     onSend(text.trim());
                                     setText("");
                                 }}
-                                className="mb-0.5"
+                                className="mb-0.5 bg-violet-600"
                             />
                         </>
                     )}

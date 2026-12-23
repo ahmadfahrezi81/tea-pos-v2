@@ -56,10 +56,10 @@ type Where struct {
 	Store, User pgtype.UUID
 }
 
-func General() Where                    { return Where{Kind: "general"} }
-func VIP() Where                        { return Where{Kind: "admin"} }
-func Store(id pgtype.UUID) Where        { return Where{Kind: "store", Store: id} }
-func Notifications(u pgtype.UUID) Where { return Where{Kind: "personal", User: u} }
+func General() Where             { return Where{Kind: "general"} }
+func VIP() Where                 { return Where{Kind: "admin"} }
+func Store(id pgtype.UUID) Where { return Where{Kind: "store", Store: id} }
+func Inbox(u pgtype.UUID) Where  { return Where{Kind: "personal", User: u} }
 
 // Event is one message of the app's own.
 type Event struct {

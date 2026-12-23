@@ -69,7 +69,7 @@ func TestToolsPost(t *testing.T) {
 	for in, want := range map[string]string{
 		`{"channel":"VIP","message":"hi"}`:                             "no chat called",
 		`{"channel":"Secret","message":"hi"}`:                          "no chat called",
-		`{"channel":"Notifications","message":"hi"}`:                   "read only",
+		`{"channel":"Inbox","message":"hi"}`:                           "read only",
 		`{"channel":"Office","message":"hi","tag":["Admin A"]}`:        "no person in Office",
 		`{"channel":"Office","message":"@everyone hi"}`:                "never tag everyone",
 		`{"channel":"Office"}`:                                         "say what to post",

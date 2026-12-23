@@ -36,7 +36,8 @@ import {
     useSetGroupMembers,
     useUpdateGroup,
 } from "./groups";
-import { channelName, KIND_ICON } from "./labels";
+import { ChannelFace } from "./ChannelFace";
+import { channelName } from "./labels";
 import { LinkCard } from "./links";
 import { ChatTitle } from "./messages";
 import { useChannel } from "./queries";
@@ -64,7 +65,6 @@ export function ChannelHeader({ channel, me }: { channel: Channel; me: string })
     const locale = useLocale();
     const slug = useSlug();
     const navigate = useNavigate();
-    const Icon = KIND_ICON[channel.kind];
     const members = sorted(channel.members, me, locale);
     const personal = channel.kind === "personal";
     const who = personal ? t("chat.onlyYou") : memberCount(members.length, t);
@@ -73,11 +73,7 @@ export function ChannelHeader({ channel, me }: { channel: Channel; me: string })
         <>
             <HeaderTitle onClick={personal ? undefined : () => void navigate({ to: info })}>
                 <ChatTitle
-                    face={
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-200">
-                            <Icon size={18} className="text-gray-900" />
-                        </span>
-                    }
+                    face={<ChannelFace kind={channel.kind} size={36} />}
                     name={channelName(channel, t)}
                     line={who}
                 />
@@ -129,7 +125,6 @@ export default function ChannelInfoScreen({ channelId }: { channelId: string }) 
                 <Skeleton className="h-48 rounded-2xl" />
             </div>
         );
-    const Icon = KIND_ICON[channel.kind];
     const personal = channel.kind === "personal";
     const members = sorted(channel.members, "", locale);
     const photos = media?.photos ?? [];
@@ -139,9 +134,7 @@ export default function ChannelInfoScreen({ channelId }: { channelId: string }) 
     return (
         <div className="chat space-y-5 pb-6">
             <div className="flex items-center gap-3 rounded-2xl bg-white p-4">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-slate-100">
-                    <Icon size={24} className="text-gray-900" />
-                </span>
+                <ChannelFace kind={channel.kind} size={48} />
                 <span className="min-w-0 flex-1">
                     <span className="block truncate text-lg font-bold text-gray-900">
                         {channelName(channel, t)}

@@ -14,11 +14,14 @@ import {
     MessageSquareReply,
     Pencil,
     RotateCw,
+    ThumbsDown,
+    ThumbsUp,
     Trash2,
     type LucideIcon,
 } from "lucide-react";
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
+import type { Rating } from "./assistant";
 import { patchMessage, type ChatMessage } from "./queries";
 import { useQuickReactions } from "./emoji/QuickRow";
 
@@ -87,6 +90,46 @@ export function useHold(onHold: () => void) {
     return { handlers, pressing };
 }
 
+/** A menu slides away before what it does runs. */
+function useClosing(onClose: () => void) {
+    const [open, setOpen] = useState(true);
+    const close = (then?: () => void) => {
+        setOpen(false);
+        setTimeout(() => {
+            onClose();
+            then?.();
+        }, 200);
+    };
+    return { open, setOpen, close };
+}
+
+/** The last says it is already chosen. */
+type Tile = [LucideIcon, string, () => void, boolean?];
+
+function Tiles({ tiles }: { tiles: Tile[] }) {
+    return (
+        <div
+            className="grid gap-2"
+            style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}
+        >
+            {tiles.map(([Icon, label, act, on]) => (
+                <button
+                    key={label}
+                    onClick={act}
+                    className="flex flex-col items-center gap-1.5 rounded-2xl bg-slate-100 px-2 py-3.5 text-[14px] font-medium text-gray-900 active:bg-slate-200"
+                >
+                    <Icon
+                        size={22}
+                        className={on ? "text-violet-600" : "text-gray-800"}
+                        fill={on ? "currentColor" : "none"}
+                    />
+                    {label}
+                </button>
+            ))}
+        </div>
+    );
+}
+
 /**
  * What a held message offers, as Slack's (task 079): the reactions in a row, three tiles (Reply
  * opens its thread, Forward, Copy), then Seen by, Copy link, Edit and Delete. System's get the same, less those two.
@@ -104,6 +147,7 @@ export function MessageMenu({
     onReact,
     onSeen,
     onForward,
+    canLink,
     onClose,
 }: {
     m: ChatMessage;
@@ -120,24 +164,19 @@ export function MessageMenu({
     onEdit: () => void;
     /** Absent where nobody posts. */
     onReact?: (emoji: string) => void;
-    /** Absent on a thread's reply: the chat's read marks do not reach into its threads. */
+    /** Absent on a thread's reply (the chat's read marks do not reach into its threads) and in Inbox. */
     onSeen?: () => void;
     /** Absent on a deleted message (task 089). */
     onForward?: () => void;
+    /** Not in Inbox: its link opens for nobody else. */
+    canLink: boolean;
     onClose: () => void;
 }) {
     const t = useT();
     const slug = useSlug();
     const queryClient = useQueryClient();
-    const [open, setOpen] = useState(true);
+    const { open, setOpen, close } = useClosing(onClose);
     const [confirm, setConfirm] = useState(false);
-    const close = (then?: () => void) => {
-        setOpen(false);
-        setTimeout(() => {
-            onClose();
-            then?.();
-        }, 200);
-    };
     // Its + slides the menu away and the picker takes its place.
     const react = useQuickReactions({
         isMine: (e) => !!m.reactions?.find((r) => r.emoji === e)?.mine,
@@ -166,7 +205,7 @@ export function MessageMenu({
             },
         },
     );
-    const tiles: [LucideIcon, string, () => void][] = [];
+    const tiles: Tile[] = [];
     if (canReply)
         tiles.push([
             MessageSquareReply,
@@ -183,7 +222,7 @@ export function MessageMenu({
     // Three tiles at most, as Slack's; the rest become rows.
     const rows: [LucideIcon, string, () => void, boolean?][] = tiles.splice(MAX_TILES);
     // Its address in this app: pasted in a chat, it becomes the message's card (task 108).
-    if (onForward)
+    if (canLink)
         rows.push([
             Link2,
             t("chat.copyLink"),
@@ -240,23 +279,7 @@ export function MessageMenu({
                 ) : (
                     <div className="chat space-y-3 pt-2">
                         {onReact && react.row}
-                        <div
-                            className="grid gap-2"
-                            style={{
-                                gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))`,
-                            }}
-                        >
-                            {tiles.map(([Icon, label, act]) => (
-                                <button
-                                    key={label}
-                                    onClick={act}
-                                    className="flex flex-col items-center gap-1.5 rounded-2xl bg-slate-100 px-2 py-3.5 text-[14px] font-medium text-gray-900 active:bg-slate-200"
-                                >
-                                    <Icon size={22} className="text-gray-800" />
-                                    {label}
-                                </button>
-                            ))}
-                        </div>
+                        <Tiles tiles={tiles} />
                         {rows.length > 0 && (
                             <SheetMenu
                                 rows={rows.map(([icon, label, onClick, danger]) => ({
@@ -275,6 +298,42 @@ export function MessageMenu({
     );
 }
 
+/** What a held question or answer of the Assistant's offers, as a message's. */
+export function AssistantMenu({
+    text,
+    rating,
+    onRate,
+    onClose,
+}: {
+    text: string;
+    rating?: Rating;
+    /** Absent on a question. */
+    onRate?: (rating: Rating) => void;
+    onClose: () => void;
+}) {
+    const t = useT();
+    const { open, close } = useClosing(onClose);
+    const tiles: Tile[] = [[Copy, t("chat.copy"), () => close(() => copy(text, t("chat.copied")))]];
+    if (onRate)
+        tiles.push(
+            [ThumbsUp, t("chat.goodAnswer"), () => close(() => onRate("good")), rating === "good"],
+            [ThumbsDown, t("chat.badAnswer"), () => close(() => onRate("bad")), rating === "bad"],
+        );
+    return (
+        <Drawer
+            open={open}
+            onClose={() => close()}
+            label={t("chat.message")}
+            className="px-4 pt-5 pb-3"
+        >
+            <DrawerHandle />
+            <div className="chat pt-2">
+                <Tiles tiles={tiles} />
+            </div>
+        </Drawer>
+    );
+}
+
 /** A message that did not send: try again, or drop it. */
 export function FailedMenu({
     onRetry,
@@ -286,14 +345,7 @@ export function FailedMenu({
     onClose: () => void;
 }) {
     const t = useT();
-    const [open, setOpen] = useState(true);
-    const close = (then?: () => void) => {
-        setOpen(false);
-        setTimeout(() => {
-            onClose();
-            then?.();
-        }, 200);
-    };
+    const { open, close } = useClosing(onClose);
     return (
         <Drawer
             open={open}
@@ -325,7 +377,7 @@ export function FailedMenu({
     );
 }
 
-export const copy = (text: string, done: string) =>
+const copy = (text: string, done: string) =>
     void navigator.clipboard
         ?.writeText(text)
         .then(() => toast(done, { kind: "success" }))

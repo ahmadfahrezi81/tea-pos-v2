@@ -111,7 +111,7 @@ var Schedules = []Schedule{
 	// The owner's Developer cards (task 123): the morning's checks, Mondays the usage.
 	{ID: "developer", Production: At{8, 0}, Staging: At{8, 0},
 		Args: func(env string) river.JobArgs { return DeveloperArgs{Backups: env == "prod"} }},
-	// The old Developer channel into the owner's Notifications (task 138). Gone once production ran it.
+	// The old Developer channel into the owner's Inbox (task 138). Gone once production ran it.
 	{ID: "move_developer", Production: At{8, 0}, Staging: At{8, 0}, OnStart: true,
 		Args: func(string) river.JobArgs { return MoveDeveloperArgs{} }},
 	{ID: "release", Production: At{9, 0}, Staging: At{9, 0}, OnStart: true,
@@ -232,7 +232,7 @@ func (w *PayTotalWorker) Work(ctx context.Context, _ *river.Job[PayTotalArgs]) e
 	return w.Events.PayTotals(ctx, time.Now())
 }
 
-// DeveloperArgs posts the morning's checks to the owner's Notifications; Backups where there is one (prod).
+// DeveloperArgs posts the morning's checks to the owner's Inbox; Backups where there is one (prod).
 type DeveloperArgs struct {
 	Backups bool `json:"backups"`
 }
@@ -248,7 +248,7 @@ func (w *DeveloperWorker) Work(ctx context.Context, j *river.Job[DeveloperArgs])
 	return w.Events.Developer(ctx, time.Now(), j.Args.Backups)
 }
 
-// MoveDeveloperArgs empties the old Developer channel into the owner's Notifications.
+// MoveDeveloperArgs empties the old Developer channel into the owner's Inbox.
 type MoveDeveloperArgs struct{}
 
 func (MoveDeveloperArgs) Kind() string { return "move_developer" }

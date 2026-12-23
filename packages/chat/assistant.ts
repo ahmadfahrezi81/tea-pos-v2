@@ -122,21 +122,34 @@ export function useAsk(onAsked: (text: string) => void, onFailed: (text: string)
     );
 }
 
-/** An answer the person says is wrong. */
-export function useWrong() {
+/** What a tap on a thumb means: the same one again takes it back. */
+const tapped = (m: AssistantMessage, rating: Rating) => (m.rating === rating ? undefined : rating);
+
+/** Thumbs up or down on an answer, saved in the order they were tapped. */
+export function useRate() {
+    const t = useT();
     const tenant = useSlug();
     const { patch, refetch } = usePatch();
     return useApiMutation(
-        async (m: AssistantMessage) => {
-            patch(m.id, (x) => ({ ...x, wrong: true }));
-            const { error } = await api.POST("/tenants/{tenant}/assistant/turns/{id}/wrong", {
+        async ({ m, rating }: { m: AssistantMessage; rating: Rating }) => {
+            const { error } = await api.PUT("/tenants/{tenant}/assistant/turns/{id}/rating", {
                 params: { path: { tenant, id: m.turn } },
+                body: { rating: tapped(m, rating) ?? "none" },
             });
             if (error) throw error;
         },
-        { onError: () => void refetch() },
+        {
+            scope: { id: "assistant-rating" },
+            onMutate: ({ m, rating }) => patch(m.id, (x) => ({ ...x, rating: tapped(m, rating) })),
+            onError: (error) => {
+                showFailure(t, error);
+                void refetch();
+            },
+        },
     );
 }
+
+export type Rating = NonNullable<AssistantMessage["rating"]>;
 
 export type CardEnd = NonNullable<AssistantCard["result"]> | "expired";
 

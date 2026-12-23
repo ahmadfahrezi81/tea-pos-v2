@@ -1,6 +1,6 @@
 # Task 139 — Phone notifications follow access
 
-**Status: built 2026-12-23, in the same PR as 137 to 141. Still to try on staging with a real phone.**
+**Status: merged into staging 2026-12-23 (#298). Still to try on staging with a real phone.**
 
 Also: the person's page shows this to admins only (it says when they last opened the app), and only for someone with chat.
 
