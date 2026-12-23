@@ -1,4 +1,5 @@
 import type { Me } from "@tea-pos/api-client/me";
+import { rememberUser, savedUser } from "@tea-pos/api-client/leave";
 import { clearCache } from "@tea-pos/api-client/query";
 import { messagesFor } from "@tea-pos/i18n";
 import { useLocale, useSwitchLanguage } from "@tea-pos/i18n/react";
@@ -6,7 +7,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { useApp } from "./AppContext";
-import { rememberUser, savedUser } from "./session";
 
 /**
  * Keeps the phone in step with `/me`: another person's saved data is dropped, and

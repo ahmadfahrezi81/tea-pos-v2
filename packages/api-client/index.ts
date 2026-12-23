@@ -5,6 +5,7 @@ import type { paths } from "./schema";
 import { createBrake } from "./brake";
 import { noteAnswer, noteTrouble, setCheck, watchRead } from "./connection";
 import { recordFailure } from "./failures";
+import { leave } from "./leave";
 import { APP_TAG, appTooOld, brakeTripped, setMaintenance } from "./status";
 
 // Every app calls the API on its own address (/api, forwarded by the Cloudflare Worker): no CORS.
@@ -94,7 +95,7 @@ api.use({
         }
         // A session that ended (expired, signed out elsewhere) sends the user to sign in again.
         if (response.status === 401 && window.location.pathname !== "/login") {
-            window.location.assign("/login");
+            void leave();
         }
         if (response.status === 426) appTooOld();
         if (response.status === 503) {

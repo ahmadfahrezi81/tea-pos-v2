@@ -74,6 +74,22 @@ func (q *Queries) DeleteUserSessions(ctx context.Context, userID pgtype.UUID) er
 	return err
 }
 
+const endSessionsIfOff = `-- name: EndSessionsIfOff :execrows
+DELETE FROM sessions s
+WHERE s.user_id = $1 AND NOT EXISTS (
+    SELECT 1 FROM user_tenant_assignments a WHERE a.user_id = s.user_id AND a.status = 'active'
+)
+`
+
+// Turned off (task 140): someone active in no business is signed out of every app, on every phone.
+func (q *Queries) EndSessionsIfOff(ctx context.Context, userID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, endSessionsIfOff, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getSession = `-- name: GetSession :one
 SELECT s.id, s.user_id, s.app, s.last_seen_at, s.expires_at, u.role, u.status,
     coalesce(ARRAY(

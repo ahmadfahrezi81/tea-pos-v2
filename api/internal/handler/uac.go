@@ -84,8 +84,7 @@ func registerUac(api huma.API, d Deps) {
 			if err := setPerson(ctx, q, caller, p, in.Body); err != nil {
 				return nil, err
 			}
-			// Go checks their access again on their next request, not a minute later. Turned off,
-			// they stay signed in and their phone shows why (task 111); Sessions signs them out.
+			// Go checks their access again on their next request, not a minute later.
 			d.Sessions.ForgetUser(p.ID)
 			p, err = person(ctx, q, caller.TenantID, in.UserID)
 			if err != nil {
@@ -212,7 +211,7 @@ func person(ctx context.Context, q *store.Queries, tenant pgtype.UUID, userID st
 
 // setPerson writes everything about one person on q (the write's transaction), checked first:
 // levels the apps offer, the tenant's own stores, the owner untouched, nobody turning themselves off.
-// off: no tenant has them active any more, so nothing they are signed in to can work.
+// Turned off with no other business: signed out everywhere, in the same save (task 140).
 func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p store.ListTenantPeopleRow, c contract.UacPersonChange) error {
 	if !c.Active {
 		// Off is off: None in every app and no stores, also after turning them back on.
@@ -283,6 +282,17 @@ func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p stor
 	}
 	if _, err := q.SyncUserStatus(ctx, p.ID); err != nil {
 		return err
+	}
+	if !c.Active {
+		ended, err := q.EndSessionsIfOff(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		if ended > 0 {
+			if err := realtime.Announce(ctx, q, realtime.Event{Topic: realtime.UserTopic(p.ID.String()), Kind: realtime.SignedOut}); err != nil {
+				return err
+			}
+		}
 	}
 	return announcePerson(ctx, q, caller, p.ID)
 }

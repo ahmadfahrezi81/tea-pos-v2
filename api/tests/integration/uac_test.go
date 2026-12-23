@@ -69,7 +69,7 @@ func TestUac(t *testing.T) {
 	if role != "ADMIN" {
 		t.Errorf("role %s, want ADMIN", role)
 	}
-	// Turned off: no stores (v1 shows nothing), out of the tenant at once, still signed in (task 111).
+	// Turned off: no stores (v1 shows nothing), signed out at once (task 140).
 	seller := testkit.Session(a.SignIn(t, testkit.SellerA, "seller"))
 	// Used once first, so Go holds the session in memory: turning off must still apply at once.
 	if r := a.Request(t, http.MethodGet, "/me", "seller", seller); r.StatusCode != 200 {
@@ -82,11 +82,11 @@ func TestUac(t *testing.T) {
 	if role != "USER" || stores != 0 {
 		t.Errorf("off: role %s, %d stores; want USER, 0", role, stores)
 	}
-	// Refused at once, but signed in: their phone shows the turned-off page.
-	if r := a.Request(t, http.MethodGet, "/tenants/tenant-a/weather", "seller", seller); r.StatusCode != 403 {
-		t.Errorf("turned off, next request: %d, want 403", r.StatusCode)
+	if r := a.Request(t, http.MethodGet, "/tenants/tenant-a/weather", "seller", seller); r.StatusCode != 401 {
+		t.Errorf("turned off, next request: %d, want 401", r.StatusCode)
 	}
-	if m := getMeWith(t, a, seller.Value, "seller"); m.Shut != "off" {
+	// Signing in again shows them the turned-off page.
+	if m := getMeWith(t, a, a.SignIn(t, testkit.SellerA, "seller"), "seller"); m.Shut != "off" {
 		t.Errorf("turned off: shut %q, want off", m.Shut)
 	}
 	// v1's seller app reads users.status, and turning back on restores it.
@@ -261,6 +261,51 @@ func TestUacLogout(t *testing.T) {
 	}
 	if s := a.Request(t, http.MethodGet, "/me", "seller", seller).StatusCode; s != 401 {
 		t.Errorf("after logout /me: %d", s)
+	}
+}
+
+// TestUacOffSignsOut: turned off with no other business, someone is signed out of every app; turned
+// on again they can sign in; active elsewhere, they stay signed in.
+func TestUacOffSignsOut(t *testing.T) {
+	pool := testkit.DB(t)
+	a := testkit.NewAPI(t, pool, "")
+	admin := testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice"))
+	n := 0
+	set := func(active bool) {
+		t.Helper()
+		n++
+		resp := a.Send(t, http.MethodPut, "/tenants/tenant-a/uac/people/"+testkit.GuestA, "backoffice",
+			fmt.Sprintf(`{"access":{"seller":"member","backoffice":"guest"},"storeIds":[],"active":%v}`, active),
+			[]string{fmt.Sprintf("Idempotency-Key: uac-signout-%04d", n)}, admin)
+		if resp.StatusCode != 200 {
+			t.Fatalf("active %v: %d %s", active, resp.StatusCode, code(t, resp))
+		}
+	}
+	me := func(app string, c *http.Cookie) int {
+		return a.Request(t, http.MethodGet, "/me", app, c).StatusCode
+	}
+	set(true)
+	seller := testkit.Session(a.SignIn(t, testkit.GuestA, "seller"))
+	office := testkit.Session(a.SignIn(t, testkit.GuestA, "backoffice"))
+	if s, o := me("seller", seller), me("backoffice", office); s != 200 || o != 200 {
+		t.Fatalf("signed in: %d %d", s, o)
+	}
+	set(false)
+	if s, o := me("seller", seller), me("backoffice", office); s != 401 || o != 401 {
+		t.Errorf("turned off: %d %d, want 401 in both apps", s, o)
+	}
+	if s := me("backoffice", admin); s != 200 {
+		t.Errorf("the admin who did it: %d", s)
+	}
+	set(true)
+	seller = testkit.Session(a.SignIn(t, testkit.GuestA, "seller"))
+	if s := me("seller", seller); s != 200 {
+		t.Errorf("turned on again: %d", s)
+	}
+	execT(t, pool, `INSERT INTO user_tenant_assignments (user_id, tenant_id) SELECT $1, id FROM tenants WHERE slug = 'tenant-b'`, testkit.GuestA)
+	set(false)
+	if s := me("seller", seller); s != 200 {
+		t.Errorf("active in another business: %d", s)
 	}
 }
 

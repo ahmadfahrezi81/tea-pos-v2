@@ -1,6 +1,6 @@
 # Task 140 — Turned off or signed out leaves nothing on the phone
 
-**Status: planned 2026-12-22, waiting on the owner's review. No code yet.**
+**Status: built 2026-12-23, in the same PR as 137 to 141. Signing out and Back checked in a browser; the swipe back and being turned off are still to try on staging with a real phone.**
 
 ## The goal
 
