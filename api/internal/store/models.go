@@ -83,6 +83,8 @@ type AssistantMessage struct {
 	DecidedAt  pgtype.Timestamptz
 	Result     pgtype.Text
 	Link       []byte
+	Photos     []byte
+	Tagged     []byte
 }
 
 type AssistantTurn struct {
@@ -373,6 +375,14 @@ type PayrollUserInfo struct {
 	BankAccountHolder  pgtype.Text
 	CreatedAt          pgtype.Timestamptz
 	UpdatedAt          pgtype.Timestamptz
+}
+
+type PushOff struct {
+	TenantID  pgtype.UUID
+	UserID    pgtype.UUID
+	App       string
+	OffBy     pgtype.UUID
+	CreatedAt pgtype.Timestamptz
 }
 
 type PushSubscription struct {

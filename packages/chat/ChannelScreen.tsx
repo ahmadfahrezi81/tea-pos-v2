@@ -10,28 +10,33 @@ import { useSlug } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
-import { cameraCameBackEmpty, isIPhone, openCamera } from "@tea-pos/ui/permissions";
 import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
-import { Sheet, SheetChoice } from "@tea-pos/ui/Sheet";
+import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
     AtSign,
-    Camera,
     CircleAlert,
     Clock,
     EllipsisVertical,
-    Image as ImageIcon,
     Inbox,
     MessagesSquare,
-    Plus,
     Smile,
     X,
 } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { askedEmoji, askedName } from "./asking";
+import {
+    AddPhotos,
+    BoxText,
+    MentionButton,
+    PickedPhotos,
+    Suggestions,
+    TOOL,
+    useTyped,
+} from "./box";
 import { ChannelHeader } from "./ChannelInfo";
 import { DevCard } from "./developer";
 import { eventText, weatherRecap, weatherSummary } from "./events";
@@ -49,11 +54,10 @@ import {
     Row,
     keepMoney,
     TEXT,
-    useGrowingBox,
     SendButton,
 } from "./messages";
 import { doneTyping, sayTyping, stoppedTyping, typingText, useTyping } from "./typing";
-import { forget, retry, send, snapshot, subscribe, type Pending } from "./outbox";
+import { forget, retry, send, snapshot, subscribe, type OutPhoto, type Pending } from "./outbox";
 import { FailedMenu, MessageMenu, useHold } from "./menu";
 import { ForwardCard, LinkPreview, messageLinkIn } from "./forward";
 import ShareSheet from "./ShareSheet";
@@ -850,12 +854,6 @@ function Message({
     );
 }
 
-/** A picked photo's preview: only ever the phone's own blob: address, never text from the page. */
-function preview(file: File): { file: File; url: string }[] {
-    const url = URL.createObjectURL(file);
-    return url.startsWith("blob:") ? [{ file, url }] : [];
-}
-
 /**
  * A message on its way, drawn exactly as the sent one will be (task 068d: the swap crumpled
  * it): the same row and bubble, the time inside with a clock, a photo in its own shape from
@@ -988,7 +986,8 @@ function Composer({
     const slug = useSlug();
     const queryClient = useQueryClient();
     const draft = draftKey(me, channelId, thread);
-    const [text, setText] = useState(() => readDraft(draft));
+    const typed = useTyped(() => readDraft(draft));
+    const { text, setText, caret, box, insert, mention } = typed;
     // A pasted message link shows as "Name in Chat" in the text, as Slack's, its card above
     // (task 124); sent as the link.
     const [linked, setLinked] = useState<{ url: string; label: string } | null>(null);
@@ -996,13 +995,7 @@ function Composer({
     const withLink = (s: string) => (named ? s.replace(named.label, named.url) : s);
     // A link put back as text (✕): sent as text, never taken out again.
     const [dropped, setDropped] = useState("");
-    const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
-    const box = useGrowingBox(text);
-    const lit = useRef<HTMLDivElement>(null);
-    const camera = useRef<HTMLInputElement>(null);
-    const gallery = useRef<HTMLInputElement>(null);
-    const [adding, setAdding] = useState(false);
-    const [caret, setCaret] = useState(0);
+    const [photos, setPhotos] = useState<OutPhoto[]>([]);
     // The emoji button's picker, and where its pick goes (the caret when it opened).
     const [picking, setPicking] = useState(false);
     const pickAt = useRef(0);
@@ -1040,29 +1033,9 @@ function Composer({
         if (colon !== undefined && !names) void import("./emoji/names").then(setNames);
     }, [colon, names]);
     const emojiFound = colon && names && asked === undefined ? names.matching(colon, 6) : [];
-    // Puts `add` at `at`, in place of the `cut` characters before it, and the caret after it.
-    const insert = (add: string, at: number, cut = 0) => {
-        const next = text.slice(0, at - cut) + add + text.slice(at);
-        const to = at - cut + add.length;
-        setText(next);
-        setCaret(to);
-        box.current?.focus();
-        requestAnimationFrame(() => box.current?.setSelectionRange(to, to));
-    };
     const putEmoji = (e: string, at: number, cut = 0) => {
         noteUsed(e);
         insert(`${e} `, at, cut);
-    };
-    const mention = (name: string) =>
-        insert(`@${name} `, caret, caret - text.slice(0, caret).lastIndexOf("@"));
-    // The @ button: an @ where the caret is (a space before it if needed), and the names show.
-    const atSign = () => {
-        const el = box.current;
-        if (!el) return;
-        el.focus();
-        const at = document.activeElement === el ? caret : text.length;
-        const before = text.slice(0, at);
-        insert(before === "" || /\s$/.test(before) ? "@" : " @", at);
     };
     // Shown at once; put back, with the reason, if Go refuses (useApiMutation shows it).
     const saveEdit = useApiMutation(
@@ -1099,23 +1072,16 @@ function Composer({
             slug,
             channelId,
             withLink(body),
-            photos.map((p) => p.file),
+            photos,
             thread,
             !!dropped && body.includes(dropped),
         );
         setDropped("");
         onSent();
-        photos.forEach((p) => URL.revokeObjectURL(p.url));
         setPhotos([]);
         setText("");
         setLinked(null);
         doneTyping(channelId);
-    };
-    const pick = (files: FileList | null) => {
-        const chosen = [...(files ?? [])]
-            .filter((file) => file.type.startsWith("image/"))
-            .slice(0, MAX_PHOTOS - photos.length);
-        setPhotos((now) => [...now, ...chosen.flatMap(preview)]);
     };
     return (
         <FooterSlot>
@@ -1204,44 +1170,20 @@ function Composer({
                                     }}
                                 />
                             )}
-                            {photos.length > 0 && (
-                                <div className="flex gap-2 pb-2">
-                                    {photos.map((p) => (
-                                        <span key={p.url} className="relative size-16 shrink-0">
-                                            <img
-                                                src={p.url}
-                                                alt=""
-                                                className="size-16 rounded-xl object-cover"
-                                            />
-                                            <button
-                                                onClick={() => {
-                                                    URL.revokeObjectURL(p.url);
-                                                    setPhotos((now) =>
-                                                        now.filter((x) => x.url !== p.url),
-                                                    );
-                                                }}
-                                                aria-label={t("chat.delete")}
-                                                className="absolute -right-1.5 -top-1.5 flex size-6 items-center justify-center rounded-full bg-gray-900 text-white"
-                                            >
-                                                <X size={14} strokeWidth={3} />
-                                            </button>
-                                        </span>
-                                    ))}
-                                </div>
-                            )}
+                            <PickedPhotos
+                                photos={photos}
+                                onDrop={(p) => {
+                                    URL.revokeObjectURL(p.local);
+                                    setPhotos((now) => now.filter((x) => x !== p));
+                                }}
+                            />
                             <div>
                                 {/* As Slack, on two lines, always (task 068d: changing shape on a tap jumped):
                                     the box, then its tools; the bar only grows with the text. */}
-                                {/* The box's own text is see-through; this copy under it draws the
-                                    same text with each @name lit (a textarea cannot colour part of
-                                    itself). Colour and background only, so every letter keeps its place. */}
-                                <div className="relative">
-                                    <div
-                                        ref={lit}
-                                        aria-hidden
-                                        className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-1 py-2.5 text-[16px] leading-5 text-gray-900"
-                                    >
-                                        {named
+                                <BoxText
+                                    typed={typed}
+                                    lit={
+                                        named
                                             ? text.split(named.label).flatMap((part, i) => [
                                                   ...(i
                                                       ? [
@@ -1265,70 +1207,24 @@ function Composer({
                                                   text,
                                                   members.map((x) => x.name),
                                                   true,
-                                              )}
-                                        {"\u200b"}
-                                    </div>
-                                    <textarea
-                                        ref={box}
-                                        data-chat-box
-                                        rows={1}
-                                        value={text}
-                                        maxLength={MAX_LENGTH}
-                                        onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-                                        onScroll={(e) => {
-                                            if (lit.current)
-                                                lit.current.scrollTop = e.currentTarget.scrollTop;
-                                        }}
-                                        onChange={(e) => {
-                                            setText(e.target.value);
-                                            setCaret(e.target.selectionStart);
-                                            if (!thread && e.target.value.trim())
-                                                sayTyping(slug, channelId);
-                                        }}
-                                        placeholder={
-                                            thread
-                                                ? t("chat.replyBox")
-                                                : t("chat.messageTo").replace("{name}", name)
-                                        }
-                                        className="relative block h-10 max-h-32 w-full resize-none bg-transparent px-1 py-2.5 text-[16px] leading-5 text-transparent caret-gray-900 outline-none placeholder:text-gray-500"
-                                    />
-                                </div>
-                                <input
-                                    ref={camera}
-                                    type="file"
-                                    accept="image/*"
-                                    capture="environment"
-                                    hidden
-                                    onChange={(e) => {
-                                        if (!e.target.files?.length) cameraCameBackEmpty();
-                                        pick(e.target.files);
-                                        e.target.value = "";
+                                              )
+                                    }
+                                    maxLength={MAX_LENGTH}
+                                    onType={(now) => {
+                                        if (!thread && now.trim()) sayTyping(slug, channelId);
                                     }}
-                                />
-                                <input
-                                    ref={gallery}
-                                    type="file"
-                                    accept="image/*"
-                                    multiple
-                                    hidden
-                                    onChange={(e) => {
-                                        pick(e.target.files);
-                                        e.target.value = "";
-                                    }}
+                                    placeholder={
+                                        thread
+                                            ? t("chat.replyBox")
+                                            : t("chat.messageTo").replace("{name}", name)
+                                    }
                                 />
                                 <div className="flex items-center gap-1.5">
-                                    <button
-                                        onPointerDown={(e) => e.preventDefault()}
-                                        // iPhone's own photo menu already offers the camera: one menu, not two.
-                                        onClick={() =>
-                                            isIPhone() ? gallery.current?.click() : setAdding(true)
-                                        }
-                                        disabled={photos.length >= MAX_PHOTOS || !!editing}
-                                        aria-label={t("chat.add")}
-                                        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-700 disabled:opacity-40 active:opacity-60"
-                                    >
-                                        <Plus size={20} />
-                                    </button>
+                                    <AddPhotos
+                                        room={MAX_PHOTOS - photos.length}
+                                        disabled={!!editing}
+                                        onAdd={(more) => setPhotos((now) => [...now, ...more])}
+                                    />
                                     <button
                                         onPointerDown={(e) => e.preventDefault()}
                                         // iOS moves the focus on mouse down, not pointer down.
@@ -1341,18 +1237,11 @@ function Composer({
                                             setPicking(true);
                                         }}
                                         aria-label={t("chat.addEmoji")}
-                                        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-700 active:opacity-60"
+                                        className={TOOL}
                                     >
                                         <Smile size={20} />
                                     </button>
-                                    <button
-                                        onPointerDown={(e) => e.preventDefault()}
-                                        onClick={atSign}
-                                        aria-label={t("chat.mention")}
-                                        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-700 active:opacity-60"
-                                    >
-                                        <AtSign size={19} />
-                                    </button>
+                                    <MentionButton onClick={typed.atSign} />
                                     <SendButton
                                         box={box}
                                         disabled={!ready}
@@ -1366,32 +1255,6 @@ function Composer({
                                 onClose={() => setPicking(false)}
                                 onPick={(e) => putEmoji(e, pickAt.current)}
                             />
-                            <Sheet
-                                open={adding}
-                                onClose={() => setAdding(false)}
-                                title={t("chat.add")}
-                            >
-                                <div className="chat space-y-2 pb-2">
-                                    {(
-                                        [
-                                            [camera, Camera, "chat.camera"],
-                                            [gallery, ImageIcon, "chat.gallery"],
-                                        ] as const
-                                    ).map(([input, icon, key]) => (
-                                        <SheetChoice
-                                            key={key}
-                                            icon={icon}
-                                            label={t(key)}
-                                            onClick={() => {
-                                                setAdding(false);
-                                                // The camera checks its permission first; the gallery needs none.
-                                                if (input === camera) openCamera(input.current);
-                                                else input.current?.click();
-                                            }}
-                                        />
-                                    ))}
-                                </div>
-                            </Sheet>
                         </>
                     )}
                 </div>
@@ -1452,33 +1315,6 @@ function SeenBy({
                 )}
             </div>
         </Sheet>
-    );
-}
-
-/** What the box's @ or : could be, in a card above the bar; a tap keeps the keyboard up. */
-function Suggestions({
-    rows,
-    onPick,
-}: {
-    /** A name, or an emoji. */
-    rows: { key: string; icon: ReactNode; label: string }[];
-    onPick: (key: string) => void;
-}) {
-    if (rows.length === 0) return null;
-    return (
-        <div className="absolute inset-x-1 bottom-full z-20 mb-1 overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-black/5">
-            {rows.map((x) => (
-                <button
-                    key={x.key}
-                    onPointerDown={(e) => e.preventDefault()}
-                    onClick={() => onPick(x.key)}
-                    className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2 text-left last:border-b-0 active:bg-slate-100"
-                >
-                    {x.icon}
-                    <span className="truncate text-[15px] text-gray-900">{x.label}</span>
-                </button>
-            ))}
-        </div>
     );
 }
 

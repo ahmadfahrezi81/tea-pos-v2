@@ -12,8 +12,8 @@ import (
 )
 
 const addAssistantMessage = `-- name: AddAssistantMessage :exec
-INSERT INTO assistant_messages (chat_id, turn_id, role, content, tool_calls, tool_call_id, tool_name, preview, link)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO assistant_messages (chat_id, turn_id, role, content, tool_calls, tool_call_id, tool_name, preview, link, photos, tagged)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 `
 
 type AddAssistantMessageParams struct {
@@ -26,6 +26,8 @@ type AddAssistantMessageParams struct {
 	ToolName   pgtype.Text
 	Preview    pgtype.Text
 	Link       []byte
+	Photos     []byte
+	Tagged     []byte
 }
 
 func (q *Queries) AddAssistantMessage(ctx context.Context, arg AddAssistantMessageParams) error {
@@ -39,12 +41,14 @@ func (q *Queries) AddAssistantMessage(ctx context.Context, arg AddAssistantMessa
 		arg.ToolName,
 		arg.Preview,
 		arg.Link,
+		arg.Photos,
+		arg.Tagged,
 	)
 	return err
 }
 
 const assistantEarlier = `-- name: AssistantEarlier :many
-SELECT m.role, m.content, m.created_at
+SELECT m.role, m.content, m.photos, m.tagged, m.created_at
 FROM assistant_messages m
 JOIN assistant_turns t ON t.id = m.turn_id
 WHERE m.chat_id = $1 AND t.status = 'done'
@@ -61,6 +65,8 @@ type AssistantEarlierParams struct {
 type AssistantEarlierRow struct {
 	Role      string
 	Content   string
+	Photos    []byte
+	Tagged    []byte
 	CreatedAt pgtype.Timestamptz
 }
 
@@ -74,7 +80,13 @@ func (q *Queries) AssistantEarlier(ctx context.Context, arg AssistantEarlierPara
 	var items []AssistantEarlierRow
 	for rows.Next() {
 		var i AssistantEarlierRow
-		if err := rows.Scan(&i.Role, &i.Content, &i.CreatedAt); err != nil {
+		if err := rows.Scan(
+			&i.Role,
+			&i.Content,
+			&i.Photos,
+			&i.Tagged,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -157,7 +169,7 @@ func (q *Queries) AssistantSpentSince(ctx context.Context, arg AssistantSpentSin
 }
 
 const assistantTurnMessages = `-- name: AssistantTurnMessages :many
-SELECT role, content, tool_calls, tool_call_id, tool_name
+SELECT role, content, tool_calls, tool_call_id, tool_name, photos, tagged
 FROM assistant_messages
 WHERE turn_id = $1
 ORDER BY seq
@@ -169,6 +181,8 @@ type AssistantTurnMessagesRow struct {
 	ToolCalls  []byte
 	ToolCallID pgtype.Text
 	ToolName   pgtype.Text
+	Photos     []byte
+	Tagged     []byte
 }
 
 // What this turn has said so far, in order: the question, then each saved step.
@@ -187,6 +201,8 @@ func (q *Queries) AssistantTurnMessages(ctx context.Context, turnID pgtype.UUID)
 			&i.ToolCalls,
 			&i.ToolCallID,
 			&i.ToolName,
+			&i.Photos,
+			&i.Tagged,
 		); err != nil {
 			return nil, err
 		}
@@ -454,7 +470,7 @@ func (q *Queries) LatestAssistantChat(ctx context.Context, arg LatestAssistantCh
 
 const listAssistantMessages = `-- name: ListAssistantMessages :many
 SELECT m.id, m.turn_id, m.role, m.content, m.tool_name, (m.preview IS NOT NULL)::boolean AS has_preview,
-    m.result, m.link, m.created_at, t.status, t.error,
+    m.result, m.link, m.photos, m.tagged, m.created_at, t.status, t.error,
     (CASE WHEN t.marked_good_at IS NOT NULL THEN 'good' WHEN t.marked_wrong_at IS NOT NULL THEN 'bad' ELSE '' END)::text AS rating
 FROM assistant_messages m
 JOIN assistant_chats c ON c.id = m.chat_id
@@ -484,6 +500,8 @@ type ListAssistantMessagesRow struct {
 	HasPreview bool
 	Result     pgtype.Text
 	Link       []byte
+	Photos     []byte
+	Tagged     []byte
 	CreatedAt  pgtype.Timestamptz
 	Status     string
 	Error      pgtype.Text
@@ -516,6 +534,8 @@ func (q *Queries) ListAssistantMessages(ctx context.Context, arg ListAssistantMe
 			&i.HasPreview,
 			&i.Result,
 			&i.Link,
+			&i.Photos,
+			&i.Tagged,
 			&i.CreatedAt,
 			&i.Status,
 			&i.Error,
@@ -524,6 +544,31 @@ func (q *Queries) ListAssistantMessages(ctx context.Context, arg ListAssistantMe
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const oldAssistantPhotos = `-- name: OldAssistantPhotos :many
+SELECT photos FROM assistant_messages WHERE photos IS NOT NULL AND created_at < now() - interval '30 days'
+`
+
+// The photos DeleteOldAssistantMessages leaves behind in Storage: removed there first.
+func (q *Queries) OldAssistantPhotos(ctx context.Context) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, oldAssistantPhotos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items [][]byte
+	for rows.Next() {
+		var photos []byte
+		if err := rows.Scan(&photos); err != nil {
+			return nil, err
+		}
+		items = append(items, photos)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

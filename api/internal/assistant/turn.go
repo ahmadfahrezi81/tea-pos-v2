@@ -7,6 +7,7 @@ package assistant
 import (
 	"context"
 	_ "embed"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,7 +21,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/realtime"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
@@ -80,6 +83,12 @@ type Runner struct {
 	Handler    http.Handler
 	SigningKey []byte
 	Telemetry  Telemetry
+	Photos     Photos
+}
+
+// Photos reads a question's photos (files.Storage, or a test's).
+type Photos interface {
+	Read(ctx context.Context, bucket, path string) ([]byte, error)
 }
 
 // stats is what a turn used.
@@ -148,6 +157,11 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 	}
 
 	messages, mine, err := r.conversation(ctx, turn, s)
+	// Stopped by a deploy: left to the retry.
+	if errors.Is(err, errPhoto) && ctx.Err() == nil {
+		slog.ErrorContext(ctx, "assistant photo", "err", err)
+		return ErrFailed, nil
+	}
 	if err != nil {
 		return "", err
 	}
@@ -289,8 +303,19 @@ func (r *Runner) conversation(ctx context.Context, turn store.GetAssistantTurnRo
 		// Its question's time is an answer's too; on the answers the model would copy it into its own.
 		if past[i].Role == "user" {
 			content = "[" + past[i].CreatedAt.Time.In(domain.WIB).Format(sentFormat) + "] " + content
+			if len(past[i].Photos) > 0 {
+				content += "\n(with a photo you can no longer see)"
+			}
+			if s.Tagged, err = taggedIn(past[i].Tagged, s.Tagged); err != nil {
+				return nil, 0, err
+			}
 		}
 		messages = append(messages, model.Message{Role: past[i].Role, Content: content})
+	}
+	for _, m := range steps {
+		if s.Tagged, err = taggedIn(m.Tagged, s.Tagged); err != nil {
+			return nil, 0, err
+		}
 	}
 	cards, err := r.Queries.AssistantEarlierPreviews(ctx, store.AssistantEarlierPreviewsParams{
 		ChatID: turn.ChatID, TurnID: turn.ID, CreatedAt: pgtype.Timestamptz{Time: time.Now().Add(-24 * time.Hour), Valid: true}, Limit: earlierCards,
@@ -307,9 +332,44 @@ func (r *Runner) conversation(ctx context.Context, turn store.GetAssistantTurnRo
 				return nil, 0, err
 			}
 		}
+		if msg.Images, err = r.images(ctx, m.Photos); err != nil {
+			return nil, 0, err
+		}
 		messages = append(messages, msg)
 	}
 	return messages, mine, nil
+}
+
+// taggedIn is the people a question tags; one that tags nobody carries on about the last ones.
+func taggedIn(row []byte, last []tools.Person) ([]tools.Person, error) {
+	if len(row) == 0 {
+		return last, nil
+	}
+	var tagged []tools.Person
+	err := json.Unmarshal(row, &tagged)
+	return tagged, err
+}
+
+var errPhoto = errors.New("a question's photo could not be read")
+
+// images is a question's photos inside the message itself: no address of ours leaves with them.
+func (r *Runner) images(ctx context.Context, row []byte) ([]string, error) {
+	if len(row) == 0 {
+		return nil, nil
+	}
+	var photos []contract.ChatPhotoInput
+	if err := json.Unmarshal(row, &photos); err != nil {
+		return nil, err
+	}
+	out := make([]string, len(photos))
+	for i, p := range photos {
+		b, err := r.Photos.Read(ctx, files.Purposes["assistant_photo"].Bucket, p.Path)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", errPhoto, err)
+		}
+		out[i] = "data:" + http.DetectContentType(b) + ";base64," + base64.StdEncoding.EncodeToString(b)
+	}
+	return out, nil
 }
 
 // cardsMade is the chat's last cards and how each ended: past turns carry no tool steps, so without
@@ -355,6 +415,13 @@ func whoAndWhen(s *tools.Session, now time.Time) string {
 		}
 	}
 	fmt.Fprintf(&b, "Stores: %s.\n", strings.Join(stores, ", "))
+	if len(s.Tagged) > 0 {
+		names := make([]string, len(s.Tagged))
+		for i, p := range s.Tagged {
+			names[i] = p.Name
+		}
+		fmt.Fprintf(&b, "Tagged with an @: %s. Give the tools that name as it is: they know exactly who it is, so never ask which one.\n", strings.Join(names, ", "))
+	}
 	lang := "English"
 	if s.Language == "id" {
 		lang = "Indonesian"

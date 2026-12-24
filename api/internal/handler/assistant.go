@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,6 +19,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/idem"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
@@ -52,10 +55,18 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 				return nil, err
 			}
 			text := strings.TrimSpace(in.Body.Text)
-			if text == "" {
+			if text == "" && len(in.Body.Photos) == 0 {
 				return nil, errBlankMessage
 			}
+			photos, err := assistantPhotos(caller, in.Body.Photos)
+			if err != nil {
+				return nil, err
+			}
 			q := idem.Queries(ctx, d.Queries)
+			tagged, err := assistantTagged(ctx, q, caller, in.Body.Tagged)
+			if err != nil {
+				return nil, err
+			}
 			spent, err := assistantSpent(ctx, d, q, caller)
 			if err != nil {
 				return nil, err
@@ -77,7 +88,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 			if err != nil {
 				return nil, err
 			}
-			if err := q.AddAssistantMessage(ctx, store.AddAssistantMessageParams{ChatID: chat, TurnID: turn, Role: "user", Content: text}); err != nil {
+			if err := q.AddAssistantMessage(ctx, store.AddAssistantMessageParams{ChatID: chat, TurnID: turn, Role: "user", Content: text, Photos: photos, Tagged: tagged}); err != nil {
 				return nil, err
 			}
 			if tx, ok := idem.Tx(ctx); ok && d.Jobs != nil {
@@ -114,6 +125,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 			if err := assistantLinks(ctx, d, caller, out.Body.Items); err != nil {
 				return nil, err
 			}
+			signAssistantPhotos(ctx, d.Files, out.Body.Items)
 			if in.Cursor == "" {
 				if out.Body.Closed, err = assistantSpent(ctx, d, d.Queries, caller); err != nil {
 					return nil, err
@@ -257,6 +269,72 @@ func assistantSpent(ctx context.Context, d Deps, q *store.Queries, caller auth.C
 	return spent >= d.AssistantDailyCap, err
 }
 
+// assistantPhotos is a question's photos as its row keeps them: only the caller's own uploads.
+func assistantPhotos(caller auth.Caller, photos []contract.ChatPhotoInput) ([]byte, error) {
+	if len(photos) == 0 {
+		return nil, nil
+	}
+	own := caller.TenantID.String() + "/" + files.Purposes["assistant_photo"].Own + "/" + caller.UserID.String() + "/"
+	for _, p := range photos {
+		if !strings.HasPrefix(p.Path, own) || !strings.HasPrefix(p.PreviewPath, own) || strings.Contains(p.Path+p.PreviewPath, "..") {
+			return nil, errBadPhoto
+		}
+	}
+	return json.Marshal(photos)
+}
+
+// photosOf reads what assistantPhotos wrote.
+func photosOf(row []byte) (photos []contract.ChatPhotoInput) {
+	if len(row) > 0 {
+		_ = json.Unmarshal(row, &photos)
+	}
+	return photos
+}
+
+// assistantTagged is the people a question tags, with their names as they are now; each must be in
+// the business.
+func assistantTagged(ctx context.Context, q *store.Queries, caller auth.Caller, ids []string) ([]byte, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	people, err := q.ListTenantPeople(ctx, store.ListTenantPeopleParams{TenantID: caller.TenantID})
+	if err != nil {
+		return nil, err
+	}
+	var tagged []tools.Person
+	for _, id := range ids {
+		i := slices.IndexFunc(people, func(p store.ListTenantPeopleRow) bool { return p.ID.String() == id })
+		if i < 0 {
+			return nil, errPersonNotFound
+		}
+		tagged = append(tagged, tools.Person{ID: id, Name: people[i].FullName})
+	}
+	return json.Marshal(tagged)
+}
+
+// signAssistantPhotos gives the questions' photos their addresses, in one call; one that cannot
+// be signed is left empty.
+func signAssistantPhotos(ctx context.Context, s *files.Storage, items []contract.AssistantMessage) {
+	var paths []string
+	for _, m := range items {
+		for _, p := range m.Photos {
+			paths = append(paths, p.Path, p.PreviewPath)
+		}
+	}
+	if len(paths) == 0 {
+		return
+	}
+	signed, err := s.SignReads(ctx, files.Purposes["assistant_photo"].Bucket, paths, chatPhotoTTL)
+	if err != nil && !errors.Is(err, files.ErrNotConfigured) && !errors.Is(err, context.Canceled) {
+		slog.WarnContext(ctx, "sign assistant photos", "err", err)
+	}
+	for _, m := range items {
+		for i, p := range m.Photos {
+			m.Photos[i].URL, m.Photos[i].PreviewURL = signed[p.Path], signed[p.PreviewPath]
+		}
+	}
+}
+
 // assistantCard is one of the caller's own cards.
 func assistantCard(ctx context.Context, d Deps, id string) (auth.Caller, store.GetAssistantCardRow, error) {
 	caller, err := assistantCaller(ctx, d)
@@ -297,6 +375,19 @@ func assistantMessage(r store.ListAssistantMessagesRow) contract.AssistantMessag
 		At: nano(r.CreatedAt), Status: r.Status, Error: r.Error.String}
 	if r.HasPreview {
 		m.Role, m.Text, m.Card = "card", "", assistantCardOf(r)
+	}
+	if r.Role == "user" {
+		// Their addresses come in signAssistantPhotos.
+		for _, p := range photosOf(r.Photos) {
+			m.Photos = append(m.Photos, contract.AssistantPhoto{Path: p.Path, PreviewPath: p.PreviewPath, ChatPhoto: contract.ChatPhoto{Width: p.Width, Height: p.Height}})
+		}
+		var tagged []tools.Person
+		if len(r.Tagged) > 0 {
+			_ = json.Unmarshal(r.Tagged, &tagged)
+		}
+		for _, p := range tagged {
+			m.Tagged = append(m.Tagged, contract.AssistantPerson(p))
+		}
 	}
 	if r.Role == "assistant" {
 		m.Rating = r.Rating

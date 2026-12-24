@@ -71,7 +71,7 @@ var postTool = define(Tool{
 	// Tags as chat writes them: @Full Name, at the start, unless the text names them already.
 	var tags []string
 	for _, who := range in.Tag {
-		m, err := memberCalled(who, members, name)
+		m, err := s.memberCalled(who, members, name)
 		if err != nil {
 			return PostOutput{}, err
 		}
@@ -204,12 +204,13 @@ func (s *Session) channel(ctx context.Context, name string) (contract.ChatChanne
 }
 
 // memberCalled is the member a name means; two with the very same full name are one tag (both get it).
-func memberCalled(who string, members []contract.ChatMember, chat string) (contract.ChatMember, error) {
-	found := matches(who, members, func(m contract.ChatMember) string { return m.Name })
-	if len(found) > 1 && len(uniq(namesOf(found))) == 1 {
+func (s *Session) memberCalled(who string, members []contract.ChatMember, chat string) (contract.ChatMember, error) {
+	name := func(m contract.ChatMember) string { return m.Name }
+	found := matches(who, members, name)
+	if s.tagged(who) == nil && len(found) > 1 && len(uniq(namesOf(found))) == 1 {
 		return found[0], nil
 	}
-	return match(who, members, func(m contract.ChatMember) string { return m.Name }, "person in "+chat)
+	return matchPerson(s, who, members, name, func(m contract.ChatMember) string { return m.ID }, "person in "+chat)
 }
 
 // card is what a card opens: its kind, its id as chat links take it, and how the preview says it, in
@@ -253,7 +254,7 @@ func (s *Session) card(ctx context.Context, c PostCard) (kind, id, label string,
 		if c.Kind == "pay_period" {
 			return "pay_period", p.Body.Start, s.say("the pay period ", "periode gaji ") + period, nil
 		}
-		one, err := match(c.Person, p.Body.People, func(x contract.Payout) string { return x.Name }, "person in this period")
+		one, err := matchPerson(s, c.Person, p.Body.People, payoutName, payoutUser, "person in this period")
 		if err != nil {
 			return "", "", "", err
 		}

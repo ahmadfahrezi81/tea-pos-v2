@@ -19,19 +19,26 @@ import {
     type Ref,
 } from "react";
 
+import { askedName, taggedIn } from "./asking";
 import {
+    askedBefore,
     isWorking,
     loadEarlierAnswers,
     useAsk,
     useAssistantChat,
+    useEveryone,
     useReadAnswers,
     useRate,
+    type Asked,
     type AssistantMessage,
     type Rating,
+    type Tagged,
 } from "./assistant";
 import { AiBadge, AssistantFace } from "./AssistantFace";
+import { AddPhotos, BoxText, MentionButton, PickedPhotos, Suggestions, useTyped } from "./box";
 import { DecisionCard } from "./cards";
 import { draftKey, readDraft, saveDraft } from "./draft";
+import { withMentions } from "./mentions";
 import { AssistantMenu, useHold } from "./menu";
 import {
     ChatTitle,
@@ -44,13 +51,17 @@ import {
     SendButton,
     keepMoney,
     TEXT,
-    useGrowingBox,
 } from "./messages";
+import type { OutPhoto } from "./outbox";
+import { PhotoGrid, Photos } from "./photos";
 import { ScreenCard } from "./screens";
 import { takePlace, useChannelScroll, useEarlier, useLeaveAtTop } from "./scroll";
 import { groupTurns, type Turn } from "./turns";
 
 const MAX_LENGTH = 2000;
+/** At most this many photos in one question, and people tagged (Go's own limits). */
+const MAX_PHOTOS = 3;
+const MAX_TAGGED = 10;
 /** After this long, Thinking says it is still at it. */
 const SLOW_MS = 10_000;
 
@@ -79,7 +90,7 @@ function AssistantChat() {
         (asked) => {
             if (readDraft(draft) === asked) saveDraft(draft, "");
         },
-        // Not saved: its words go back in the box, before anything typed since.
+        // Not saved: it goes back in the box, before anything typed since.
         (failed) => box.current?.putBack(failed),
     );
     const items = chat.data?.items ?? [];
@@ -92,8 +103,8 @@ function AssistantChat() {
             : null;
     const working = !!asking || isWorking(last?.question?.status);
     const closed = !!chat.data?.closed;
-    const put = (question: string) => {
-        ask.mutate({ text: question, at: new Date().toISOString() });
+    const put = (question: Omit<Asked, "at">) => {
+        ask.mutate({ ...question, at: new Date().toISOString() });
         setSent((n) => n + 1);
     };
     const again = working || closed ? undefined : put;
@@ -160,9 +171,17 @@ function AssistantChat() {
                                 id={turn.question.id}
                                 at={at}
                                 text={turn.question.text ?? ""}
+                                tagged={turn.question.tagged}
+                                photos={
+                                    !!turn.question.photos?.length && (
+                                        <Photos photos={turn.question.photos} />
+                                    )
+                                }
                                 me={mine}
                                 active={held?.id === turn.question.id}
-                                onHold={() => setHeld(turn.question!)}
+                                onHold={
+                                    turn.question.text ? () => setHeld(turn.question!) : undefined
+                                }
                             />
                         )}
                         <Answer
@@ -182,7 +201,25 @@ function AssistantChat() {
                     {(!last || localDate(startOf(last)) !== localDate(asking.at)) && (
                         <DayLine at={asking.at} />
                     )}
-                    <Question id={asking.at} at={asking.at} text={asking.text} me={mine} waiting />
+                    <Question
+                        id={asking.at}
+                        at={asking.at}
+                        text={asking.text}
+                        tagged={asking.tagged}
+                        photos={
+                            asking.photos.length > 0 && (
+                                <PhotoGrid
+                                    photos={asking.photos.map((p) => ({
+                                        src: p.local,
+                                        width: p.uploaded?.width ?? 0,
+                                        height: p.uploaded?.height ?? 0,
+                                    }))}
+                                />
+                            )
+                        }
+                        me={mine}
+                        waiting
+                    />
                 </>
             )}
             <div ref={end} />
@@ -257,6 +294,8 @@ function Question({
     id,
     at,
     text,
+    tagged,
+    photos,
     me,
     active,
     waiting,
@@ -265,6 +304,8 @@ function Question({
     id: string;
     at: string;
     text: string;
+    tagged?: Tagged[] | null;
+    photos?: ReactNode;
     me: { name: string; avatar?: string };
     active?: boolean;
     /** Not saved yet. */
@@ -290,7 +331,18 @@ function Question({
             tint={pressing || active ? "bg-brand/10" : undefined}
             hold={onHold && handlers}
         >
-            <MessageText text={text} />
+            {text && (
+                <MessageText
+                    text={text}
+                    draw={(line) =>
+                        withMentions(
+                            line,
+                            (tagged ?? []).map((p) => p.name),
+                        )
+                    }
+                />
+            )}
+            {photos && <div className="mt-1.5">{photos}</div>}
         </Row>
     );
 }
@@ -311,7 +363,7 @@ function Answer({
     active: boolean;
     onHold: (m: AssistantMessage) => void;
     /** Asks something again; absent while it can't. */
-    onAsk?: (text: string) => void;
+    onAsk?: (question: Omit<Asked, "at">) => void;
     onRate: (m: AssistantMessage, rating: Rating) => void;
 }) {
     const t = useT();
@@ -319,7 +371,7 @@ function Answer({
     const { question: q, answer: a, cards } = turn;
     const { handlers, pressing } = useHold(() => a && onHold(a));
     const failed = q?.status === "failed";
-    const askAgain = q?.text && onAsk ? () => onAsk(q.text!) : undefined;
+    const askAgain = q && onAsk ? () => onAsk(askedBefore(q)) : undefined;
     const shownAt = a?.at ?? cards[0]?.at;
     let body: ReactNode;
     if (isWorking(q?.status)) body = <Thinking since={q!.at} />;
@@ -406,12 +458,12 @@ function Thinking({ since }: { since: string }) {
 }
 
 interface AskBoxHandle {
-    /** A question that was not saved: its words, before anything typed since. */
-    putBack: (text: string) => void;
+    /** A question that was not saved: its words, before anything typed since, and its photos. */
+    putBack: (asked: Asked) => void;
 }
 
 /**
- * Text and Send, nothing else; it stays open for typing while an answer is on its way. The text
+ * Text, photos and people (task 143); it stays open for typing while an answer is on its way. The text
  * lives here, so a key press never draws the whole chat again.
  */
 function AskBox({
@@ -429,18 +481,34 @@ function AskBox({
     saving: string;
     closed: boolean;
     working: boolean;
-    onSend: (text: string) => void;
+    onSend: (question: Omit<Asked, "at">) => void;
     down?: { fresh: number; go: () => void };
 }) {
     const t = useT();
-    const [text, setText] = useState(() => readDraft(draft));
-    const box = useGrowingBox(text);
+    const typed = useTyped(() => readDraft(draft));
+    const { text, setText, caret, box } = typed;
+    const [photos, setPhotos] = useState<OutPhoto[]>([]);
+    // Whom the list's taps meant: two people can have one name.
+    const [picked, setPicked] = useState<Tagged[]>([]);
+    const everyone = useEveryone(text.includes("@"));
+    const names = [...everyone, ...picked].map((p) => p.name);
+    const asked = askedName(text.slice(0, caret), names);
+    const found =
+        asked === undefined
+            ? []
+            : everyone
+                  .filter((p) => p.name.toLowerCase().includes(asked.toLowerCase()))
+                  .slice(0, 5);
     useImperativeHandle(
         ref,
         () => ({
-            putBack: (failed) => setText((now) => [failed, now].filter(Boolean).join("\n")),
+            putBack: (failed) => {
+                setText((now) => [failed.text, now].filter(Boolean).join("\n"));
+                setPhotos((now) => [...failed.photos, ...now].slice(0, MAX_PHOTOS));
+                setPicked((now) => [...failed.tagged, ...now]);
+            },
         }),
-        [],
+        [setText],
     );
     // What waits to be saved is kept too, so closing the app right after Send loses nothing.
     const unsaved = text || saving;
@@ -448,33 +516,66 @@ function AskBox({
     return (
         <FooterSlot>
             <div className="chat relative bg-white">
+                <Suggestions
+                    rows={found.map((p) => ({
+                        key: p.id,
+                        icon: <Avatar url={p.avatarUrl} size={32} />,
+                        label: p.name,
+                        more: everyone.some((x) => x.name === p.name && x.id !== p.id)
+                            ? p.email
+                            : undefined,
+                    }))}
+                    onPick={(id) => {
+                        const { name } = everyone.find((p) => p.id === id)!;
+                        setPicked((now) => [...now, { id, name }]);
+                        typed.mention(name);
+                    }}
+                />
                 {down && <DownArrow {...down} />}
-                <div className="flex items-end gap-2 overflow-hidden rounded-t-2xl border border-b-0 border-slate-300 bg-white px-3 py-2">
+                <div className="overflow-hidden rounded-t-2xl border border-b-0 border-slate-300 bg-white px-3 py-2">
                     {closed ? (
-                        <p className="flex-1 py-2 text-center text-[15px] text-gray-700">
+                        <p className="py-2 text-center text-[15px] text-gray-700">
                             {t("chat.assistantLimit")}
                         </p>
                     ) : (
                         <>
-                            <textarea
-                                ref={box}
-                                data-chat-box
-                                rows={1}
-                                value={text}
-                                maxLength={MAX_LENGTH}
-                                onChange={(e) => setText(e.target.value)}
-                                placeholder={t("chat.askAssistant")}
-                                className="block h-10 max-h-32 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-[16px] leading-5 text-gray-900 outline-none placeholder:text-gray-600"
-                            />
-                            <SendButton
-                                box={box}
-                                disabled={working || !text.trim()}
-                                onSend={() => {
-                                    onSend(text.trim());
-                                    setText("");
+                            <PickedPhotos
+                                photos={photos}
+                                onDrop={(p) => {
+                                    URL.revokeObjectURL(p.local);
+                                    setPhotos((now) => now.filter((x) => x !== p));
                                 }}
-                                className="mb-0.5 bg-violet-600"
                             />
+                            <BoxText
+                                typed={typed}
+                                lit={withMentions(text, names, true)}
+                                maxLength={MAX_LENGTH}
+                                placeholder={t("chat.askAssistant")}
+                            />
+                            <div className="flex items-center gap-1.5">
+                                <AddPhotos
+                                    room={MAX_PHOTOS - photos.length}
+                                    onAdd={(more) => setPhotos((now) => [...now, ...more])}
+                                />
+                                <MentionButton onClick={typed.atSign} />
+                                <SendButton
+                                    box={box}
+                                    disabled={working || !(text.trim() || photos.length)}
+                                    onSend={() => {
+                                        onSend({
+                                            text: text.trim(),
+                                            photos,
+                                            tagged: taggedIn(text, everyone, picked)
+                                                .slice(0, MAX_TAGGED)
+                                                .map(({ id, name }) => ({ id, name })),
+                                        });
+                                        setText("");
+                                        setPhotos([]);
+                                        setPicked([]);
+                                    }}
+                                    className="ml-auto bg-violet-600"
+                                />
+                            </div>
                         </>
                     )}
                 </div>

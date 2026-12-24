@@ -5,6 +5,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"time"
@@ -16,7 +17,9 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/push"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/weather"
@@ -79,6 +82,8 @@ func ChatThreadPushQueue(c *Client) chatevent.ThreadQueue {
 type Deps struct {
 	Weather *weather.Fetcher
 	Queries *store.Queries
+	// Files is Storage: the cleanup removes the Assistant's old photos there.
+	Files *files.Storage
 	// Push sends chat's notifications; nil (no VAPID keys) sends none.
 	Push *push.Sender
 	// Assistant runs the Assistant's turns; nil (no OpenRouter key) runs none.
@@ -137,7 +142,7 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 		release.Apps = prodApps
 	}
 	river.AddWorker(workers, release)
-	river.AddWorker(workers, &CleanupWorker{Queries: d.Queries})
+	river.AddWorker(workers, &CleanupWorker{Queries: d.Queries, Files: d.Files})
 	river.AddWorker(workers, &ChatPushWorker{Queries: d.Queries, Push: d.Push})
 	river.AddWorker(workers, &ChatThreadPushWorker{Queries: d.Queries, Push: d.Push})
 	queues := map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 5}}
@@ -271,6 +276,7 @@ func (CleanupArgs) Kind() string { return "cleanup" }
 type CleanupWorker struct {
 	river.WorkerDefaults[CleanupArgs]
 	Queries *store.Queries
+	Files   *files.Storage
 }
 
 func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) error {
@@ -282,6 +288,10 @@ func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 		return err
 	}
 	// The Assistant's messages are logs: each is removed 30 days after it was written (tasks 135, 137).
+	// Their photos first: should Storage fail, the rows stay and the next run tries again.
+	if err := w.deleteOldPhotos(ctx); err != nil {
+		return err
+	}
 	messages, err := w.Queries.DeleteOldAssistantMessages(ctx)
 	if err != nil {
 		return err
@@ -295,6 +305,24 @@ func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 		slog.InfoContext(ctx, "cleanup", "assistant_chats", chats, "turns", turns, "messages", messages)
 	}
 	return err
+}
+
+func (w *CleanupWorker) deleteOldPhotos(ctx context.Context) error {
+	rows, err := w.Queries.OldAssistantPhotos(ctx)
+	if err != nil {
+		return err
+	}
+	var paths []string
+	for _, row := range rows {
+		var photos []contract.ChatPhotoInput
+		if err := json.Unmarshal(row, &photos); err != nil {
+			return err
+		}
+		for _, p := range photos {
+			paths = append(paths, p.Path, p.PreviewPath)
+		}
+	}
+	return w.Files.Delete(ctx, files.Purposes["assistant_photo"].Bucket, paths)
 }
 
 // Every runs on the clock's own multiples (every 20 minutes: :00, :20, :40 WIB), not

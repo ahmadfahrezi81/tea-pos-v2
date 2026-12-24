@@ -30,6 +30,7 @@ type MeTenant struct {
 	PayFrequency string    `json:"payFrequency" example:"bi_weekly"`
 	Since        string    `json:"since,omitempty" format:"date" doc:"When the tenant began: no picker goes before it"`
 	Access       MeAccess  `json:"access" doc:"The user's level in each app here; the screens hide what they cannot do"`
+	PushOff      bool      `json:"pushOff,omitempty" doc:"An admin turned this app's notifications off for them here"`
 	Owner        bool      `json:"owner" doc:"The tenant's owner: an admin everywhere, whatever the levels say"`
 	Stores       []MeStore `json:"stores" nullable:"false" doc:"Seller: the stores the user is assigned to. Backoffice: every store of the tenant"`
 }

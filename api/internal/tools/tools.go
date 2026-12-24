@@ -48,8 +48,16 @@ type Session struct {
 	UserID string
 	// Name is the person's full name, read by SignIn.
 	Name string
+	// Tagged are the people picked with an @ in the question: their names mean them and nobody else.
+	Tagged []Person
 	// SigningKey signs previews (ASSISTANT_SIGNING_KEY); without it the write tools are not offered.
 	SigningKey []byte
+}
+
+// Person is someone tagged in a question, as its row keeps them.
+type Person struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // RouteError is a route's refusal, as {status, code, message}.

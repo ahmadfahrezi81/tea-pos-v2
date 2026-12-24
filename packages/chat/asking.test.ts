@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { askedEmoji, askedName } from "./asking";
+import { askedEmoji, askedName, taggedIn } from "./asking";
 
 const names = ["Zaki Abd", "everyone"];
 
@@ -30,5 +30,24 @@ describe("askedEmoji", () => {
         expect(askedEmoji("Hi @Zaki Abd :smi")).toBe("smi");
         expect(askedEmoji(":s")).toBeUndefined();
         expect(askedEmoji("10:30")).toBeUndefined();
+    });
+});
+
+describe("taggedIn", () => {
+    const dewi1 = { id: "1", name: "Dewi" };
+    const dewi2 = { id: "2", name: "Dewi" };
+    const lestari = { id: "3", name: "Dewi Lestari" };
+    const people = [dewi1, dewi2, lestari];
+    it("takes a name only one person has as typed", () => {
+        expect(taggedIn("cups of @Dewi Lestari?", people, [])).toEqual([lestari]);
+        expect(taggedIn("cups of Dewi Lestari?", people, [lestari])).toEqual([]);
+    });
+    it("needs a pick between two with one name, the last one counts", () => {
+        expect(taggedIn("@Dewi", people, [])).toEqual([]);
+        expect(taggedIn("@Dewi", people, [dewi1, dewi2])).toEqual([dewi2]);
+        expect(taggedIn("@Dewi and @Dewi", people, [dewi1, dewi2])).toEqual([dewi1, dewi2]);
+    });
+    it("knows a pick before the list is read again", () => {
+        expect(taggedIn("@Dewi", [], [dewi2])).toEqual([dewi2]);
     });
 });

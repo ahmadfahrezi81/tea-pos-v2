@@ -1830,6 +1830,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/uac/people/{userId}/push/{app}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn a person's notifications off in one app, or on again */
+        put: operations["setUacPush"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/uac/people/{userId}/sessions": {
         parameters: {
             query?: never;
@@ -1946,6 +1963,11 @@ export interface components {
             screen: "shell" | "signin" | "other";
         };
         AssistantAskInputBody: {
+            /** @description Uploaded first (purpose assistant_photo) */
+            photos?: components["schemas"]["ChatPhotoInput"][] | null;
+            /** @description The people picked with an @, by id: the tools use exactly them */
+            tagged?: string[] | null;
+            /** @description May be empty with a photo */
             text: string;
         };
         AssistantAskOutputBody: {
@@ -1996,6 +2018,8 @@ export interface components {
             id: string;
             /** @description The screen the answer talks about */
             link?: components["schemas"]["ChatLink"];
+            /** @description A question's photos */
+            photos?: components["schemas"]["AssistantPhoto"][] | null;
             /**
              * @description What the person thought of this answer; empty: not rated
              * @enum {string}
@@ -2005,6 +2029,8 @@ export interface components {
             role: "user" | "assistant" | "card";
             /** @enum {string} */
             status: "queued" | "running" | "done" | "failed";
+            /** @description The people tagged in a question */
+            tagged?: components["schemas"]["AssistantPerson"][] | null;
             /** @description The question or the answer */
             text?: string;
             /** Format: uuid */
@@ -2014,6 +2040,21 @@ export interface components {
             closed?: boolean;
             items: components["schemas"]["AssistantMessage"][];
             next?: string;
+        };
+        AssistantPerson: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        AssistantPhoto: {
+            /** Format: int64 */
+            height: number;
+            path: string;
+            previewPath: string;
+            previewUrl: string;
+            url: string;
+            /** Format: int64 */
+            width: number;
         };
         AssistantReadInputBody: {
             /**
@@ -3216,6 +3257,8 @@ export interface components {
             owner: boolean;
             /** @example bi_weekly */
             payFrequency: string;
+            /** @description An admin turned this app's notifications off for them here */
+            pushOff?: boolean;
             /**
              * Format: date
              * @description When the tenant began: no picker goes before it
@@ -3896,6 +3939,9 @@ export interface components {
             /** @description Empty clears it */
             phone: string;
         };
+        SetUacPushInputBody: {
+            off: boolean;
+        };
         SetUserChatGroupsInputBody: {
             /** @description Every group the person is in, the whole list */
             groups: string[] | null;
@@ -4231,6 +4277,9 @@ export interface components {
         UacPush: {
             /** @enum {string} */
             app: "seller" | "backoffice" | "center";
+            /** @description An admin turned them off */
+            off: boolean;
+            /** @description Their phone has them on */
             on: boolean;
             /**
              * Format: date-time
@@ -4280,7 +4329,7 @@ export interface components {
             /** @enum {string} */
             contentType: "image/webp" | "image/jpeg";
             /** @enum {string} */
-            purpose: "daily_photo" | "report" | "request" | "reimbursement" | "payroll_proof" | "product_image" | "chat_photo";
+            purpose: "daily_photo" | "report" | "request" | "reimbursement" | "payroll_proof" | "product_image" | "chat_photo" | "assistant_photo";
             /**
              * Format: int64
              * @description Bytes, after the phone shrank it
@@ -8726,6 +8775,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setUacPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                userId: string;
+                app: "seller" | "backoffice" | "center";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetUacPushInputBody"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {

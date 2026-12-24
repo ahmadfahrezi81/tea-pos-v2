@@ -80,6 +80,7 @@
         "chatNotifications": "Notifikasi chat",
         "onThisPhone": "Nyala di HP ini",
         "offThisPhone": "Mati di HP ini",
+        "offByManager": "Dimatikan oleh manajermu",
         "notificationsBlocked": "Diblokir: izinkan notifikasi di pengaturan HP",
         "notificationsUnsupported": "HP ini belum bisa menerimanya di sini (di iPhone: pasang aplikasinya dulu)",
         "permissions": "Izin",

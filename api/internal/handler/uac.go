@@ -66,7 +66,7 @@ func registerUac(api huma.API, d Deps) {
 			out := uacPerson(p)
 			out.Bank = &contract.Bank{Name: p.BankName, AccountNumber: p.BankAccountNumber, AccountHolder: p.BankAccountHolder}
 			if caller.Level == auth.Admin && out.Access.Chat != "" {
-				if out.Push, err = personPush(ctx, d.Queries, p.ID, out.Access); err != nil {
+				if out.Push, err = personPush(ctx, d.Queries, caller.TenantID, p.ID, out.Access); err != nil {
 					return nil, err
 				}
 			}
@@ -120,6 +120,30 @@ func registerUac(api huma.API, d Deps) {
 				return nil, err
 			}
 			return &contract.UacPersonOutput{Body: uacPerson(p)}, nil
+		})
+
+	push := uacOp("setUacPush", http.MethodPut, "/people/{userId}/push/{app}", "Turn a person's notifications off in one app, or on again")
+	push.DefaultStatus = http.StatusNoContent
+	route(api, push, uacWrite,
+		func(ctx context.Context, in *contract.SetUacPushInput) (*struct{}, error) {
+			caller, _ := auth.CallerFrom(ctx)
+			q := idem.Queries(ctx, d.Queries)
+			p, err := person(ctx, q, caller.TenantID, in.UserID)
+			if err != nil {
+				return nil, err
+			}
+			if p.IsOwner && p.ID != caller.UserID {
+				return nil, errOwnerKept
+			}
+			if in.Body.Off {
+				err = q.TurnPushOff(ctx, store.TurnPushOffParams{TenantID: caller.TenantID, UserID: p.ID, App: in.App, OffBy: caller.UserID})
+			} else {
+				err = q.TurnPushOn(ctx, store.TurnPushOnParams{TenantID: caller.TenantID, UserID: p.ID, App: in.App})
+			}
+			if err != nil {
+				return nil, err
+			}
+			return nil, announcePerson(ctx, q, caller, p.ID)
 		})
 
 	logout := uacOp("logoutUacPerson", http.MethodPost, "/people/{userId}/logout", "Sign a person out of every app on every phone")
@@ -298,8 +322,12 @@ func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p stor
 }
 
 // personPush is where a person's notifications are on, for each app they may use.
-func personPush(ctx context.Context, q *store.Queries, id pgtype.UUID, access contract.MeAccess) ([]contract.UacPush, error) {
+func personPush(ctx context.Context, q *store.Queries, tenant, id pgtype.UUID, access contract.MeAccess) ([]contract.UacPush, error) {
 	rows, err := q.PersonPush(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	off, err := q.PersonPushOff(ctx, store.PersonPushOffParams{TenantID: tenant, UserID: id})
 	if err != nil {
 		return nil, err
 	}
@@ -308,7 +336,7 @@ func personPush(ctx context.Context, q *store.Queries, id pgtype.UUID, access co
 		if a.level == "" {
 			continue
 		}
-		p := contract.UacPush{App: a.app}
+		p := contract.UacPush{App: a.app, Off: slices.Contains(off, a.app)}
 		for _, r := range rows {
 			if r.App == a.app {
 				p.On, p.SeenAt = true, &r.SeenAt.Time

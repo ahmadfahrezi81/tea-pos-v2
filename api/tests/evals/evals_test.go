@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path"
 	"regexp"
 	"slices"
 	"sort"
@@ -69,7 +70,8 @@ type preview struct {
 
 // A case passes when every check says "" (each says what is wrong otherwise). ask's lines are one
 // chat, message by message: the checks read the last one's turn. Between them, "+14h" puts the chat so
-// far that long ago, and "(confirm)" or "(cancel)" taps the newest card.
+// far that long ago, and "(confirm)" or "(cancel)" taps the newest card. "(photo receipt.webp) …" asks
+// with that photo (photos/, made up), and an @ with a full name tags that person.
 type evalCase struct {
 	name, ask string
 	checks    []func(r *run) string
@@ -129,6 +131,13 @@ func TestEvals(t *testing.T) {
 	report(t, models, hosts)
 }
 
+// photoFolder is Storage's place in a run: photos/ here.
+type photoFolder struct{}
+
+func (photoFolder) Read(_ context.Context, _, p string) ([]byte, error) {
+	return os.ReadFile("photos/" + path.Base(p))
+}
+
 func openRouter(key string) *model.Client {
 	return &model.Client{
 		Key:    key,
@@ -183,7 +192,7 @@ func turn(t *testing.T, m assistant.Model, q question) *run {
 		}
 		a.Mux.ServeHTTP(w, req)
 	})
-	runner := &assistant.Runner{Queries: store.New(pool), Model: m, Handler: routes, SigningKey: []byte(testkit.AssistantKey)}
+	runner := &assistant.Runner{Queries: store.New(pool), Model: m, Handler: routes, SigningKey: []byte(testkit.AssistantKey), Photos: photoFolder{}}
 	var out struct{ Turn string }
 	for i, line := range strings.Split(q.ask, "\n") {
 		if ago, ok := strings.CutPrefix(line, "+"); ok {
@@ -207,7 +216,21 @@ func turn(t *testing.T, m assistant.Model, q question) *run {
 			}
 			continue
 		}
-		body, _ := json.Marshal(map[string]string{"text": line})
+		asked := map[string]any{}
+		if rest, ok := strings.CutPrefix(line, "(photo "); ok {
+			var name string
+			name, line, _ = strings.Cut(rest, ") ")
+			at := tenant + "/assistant/" + who + "/" + name
+			asked["photos"] = []map[string]any{{"path": at, "previewPath": at, "width": 810, "height": 1080}}
+		}
+		var tagged []string
+		for _, p := range people {
+			if strings.Contains(line, "@"+p.name) {
+				tagged = append(tagged, p.id)
+			}
+		}
+		asked["text"], asked["tagged"] = line, tagged
+		body, _ := json.Marshal(asked)
 		resp := a.Send(t, http.MethodPost, "/tenants/eval/assistant/messages", "backoffice", string(body), []string{fmt.Sprintf("Idempotency-Key: eval-turn-%d", i)}, cookie)
 		if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&out) != nil {
 			t.Fatalf("ask: %d", resp.StatusCode)

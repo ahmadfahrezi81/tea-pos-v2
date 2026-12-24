@@ -707,3 +707,23 @@ CREATE INDEX IF NOT EXISTS push_subscriptions_session ON public.push_subscriptio
 -- One answer has one of the two, or neither once it is taken back.
 ALTER TABLE public.assistant_turns
     ADD COLUMN IF NOT EXISTS marked_good_at timestamptz;
+
+-- 20261223185454_push_off.sql
+-- Notifications an admin turned off for someone in one app (task 144). No row: on. A setting, so
+-- turning them on again removes the row.
+CREATE TABLE IF NOT EXISTS public.push_off (
+    tenant_id uuid NOT NULL REFERENCES public.tenants (id) ON DELETE CASCADE,
+    user_id uuid NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
+    app text NOT NULL CHECK (app IN ('seller', 'backoffice', 'center')),
+    off_by uuid REFERENCES public.users (id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, user_id, app)
+);
+ALTER TABLE public.push_off ENABLE ROW LEVEL SECURITY;
+
+-- 20261224041800_assistant_photos_tags.sql
+-- A question to the Assistant can carry photos and tagged people (task 143). photos: [{path,
+-- previewPath, width, height}], in Storage under the person's own folder; tagged: [{id, name}].
+ALTER TABLE public.assistant_messages
+    ADD COLUMN IF NOT EXISTS photos jsonb,
+    ADD COLUMN IF NOT EXISTS tagged jsonb;

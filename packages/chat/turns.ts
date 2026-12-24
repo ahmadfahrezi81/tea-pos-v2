@@ -8,9 +8,13 @@ export interface Turn {
     cards: AssistantMessage[];
 }
 
+const paths = (m: AssistantMessage) => (m.photos ?? []).map((p) => p.path).join();
+const same = (a: AssistantMessage, b?: AssistantMessage) =>
+    !!b && (a.text ?? "") === (b.text ?? "") && paths(a) === paths(b);
+
 /**
  * The chat by question, oldest first. One that failed and was asked again right after, in the
- * same words, is left out: Try again takes its place.
+ * same words and photos, is left out: Try again takes its place.
  */
 export function groupTurns(items: readonly AssistantMessage[]): Turn[] {
     const turns = new Map<string, Turn>();
@@ -23,6 +27,6 @@ export function groupTurns(items: readonly AssistantMessage[]): Turn[] {
     }
     const all = [...turns.values()];
     return all.filter(
-        ({ question: q }, i) => !(q?.status === "failed" && all[i + 1]?.question?.text === q.text),
+        ({ question: q }, i) => !(q?.status === "failed" && same(q, all[i + 1]?.question)),
     );
 }

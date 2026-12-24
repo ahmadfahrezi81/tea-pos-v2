@@ -80,6 +80,7 @@
         "chatNotifications": "Chat notifications",
         "onThisPhone": "On for this phone",
         "offThisPhone": "Off for this phone",
+        "offByManager": "Turned off by your manager",
         "notificationsBlocked": "Blocked: allow notifications in the phone's settings",
         "notificationsUnsupported": "This phone can't get them here (on an iPhone: install the app first)",
         "permissions": "Permissions",

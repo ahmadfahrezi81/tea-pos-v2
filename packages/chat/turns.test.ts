@@ -39,3 +39,11 @@ test("a failed question asked again in the same words shows once", () => {
     ]);
     expect(other.map((x) => x.id)).toEqual(["a", "b"]);
 });
+
+test("a photo alone is the same question only with the same photo", () => {
+    const photo = (path: string) => ({ photos: [{ path }] });
+    const failed = message("a", "user", { status: "failed", ...photo("1") });
+    const turns = (next: string) => groupTurns([failed, message("b", "user", photo(next))]);
+    expect(turns("1")).toHaveLength(1);
+    expect(turns("2")).toHaveLength(2);
+});

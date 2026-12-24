@@ -2,7 +2,8 @@
     "uac": {
         "push": "Notifications",
         "pushOn": "On · seen {day}",
-        "pushOff": "Off",
+        "pushOff": "Turned off",
+        "pushPhoneOff": "Off on their phone",
         "owner": "Owner",
         "inactive": "Inactive",
         "apps": "Apps",

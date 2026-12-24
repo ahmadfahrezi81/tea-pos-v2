@@ -46,7 +46,11 @@ func registerFiles(api huma.API, d Deps) {
 			}
 		}
 
-		path := files.Path(caller.TenantID.String(), in.Body.StoreID, in.Body.ContentType)
+		folder := in.Body.StoreID
+		if p.Own != "" {
+			folder = p.Own + "/" + caller.UserID.String()
+		}
+		path := files.Path(caller.TenantID.String(), folder, in.Body.ContentType)
 		upload, err := d.Files.SignUpload(ctx, p.Bucket, path)
 		if errors.Is(err, files.ErrNotConfigured) {
 			return nil, errFilesOff

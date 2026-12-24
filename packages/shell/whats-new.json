@@ -21,8 +21,14 @@
         "date": "2026-12-24",
         "apps": ["backoffice"],
         "lines": {
-            "en": ["A person's page in People shows whether their phone gets notifications."],
-            "id": ["Halaman seseorang di Orang menunjukkan apakah HP-nya menerima notifikasi."]
+            "en": [
+                "A person's page in People shows whether their phone gets notifications.",
+                "You can now turn someone's chat notifications off, on their page in People."
+            ],
+            "id": [
+                "Halaman seseorang di Orang menunjukkan apakah HP-nya menerima notifikasi.",
+                "Kamu sekarang bisa mematikan notifikasi chat seseorang, di halamannya di Orang."
+            ]
         }
     },
     {

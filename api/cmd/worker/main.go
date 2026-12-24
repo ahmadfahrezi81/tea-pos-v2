@@ -85,9 +85,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	deps := jobs.Deps{Weather: fetcher, Queries: q, Push: push.New(cfg.VapidPublicKey, cfg.VapidPrivateKey, cfg.VapidSubject)}
+	photos := files.NewStorage(cfg.SupabaseURL, cfg.SupabaseSecretKey)
+	deps := jobs.Deps{Weather: fetcher, Queries: q, Files: photos, Push: push.New(cfg.VapidPublicKey, cfg.VapidPrivateKey, cfg.VapidSubject)}
 	if cfg.OpenRouterKey != "" {
-		deps.Assistant = assistantRunner(cfg, db, q, tel)
+		deps.Assistant = assistantRunner(cfg, db, q, tel, photos)
 		slog.Info("assistant on", "models", cfg.AssistantModels, "hosts", cfg.AssistantHosts)
 	}
 	client, err := jobs.NewWorker(db, deps, cfg.Env, cfg.JobsSchedule)
@@ -113,14 +114,14 @@ func main() {
 
 // assistantRunner runs the Assistant's turns here, calling the API's own routes in memory as the
 // person (the router alone: no network, no edge secret), so access and errors are the apps' own.
-func assistantRunner(cfg config.Config, db *pgxpool.Pool, q *store.Queries, tel *telemetry.Client) *assistant.Runner {
+func assistantRunner(cfg config.Config, db *pgxpool.Pool, q *store.Queries, tel *telemetry.Client, photos *files.Storage) *assistant.Runner {
 	mux := http.NewServeMux()
 	handler.NewAPI(mux, handler.Deps{
 		DB:       db,
 		Queries:  q,
 		Sessions: auth.NewSessions(q),
 		Supabase: auth.NewSupabase(cfg.SupabaseURL, cfg.SupabaseKey),
-		Files:    files.NewStorage(cfg.SupabaseURL, cfg.SupabaseSecretKey),
+		Files:    photos,
 	})
 	return &assistant.Runner{
 		Queries:    q,
@@ -128,5 +129,6 @@ func assistantRunner(cfg config.Config, db *pgxpool.Pool, q *store.Queries, tel 
 		Handler:    mux,
 		SigningKey: []byte(cfg.AssistantSigningKey),
 		Telemetry:  tel,
+		Photos:     photos,
 	}
 }

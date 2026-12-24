@@ -28,10 +28,11 @@ type UacPerson struct {
 	Push             []UacPush `json:"push,omitempty" doc:"Notifications in each app they may use; only for an admin reading one person with chat"`
 }
 
-// UacPush is whether a person's phone gets notifications in one app.
+// UacPush is a person's notifications in one app: a phone rings only when both On and not Off.
 type UacPush struct {
 	App    string     `json:"app" enum:"seller,backoffice,center"`
-	On     bool       `json:"on"`
+	On     bool       `json:"on" doc:"Their phone has them on"`
+	Off    bool       `json:"off" doc:"An admin turned them off"`
 	SeenAt *time.Time `json:"seenAt,omitempty" doc:"When that phone last opened the app"`
 }
 
@@ -55,6 +56,15 @@ type SetUacPersonInput struct {
 	Tenant string `path:"tenant"`
 	UserID string `path:"userId" format:"uuid"`
 	Body   UacPersonChange
+}
+
+type SetUacPushInput struct {
+	Tenant string `path:"tenant"`
+	UserID string `path:"userId" format:"uuid"`
+	App    string `path:"app" enum:"seller,backoffice,center"`
+	Body   struct {
+		Off bool `json:"off"`
+	}
 }
 
 type UacLogoutInput struct {
