@@ -157,7 +157,8 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 	}
 
 	messages, mine, err := r.conversation(ctx, turn, s)
-	if errors.Is(err, errPhoto) {
+	// Stopped by a deploy: left to the retry.
+	if errors.Is(err, errPhoto) && ctx.Err() == nil {
 		slog.ErrorContext(ctx, "assistant photo", "err", err)
 		return ErrFailed, nil
 	}
@@ -345,7 +346,8 @@ func taggedIn(row []byte, last []tools.Person) ([]tools.Person, error) {
 		return last, nil
 	}
 	var tagged []tools.Person
-	return tagged, json.Unmarshal(row, &tagged)
+	err := json.Unmarshal(row, &tagged)
+	return tagged, err
 }
 
 var errPhoto = errors.New("a question's photo could not be read")
