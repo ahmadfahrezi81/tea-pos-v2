@@ -1,6 +1,6 @@
 # Task 143 — Photos, @ and dictation in the Assistant's box
 
-**Status: built 2026-12-24 (branch `feat/assistant-box`, not merged): photos and @. Dictation waits on the owner trying the keyboard's own mic.** The drawing is the one the owner accepted while testing.
+**Status: built 2026-12-24 (branch `feat/assistant-box`, not merged): photos and @. No dictation button: the phone keyboard's own mic does it (the owner, 2026-12-24).** The drawing is the one the owner accepted while testing.
 
 ## The goal
 
@@ -32,7 +32,6 @@ The Assistant's box works like the box in other chats: a photo, a person and a v
 ## Owner's part
 
 - Nothing to click in Supabase: the photos go in chat's private bucket (`chat-photos`), in a folder of their own per person (`<business>/assistant/<person>/`), so no new bucket is needed.
-- Try the keyboard's mic in the Assistant's box, on an iPhone and an Android.
 
 ## What was found and built
 
@@ -52,3 +51,5 @@ The Assistant's box works like the box in other chats: a photo, a person and a v
 
 - Making a claim or an expense from a photo.
 - An emoji button.
+- A dictation button.
+- Doing something with a receipt: that is Supply's (Bought, from a photo), in its own RFC.

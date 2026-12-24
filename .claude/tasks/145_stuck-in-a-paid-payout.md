@@ -1,6 +1,6 @@
 # Task 145 — A commission stuck in a payout already paid
 
-**Status: on hold 2026-12-24: the cause is found, and the first plan was wrong. Waiting on the owner's choice.**
+**Status: not built (the owner, 2026-12-24).** It only happened on staging: in real life nobody is paid before their day is closed, and anyone paid too little would say so. Production has none, and every day of its active stores is closed. If it ever comes up, the owner would rather have a way to close a day for the seller (a forced close) than a rule on paying. Only the seller app can close a day today.
 
 ## The goal
 

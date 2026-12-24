@@ -1,6 +1,6 @@
 # Task 146 — A better Help guide
 
-**Status: planned 2026-12-24, waiting on the owner's pick between the drawings. Has to be done before the release.**
+**Status: paused (the owner, 2026-12-24), Supply comes first. Wanted, and still to be picked: drawing A or B.**
 
 ## The goal
 
