@@ -15,6 +15,36 @@ export function askedName(before: string, names: string[]): string | undefined {
     return asked;
 }
 
+/** Every @ and one of the names after it, the longest that fits. */
+export function mentionsOf(names: string[]) {
+    const all = [...new Set(names)].filter(Boolean).sort((a, b) => b.length - a.length);
+    const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return all.length ? new RegExp(`@(${all.map(escape).join("|")})`, "g") : null;
+}
+
+interface Person {
+    id: string;
+    name: string;
+}
+
+/**
+ * Whom a text tags. A name only one person has needs no picking; of people with one name, those
+ * picked last from the list, as many as the text names.
+ */
+export function taggedIn<P extends Person>(text: string, people: P[], picked: P[]): P[] {
+    const known = [...people, ...picked.filter((p) => !people.some((x) => x.id === p.id))];
+    const re = mentionsOf(known.map((p) => p.name));
+    const times = new Map<string, number>();
+    for (const [, name] of re ? text.matchAll(re) : [])
+        times.set(name!, (times.get(name!) ?? 0) + 1);
+    return [...times].flatMap(([name, n]) => {
+        const all = known.filter((p) => p.name === name);
+        if (all.length === 1) return all;
+        const ids = picked.filter((p) => p.name === name).slice(-n);
+        return all.filter((p) => ids.some((x) => x.id === p.id));
+    });
+}
+
 /** The emoji name being typed after a :, two letters or more, as Slack. */
 export const askedEmoji = (before: string): string | undefined =>
     /(?:^|\s):([a-z0-9_+-]{2,30})$/i.exec(before)?.[1];

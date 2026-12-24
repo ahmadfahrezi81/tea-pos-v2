@@ -3,6 +3,8 @@ package tools
 import (
 	"fmt"
 	"strings"
+
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 )
 
 // fold makes names comparable: case and the common accents ignored (Désy is desy).
@@ -59,3 +61,41 @@ func match[T any](name string, items []T, nameOf func(T) string, what string) (T
 		return zero, fmt.Errorf("%q matches more than one %s: %s. Ask which one", name, what, names(found))
 	}
 }
+
+// tagged is the person tagged in the question with exactly this name; nil when there is none, or
+// more than one. Never by a part of it: "Dewi" may be somebody else.
+func (s *Session) tagged(name string) *Person {
+	want := folded(strings.TrimPrefix(strings.TrimSpace(name), "@"))
+	var found *Person
+	for i, p := range s.Tagged {
+		if folded(p.Name) != want {
+			continue
+		}
+		if found != nil {
+			return nil
+		}
+		found = &s.Tagged[i]
+	}
+	return found
+}
+
+// matchPerson is match for people: someone tagged is found by their id, so two people with one name
+// are never mixed up.
+func matchPerson[T any](s *Session, name string, items []T, nameOf, idOf func(T) string, what string) (T, error) {
+	if p := s.tagged(name); p != nil {
+		for _, it := range items {
+			if idOf(it) == p.ID {
+				return it, nil
+			}
+		}
+		var zero T
+		return zero, fmt.Errorf("%s, tagged in the question, is not a %s", p.Name, what)
+	}
+	return match(strings.TrimPrefix(strings.TrimSpace(name), "@"), items, nameOf, what)
+}
+
+func uacName(p contract.UacPerson) string { return p.Name }
+func uacID(p contract.UacPerson) string   { return p.ID }
+
+func payoutName(p contract.Payout) string { return p.Name }
+func payoutUser(p contract.Payout) string { return p.UserID }

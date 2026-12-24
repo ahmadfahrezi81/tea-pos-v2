@@ -1963,6 +1963,11 @@ export interface components {
             screen: "shell" | "signin" | "other";
         };
         AssistantAskInputBody: {
+            /** @description Uploaded first (purpose assistant_photo) */
+            photos?: components["schemas"]["ChatPhotoInput"][] | null;
+            /** @description The people picked with an @, by id: the tools use exactly them */
+            tagged?: string[] | null;
+            /** @description May be empty with a photo */
             text: string;
         };
         AssistantAskOutputBody: {
@@ -2013,6 +2018,8 @@ export interface components {
             id: string;
             /** @description The screen the answer talks about */
             link?: components["schemas"]["ChatLink"];
+            /** @description A question's photos */
+            photos?: components["schemas"]["AssistantPhoto"][] | null;
             /**
              * @description What the person thought of this answer; empty: not rated
              * @enum {string}
@@ -2022,6 +2029,8 @@ export interface components {
             role: "user" | "assistant" | "card";
             /** @enum {string} */
             status: "queued" | "running" | "done" | "failed";
+            /** @description The people tagged in a question */
+            tagged?: components["schemas"]["AssistantPerson"][] | null;
             /** @description The question or the answer */
             text?: string;
             /** Format: uuid */
@@ -2031,6 +2040,21 @@ export interface components {
             closed?: boolean;
             items: components["schemas"]["AssistantMessage"][];
             next?: string;
+        };
+        AssistantPerson: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        AssistantPhoto: {
+            /** Format: int64 */
+            height: number;
+            path: string;
+            previewPath: string;
+            previewUrl: string;
+            url: string;
+            /** Format: int64 */
+            width: number;
         };
         AssistantReadInputBody: {
             /**
@@ -4305,7 +4329,7 @@ export interface components {
             /** @enum {string} */
             contentType: "image/webp" | "image/jpeg";
             /** @enum {string} */
-            purpose: "daily_photo" | "report" | "request" | "reimbursement" | "payroll_proof" | "product_image" | "chat_photo";
+            purpose: "daily_photo" | "report" | "request" | "reimbursement" | "payroll_proof" | "product_image" | "chat_photo" | "assistant_photo";
             /**
              * Format: int64
              * @description Bytes, after the phone shrank it

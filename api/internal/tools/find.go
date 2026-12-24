@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
@@ -67,7 +68,11 @@ var findTool = define(Tool{
 	// No name is everyone.
 	found := people.Body.People
 	if strings.TrimSpace(in.Name) != "" {
-		found = matches(in.Name, found, func(x contract.UacPerson) string { return x.Name })
+		if p := s.tagged(in.Name); p != nil {
+			found = slices.DeleteFunc(slices.Clone(found), func(x contract.UacPerson) bool { return x.ID != p.ID })
+		} else {
+			found = matches(strings.TrimPrefix(in.Name, "@"), found, uacName)
+		}
 	}
 	for _, p := range found {
 		if len(out.People) == 50 {

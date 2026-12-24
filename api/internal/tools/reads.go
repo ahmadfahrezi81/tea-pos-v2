@@ -443,7 +443,7 @@ var payTool = define(Tool{
 	if in.Person == "" {
 		out.Card = cardRef(chatevent.LinkPayPeriod, b.Start)
 	} else {
-		one, err := match(in.Person, people, func(x contract.Payout) string { return x.Name }, "person in this period")
+		one, err := matchPerson(s, in.Person, people, payoutName, payoutUser, "person in this period")
 		if err != nil {
 			return out, err
 		}

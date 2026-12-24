@@ -28,6 +28,26 @@ type Message struct {
 	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string     `json:"tool_call_id,omitempty"`
 	Name       string     `json:"name,omitempty"`
+	// Images go with the words, as data: addresses.
+	Images []string `json:"-"`
+}
+
+// MarshalJSON writes a message with images as parts, the only shape that takes them.
+func (m Message) MarshalJSON() ([]byte, error) {
+	type plain Message
+	if len(m.Images) == 0 {
+		return json.Marshal(plain(m))
+	}
+	type part struct {
+		Type  string            `json:"type"`
+		Text  string            `json:"text,omitempty"`
+		Image map[string]string `json:"image_url,omitempty"`
+	}
+	parts := []part{{Type: "text", Text: m.Content}}
+	for _, url := range m.Images {
+		parts = append(parts, part{Type: "image_url", Image: map[string]string{"url": url}})
+	}
+	return json.Marshal(map[string]any{"role": m.Role, "content": parts})
 }
 
 // ToolCall is the model asking for one tool.

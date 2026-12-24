@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { mentionsOf } from "./asking";
 import { withEmoji } from "./emoji/Twemoji";
 
 /**
@@ -8,13 +9,9 @@ import { withEmoji } from "./emoji/Twemoji";
  * emoji are drawn from our set; in it they stay the phone's own, so the caret lines up.
  */
 export function withMentions(text: string, names: string[], inBox = false, me = ""): ReactNode {
-    const all = [...new Set([...names, "everyone"])]
-        .filter(Boolean)
-        .sort((a, b) => b.length - a.length);
+    const re = mentionsOf([...names, "everyone"]);
     const plain = (s: string, key: number) => (inBox ? s : withEmoji(s, `t${key}`));
-    if (!text.includes("@") || all.length === 0) return plain(text, 0);
-    const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const re = new RegExp(`@(${all.map(escape).join("|")})`, "g");
+    if (!re || !text.includes("@")) return plain(text, 0);
     const out: ReactNode[] = [];
     let last = 0;
     for (const hit of text.matchAll(re)) {

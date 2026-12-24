@@ -45,19 +45,19 @@ ORDER BY last_at DESC
 LIMIT 1;
 
 -- name: AddAssistantMessage :exec
-INSERT INTO assistant_messages (chat_id, turn_id, role, content, tool_calls, tool_call_id, tool_name, preview, link)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+INSERT INTO assistant_messages (chat_id, turn_id, role, content, tool_calls, tool_call_id, tool_name, preview, link, photos, tagged)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
 
 -- name: AssistantTurnMessages :many
 -- What this turn has said so far, in order: the question, then each saved step.
-SELECT role, content, tool_calls, tool_call_id, tool_name
+SELECT role, content, tool_calls, tool_call_id, tool_name, photos, tagged
 FROM assistant_messages
 WHERE turn_id = $1
 ORDER BY seq;
 
 -- name: AssistantEarlier :many
 -- The chat's last questions and answers from turns that ended (no tool steps, no notes between them), newest first.
-SELECT m.role, m.content, m.created_at
+SELECT m.role, m.content, m.photos, m.tagged, m.created_at
 FROM assistant_messages m
 JOIN assistant_turns t ON t.id = m.turn_id
 WHERE m.chat_id = $1 AND t.status = 'done'
@@ -78,7 +78,7 @@ LIMIT $4;
 -- The person's messages in the business, newest first: questions, answers and cards, never the
 -- tools' raw steps or the model's notes between them.
 SELECT m.id, m.turn_id, m.role, m.content, m.tool_name, (m.preview IS NOT NULL)::boolean AS has_preview,
-    m.result, m.link, m.created_at, t.status, t.error,
+    m.result, m.link, m.photos, m.tagged, m.created_at, t.status, t.error,
     (CASE WHEN t.marked_good_at IS NOT NULL THEN 'good' WHEN t.marked_wrong_at IS NOT NULL THEN 'bad' ELSE '' END)::text AS rating
 FROM assistant_messages m
 JOIN assistant_chats c ON c.id = m.chat_id
@@ -123,6 +123,10 @@ UPDATE assistant_turns SET
     marked_good_at = CASE WHEN @rating::text = 'good' THEN now() END,
     marked_wrong_at = CASE WHEN @rating::text = 'bad' THEN now() END
 WHERE id = @id AND user_id = @user_id AND tenant_id = @tenant_id AND status = 'done';
+
+-- name: OldAssistantPhotos :many
+-- The photos DeleteOldAssistantMessages leaves behind in Storage: removed there first.
+SELECT photos FROM assistant_messages WHERE photos IS NOT NULL AND created_at < now() - interval '30 days';
 
 -- name: DeleteOldAssistantMessages :execrows
 -- Messages go 30 days after they were written (one long chat is never unused), then turns and

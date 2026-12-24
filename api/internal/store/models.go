@@ -83,6 +83,8 @@ type AssistantMessage struct {
 	DecidedAt  pgtype.Timestamptz
 	Result     pgtype.Text
 	Link       []byte
+	Photos     []byte
+	Tagged     []byte
 }
 
 type AssistantTurn struct {

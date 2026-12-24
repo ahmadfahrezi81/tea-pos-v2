@@ -1,4 +1,4 @@
-import { api, type components } from "@tea-pos/api-client";
+import { $api, api, type components } from "@tea-pos/api-client";
 import { STALE } from "@tea-pos/api-client/query";
 import { showFailure } from "@tea-pos/shell/failed";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
@@ -7,6 +7,7 @@ import { useT } from "@tea-pos/i18n/react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { upload, type OutPhoto } from "./outbox";
 import { merge } from "./queries";
 
 // The chat with the Assistant (task 137): its own routes, apart from the channels'.
@@ -93,28 +94,67 @@ function usePatch() {
     };
 }
 
-/** One question. `onFailed` gives its words back; the day's limit closes the box, without an error. */
-export function useAsk(onAsked: (text: string) => void, onFailed: (text: string) => void) {
+/** Someone picked with an @. */
+export type Tagged = components["schemas"]["AssistantPerson"];
+
+/** A question on its way. */
+export interface Asked {
+    text: string;
+    at: string;
+    photos: OutPhoto[];
+    tagged: Tagged[];
+}
+
+/** A question from the chat, asked again as it was. */
+export const askedBefore = (q: AssistantMessage): Omit<Asked, "at"> => ({
+    text: q.text ?? "",
+    tagged: q.tagged ?? [],
+    photos: (q.photos ?? []).map(({ previewUrl, path, previewPath, width, height }) => ({
+        local: previewUrl,
+        uploaded: { path, previewPath, width, height },
+    })),
+});
+
+/** Everyone in the business, for an @; read once one is typed. */
+export function useEveryone(wanted: boolean) {
+    const tenant = useSlug();
+    const { data } = $api.useQuery(
+        "get",
+        "/tenants/{tenant}/uac",
+        { params: { path: { tenant } } },
+        { enabled: !!tenant && wanted, staleTime: STALE.QUICK, meta: { live: ["access"] } },
+    );
+    return data?.people ?? [];
+}
+
+/** One question. `onFailed` gives it back; the day's limit closes the box, without an error. */
+export function useAsk(onAsked: (text: string) => void, onFailed: (asked: Asked) => void) {
     const t = useT();
     const tenant = useSlug();
     const { close, refetch } = usePatch();
     return useApiMutation(
-        async ({ text }: { text: string; at: string }, headers) => {
+        async ({ text, photos, tagged }: Asked, headers) => {
+            await Promise.all(photos.map((p) => upload(tenant, p, "assistant_photo")));
             const { data, error } = await api.POST("/tenants/{tenant}/assistant/messages", {
                 params: { path: { tenant } },
-                body: { text },
+                body: {
+                    text,
+                    photos: photos.flatMap((p) => p.uploaded ?? []),
+                    tagged: tagged.map((p) => p.id),
+                },
                 headers,
             });
             if (error) throw error;
             return data;
         },
         {
-            onSuccess: (_, { text }) => {
+            onSuccess: async (_, { text, photos }) => {
                 onAsked(text);
-                return refetch();
+                await refetch();
+                photos.forEach((p) => URL.revokeObjectURL(p.local));
             },
-            onError: (error, { text }) => {
-                onFailed(text);
+            onError: (error, asked) => {
+                onFailed(asked);
                 if ((error as { code?: string } | null)?.code === "assistant_daily_limit") close();
                 else showFailure(t, error);
             },

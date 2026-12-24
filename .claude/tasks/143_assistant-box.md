@@ -1,6 +1,6 @@
 # Task 143 — Photos, @ and dictation in the Assistant's box
 
-**Status: planned 2026-12-24, waiting on the owner's review.** The drawing is the one the owner accepted while testing.
+**Status: built 2026-12-24 (branch `feat/assistant-box`, not merged): photos and @. Dictation waits on the owner trying the keyboard's own mic.** The drawing is the one the owner accepted while testing.
 
 ## The goal
 
@@ -31,8 +31,17 @@ The Assistant's box works like the box in other chats: a photo, a person and a v
 
 ## Owner's part
 
-- A new private storage bucket, if the test passes: what to click is written here then.
+- Nothing to click in Supabase: the photos go in chat's private bucket (`chat-photos`), in a folder of their own per person (`<business>/assistant/<person>/`), so no new bucket is needed.
 - Try the keyboard's mic in the Assistant's box, on an iPhone and an Android.
+
+## What was found and built
+
+- **The photo test (9 paid calls, about $0.0013):** all three pictures were read right, 3 of 3 each; about $0.00014 a photo. The pictures were made up, so a real crumpled receipt is still to be tried on staging.
+- The box is shared with chat's (`packages/chat/box.tsx`): text, @ list, picked photos, + and @ buttons.
+- Two people with one name show their email in the @ list. A tag holds for the questions after it until somebody else is tagged. Only the full name counts, so a shorter one still asks which person.
+- A question whose photo cannot be read fails with Try again, and nothing is answered without it.
+- New evals: a tagged person, a receipt, a note (3 of 3, $0.0022).
+- Left as in chat: a photo uploaded for a question that was never sent stays in storage.
 
 ## Done when
 

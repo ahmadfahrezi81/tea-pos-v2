@@ -92,7 +92,7 @@ var approveTool = define(Tool{
 		if err := s.get(ctx, "/uac", nil, &people.Body); err != nil {
 			return ApproveOutput{}, err
 		}
-		p, err := match(in.Person, people.Body.People, func(x contract.UacPerson) string { return x.Name }, "person")
+		p, err := matchPerson(s, in.Person, people.Body.People, uacName, uacID, "person")
 		if err != nil {
 			return ApproveOutput{}, err
 		}
