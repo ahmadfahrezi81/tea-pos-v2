@@ -1,7 +1,6 @@
-import { useChatChannels, type ChatChannel } from "@tea-pos/api-client/chat";
+import { useChatChannels } from "@tea-pos/api-client/chat";
 import { pushState, type PushState } from "@tea-pos/api-client/push";
-import type { Locale } from "@tea-pos/i18n";
-import { useLocale, useT } from "@tea-pos/i18n/react";
+import { useT } from "@tea-pos/i18n/react";
 import { useTurnPushOn } from "@tea-pos/shell/push";
 import { isInstalled, isIPhone, showPermissionHelp } from "@tea-pos/ui/permissions";
 import { useSlug, useTenant } from "@tea-pos/shell/tenant";
@@ -11,19 +10,14 @@ import { Segmented, slideFrom, useSwitchFrom } from "@tea-pos/ui/form/Segmented"
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { useNavigate } from "@tanstack/react-router";
-import { Bell, ChevronDown, Hash, Lock, MessagesSquare, Plus } from "lucide-react";
+import { Bell, Hash, MessagesSquare } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { ActivityList, useActivityUnread } from "./ActivityList";
 import { AiBadge, AssistantFace } from "./AssistantFace";
 import { ChannelFace } from "./ChannelFace";
-import { eventText } from "./events";
-import { keepMoney } from "./messages";
-import { useChatAdmin, useFollow } from "./groups";
-import { channelName, listTime } from "./labels";
-import { useChannel } from "./queries";
-import { typingText, useTyping } from "./typing";
-import { withEmoji } from "./emoji/Twemoji";
+import { channelName } from "./labels";
+import { ChannelRow, FACE, Unread } from "./ChannelRow";
 
 /** The Chats tab: the caller's channels, the newest message first (RFC: Chat (v2), screen 1). */
 export default function ChatsScreen() {
@@ -42,7 +36,8 @@ function Chats() {
     const activity = useActivityUnread(hasChat ? slug : "").data ?? 0;
     const index = view === "activity" ? 1 : 0;
     const from = useSwitchFrom(index);
-    if (!hasChat) return <NoAccess />;
+    // Without a chat level: the Assistant and their Inbox, nothing to switch to (task 148).
+    if (!hasChat) return <Channels />;
     return (
         <div className="space-y-3">
             <Segmented
@@ -66,20 +61,13 @@ function Chats() {
     );
 }
 
-/** Every row's picture is the same size, so the names line up. */
-const FACE = 44;
-
 /**
- * Messages: what only this person sees first (the Assistant, their Inbox once it has a
- * message), then their channels. A chat admin also sees Other channels (RFC screen 1): not
- * theirs, opened to read, followed to be told.
+ * Messages: what only this person sees first (the Assistant, their Inbox), then their channels. The
+ * ones that aren't theirs are in the Office's Settings (task 155).
  */
 function Channels() {
     const t = useT();
     const slug = useSlug();
-    const admin = useChatAdmin();
-    const navigate = useNavigate();
-    const [showOther, setShowOther] = useState(false);
     const { data } = useChatChannels(slug, true);
     if (!data)
         return (
@@ -89,19 +77,10 @@ function Channels() {
                 ))}
             </ListCard>
         );
-    const shown = data.channels.filter((c) => c.kind !== "personal");
-    const inbox = data.channels.find((c) => c.kind === "personal" && c.last);
+    const inbox = data.channels.find((c) => c.kind === "personal");
     const personal = !!data.assistant || !!inbox;
-    const mine = shown.filter((c) => c.mine);
-    // Other channels: stores' first, then groups, by name.
-    const other = shown
-        .filter((c) => !c.mine)
-        .sort(
-            (a, b) =>
-                a.kind.localeCompare(b.kind) * -1 ||
-                channelName(a, t).localeCompare(channelName(b, t)),
-        );
-    if (shown.length === 0 && !admin && !personal)
+    const mine = data.channels.filter((c) => c.mine && c.kind !== "personal");
+    if (mine.length === 0 && !personal)
         return <EmptyState title={t("chat.noChats")} icon={MessagesSquare} />;
     return (
         <>
@@ -141,64 +120,8 @@ function Channels() {
                     ))}
                 </ListCard>
             )}
-            {admin && (
-                <button
-                    type="button"
-                    onClick={() => void navigate({ to: `/${slug}/chats/new-group` })}
-                    className="mt-3 flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-left active:opacity-70"
-                >
-                    <ChannelFace kind="group" size={FACE} icon={Plus} />
-                    <span className="text-[16px] font-medium text-gray-900">
-                        {t("chat.newGroup")}
-                    </span>
-                </button>
-            )}
-            {other.length > 0 && (
-                <section className="mt-4 space-y-1.5">
-                    {/* Folded away until asked for: every store is here. */}
-                    <button
-                        type="button"
-                        onClick={() => setShowOther((o) => !o)}
-                        className="flex w-full items-center justify-between pr-1 active:opacity-70"
-                    >
-                        <SectionLabel>
-                            {t("chat.otherChannels")} · {other.length}
-                        </SectionLabel>
-                        <ChevronDown
-                            size={18}
-                            className={`text-gray-600 transition-transform ${showOther ? "rotate-180" : ""}`}
-                        />
-                    </button>
-                    {showOther && (
-                        <ListCard>
-                            {other.map((c) => (
-                                <ChannelRow key={c.id} channel={c} />
-                            ))}
-                        </ListCard>
-                    )}
-                </section>
-            )}
             <PushCard />
         </>
-    );
-}
-
-/** Follow on an Other channel's row: its badge and pushes from now on. */
-function FollowButton({ id }: { id: string }) {
-    const t = useT();
-    const follow = useFollow(id);
-    return (
-        <button
-            type="button"
-            disabled={follow.isPending}
-            onClick={(e) => {
-                e.stopPropagation();
-                follow.mutate({ on: true });
-            }}
-            className="rounded-full bg-brand/10 px-3 py-0.5 text-[13px] leading-4 font-semibold text-brand active:opacity-70 disabled:opacity-50"
-        >
-            {t("chat.follow")}
-        </button>
     );
 }
 
@@ -286,103 +209,5 @@ function PersonalRow({
             onClick={() => void navigate({ to: `/${slug}/chats/${to}` })}
             trailing={unread > 0 && <Unread n={unread} />}
         />
-    );
-}
-
-const Unread = ({ n }: { n: number }) => (
-    <span className="min-w-6 h-5 px-1.5 rounded-full bg-brand text-white text-xs font-bold leading-5 text-center">
-        {n > 99 ? "99+" : n}
-    </span>
-);
-
-function ChannelRow({ channel: c }: { channel: ChatChannel }) {
-    const t = useT();
-    const slug = useSlug();
-    const navigate = useNavigate();
-    const typers = useTyping(c.id);
-    const typing = typers.length > 0;
-    const locale = useLocale();
-    const unread = c.mine && c.unread > 0;
-    return (
-        <ListRow
-            top
-            leading={<ChannelFace kind={c.kind} size={FACE} />}
-            // As WhatsApp (owner, task 077): the name and the time; the last message and the count.
-            title={
-                <span className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-0.5">
-                    <span
-                        className={`truncate text-gray-900 ${unread ? "font-semibold" : "font-medium"}`}
-                    >
-                        {channelName(c, t)}
-                    </span>
-                    <span className="flex h-5 items-center justify-end">
-                        {!c.mine ? (
-                            <FollowButton id={c.id} />
-                        ) : (
-                            c.lastAt && (
-                                <span
-                                    className={`text-xs tabular-nums ${unread ? "font-semibold text-brand" : "font-normal text-gray-600"}`}
-                                >
-                                    {listTime(c.lastAt, locale)}
-                                </span>
-                            )
-                        )}
-                    </span>
-                    {/* Two lines, as WhatsApp (task 078). */}
-                    <span
-                        className={`line-clamp-2 self-start text-sm leading-5 break-words whitespace-normal ${typing ? "font-normal text-brand" : unread ? "font-semibold text-gray-900" : "font-normal text-gray-600"}`}
-                    >
-                        {typing ? (
-                            <TypingWho channelId={c.id} ids={typers} />
-                        ) : (
-                            withEmoji(keepMoney(lastLine(c, t, locale)))
-                        )}
-                    </span>
-                    <span className="flex h-5 justify-end self-start">
-                        {unread && <Unread n={c.unread} />}
-                    </span>
-                    {c.archived && (
-                        <span className="truncate text-sm font-normal text-gray-600">
-                            {t("chat.archived")}
-                        </span>
-                    )}
-                </span>
-            }
-            onClick={() => void navigate({ to: `/${slug}/chats/${c.id}` })}
-            trailing={false}
-        />
-    );
-}
-
-/** The last message in one line: "You: …", "Budi: …", System's own words, or Photo. */
-function lastLine(c: ChatChannel, t: ReturnType<typeof useT>, locale: Locale): string {
-    const m = c.last;
-    if (!m) return t("chat.noMessages");
-    if (m.deleted) return t("chat.deleted");
-    if (m.event) return eventText({ event: m.event, data: m.data, body: m.body ?? "" }, t, locale);
-    const text = m.body || (m.forward ? t("chat.forwardedFrom") : `📷 ${t("chat.photo")}`);
-    return `${m.mine ? t("chat.you") : m.author}: ${text}`;
-}
-
-/** Someone on chat None who reached the address anyway; the tab itself is hidden for them. */
-function NoAccess() {
-    const t = useT();
-    return (
-        <EmptyState
-            title={t("chat.noAccess")}
-            body={t("chat.noAccessSub")}
-            icon={Lock}
-            className="min-h-full py-24"
-        />
-    );
-}
-
-/** Who is typing, by name: the channel's people are fetched only while someone types in it. */
-function TypingWho({ channelId, ids }: { channelId: string; ids: string[] }) {
-    const t = useT();
-    const members = useChannel(useSlug(), channelId).data?.members ?? [];
-    return typingText(
-        t,
-        ids.flatMap((id) => members.filter((m) => m.id === id)),
     );
 }

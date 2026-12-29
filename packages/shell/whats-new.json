@@ -22,12 +22,33 @@
         "apps": ["backoffice"],
         "lines": {
             "en": [
-                "A person's page in People shows whether their phone gets notifications.",
-                "You can now turn someone's chat notifications off, on their page in People."
+                "A person's page in People shows whether their phone gets notifications, and turns them off.",
+                "The Office has a new level, Member: Finance, Tasks, Supply and fixing a day, without pay, stores or people.",
+                "Everyone in the Office now sees Finance and Tasks.",
+                "Supply is here: write down what was bought, and see what is left and for how many days.",
+                "You can now change a drink's name, price and photo, or stop selling it, in More, Products."
             ],
             "id": [
-                "Halaman seseorang di Orang menunjukkan apakah HP-nya menerima notifikasi.",
-                "Kamu sekarang bisa mematikan notifikasi chat seseorang, di halamannya di Orang."
+                "Halaman seseorang di Orang menunjukkan apakah HP-nya menerima notifikasi, dan bisa mematikannya.",
+                "Office punya level baru, Member: Finance, Tugas, Supply dan memperbaiki hari, tanpa gaji, toko atau orang.",
+                "Semua orang di Office sekarang melihat Finance dan Tugas.",
+                "Supply sudah ada: catat yang dibeli, lalu lihat sisanya dan cukup untuk berapa hari.",
+                "Kamu sekarang bisa mengubah nama, harga dan foto minuman, atau berhenti menjualnya, di Lainnya, Produk."
+            ]
+        }
+    },
+    {
+        "version": "2026.12.18",
+        "date": "2026-12-24",
+        "apps": ["center"],
+        "lines": {
+            "en": [
+                "Supply is here: write down what was bought, and see what is left and for how many days.",
+                "The stock check, every Monday: say how many are left of everything. We fill in our guess first."
+            ],
+            "id": [
+                "Supply sudah ada: catat yang dibeli, lalu lihat sisanya dan cukup untuk berapa hari.",
+                "Cek stok, setiap Senin: isi sisanya berapa dari semua barang. Perkiraan kami sudah terisi."
             ]
         }
     },

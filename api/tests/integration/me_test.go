@@ -127,8 +127,8 @@ func TestMeLevelsPerApp(t *testing.T) {
 		name, user, app string
 		want            contract.MeAccess
 	}{
-		{"a guest with rows", testkit.GuestA, "backoffice", contract.MeAccess{Seller: "member", Backoffice: "guest"}},
-		{"an admin from users.role", testkit.AdminA, "backoffice", contract.MeAccess{Seller: "member", Backoffice: "admin"}},
+		{"a guest with rows", testkit.GuestA, "backoffice", contract.MeAccess{Seller: "member", Backoffice: "guest", Tasks: "guest", Finance: "guest"}},
+		{"an admin from users.role", testkit.AdminA, "backoffice", contract.MeAccess{Seller: "member", Backoffice: "admin", Tasks: "admin", Finance: "admin"}},
 		{"a seller from users.role", testkit.SellerA, "seller", contract.MeAccess{Seller: "member"}},
 	}
 	for _, tc := range cases {

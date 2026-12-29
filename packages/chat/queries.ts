@@ -136,7 +136,8 @@ export function useReplies(tenant: string, channel: string, root: string) {
         queryKey: repliesKey(tenant, channel, root),
         enabled: !!tenant && !!root,
         staleTime: STALE.HOT,
-        meta: { live: ["chat", "chat_read"] },
+        // Supply: a card saved here asks for a price until there is one.
+        meta: { live: ["chat", "chat_read", "supply"] },
         queryFn: async ({ signal }): Promise<Thread> => {
             const { data, error } = await api.GET(
                 "/tenants/{tenant}/chat/channels/{id}/threads/{message}",

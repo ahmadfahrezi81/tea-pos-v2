@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -60,6 +61,33 @@ func TestDecisionPreview(t *testing.T) {
 	}
 	if _, err := ReadDecisionPreview("", key, now); !errors.Is(err, ErrPreviewBad) {
 		t.Errorf("empty: %v", err)
+	}
+}
+
+func TestSupplyPreview(t *testing.T) {
+	key := []byte("a-key-of-at-least-thirty-two-bytes!!")
+	now := time.Date(2026, 12, 24, 3, 0, 0, 0, time.UTC)
+	p := NewSupplyPreview("00000000-0000-0000-0002-00000000000a", "tenant-a", now)
+	p.Route, p.Body = "entries", `{"lines":[{"amount":5}]}`
+	token, err := p.Sign(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kind, err := PreviewKind(token, key); err != nil || kind != PreviewSupply {
+		t.Fatalf("kind %d %v", kind, err)
+	}
+	if got, err := ReadSupplyPreview(token, key, now); err != nil || got.Route != p.Route || got.Body != p.Body || got.User != p.User {
+		t.Errorf("read back: %+v %v", got, err)
+	}
+	if _, err := ReadPostPreview(token, key, now); !errors.Is(err, ErrPreviewBad) {
+		t.Errorf("read as a post: %v", err)
+	}
+	if _, err := ReadSupplyPreview(token, key, now.Add(PreviewTTL+time.Second)); !errors.Is(err, ErrPreviewExpired) {
+		t.Errorf("an hour later: %v", err)
+	}
+	p.Body = strings.Repeat("x", 70000)
+	if _, err := p.Sign(key); !errors.Is(err, ErrPreviewBad) {
+		t.Errorf("too long: %v", err)
 	}
 }
 

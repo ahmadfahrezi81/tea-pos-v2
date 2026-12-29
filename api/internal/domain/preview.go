@@ -20,6 +20,7 @@ const PreviewTTL = time.Hour
 const (
 	PreviewDecision byte = 1
 	PreviewPost     byte = 2
+	PreviewSupply   byte = 3
 )
 
 var (
@@ -53,6 +54,17 @@ type PostPreview struct {
 	CardID   string
 }
 
+// SupplyPreview saves Body, as its route takes it: a purchase (entries), a count (checks) or a price (costs).
+type SupplyPreview struct {
+	previewHead
+	Route string
+	Body  string
+}
+
+func NewSupplyPreview(user, tenant string, now time.Time) SupplyPreview {
+	return SupplyPreview{previewHead: previewHead{now.Add(PreviewTTL), user, tenant}}
+}
+
 func NewDecisionPreview(user, tenant string, now time.Time) DecisionPreview {
 	return DecisionPreview{previewHead: previewHead{now.Add(PreviewTTL), user, tenant}}
 }
@@ -83,6 +95,13 @@ func (p PostPreview) Sign(key []byte) (string, error) {
 	w.uuid(p.Channel)
 	w.str8(p.CardKind)
 	w.str8(p.CardID)
+	w.str16(p.Body)
+	return w.seal(key)
+}
+
+func (p SupplyPreview) Sign(key []byte) (string, error) {
+	w := p.head(PreviewSupply)
+	w.str8(p.Route)
 	w.str16(p.Body)
 	return w.seal(key)
 }
@@ -126,6 +145,20 @@ func ReadPostPreview(token string, key []byte, now time.Time) (PostPreview, erro
 		return p, err
 	}
 	p.Channel, p.CardKind, p.CardID, p.Body = r.uuid(), r.str8(), r.str8(), r.str16()
+	if r.err != nil || r.r.Len() != 0 {
+		return p, ErrPreviewBad
+	}
+	return p, p.expired(now)
+}
+
+// ReadSupplyPreview checks the signature and the expiry, then unpacks; whose it is is the caller's to check.
+func ReadSupplyPreview(token string, key []byte, now time.Time) (SupplyPreview, error) {
+	var p SupplyPreview
+	r, err := readHead(token, key, PreviewSupply, &p.previewHead)
+	if err != nil {
+		return p, err
+	}
+	p.Route, p.Body = r.str8(), r.str16()
 	if r.err != nil || r.r.Len() != 0 {
 		return p, ErrPreviewBad
 	}

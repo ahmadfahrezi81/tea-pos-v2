@@ -37,13 +37,13 @@ func registerTasks(api huma.API, d Deps) {
 	}
 	// Every app shows its own tasks; only the backoffice makes them, or lists everyone's.
 	anyone := auth.SignedIn.InTenant()
-	read, write := auth.Area("tasks", auth.Guest), auth.Area("tasks", auth.Admin)
+	read, write := auth.App("backoffice", auth.Guest), auth.App("backoffice", auth.Member)
 
 	route(api, op("listDueTasks", http.MethodGet, "", "The tasks due on a day, with that day's ticks"), anyone,
 		func(ctx context.Context, in *contract.DueTasksInput) (*contract.DueTasksOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			everyone := in.View == "everyone"
-			if everyone && (caller.App != "backoffice" || caller.Areas["tasks"] == auth.None) {
+			if everyone && caller.App != "backoffice" {
 				return nil, errNotAllowed
 			}
 			day := today()
@@ -266,9 +266,9 @@ func mayTick(ctx context.Context, q *store.Queries, caller auth.Caller, task, st
 	if !r.Due {
 		return pgtype.UUID{}, errTaskNotDue
 	}
-	admin := caller.App == "backoffice" && caller.Areas["tasks"] == auth.Admin
+	office := caller.App == "backoffice" && caller.Level.AtLeast(auth.Member)
 	if r.AssigneeID.Valid {
-		if r.AssigneeID != caller.UserID && !admin {
+		if r.AssigneeID != caller.UserID && !office {
 			return pgtype.UUID{}, errNotAllowed
 		}
 		return pgtype.UUID{}, nil
@@ -276,7 +276,7 @@ func mayTick(ctx context.Context, q *store.Queries, caller auth.Caller, task, st
 	if !r.OnStore {
 		return pgtype.UUID{}, errTaskNotDue
 	}
-	if !r.WorksThere && !admin {
+	if !r.WorksThere && !office {
 		return pgtype.UUID{}, errNotAllowed
 	}
 	return storeID, nil

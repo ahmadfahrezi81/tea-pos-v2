@@ -1,10 +1,11 @@
 import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
+import { useFinance, usePlaceName, type FinancePlace } from "@tea-pos/shell/pockets";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useNavigate } from "@tanstack/react-router";
 
-import { useFinance, useFinanceLines, usePlaceName, type FinancePlace } from "./finance";
+import { useFinanceLines } from "./finance";
 import { HistorySnippet } from "./History";
 import { ActionTiles, PocketCard } from "./Pockets";
 
@@ -15,7 +16,7 @@ export function Pocket({ kind }: { kind: FinancePlace["kind"] }) {
     const lines = useFinanceLines().data?.lines;
     const navigate = useNavigate();
     const slug = useSlug();
-    const { canWrite } = useAccess("finance");
+    const { canWrite } = useAccess();
     const place = data?.places.find((p) => p.kind === kind);
     if (error && !data) return <LoadFailed error={error} />;
     if (!place) return <Skeleton className="h-44 rounded-3xl" />;

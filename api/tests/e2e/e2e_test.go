@@ -451,7 +451,7 @@ func TestMCP_ToolsAnswerAsThePerson(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	slices.Sort(names)
-	if strings.Join(names, ",") != "approve,confirm,day,finance,find,help,orders,pay,post,sales,waiting" {
+	if strings.Join(names, ",") != "approve,buy,check,confirm,cost,day,finance,find,help,orders,pay,post,sales,supply,waiting" {
 		t.Fatalf("tools: %v", names)
 	}
 	// Each answers, within about 2,000 tokens (8,000 bytes) on the seed's data.

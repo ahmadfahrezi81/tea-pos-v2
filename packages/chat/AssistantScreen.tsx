@@ -3,7 +3,7 @@ import { formatTime, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { FooterSlot } from "@tea-pos/shell/FooterSlotContext";
 import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
-import { useSlug } from "@tea-pos/shell/tenant";
+import { useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
@@ -19,12 +19,13 @@ import {
     type Ref,
 } from "react";
 
-import { askedName, taggedIn } from "./asking";
+import { askedName, storesIn, taggedIn } from "./asking";
 import {
     askedBefore,
     isWorking,
     loadEarlierAnswers,
     useAsk,
+    useAskableStores,
     useAssistantChat,
     useEveryone,
     useReadAnswers,
@@ -35,7 +36,15 @@ import {
     type Tagged,
 } from "./assistant";
 import { AiBadge, AssistantFace } from "./AssistantFace";
-import { AddPhotos, BoxText, MentionButton, PickedPhotos, Suggestions, useTyped } from "./box";
+import {
+    AddPhotos,
+    BoxText,
+    MentionButton,
+    PickedPhotos,
+    StoreButton,
+    Suggestions,
+    useTyped,
+} from "./box";
 import { DecisionCard } from "./cards";
 import { draftKey, readDraft, saveDraft } from "./draft";
 import { withMentions } from "./mentions";
@@ -75,11 +84,15 @@ export default function AssistantScreen() {
     );
 }
 
+/** Only someone with Office access asks about a person or a store: the rest have no list to pick from. */
+const useInOffice = () => !!useTenant()?.tenant.access.backoffice;
+
 function AssistantChat() {
     const t = useT();
     const slug = useSlug();
     const queryClient = useQueryClient();
     const me = useMe().data?.user;
+    const office = useInOffice();
     const chat = useAssistantChat();
     const draft = draftKey(me?.id ?? "", `assistant-${slug}`);
     const box = useRef<AskBoxHandle>(null);
@@ -153,7 +166,7 @@ function AssistantChat() {
             {chat.data && turns.length === 0 && !asking && (
                 <EmptyState
                     title={t("chat.noMessages")}
-                    body={t("chat.noAnswersSub")}
+                    body={t(office ? "chat.noAnswersSub" : "chat.noAnswersSubHelp")}
                     icon={Asterisk}
                     className="py-16"
                 />
@@ -290,6 +303,9 @@ function Header() {
     );
 }
 
+const namesOf = (tagged: Tagged[], stores: boolean) =>
+    tagged.filter((p) => (p.kind === "store") === stores).map((p) => p.name);
+
 function Question({
     id,
     at,
@@ -337,7 +353,10 @@ function Question({
                     draw={(line) =>
                         withMentions(
                             line,
-                            (tagged ?? []).map((p) => p.name),
+                            namesOf(tagged ?? [], false),
+                            false,
+                            "",
+                            namesOf(tagged ?? [], true),
                         )
                     }
                 />
@@ -490,7 +509,10 @@ function AskBox({
     const [photos, setPhotos] = useState<OutPhoto[]>([]);
     // Whom the list's taps meant: two people can have one name.
     const [picked, setPicked] = useState<Tagged[]>([]);
-    const everyone = useEveryone(text.includes("@"));
+    const [stores, setStores] = useState<Tagged[]>([]);
+    const office = useInOffice();
+    const askable = useAskableStores(office);
+    const everyone = useEveryone(office && text.includes("@"));
     const names = [...everyone, ...picked].map((p) => p.name);
     const asked = askedName(text.slice(0, caret), names);
     const found =
@@ -505,7 +527,8 @@ function AskBox({
             putBack: (failed) => {
                 setText((now) => [failed.text, now].filter(Boolean).join("\n"));
                 setPhotos((now) => [...failed.photos, ...now].slice(0, MAX_PHOTOS));
-                setPicked((now) => [...failed.tagged, ...now]);
+                setPicked((now) => [...failed.tagged.filter((p) => !p.kind), ...now]);
+                setStores((now) => [...failed.tagged.filter((p) => p.kind), ...now]);
             },
         }),
         [setText],
@@ -548,7 +571,13 @@ function AskBox({
                             />
                             <BoxText
                                 typed={typed}
-                                lit={withMentions(text, names, true)}
+                                lit={withMentions(
+                                    text,
+                                    names,
+                                    true,
+                                    "",
+                                    stores.map((s) => s.name),
+                                )}
                                 maxLength={MAX_LENGTH}
                                 placeholder={t("chat.askAssistant")}
                             />
@@ -557,7 +586,18 @@ function AskBox({
                                     room={MAX_PHOTOS - photos.length}
                                     onAdd={(more) => setPhotos((now) => [...now, ...more])}
                                 />
-                                <MentionButton onClick={typed.atSign} />
+                                {office && (
+                                    <>
+                                        <MentionButton onClick={typed.atSign} />
+                                        <StoreButton
+                                            stores={askable}
+                                            onPick={(s) => {
+                                                setStores((now) => [...now, s]);
+                                                typed.word(s.name);
+                                            }}
+                                        />
+                                    </>
+                                )}
                                 <SendButton
                                     box={box}
                                     disabled={working || !(text.trim() || photos.length)}
@@ -565,13 +605,17 @@ function AskBox({
                                         onSend({
                                             text: text.trim(),
                                             photos,
-                                            tagged: taggedIn(text, everyone, picked)
-                                                .slice(0, MAX_TAGGED)
-                                                .map(({ id, name }) => ({ id, name })),
+                                            tagged: [
+                                                ...storesIn(text, stores),
+                                                ...taggedIn<Tagged>(text, everyone, picked).map(
+                                                    ({ id, name }) => ({ id, name }),
+                                                ),
+                                            ].slice(0, MAX_TAGGED),
                                         });
                                         setText("");
                                         setPhotos([]);
                                         setPicked([]);
+                                        setStores([]);
                                     }}
                                     className="ml-auto bg-violet-600"
                                 />

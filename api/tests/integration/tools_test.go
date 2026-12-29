@@ -165,7 +165,7 @@ func TestTools(t *testing.T) {
 		t.Errorf("find everyone: %s", got)
 	}
 	// help: nothing that fits is no topic, not a guess.
-	if got := run("help", `{"question":"change the logo on receipts"}`); !strings.Contains(got, `"topics":[]`) {
+	if got := run("help", `{"question":"print the logo on a banner"}`); !strings.Contains(got, `"topics":[]`) {
 		t.Errorf("help with nothing that fits: %s", got)
 	}
 
@@ -249,16 +249,9 @@ func TestToolsFinance(t *testing.T) {
 		return slices.ContainsFunc(list, func(m model.Tool) bool { return m.Function.Name == "finance" })
 	}
 
-	// A backoffice admin without Finance: not offered, and refused.
-	admin := session(testkit.AdminA)
-	if _, err := tools.Run(ctx, admin, "finance", `{}`); err == nil || offered(admin) {
-		t.Errorf("finance without the area: offered %v, %v", offered(admin), err)
-	}
-
-	grantArea(t, pool, testkit.GuestA, "finance", "guest")
 	guest := session(testkit.GuestA)
 	if !offered(guest) {
-		t.Error("a Finance guest is not offered finance")
+		t.Error("an Office guest is not offered finance")
 	}
 	cookie := testkit.Session(a.SignIn(t, testkit.GuestA, "backoffice"))
 	route := func(query string) contract.FinanceOutput {
@@ -339,33 +332,35 @@ func TestToolsDeclareAccess(t *testing.T) {
 		}
 	}
 	for _, tool := range tools.All() {
-		if tool.Access.App == "" {
+		if !tool.Access.Tenant {
 			t.Errorf("%s: declares no access", tool.Name)
 		}
 		// A change is saved only from a signed preview the person said yes to.
 		if tool.Write && !tool.Confirms {
 			t.Errorf("%s: writes without a preview", tool.Name)
 		}
-		calls := tool.Routes
-		if tool.Saves != "" {
-			calls = append(calls, tool.Saves)
+		needs := map[string]auth.Access{}
+		for _, id := range append(slices.Clone(tool.Routes), tool.Saves) {
+			needs[id] = tool.Access
 		}
-		for _, id := range calls {
+		for _, id := range tool.OfficeRoutes {
+			needs[id] = auth.App("backoffice", auth.Guest)
+		}
+		delete(needs, "")
+		for id, has := range needs {
 			r, ok := routes[id]
 			if !ok {
 				t.Errorf("%s calls %s: no such route", tool.Name, id)
 				continue
 			}
-			// An area's route needs that area, whatever the backoffice level.
-			if r.Area != tool.Access.Area && r.Area != "" {
-				t.Errorf("%s calls %s, which needs the area %s", tool.Name, id, r.Area)
-			}
-			// Everyone /mcp lets in reads the backoffice at least as a guest (its session is the backoffice's).
-			if r.App == "backoffice" && r.Level == auth.Guest {
+			if r.App == "" {
 				continue
 			}
-			if r.App != "" && (r.App != tool.Access.App || !tool.Access.Level.AtLeast(r.Level)) {
-				t.Errorf("%s (%s %s) calls %s, which needs %s %s", tool.Name, tool.Access.App, tool.Access.Level, id, r.App, r.Level)
+			// From each app the tool answers in, but the second only for what every one of them calls.
+			for app, level := range map[string]auth.Level{has.App: has.Level, has.AltApp: has.AltLevel} {
+				if need, ok := r.LevelFor(app); app != "" && (!ok || !level.AtLeast(need)) {
+					t.Errorf("%s (%s %s) calls %s, which needs %s %s", tool.Name, app, level, id, r.App, r.Level)
+				}
 			}
 		}
 	}

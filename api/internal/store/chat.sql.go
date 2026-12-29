@@ -118,8 +118,9 @@ SELECT count(*)::int FROM (
     SELECT 1
     FROM chat_messages m
     JOIN chat_channels c ON c.id = m.channel_id
+    LEFT JOIN stores s ON s.id = c.store_id
     LEFT JOIN chat_reads cr ON cr.channel_id = c.id AND cr.user_id = $1
-    WHERE c.tenant_id = $2 AND m.deleted_at IS NULL
+    WHERE c.tenant_id = $2 AND s.status IS DISTINCT FROM 'fake' AND m.deleted_at IS NULL
       AND m.created_at > coalesce(c.cleared_at, '-infinity')
       AND (NOT m.in_thread OR EXISTS (SELECT 1 FROM chat_messages pr
           WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.deleted_at IS NULL
@@ -234,14 +235,14 @@ func (q *Queries) EditChatMessage(ctx context.Context, arg EditChatMessageParams
 const ensureChatChannels = `-- name: EnsureChatChannels :exec
 
 WITH want AS (
-    SELECT 'general'::text AS kind, NULL::uuid AS store_id, NULL::uuid AS user_id
-    UNION SELECT 'personal', NULL, $2::uuid
-    UNION SELECT 'admin', NULL, NULL WHERE $3::bool
+    SELECT 'general'::text AS kind, NULL::uuid AS store_id, NULL::uuid AS user_id WHERE $2::bool
+    UNION SELECT 'personal', NULL, $3::uuid
+    UNION SELECT 'admin', NULL, NULL WHERE $4::bool
     UNION
     SELECT 'store', s.id, NULL
     FROM stores s
-    WHERE s.tenant_id = $1 AND ($4::bool OR EXISTS (
-        SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = s.id AND sa.user_id = $2
+    WHERE s.tenant_id = $1 AND s.status IS DISTINCT FROM 'fake' AND $2 AND ($5::bool OR EXISTS (
+        SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = s.id AND sa.user_id = $3
     ))
 )
 INSERT INTO chat_channels (tenant_id, kind, store_id, user_id)
@@ -257,6 +258,7 @@ ON CONFLICT DO NOTHING
 
 type EnsureChatChannelsParams struct {
 	TenantID  pgtype.UUID
+	HasChat   bool
 	UserID    pgtype.UUID
 	ChatVip   bool
 	ChatAdmin bool
@@ -267,13 +269,15 @@ type EnsureChatChannelsParams struct {
 // general, chat admins for admin, the person for personal, whoever works the store for a store's, the people picked for a
 // group. A chat admin may open any channel but someone's Inbox; 'owner' is the old
 // Developer channel (task 138), empty and shown to nobody;
-// one they follow counts as theirs for badges, Activity and pushes (task 070).
+// one they follow counts as theirs for badges, Activity and pushes (task 070). Someone's own Inbox
+// needs no chat level (task 148). A demo store ('fake') has no channel: none is made, an old one is shown nowhere (task 155).
 // Makes whichever of the caller's channels do not exist yet: General, their Inbox, Admin
 // for a VIP (or admin: the VIP chat, kind admin), one per store they work (a chat admin: every
 // store, for Other channels). Reads only, once they all exist.
 func (q *Queries) EnsureChatChannels(ctx context.Context, arg EnsureChatChannelsParams) error {
 	_, err := q.db.Exec(ctx, ensureChatChannels,
 		arg.TenantID,
+		arg.HasChat,
 		arg.UserID,
 		arg.ChatVip,
 		arg.ChatAdmin,
@@ -351,7 +355,7 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name, coalesce(s.stat
     c.cleared_at
 FROM chat_channels c
 LEFT JOIN stores s ON s.id = c.store_id
-WHERE c.id = $3 AND c.tenant_id = $4 AND (CASE c.kind
+WHERE c.id = $3 AND c.tenant_id = $4 AND s.status IS DISTINCT FROM 'fake' AND ($5::bool OR c.kind = 'personal') AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN $1::bool
         WHEN 'personal' THEN c.user_id = $2
@@ -359,7 +363,7 @@ WHERE c.id = $3 AND c.tenant_id = $4 AND (CASE c.kind
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = $2)
         ELSE false
     END
-    OR ($5::bool AND c.kind NOT IN ('personal', 'owner')))
+    OR ($6::bool AND c.kind NOT IN ('personal', 'owner')))
 `
 
 type GetChatChannelParams struct {
@@ -367,6 +371,7 @@ type GetChatChannelParams struct {
 	UserID    pgtype.UUID
 	ID        pgtype.UUID
 	TenantID  pgtype.UUID
+	HasChat   bool
 	ChatAdmin bool
 }
 
@@ -388,6 +393,7 @@ func (q *Queries) GetChatChannel(ctx context.Context, arg GetChatChannelParams) 
 		arg.UserID,
 		arg.ID,
 		arg.TenantID,
+		arg.HasChat,
 		arg.ChatAdmin,
 	)
 	var i GetChatChannelRow
@@ -572,7 +578,7 @@ const listChannelShared = `-- name: ListChannelShared :many
 SELECT m.id, m.metadata, m.created_at, coalesce(u.full_name, '')::text AS author_name
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
-WHERE m.channel_id = $1 AND m.deleted_at IS NULL AND m.metadata ? 'link'
+WHERE m.channel_id = $1 AND m.deleted_at IS NULL AND m.author_type <> 'assistant' AND m.metadata ? 'link'
   AND m.metadata->'link'->>'kind' <> 'whats_new'
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = $1), '-infinity')
   -- A reply in a thread whose first message was deleted is out of sight too.
@@ -625,7 +631,7 @@ WITH chans AS (
     FROM chat_channels c
     LEFT JOIN stores s ON s.id = c.store_id
     LEFT JOIN chat_reads cr ON cr.channel_id = c.id AND cr.user_id = $5
-    WHERE c.tenant_id = $6
+    WHERE c.tenant_id = $6 AND s.status IS DISTINCT FROM 'fake'
       AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN $7::bool
@@ -685,7 +691,7 @@ WHERE (a.created_at, a.id) < ($1::timestamptz, $2::uuid)
     WHEN 'mentions' THEN a.mentions_me
     WHEN 'replies' THEN a.to_me OR a.thread_root IS NOT NULL
     WHEN 'reactions' THEN a.reaction
-    WHEN 'system' THEN a.author_id IS NULL AND NOT a.reaction
+    WHEN 'system' THEN a.author_type = 'system' AND NOT a.reaction
     ELSE true
   END)
 ORDER BY a.created_at DESC, a.id DESC
@@ -818,7 +824,7 @@ LEFT JOIN stores s ON s.id = c.store_id
 LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = $2
 LEFT JOIN chat_messages m ON m.id = c.last_message_id
 LEFT JOIN users au ON au.id = m.author_id
-WHERE c.tenant_id = $3 AND s.deleted_at IS NULL AND (CASE c.kind
+WHERE c.tenant_id = $3 AND s.deleted_at IS NULL AND s.status IS DISTINCT FROM 'fake' AND ($4::bool OR c.kind = 'personal') AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN $1::bool
         WHEN 'personal' THEN c.user_id = $2
@@ -826,7 +832,7 @@ WHERE c.tenant_id = $3 AND s.deleted_at IS NULL AND (CASE c.kind
         WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = $2)
         ELSE false
     END
-    OR ($4::bool AND c.kind NOT IN ('personal', 'owner')))
+    OR ($5::bool AND c.kind NOT IN ('personal', 'owner')))
 ORDER BY c.last_message_at DESC NULLS LAST, c.kind, 3
 `
 
@@ -834,6 +840,7 @@ type ListChatChannelsParams struct {
 	ChatVip   bool
 	UserID    pgtype.UUID
 	TenantID  pgtype.UUID
+	HasChat   bool
 	ChatAdmin bool
 }
 
@@ -864,6 +871,7 @@ func (q *Queries) ListChatChannels(ctx context.Context, arg ListChatChannelsPara
 		arg.ChatVip,
 		arg.UserID,
 		arg.TenantID,
+		arg.HasChat,
 		arg.ChatAdmin,
 	)
 	if err != nil {
@@ -944,7 +952,7 @@ JOIN users u ON u.id = a.user_id
 LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = a.user_id AND x.app = 'chat'
 LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = a.user_id
 WHERE c.id = $1
-  AND (t.owner_id = a.user_id OR x.access IS NOT NULL)
+  AND (t.owner_id = a.user_id OR x.access IS NOT NULL OR c.kind = 'personal')
   AND (CASE c.kind
     WHEN 'general' THEN true
     WHEN 'admin' THEN t.owner_id = a.user_id OR x.access IN ('vip', 'admin')
@@ -1006,11 +1014,11 @@ SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS auth
     -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
     (SELECT count(*) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::int AS thread_replies,
     (SELECT max(tr.created_at) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::timestamptz AS thread_last,
-    coalesce((SELECT jsonb_agg(jsonb_build_object('name', fu.full_name, 'avatar', coalesce(fu.avatar_url, '')) ORDER BY f.at DESC)
+    coalesce((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('name', coalesce(fu.full_name, 'Assistant'), 'avatar', coalesce(fu.avatar_url, ''), 'assistant', CASE WHEN fu.id IS NULL THEN true END)) ORDER BY f.at DESC)
         FROM (SELECT tr.author_id, max(tr.created_at) AS at FROM chat_messages tr
-            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_id IS NOT NULL
+            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_type <> 'system'
             GROUP BY tr.author_id ORDER BY at DESC LIMIT 3) f
-        JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
+        LEFT JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
 LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread
@@ -1112,11 +1120,11 @@ SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS auth
     -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
     (SELECT count(*) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::int AS thread_replies,
     (SELECT max(tr.created_at) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::timestamptz AS thread_last,
-    coalesce((SELECT jsonb_agg(jsonb_build_object('name', fu.full_name, 'avatar', coalesce(fu.avatar_url, '')) ORDER BY f.at DESC)
+    coalesce((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('name', coalesce(fu.full_name, 'Assistant'), 'avatar', coalesce(fu.avatar_url, ''), 'assistant', CASE WHEN fu.id IS NULL THEN true END)) ORDER BY f.at DESC)
         FROM (SELECT tr.author_id, max(tr.created_at) AS at FROM chat_messages tr
-            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_id IS NOT NULL
+            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_type <> 'system'
             GROUP BY tr.author_id ORDER BY at DESC LIMIT 3) f
-        JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
+        LEFT JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
 LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread
@@ -1325,11 +1333,11 @@ SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS auth
     -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
     (SELECT count(*) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::int AS thread_replies,
     (SELECT max(tr.created_at) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::timestamptz AS thread_last,
-    coalesce((SELECT jsonb_agg(jsonb_build_object('name', fu.full_name, 'avatar', coalesce(fu.avatar_url, '')) ORDER BY f.at DESC)
+    coalesce((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('name', coalesce(fu.full_name, 'Assistant'), 'avatar', coalesce(fu.avatar_url, ''), 'assistant', CASE WHEN fu.id IS NULL THEN true END)) ORDER BY f.at DESC)
         FROM (SELECT tr.author_id, max(tr.created_at) AS at FROM chat_messages tr
-            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_id IS NOT NULL
+            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_type <> 'system'
             GROUP BY tr.author_id ORDER BY at DESC LIMIT 3) f
-        JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
+        LEFT JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
 LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread

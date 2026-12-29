@@ -13,6 +13,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/push"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
@@ -86,7 +87,7 @@ func (w *ChatPushWorker) pushNewest(ctx context.Context, channel pgtype.UUID, ch
 	}
 	badges := map[store.ChatUnreadTotalParams]int{}
 	for _, t := range targets {
-		who := store.ChatUnreadTotalParams{UserID: t.UserID, TenantID: m.TenantID, Assistant: t.App == "backoffice"}
+		who := store.ChatUnreadTotalParams{UserID: t.UserID, TenantID: m.TenantID}
 		badge, ok := badges[who]
 		if !ok {
 			n, err := w.Queries.ChatUnreadTotal(ctx, who)
@@ -164,7 +165,7 @@ func (w *ChatThreadPushWorker) Work(ctx context.Context, j *river.Job[ChatThread
 	channel, root := m.ChannelID.String(), m.ThreadRootID.String()
 	badges := map[store.ChatUnreadTotalParams]int{}
 	for _, t := range targets {
-		who := store.ChatUnreadTotalParams{UserID: t.UserID, TenantID: m.TenantID, Assistant: t.App == "backoffice"}
+		who := store.ChatUnreadTotalParams{UserID: t.UserID, TenantID: m.TenantID}
 		badge, ok := badges[who]
 		if !ok {
 			n, err := w.Queries.ChatUnreadTotal(ctx, who)
@@ -215,6 +216,9 @@ func chatTitle(kind, name, lang string) string {
 
 // pushTitle is who wrote it, as WhatsApp and Slack; the app's own messages are titled by their chat.
 func pushTitle(m store.LatestChatMessageRow, lang string) string {
+	if m.AuthorType == "assistant" {
+		return chatevent.Assistant
+	}
 	if m.AuthorName != "" {
 		return m.AuthorName
 	}
@@ -231,6 +235,14 @@ func pushBody(m store.LatestChatMessageRow, lang string) string {
 			if t := chatevent.Text(m.EventType, d, lang); t != "" {
 				text = t
 			}
+		}
+	}
+	if m.AuthorType == "assistant" {
+		var d struct {
+			Answer *contract.ChatAnswer `json:"answer"`
+		}
+		if json.Unmarshal(m.Metadata, &d) == nil {
+			text = chatevent.About(text, d.Answer)
 		}
 	}
 	// A forward with no note of its own says what it forwards (task 089).
@@ -259,7 +271,7 @@ func pushBody(m store.LatestChatMessageRow, lang string) string {
 	if utf8.RuneCountInString(text) > 180 {
 		text = string([]rune(text)[:180]) + "…"
 	}
-	if m.AuthorName == "" {
+	if m.AuthorType == "system" {
 		return text
 	}
 	return "#" + chatTitle(m.Kind, m.ChannelName, lang) + "\n" + text

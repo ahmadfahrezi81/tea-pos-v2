@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -40,8 +41,9 @@ var (
 	errPreviewExpired      = httpx.New(http.StatusConflict, "preview_expired", "This card has ended: ask again")
 )
 
-// The Assistant lives in the backoffice, for its admins (item 7).
-var assistantAccess = auth.App("backoffice", auth.Admin)
+// Everyone active in the business has the Assistant, in every app; its tools hold them to their own
+// access (task 148).
+var assistantAccess = auth.SignedIn.InTenant()
 
 func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 	op := func(id, method, path, summary string) huma.Operation {
@@ -63,7 +65,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 				return nil, err
 			}
 			q := idem.Queries(ctx, d.Queries)
-			tagged, err := assistantTagged(ctx, q, caller, in.Body.Tagged)
+			tagged, err := assistantTagged(ctx, q, caller, in.Tenant, in.Body.Tagged)
 			if err != nil {
 				return nil, err
 			}
@@ -126,6 +128,15 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 				return nil, err
 			}
 			signAssistantPhotos(ctx, d.Files, out.Body.Items)
+			var cards []*contract.AssistantCard
+			for _, m := range out.Body.Items {
+				if m.Card != nil {
+					cards = append(cards, m.Card)
+				}
+			}
+			if err := assistantNoPrice(ctx, d.Queries, caller, in.Tenant, cards); err != nil {
+				return nil, err
+			}
 			if in.Cursor == "" {
 				if out.Body.Closed, err = assistantSpent(ctx, d, d.Queries, caller); err != nil {
 					return nil, err
@@ -168,17 +179,20 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 			if card.Result.Valid {
 				return cardResult(card.Result.String), nil
 			}
-			s := &tools.Session{Handler: mux, SessionID: caller.SessionID, Tenant: in.Tenant, UserID: caller.UserID.String(), SigningKey: []byte(d.AssistantKey)}
+			s := &tools.Session{Handler: mux, SessionID: caller.SessionID, App: caller.App, Tenant: in.Tenant, SigningKey: []byte(d.AssistantKey)}
 			// Finished even if the phone goes away, so what was saved is never shown as not saved.
 			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), confirmTimeout)
 			defer cancel()
-			_, err = tools.Confirm(ctx, s, card.Preview)
+			var done tools.ConfirmOutput
+			if err = s.SignIn(ctx); err == nil {
+				done, err = tools.Confirm(ctx, s, card.Preview)
+			}
 			var re *tools.RouteError
 			switch {
 			case errors.Is(err, domain.ErrPreviewExpired), errors.Is(err, domain.ErrPreviewBad):
 				return nil, errPreviewExpired
 			case errors.Is(err, tools.ErrPreviewChanged):
-				if err := endCard(ctx, d, caller, card.ID, "changed"); err != nil {
+				if err := endCard(ctx, d, caller, card, "changed", nil); err != nil {
 					return nil, err
 				}
 				return nil, errPreviewChanged
@@ -187,7 +201,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 			case err != nil:
 				return nil, err
 			}
-			return cardResult("confirmed"), endCard(ctx, d, caller, card.ID, "confirmed")
+			return cardResult("confirmed"), endCard(ctx, d, caller, card, "confirmed", done.Purchases)
 		})
 
 	route(api, op("cancelAssistantCard", http.MethodPost, "/cards/{id}/cancel", "Put away one of the caller's own cards, unsaved"), assistantAccess.Repeatable(),
@@ -199,7 +213,28 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 			if card.Result.Valid {
 				return cardResult(card.Result.String), nil
 			}
-			return cardResult("cancelled"), endCard(ctx, d, caller, card.ID, "cancelled")
+			return cardResult("cancelled"), endCard(ctx, d, caller, card, "cancelled", nil)
+		})
+
+	route(api, op("listAssistantStores", http.MethodGet, "/stores", "The stores a question can pick, for someone with Office access"), assistantAccess,
+		func(ctx context.Context, in *contract.TenantInput) (*contract.AssistantStoresOutput, error) {
+			caller, err := assistantCaller(ctx, d)
+			if err != nil {
+				return nil, err
+			}
+			if ok, err := inOffice(ctx, d.Queries, caller, in.Tenant); err != nil || !ok {
+				return nil, cmp.Or(err, error(errNotAllowed))
+			}
+			rows, err := d.Queries.AssistantStores(ctx, caller.TenantID)
+			if err != nil {
+				return nil, err
+			}
+			out := &contract.AssistantStoresOutput{}
+			out.Body.Stores = make([]contract.AssistantTag, len(rows))
+			for i, r := range rows {
+				out.Body.Stores[i] = contract.AssistantTag{ID: r.ID.String(), Name: r.Name, Kind: tools.TagStore}
+			}
+			return out, nil
 		})
 
 	route(api, huma.Operation{
@@ -232,10 +267,28 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 // confirmTimeout is how long a tap on a card may take to save.
 const confirmTimeout = 20 * time.Second
 
-// assistantOn: the caller may use the Assistant, and its flag is on for them.
+// assistantOn: the Assistant's flag is on for the caller.
 func assistantOn(d Deps, caller auth.Caller) bool {
-	return caller.App == assistantAccess.App && caller.Level.AtLeast(assistantAccess.Level) &&
-		d.Flags.Enabled(AssistantFlag, caller.UserID.String(), auth.FlagProps(caller))
+	return d.Flags.Enabled(AssistantFlag, caller.UserID.String(), auth.FlagProps(caller))
+}
+
+// inOffice: the caller has a level in the Office, whatever app they are in.
+func inOffice(ctx context.Context, q *store.Queries, caller auth.Caller, slug string) (bool, error) {
+	if caller.App == "backoffice" || caller.Owner {
+		return true, nil
+	}
+	level, err := officeLevel(ctx, q, caller, slug)
+	return level != auth.None, err
+}
+
+func officeLevel(ctx context.Context, q *store.Queries, caller auth.Caller, slug string) (auth.Level, error) {
+	if caller.Owner {
+		return auth.Admin, nil
+	}
+	m, err := q.GetUserTenant(ctx, store.GetUserTenantParams{App: "backoffice", Slug: slug, UserID: caller.UserID})
+	return auth.LevelIn("backoffice", auth.Membership{
+		Status: m.Status, Owner: m.IsOwner, Access: m.Access, HasLevels: m.HasLevels, Role: caller.Role,
+	}), err
 }
 
 // assistantCaller is the caller, refused while the Assistant's flag is off for them.
@@ -274,13 +327,18 @@ func assistantPhotos(caller auth.Caller, photos []contract.ChatPhotoInput) ([]by
 	if len(photos) == 0 {
 		return nil, nil
 	}
-	own := caller.TenantID.String() + "/" + files.Purposes["assistant_photo"].Own + "/" + caller.UserID.String() + "/"
 	for _, p := range photos {
-		if !strings.HasPrefix(p.Path, own) || !strings.HasPrefix(p.PreviewPath, own) || strings.Contains(p.Path+p.PreviewPath, "..") {
+		if !ownAssistantPhoto(caller, p.Path) || !ownAssistantPhoto(caller, p.PreviewPath) {
 			return nil, errBadPhoto
 		}
 	}
 	return json.Marshal(photos)
+}
+
+// ownAssistantPhoto: the caller uploaded it to ask the Assistant.
+func ownAssistantPhoto(caller auth.Caller, path string) bool {
+	own := caller.TenantID.String() + "/" + files.Purposes["assistant_photo"].Own + "/" + caller.UserID.String() + "/"
+	return strings.HasPrefix(path, own) && !strings.Contains(path, "..")
 }
 
 // photosOf reads what assistantPhotos wrote.
@@ -291,23 +349,34 @@ func photosOf(row []byte) (photos []contract.ChatPhotoInput) {
 	return photos
 }
 
-// assistantTagged is the people a question tags, with their names as they are now; each must be in
-// the business.
-func assistantTagged(ctx context.Context, q *store.Queries, caller auth.Caller, ids []string) ([]byte, error) {
+// assistantTagged is the people and stores a question picks, with their names as they are now; each
+// must be in the business, and only the Office picks them: nobody else has the lists.
+func assistantTagged(ctx context.Context, q *store.Queries, caller auth.Caller, slug string, ids []string) ([]byte, error) {
 	if len(ids) == 0 {
 		return nil, nil
+	}
+	if ok, err := inOffice(ctx, q, caller, slug); err != nil || !ok {
+		return nil, cmp.Or(err, error(errNotAllowed))
+	}
+	stores, err := q.AssistantStores(ctx, caller.TenantID)
+	if err != nil {
+		return nil, err
 	}
 	people, err := q.ListTenantPeople(ctx, store.ListTenantPeopleParams{TenantID: caller.TenantID})
 	if err != nil {
 		return nil, err
 	}
-	var tagged []tools.Person
+	var tagged []tools.Tag
 	for _, id := range ids {
+		if i := slices.IndexFunc(stores, func(s store.AssistantStoresRow) bool { return s.ID.String() == id }); i >= 0 {
+			tagged = append(tagged, tools.Tag{ID: id, Name: stores[i].Name, Kind: tools.TagStore})
+			continue
+		}
 		i := slices.IndexFunc(people, func(p store.ListTenantPeopleRow) bool { return p.ID.String() == id })
 		if i < 0 {
 			return nil, errPersonNotFound
 		}
-		tagged = append(tagged, tools.Person{ID: id, Name: people[i].FullName})
+		tagged = append(tagged, tools.Tag{ID: id, Name: people[i].FullName})
 	}
 	return json.Marshal(tagged)
 }
@@ -349,6 +418,10 @@ func assistantCard(ctx context.Context, d Deps, id string) (auth.Caller, store.G
 	if errors.Is(err, pgx.ErrNoRows) {
 		return caller, card, errAssistantNotFound
 	}
+	// One in a thread, only for as long as they are in its chat.
+	if err == nil && card.ChannelID.Valid {
+		_, err = chatChannel(ctx, d.Queries, caller, card.ChannelID.String())
+	}
 	return caller, card, err
 }
 
@@ -358,9 +431,25 @@ func cardResult(result string) *contract.AssistantCardOutput {
 	return out
 }
 
-func endCard(ctx context.Context, d Deps, caller auth.Caller, id pgtype.UUID, result string) error {
-	if _, err := d.Queries.EndAssistantCard(ctx, store.EndAssistantCardParams{ID: id, Result: text(result)}); err != nil {
+// endCard marks how a card ended; saved are the purchases it made.
+func endCard(ctx context.Context, d Deps, caller auth.Caller, card store.GetAssistantCardRow, result string, saved []string) error {
+	var ids []pgtype.UUID
+	for _, s := range saved {
+		u, err := uuid(s, errAssistantNotFound)
+		if err != nil {
+			return err
+		}
+		ids = append(ids, u)
+	}
+	if _, err := d.Queries.EndAssistantCard(ctx, store.EndAssistantCardParams{ID: card.ID, Result: text(result), Saved: ids}); err != nil {
 		return err
+	}
+	// In a thread everyone sees how it ended.
+	if card.ChannelID.Valid {
+		if n, err := d.Queries.ShowCardEnds(ctx, card.ChatID); err != nil || n == 0 {
+			return err
+		}
+		return announceMembers(ctx, d.Queries, card.ChannelID)
 	}
 	return announceAssistant(ctx, d, caller, realtime.KindAssistant)
 }
@@ -381,12 +470,12 @@ func assistantMessage(r store.ListAssistantMessagesRow) contract.AssistantMessag
 		for _, p := range photosOf(r.Photos) {
 			m.Photos = append(m.Photos, contract.AssistantPhoto{Path: p.Path, PreviewPath: p.PreviewPath, ChatPhoto: contract.ChatPhoto{Width: p.Width, Height: p.Height}})
 		}
-		var tagged []tools.Person
+		var tagged []tools.Tag
 		if len(r.Tagged) > 0 {
 			_ = json.Unmarshal(r.Tagged, &tagged)
 		}
 		for _, p := range tagged {
-			m.Tagged = append(m.Tagged, contract.AssistantPerson(p))
+			m.Tagged = append(m.Tagged, contract.AssistantTag(p))
 		}
 	}
 	if r.Role == "assistant" {
@@ -399,23 +488,53 @@ func assistantMessage(r store.ListAssistantMessagesRow) contract.AssistantMessag
 	return m
 }
 
-// assistantCardOf is a card as the phone draws it, from the tool's answer it was made by.
+// assistantCardOf is a card as the phone draws it, with how it ended.
 func assistantCardOf(r store.ListAssistantMessagesRow) *contract.AssistantCard {
-	c := &contract.AssistantCard{Action: "post", Result: r.Result.String,
-		ExpiresAt: r.CreatedAt.Time.Add(domain.PreviewTTL).UTC().Format(time.RFC3339)}
-	if r.ToolName.String == "post" {
-		var p tools.PostOutput
-		_ = json.Unmarshal([]byte(r.Content), &p)
-		c.Channel, c.Text, c.Tagged, c.Screen = p.Channel, p.Text, p.Tagged, p.Card
-		return c
-	}
-	var p tools.ApproveOutput
-	_ = json.Unmarshal([]byte(r.Content), &p)
-	c.Action, c.Count, c.Amount = p.Decision, p.Count, p.Amount
-	for _, x := range p.People {
-		c.People = append(c.People, contract.AssistantCardPerson(x))
+	c := tools.CardOf(r.ToolName.String, r.Content, r.CreatedAt.Time)
+	c.Result = r.Result.String
+	for _, id := range r.Saved {
+		c.NoPrice = append(c.NoPrice, id.String())
 	}
 	return c
+}
+
+// assistantNoPrice keeps, of the purchases the cards saved, those still without a price, and only for
+// someone who may give one: the card asks.
+func assistantNoPrice(ctx context.Context, q *store.Queries, caller auth.Caller, slug string, cards []*contract.AssistantCard) error {
+	var ids []pgtype.UUID
+	for _, c := range cards {
+		if c.Amount != 0 {
+			c.NoPrice = nil
+		}
+		for _, s := range c.NoPrice {
+			id, err := uuid(s, errAssistantNotFound)
+			if err != nil {
+				return err
+			}
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	left := map[string]bool{}
+	level, err := officeLevel(ctx, q, caller, slug)
+	if err != nil {
+		return err
+	}
+	if level.AtLeast(auth.Member) {
+		rows, err := q.SupplyStillNoPrice(ctx, store.SupplyStillNoPriceParams{TenantID: caller.TenantID, Ids: ids})
+		if err != nil {
+			return err
+		}
+		for _, id := range rows {
+			left[id.String()] = true
+		}
+	}
+	for _, c := range cards {
+		c.NoPrice = slices.DeleteFunc(c.NoPrice, func(id string) bool { return !left[id] })
+	}
+	return nil
 }
 
 // assistantLinks fills the screens under answers as chat's links are; one the caller can no longer

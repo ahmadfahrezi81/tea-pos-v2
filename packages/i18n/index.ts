@@ -7,6 +7,8 @@ import type uacArea from "./areas/uac.en.json";
 import type chatArea from "./areas/chat.en.json";
 import type tasksArea from "./areas/tasks.en.json";
 import type financeArea from "./areas/finance.en.json";
+import type supplyArea from "./areas/supply.en.json";
+import type productsArea from "./areas/products.en.json";
 import type installArea from "./areas/install.en.json";
 
 export type Locale = "en" | "id";
@@ -25,9 +27,21 @@ export type Messages = typeof en &
     typeof chatArea &
     typeof tasksArea &
     typeof financeArea &
+    typeof supplyArea &
+    typeof productsArea &
     typeof installArea;
 export type Area =
-    "store" | "pay" | "more" | "seller" | "uac" | "chat" | "tasks" | "finance" | "install";
+    | "store"
+    | "pay"
+    | "more"
+    | "seller"
+    | "uac"
+    | "chat"
+    | "tasks"
+    | "finance"
+    | "supply"
+    | "products"
+    | "install";
 
 type Leaves<T, P extends string = ""> = {
     [K in keyof T & string]: T[K] extends string ? `${P}${K}` : Leaves<T[K], `${P}${K}.`>;
@@ -68,6 +82,14 @@ const areas: Record<Area, Record<Locale, () => Promise<{ default: object }>>> = 
     finance: {
         en: () => import("./areas/finance.en.json"),
         id: (): Promise<{ default: typeof financeArea }> => import("./areas/finance.id.json"),
+    },
+    supply: {
+        en: () => import("./areas/supply.en.json"),
+        id: (): Promise<{ default: typeof supplyArea }> => import("./areas/supply.id.json"),
+    },
+    products: {
+        en: () => import("./areas/products.en.json"),
+        id: (): Promise<{ default: typeof productsArea }> => import("./areas/products.id.json"),
     },
     install: {
         en: () => import("./areas/install.en.json"),

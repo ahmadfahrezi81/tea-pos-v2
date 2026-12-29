@@ -1,4 +1,5 @@
 import { api } from "@tea-pos/api-client";
+import { useChatChannels } from "@tea-pos/api-client/chat";
 import { useMe } from "@tea-pos/api-client/me";
 import { formatTime, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
@@ -6,7 +7,7 @@ import { FooterSlot } from "@tea-pos/shell/FooterSlotContext";
 import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { useSearchParam } from "@tea-pos/shell/searchParam";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
-import { useSlug } from "@tea-pos/shell/tenant";
+import { useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
@@ -27,7 +28,8 @@ import {
 } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { askedEmoji, askedName } from "./asking";
+import { AiBadge, AssistantFace } from "./AssistantFace";
+import { ASSISTANT_TAGS, askedEmoji, askedName } from "./asking";
 import {
     AddPhotos,
     BoxText,
@@ -37,6 +39,7 @@ import {
     TOOL,
     useTyped,
 } from "./box";
+import { SharedCard } from "./cards";
 import { ChannelHeader } from "./ChannelInfo";
 import { DevCard } from "./developer";
 import { eventText, weatherRecap, weatherSummary } from "./events";
@@ -94,6 +97,8 @@ const READ_EVERY_MS = 5000;
 /** A message can be edited this long after it is sent (Go's editWindow). */
 const EDIT_MS = 15 * 60 * 1000;
 const MAX_LENGTH = 4000;
+/** What tags the Assistant, and how it says it is typing. */
+const ASSISTANT = ASSISTANT_TAGS[0]!;
 
 /**
  * One channel: messages newest at the bottom, the box to write in (RFC: Chat (v2), screen 2).
@@ -110,6 +115,7 @@ export default function ChannelScreen({ channelId, root }: { channelId: string; 
 
 function Channel({ channelId, root }: { channelId: string; root?: string }) {
     const t = useT();
+    const hasChat = !!useTenant()?.tenant.access.chat;
     const slug = useSlug();
     const meUser = useMe().data?.user;
     const me = meUser?.id ?? "";
@@ -149,8 +155,9 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     // Their message came: they have stopped typing.
     const newest = items.at(-1);
     useEffect(() => {
-        if (newest?.authorId) stoppedTyping(channelId, newest.authorId);
-    }, [channelId, newest?.id, newest?.authorId]);
+        if (newest?.answer) stoppedTyping(root ?? channelId, ASSISTANT);
+        else if (newest?.authorId) stoppedTyping(channelId, newest.authorId);
+    }, [channelId, root, newest?.id, newest?.authorId, newest?.answer]);
     const queryClient = useQueryClient();
     const [seenOf, setSeenOf] = useState<ChatMessage | null>(null);
     const [forwardOf, setForwardOf] = useState<ChatMessage | null>(null);
@@ -159,6 +166,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
         avatar?: string;
         vip?: boolean;
         system?: boolean;
+        assistant?: boolean;
     } | null>(null);
     const [menuOf, setMenuOf] = useState<ChatMessage | null>(null);
     // The message held down stays lit while its menu is open; one opened from a ⋮ does not (task 080).
@@ -217,6 +225,9 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
 
     const vips = new Set(channel.members.filter((m) => m.vip).map((m) => m.id));
     const personal = channel.kind === "personal";
+    const names = channel.members.map((x) => x.name);
+    // Tagged, the Assistant answers in VIP alone (task 152).
+    const lit = channel.kind === "admin" ? [...names, ...ASSISTANT_TAGS] : names;
     const iAmAdmin = !!channel.members.find((m) => m.id === me)?.admin;
     const focusBox = () =>
         // In the tap itself, so the phone opens its keyboard.
@@ -267,7 +278,8 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         grouped={!(root && i === 1) && !hasCard(m) && joins(items[i - 1], m)}
                         myName={myName}
                         mentionsMe={mentions(m, me)}
-                        names={channel.members.map((x) => x.name)}
+                        names={lit}
+                        me={me}
                         onHold={() => {
                             setMenuOf(m);
                             setHeldId(m.id);
@@ -294,11 +306,13 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                             setPerson(
                                 m.event
                                     ? { name: t("chat.system"), system: true }
-                                    : {
-                                          name: m.author ?? "",
-                                          avatar: m.avatar,
-                                          vip: !!m.authorId && vips.has(m.authorId),
-                                      },
+                                    : m.answer
+                                      ? { name: t("chat.assistant"), assistant: true }
+                                      : {
+                                            name: m.author ?? "",
+                                            avatar: m.avatar,
+                                            vip: !!m.authorId && vips.has(m.authorId),
+                                        },
                             )
                         }
                         onQuote={(id) => void goToMessage(queryClient, slug, channelId, id)}
@@ -331,7 +345,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         p={p}
                         slug={slug}
                         grouped={grouped}
-                        names={channel.members.map((x) => x.name)}
+                        names={lit}
                         me={{ name: myName, avatar: meUser?.avatarUrl }}
                         vip={vips.has(me)}
                     />
@@ -395,7 +409,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     onReply={() => (root ? focusBox() : openThread(menuOf))}
                     onSeen={personal ? undefined : () => setSeenOf(menuOf)}
                     canLink={!personal && !menuOf.deleted}
-                    onForward={menuOf.deleted ? undefined : () => setForwardOf(menuOf)}
+                    onForward={menuOf.deleted || !hasChat ? undefined : () => setForwardOf(menuOf)}
                     onClose={() => {
                         setMenuOf(null);
                         setHeldId(null);
@@ -427,14 +441,14 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     onClose={() => setSeenOf(null)}
                 />
             )}
-            {!root && <TypingRoom channelId={channelId} />}
+            <TypingRoom at={root ?? channelId} />
         </MessageList>
     );
 }
 
 /** As Slack: room under the newest message for "Budi is typing…", so it covers nothing; at the bottom the list stays there. */
-function TypingRoom({ channelId }: { channelId: string }) {
-    return useTyping(channelId).length > 0 ? <div aria-hidden className="h-8" /> : null;
+function TypingRoom({ at }: { at: string }) {
+    return useTyping(at).length > 0 ? <div aria-hidden className="h-8" /> : null;
 }
 
 /**
@@ -447,12 +461,14 @@ function PersonSheet({
     avatar,
     vip,
     system,
+    assistant,
     onClose,
 }: {
     name: string;
     avatar?: string;
     vip?: boolean;
     system?: boolean;
+    assistant?: boolean;
     onClose: () => void;
 }) {
     const t = useT();
@@ -465,10 +481,17 @@ function PersonSheet({
         <Drawer open={open} onClose={close} label={name} className="px-4 pt-5 pb-8">
             <DrawerHandle />
             <div className="chat flex flex-col items-center gap-2 pt-3">
-                {system ? <SystemFace size={112} /> : <Avatar url={avatar} size={112} />}
+                {system ? (
+                    <SystemFace size={112} />
+                ) : assistant ? (
+                    <AssistantFace size={112} />
+                ) : (
+                    <Avatar url={avatar} size={112} />
+                )}
                 <p className="mt-1 flex items-center gap-2 text-xl font-bold text-gray-900">
                     {name}
                     {system && <BotBadge />}
+                    {assistant && <AiBadge />}
                     {vip && (
                         <Badge tone="brand" size="sm">
                             {t("chat.vip")}
@@ -477,11 +500,11 @@ function PersonSheet({
                 </p>
             </div>
             {/* What it does: left, under its own label, as Slack's About for an app. */}
-            {system && (
+            {(system || assistant) && (
                 <div className="chat mt-5 rounded-xl bg-slate-100 px-4 py-3">
                     <p className="text-[13px] font-semibold text-gray-600">{t("chat.about")}</p>
                     <p className="mt-1 text-[15px] leading-6 text-gray-900">
-                        {t("chat.systemAbout")}
+                        {t(system ? "chat.systemAbout" : "chat.assistantAbout")}
                     </p>
                 </div>
             )}
@@ -515,9 +538,15 @@ function ThreadLine({
         >
             <span className="flex shrink-0 gap-0.5">
                 {system && <SystemFace size={26} />}
-                {sum.faces.slice(0, system ? 2 : 3).map((f, i) => (
-                    <Avatar key={i} url={f.avatar} size={26} />
-                ))}
+                {sum.faces
+                    .slice(0, system ? 2 : 3)
+                    .map((f, i) =>
+                        f.assistant ? (
+                            <AssistantFace key={i} size={26} />
+                        ) : (
+                            <Avatar key={i} url={f.avatar} size={26} />
+                        ),
+                    )}
             </span>
             <span className="shrink-0 text-[15px] font-bold text-brand">
                 {sum.replies === 1
@@ -615,9 +644,9 @@ function mentions(m: ChatMessage, me: string) {
     return !!m.authorId && !!m.mentions?.some((x) => x === me || x === "everyone");
 }
 
-/** A message with a card (System's, a shared screen): its name and photo always show (task 080). */
+/** A message with a card (System's, the Assistant's, a shared screen): its name and photo always show (task 080). */
 function hasCard(m: ChatMessage) {
-    return !!m.event || (!m.deleted && !!m.link && hasScreen(m.link));
+    return !!m.event || !!m.answer || (!m.deleted && !!m.link && hasScreen(m.link));
 }
 
 /** Whether a message joins the one before under its header (same author, day, a few minutes);
@@ -643,6 +672,7 @@ function Message({
     onReact,
     onQuote,
     names,
+    me,
     active,
     vip,
     myName,
@@ -660,6 +690,7 @@ function Message({
     onReact?: (emoji: string) => void;
     /** The channel's people, for their @mentions; mine is lit. */
     names: string[];
+    me: string;
     /** Its quote tapped: to the message it answers. */
     onQuote: (id: string) => void;
     /** Its menu is open: the row stays lit. */
@@ -777,15 +808,20 @@ function Message({
             face={
                 <button
                     onClick={onPerson}
-                    aria-label={m.author}
+                    aria-label={m.answer ? t("chat.assistant") : m.author}
                     className="block rounded-[30%] active:opacity-70"
                 >
-                    <Avatar url={m.avatar} size={size} />
+                    {m.answer ? (
+                        <AssistantFace size={size} />
+                    ) : (
+                        <Avatar url={m.avatar} size={size} />
+                    )}
                 </button>
             }
             name={
                 <>
-                    <span className="truncate">{m.author}</span>
+                    <span className="truncate">{m.answer ? t("chat.assistant") : m.author}</span>
+                    {m.answer && <AiBadge />}
                     {vip && (
                         <Badge tone="brand" size="sm">
                             {t("chat.vip")}
@@ -824,7 +860,7 @@ function Message({
             ) : (
                 m.body && (
                     <MessageText
-                        text={m.body}
+                        text={m.answer ? keepMoney(m.body) : m.body}
                         draw={(line) => withMentions(line, names, false, myName)}
                     >
                         {m.editedAt && (
@@ -835,6 +871,17 @@ function Message({
                     </MessageText>
                 )
             )}
+            {!m.deleted &&
+                m.answer?.cards?.map((c) => (
+                    <div key={c.id} className="mt-2">
+                        <SharedCard
+                            id={c.id}
+                            card={c}
+                            mine={m.answer!.to === me}
+                            name={m.answer!.toName}
+                        />
+                    </div>
+                ))}
             {!m.deleted && !!m.photos?.length && (
                 <div className="mt-1.5">
                     <Photos photos={m.photos} />
@@ -1017,16 +1064,23 @@ function Composer({
     const ready = editing
         ? body !== "" && body.length <= MAX_LENGTH
         : (body !== "" || photos.length > 0) && withLink(body).length <= MAX_LENGTH;
-    const asked = askedName(text.slice(0, caret), [...members.map((x) => x.name), "everyone"]);
-    const suggestions: { name: string; avatar?: string }[] =
+    const assistantOn = !!useChatChannels(slug).data?.assistant && kind === "admin";
+    const lit = [...members.map((x) => x.name), ...(kind === "admin" ? ASSISTANT_TAGS : [])];
+    const asked = askedName(text.slice(0, caret), [...lit, "everyone"]);
+    const suggestions: { name: string; avatar?: string; label?: string }[] =
         asked === undefined
             ? []
             : [
-                  ...members.filter((x) => x.id !== me),
+                  ...(assistantOn ? [{ name: ASSISTANT, label: t("chat.assistant") }] : []),
+                  ...members
+                      .filter((x) => x.id !== me)
+                      .map(({ name, avatar }) => ({ name, avatar, label: undefined })),
                   // Anyone may @everyone (task 102).
-                  { name: "everyone", avatar: undefined },
+                  { name: "everyone", avatar: undefined, label: undefined },
               ]
-                  .filter((x) => x.name.toLowerCase().includes(asked.toLowerCase()))
+                  .filter((x) =>
+                      [x.name, x.label].some((n) => n?.toLowerCase().includes(asked.toLowerCase())),
+                  )
                   .slice(0, 5);
     const colon = askedEmoji(text.slice(0, caret));
     useEffect(() => {
@@ -1087,21 +1141,26 @@ function Composer({
         <FooterSlot>
             {/* White as the chat's page (task 079). */}
             <div className="chat relative bg-white [&:has([data-typing])_[data-down]]:mb-12">
-                {!thread && <Typing channelId={channelId} members={members} />}
+                <Typing at={thread ?? channelId} members={members} />
                 {/* Names for an @, or emoji for a :, in a card above the bar (owner: not inside it). */}
                 <Suggestions
                     rows={[
                         ...suggestions.map((x) => ({
                             key: x.name,
+                            badge: x.name === ASSISTANT && !!x.label && <AiBadge />,
                             icon:
-                                x.name === "everyone" ? (
+                                x.name === ASSISTANT && x.label ? (
+                                    <AssistantFace size={32} />
+                                ) : x.name === "everyone" ? (
                                     <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand">
                                         <AtSign size={16} />
                                     </span>
                                 ) : (
                                     <Avatar url={x.avatar} size={32} />
                                 ),
-                            label: x.name === "everyone" ? `@${t("chat.everyone")}` : x.name,
+                            label:
+                                x.label ??
+                                (x.name === "everyone" ? `@${t("chat.everyone")}` : x.name),
                         })),
                         ...emojiFound.map((x) => ({
                             key: x.e,
@@ -1196,18 +1255,10 @@ function Composer({
                                                         ]
                                                       : []),
                                                   <Fragment key={`t${i}`}>
-                                                      {withMentions(
-                                                          part,
-                                                          members.map((x) => x.name),
-                                                          true,
-                                                      )}
+                                                      {withMentions(part, lit, true)}
                                                   </Fragment>,
                                               ])
-                                            : withMentions(
-                                                  text,
-                                                  members.map((x) => x.name),
-                                                  true,
-                                              )
+                                            : withMentions(text, lit, true)
                                     }
                                     maxLength={MAX_LENGTH}
                                     onType={(now) => {
@@ -1319,10 +1370,14 @@ function SeenBy({
 }
 
 /** "Budi is typing…" over the message box, as Slack: photos and grey words; its own component, so a typing event re-renders this line only. */
-function Typing({ channelId, members }: { channelId: string; members: Member[] }) {
+function Typing({ at, members }: { at: string; members: Member[] }) {
     const t = useT();
-    const who = useTyping(channelId)
-        .map((id) => members.find((m) => m.id === id))
+    const who = useTyping(at)
+        .map((id) =>
+            id === ASSISTANT
+                ? { id, name: t("chat.assistant"), avatar: undefined }
+                : members.find((m) => m.id === id),
+        )
         .filter((m): m is Member => !!m);
     if (who.length === 0) return null;
     const text = typingText(t, who);
@@ -1336,7 +1391,11 @@ function Typing({ channelId, members }: { channelId: string; members: Member[] }
             <span className="flex shrink-0 -space-x-1.5" aria-hidden>
                 {who.slice(0, 3).map((m) => (
                     <span key={m.id} className="rounded-full ring-2 ring-slate-100">
-                        <Avatar url={m.avatar} size={20} />
+                        {m.id === ASSISTANT ? (
+                            <AssistantFace size={20} />
+                        ) : (
+                            <Avatar url={m.avatar} size={20} />
+                        )}
                     </span>
                 ))}
             </span>

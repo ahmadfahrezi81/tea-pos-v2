@@ -80,7 +80,7 @@ var findTool = define(Tool{
 		}
 		f := FoundPerson{ID: p.ID, Name: p.Name, Active: p.Active, Owner: p.Owner, Apps: map[string]string{}}
 		for app, level := range map[string]string{"seller": p.Access.Seller, "backoffice": p.Access.Backoffice,
-			"center": p.Access.Center, "chat": p.Access.Chat, "tasks": p.Access.Tasks, "finance": p.Access.Finance} {
+			"center": p.Access.Center, "chat": p.Access.Chat} {
 			if level != "" {
 				f.Apps[app] = level
 			}

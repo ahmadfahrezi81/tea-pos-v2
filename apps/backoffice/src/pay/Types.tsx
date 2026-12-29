@@ -3,6 +3,7 @@ import { formatMoney } from "@tea-pos/format";
 import type { MessageKey } from "@tea-pos/i18n";
 import { useT } from "@tea-pos/i18n/react";
 import { FormFooter } from "@tea-pos/shell/FormFooter";
+import { HeaderActions } from "@tea-pos/shell/HeaderActions";
 import { useListFilter } from "@tea-pos/shell/ListFilter";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { Badge } from "@tea-pos/ui/Badge";
@@ -51,11 +52,14 @@ function TypeList<T extends { id: string; name: string; slug: string; enabled: b
     empty,
     search,
     row,
+    add,
 }: {
     items: T[] | undefined;
     empty: string;
     search: string;
     row: (t: T) => ReactNode;
+    /** Whether the header offers Add. */
+    add: boolean;
 }) {
     const t = useT();
     const { q, filter, bar } = useListFilter({
@@ -66,7 +70,14 @@ function TypeList<T extends { id: string; name: string; slug: string; enabled: b
             { value: "off", label: t("common.disabled") },
         ],
     });
-    if (items?.length === 0) return <EmptyState title={empty} />;
+    const header = add && <HeaderActions actions={[{ kind: "add", to: "add" }]} />;
+    if (items?.length === 0)
+        return (
+            <>
+                {header}
+                <EmptyState title={empty} />
+            </>
+        );
     const shown = (items ?? []).filter(
         (ty) =>
             (!filter || ty.enabled === (filter === "on")) &&
@@ -74,6 +85,7 @@ function TypeList<T extends { id: string; name: string; slug: string; enabled: b
     );
     return (
         <div className="space-y-3">
+            {header}
             {bar}
             {items && shown.length === 0 ? (
                 <EmptyState title={t("common.noMatch")} body={t("common.noMatchBody")} />
@@ -90,10 +102,11 @@ export function CommissionTypeList() {
     const t = useT();
     const slug = useSlug();
     const navigate = useNavigate();
-    const { canWrite } = useAccess();
+    const { admin } = useAccess();
     const { data } = useCommissionTypes();
     return (
         <TypeList
+            add={admin}
             items={data?.types}
             empty={t("pay.noCommissionTypesYet")}
             search={t("pay.searchTypes")}
@@ -112,7 +125,7 @@ export function CommissionTypeList() {
                         </span>
                     }
                     onClick={
-                        canWrite
+                        admin
                             ? () =>
                                   void navigate({
                                       to: `/${slug}/pay/settings/commission-types/${ty.id}/edit`,
@@ -277,10 +290,11 @@ export function ClaimTypeList() {
     const t = useT();
     const slug = useSlug();
     const navigate = useNavigate();
-    const { canWrite } = useAccess();
+    const { admin } = useAccess();
     const { data } = useClaimTypes();
     return (
         <TypeList
+            add={admin}
             items={data?.types}
             empty={t("pay.noClaimTypesYet")}
             search={t("pay.searchTypes")}
@@ -303,7 +317,7 @@ export function ClaimTypeList() {
                         </span>
                     }
                     onClick={
-                        canWrite
+                        admin
                             ? () =>
                                   void navigate({
                                       to: `/${slug}/pay/settings/claim-types/${ty.id}/edit`,

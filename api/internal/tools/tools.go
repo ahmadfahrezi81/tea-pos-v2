@@ -38,6 +38,10 @@ type Session struct {
 	// Cookie is the person's (/mcp); SessionID instead signs in by the session's id (the Assistant's turn).
 	Cookie    *http.Cookie
 	SessionID pgtype.UUID
+	// App is the app the person is in; empty is the Office (/mcp).
+	App string
+	// as is the app our routes hear (SignIn).
+	as string
 	// Tenant is the business's slug.
 	Tenant string
 	// Me is the person's /me in this business, read by SignIn.
@@ -48,17 +52,27 @@ type Session struct {
 	UserID string
 	// Name is the person's full name, read by SignIn.
 	Name string
-	// Tagged are the people picked with an @ in the question: their names mean them and nobody else.
-	Tagged []Person
+	// Tagged are the people and stores picked in the question: their names mean them and nobody else.
+	Tagged []Tag
+	// AskedAt is when the question was asked: a count is of that moment. Zero is now (/mcp).
+	AskedAt time.Time
+	// Photos are where the question's photos are kept, or the last ones of the chat: a receipt can go to Finance.
+	Photos []string
 	// SigningKey signs previews (ASSISTANT_SIGNING_KEY); without it the write tools are not offered.
 	SigningKey []byte
 }
 
-// Person is someone tagged in a question, as its row keeps them.
-type Person struct {
+// Tag is a person or a store picked in a question, as its row keeps them.
+type Tag struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Kind is TagStore, or empty for a person.
+	Kind string `json:"kind,omitempty"`
 }
+
+const TagStore = "store"
+
+const office = "backoffice"
 
 // RouteError is a route's refusal, as {status, code, message}.
 type RouteError struct {
@@ -71,7 +85,24 @@ func (e *RouteError) Error() string { return e.Code + ": " + e.Message }
 
 // SignIn reads the person's /me and keeps this business's part. A refusal comes back as the route
 // gave it (not signed in, shut out), or not_in_tenant when they are not in the business.
+// Someone with an Office level speaks as the Office wherever they are, so their answers are the same
+// in every app (the seller app's /me has only one's own stores); anyone else, as the app they are in.
 func (s *Session) SignIn(ctx context.Context) error {
+	if s.App == "" {
+		s.App = office
+	}
+	s.as = s.App
+	if err := s.readMe(ctx); err != nil || s.as == office || !s.Office() {
+		return err
+	}
+	s.as = office
+	return s.readMe(ctx)
+}
+
+// Office: the person has a level in the Office.
+func (s *Session) Office() bool { return s.Me.Owner || s.Me.Access.Backoffice != "" }
+
+func (s *Session) readMe(ctx context.Context) error {
 	var me contract.Me
 	if err := s.get(ctx, "/me", nil, &me); err != nil {
 		return err
@@ -114,7 +145,7 @@ func (s *Session) call(ctx context.Context, method, path string, body []byte, ke
 	}
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	ctx = middleware.WithVia(middleware.WithApp(ctx, "backoffice"), "assistant")
+	ctx = middleware.WithVia(middleware.WithApp(ctx, s.as), "assistant")
 	if s.Cookie == nil {
 		ctx = auth.WithSessionID(ctx, s.SessionID)
 	}
@@ -154,6 +185,8 @@ type Tool struct {
 	Access auth.Access
 	// Routes are the operation ids it calls, for the permission test.
 	Routes []string
+	// OfficeRoutes are called only for someone with an Office level (post's cards): the tool checks.
+	OfficeRoutes []string
 	// Write saves a change; only confirm does, from a preview another tool signed.
 	Write bool
 	// Saves is the route confirm calls with this tool's preview (approve, post).
@@ -199,7 +232,7 @@ func define[In, Out any](t Tool, fn func(context.Context, *Session, In) (Out, er
 
 // All is every tool (tools/list sorts them by name).
 func All() []Tool {
-	return []Tool{salesTool, dayTool, ordersTool, payTool, financeTool, findTool, waitingTool, helpTool, approveTool, postTool, confirmTool}
+	return []Tool{salesTool, dayTool, ordersTool, payTool, financeTool, findTool, waitingTool, helpTool, supplyTool, approveTool, postTool, buyTool, checkTool, costTool, confirmTool}
 }
 
 // Allowed says whether the person may use the tool: their level in its app is enough (the owner
@@ -216,24 +249,18 @@ func (t Tool) Allowed(s *Session) bool {
 		}
 		return false
 	}
-	me := s.Me
-	if me.Owner {
+	// No app: anyone in the business (help).
+	if s.Me.Owner || t.Access.App == "" {
 		return true
 	}
-	var level string
-	switch t.Access.App {
-	case "backoffice":
-		level = me.Access.Backoffice
-	case "chat":
-		level = me.Access.Chat
-	case "seller":
-		level = me.Access.Seller
-	}
-	// An area asks for any backoffice level, then its own, as the routes do.
-	if level != "" && t.Access.Area != "" {
-		level = map[string]string{"finance": me.Access.Finance, "tasks": me.Access.Tasks}[t.Access.Area]
-	}
-	return level != "" && auth.Level(level).AtLeast(t.Access.Level)
+	return s.has(t.Access.App, t.Access.Level) || s.has(t.Access.AltApp, t.Access.AltLevel)
+}
+
+// has: the person's level in app reaches level.
+func (s *Session) has(app string, level auth.Level) bool {
+	a := s.Me.Access
+	mine := map[string]string{office: a.Backoffice, "chat": a.Chat, "seller": a.Seller, auth.Center: a.Center}[app]
+	return mine != "" && auth.Level(mine).AtLeast(level)
 }
 
 // Run calls one tool by name with JSON input, as /mcp would (the tests).
@@ -258,12 +285,15 @@ func find(s *Session, name string) (Tool, error) {
 }
 
 // Buttons are a card's button words, English then Indonesian, as packages/i18n/areas/chat has them.
-var Buttons = map[string][2]string{"approve": {"Approve", "Setujui"}, "reject": {"Reject", "Tolak"}, "post": {"Post", "Kirim"}}
+var Buttons = map[string][2]string{"approve": {"Approve", "Setujui"}, "reject": {"Reject", "Tolak"}, "post": {"Post", "Kirim"}, "save": {"Save", "Simpan"}}
 
 // previewShown stands in for a preview's signed id in what the model reads: the card's button, in
 // the language of the person's apps.
 func previewShown(s *Session, tool string, m map[string]any) string {
 	action := tool
+	if _, own := Buttons[tool]; !own {
+		action = "save"
+	}
 	if d, ok := m["decision"].(string); ok {
 		action = d
 	}
@@ -305,6 +335,10 @@ func RunForModel(ctx context.Context, s *Session, name, input string) (content, 
 		return "", "", err
 	}
 	raw, err := json.Marshal(out)
+	// The screens its cards open are the Office's: in another app the answer says it in words.
+	if s.App != office {
+		raw = cardField.ReplaceAll(raw, nil)
+	}
 	if err != nil || t.Saves == "" {
 		return string(raw), "", err
 	}

@@ -27,6 +27,7 @@ var (
 	errPersonNotFound = httpx.NotFound("person_not_found", "No such person in this tenant")
 	errBadLevel       = httpx.New(http.StatusBadRequest, "bad_level", "That app does not offer that level")
 	errOwnerKept      = httpx.New(http.StatusUnprocessableEntity, "owner_kept", "The owner keeps full access: it cannot be lowered or turned off")
+	errAdminKept      = httpx.New(http.StatusUnprocessableEntity, "admin_kept", "Only the owner can make someone an admin, or change one")
 	errNotYourself    = httpx.New(http.StatusUnprocessableEntity, "not_yourself", "You cannot turn yourself off")
 	errSessionGone    = httpx.NotFound("session_not_found", "That session has already ended")
 )
@@ -76,11 +77,11 @@ func registerUac(api huma.API, d Deps) {
 	route(api, uacOp("setUacPerson", http.MethodPut, "/people/{userId}", "Set a person's levels per app, stores and status, at once"), uacWrite,
 		func(ctx context.Context, in *contract.SetUacPersonInput) (*contract.UacPersonOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
-			p, err := person(ctx, d.Queries, caller.TenantID, in.UserID)
+			q := idem.Queries(ctx, d.Queries)
+			p, err := person(ctx, q, caller.TenantID, in.UserID)
 			if err != nil {
 				return nil, err
 			}
-			q := idem.Queries(ctx, d.Queries)
 			if err := setPerson(ctx, q, caller, p, in.Body); err != nil {
 				return nil, err
 			}
@@ -97,7 +98,7 @@ func registerUac(api huma.API, d Deps) {
 		func(ctx context.Context, in *contract.SetUacDetailsInput) (*contract.UacPersonOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			q := idem.Queries(ctx, d.Queries)
-			p, err := person(ctx, q, caller.TenantID, in.UserID)
+			p, err := editable(ctx, q, caller, in.UserID)
 			if err != nil {
 				return nil, err
 			}
@@ -128,12 +129,9 @@ func registerUac(api huma.API, d Deps) {
 		func(ctx context.Context, in *contract.SetUacPushInput) (*struct{}, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			q := idem.Queries(ctx, d.Queries)
-			p, err := person(ctx, q, caller.TenantID, in.UserID)
+			p, err := editable(ctx, q, caller, in.UserID)
 			if err != nil {
 				return nil, err
-			}
-			if p.IsOwner && p.ID != caller.UserID {
-				return nil, errOwnerKept
 			}
 			if in.Body.Off {
 				err = q.TurnPushOff(ctx, store.TurnPushOffParams{TenantID: caller.TenantID, UserID: p.ID, App: in.App, OffBy: caller.UserID})
@@ -152,12 +150,9 @@ func registerUac(api huma.API, d Deps) {
 		func(ctx context.Context, in *contract.UacLogoutInput) (*struct{}, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			q := idem.Queries(ctx, d.Queries)
-			p, err := person(ctx, q, caller.TenantID, in.UserID)
+			p, err := editable(ctx, q, caller, in.UserID)
 			if err != nil {
 				return nil, err
-			}
-			if p.IsOwner && p.ID != caller.UserID {
-				return nil, errOwnerKept
 			}
 			// Through Sessions, not the write's q: it also forgets them in its memory.
 			if err := d.Sessions.DeleteAll(ctx, p.ID); err != nil {
@@ -195,12 +190,9 @@ func registerUac(api huma.API, d Deps) {
 	route(api, end, uacAdmin.Repeatable(),
 		func(ctx context.Context, in *contract.EndUacSessionInput) (*struct{}, error) {
 			caller, _ := auth.CallerFrom(ctx)
-			p, err := person(ctx, d.Queries, caller.TenantID, in.UserID)
+			p, err := editable(ctx, d.Queries, caller, in.UserID)
 			if err != nil {
 				return nil, err
-			}
-			if p.IsOwner && p.ID != caller.UserID {
-				return nil, errOwnerKept
 			}
 			id, err := uuid(in.SessionID, errSessionGone)
 			if err != nil {
@@ -233,8 +225,36 @@ func person(ctx context.Context, q *store.Queries, tenant pgtype.UUID, userID st
 	return rows[0], nil
 }
 
+// mayEdit refuses changing someone above the caller: the owner is only their own to change, and an
+// admin only the owner's, or their own.
+func mayEdit(caller auth.Caller, p store.ListTenantPeopleRow) error {
+	switch {
+	case caller.Owner || p.ID == caller.UserID:
+		return nil
+	case p.IsOwner:
+		return errOwnerKept
+	case isAdmin(uacPerson(p).Access):
+		return errAdminKept
+	}
+	return nil
+}
+
+func isAdmin(a contract.MeAccess) bool {
+	return a.Backoffice == string(auth.Admin) || a.Chat == string(auth.Admin)
+}
+
+// editable is person, for a route that changes them.
+func editable(ctx context.Context, q *store.Queries, caller auth.Caller, userID string) (store.ListTenantPeopleRow, error) {
+	p, err := person(ctx, q, caller.TenantID, userID)
+	if err != nil {
+		return p, err
+	}
+	return p, mayEdit(caller, p)
+}
+
 // setPerson writes everything about one person on q (the write's transaction), checked first:
-// levels the apps offer, the tenant's own stores, the owner untouched, nobody turning themselves off.
+// levels the apps offer, the tenant's own stores, the owner untouched, admins made and changed by the
+// owner alone, nobody turning themselves off.
 // Turned off with no other business: signed out everywhere, in the same save (task 140).
 func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p store.ListTenantPeopleRow, c contract.UacPersonChange) error {
 	if !c.Active {
@@ -255,7 +275,6 @@ func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p stor
 	}
 	levels := map[string]string{
 		"seller": c.Access.Seller, "backoffice": c.Access.Backoffice, auth.Center: c.Access.Center, auth.Chat: c.Access.Chat,
-		"tasks": c.Access.Tasks, "finance": c.Access.Finance,
 	}
 	for app, level := range levels {
 		if level != "" && !slices.Contains(auth.Levels[app], auth.Level(level)) {
@@ -265,6 +284,18 @@ func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p stor
 	if p.ID == caller.UserID && !c.Active {
 		return errNotYourself
 	}
+	if !p.IsOwner {
+		if err := mayEdit(caller, p); err != nil {
+			return err
+		}
+		// Their own page sends their levels back as they are; giving or taking admin is the owner's.
+		now := uacPerson(p).Access
+		if !caller.Owner && (adminChanges(now.Backoffice, c.Access.Backoffice) || adminChanges(now.Chat, c.Access.Chat)) {
+			return errAdminKept
+		}
+	}
+	area := string(auth.OldArea(auth.Level(c.Access.Backoffice)))
+	levels["tasks"], levels["finance"] = area, area
 	ids := make([]pgtype.UUID, len(c.StoreIDs))
 	for i, s := range c.StoreIDs {
 		if err := ids[i].Scan(s); err != nil {
@@ -321,6 +352,10 @@ func setPerson(ctx context.Context, q *store.Queries, caller auth.Caller, p stor
 	return announcePerson(ctx, q, caller, p.ID)
 }
 
+func adminChanges(now, next string) bool {
+	return now != next && (now == string(auth.Admin) || next == string(auth.Admin))
+}
+
 // personPush is where a person's notifications are on, for each app they may use.
 func personPush(ctx context.Context, q *store.Queries, tenant, id pgtype.UUID, access contract.MeAccess) ([]contract.UacPush, error) {
 	rows, err := q.PersonPush(ctx, id)
@@ -371,16 +406,18 @@ func uacPerson(p store.ListTenantPeopleRow) contract.UacPerson {
 	level := func(app, access string) string {
 		return string(auth.LevelIn(app, auth.Membership{Status: p.Status, Owner: p.IsOwner, Access: access, HasLevels: p.HasLevels, Role: p.Role}))
 	}
+	office := level("backoffice", p.BackofficeAccess)
+	area := string(auth.OldArea(auth.Level(office)))
 	out := contract.UacPerson{
 		ID: p.ID.String(), Name: p.FullName, Email: p.Email, AvatarURL: p.AvatarUrl,
 		Phone: p.Phone, Since: since(p.CreatedAt),
 		Active: p.Status == "active", Owner: p.IsOwner,
 		Access: contract.MeAccess{
-			Seller: level("seller", p.SellerAccess), Backoffice: level("backoffice", p.BackofficeAccess),
+			Seller: level("seller", p.SellerAccess), Backoffice: office,
 			Center:  level(auth.Center, p.CenterAccess),
 			Chat:    string(auth.GrantedLevel(p.Status, p.IsOwner, p.ChatAccess)),
-			Tasks:   string(auth.GrantedLevel(p.Status, p.IsOwner, p.TasksAccess)),
-			Finance: string(auth.GrantedLevel(p.Status, p.IsOwner, p.FinanceAccess)),
+			Tasks:   area,
+			Finance: area,
 		},
 		StoreIDs:         make([]string, len(p.StoreIds)),
 		CommissionTypeID: p.CommissionTypeID, CommissionName: p.CommissionName, CommissionRate: p.CommissionRate,

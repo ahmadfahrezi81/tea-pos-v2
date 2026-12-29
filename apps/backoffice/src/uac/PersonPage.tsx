@@ -5,12 +5,17 @@ import { Avatar } from "@tea-pos/ui/Avatar";
 import { Callout } from "@tea-pos/ui/Callout";
 import { ChoiceList } from "@tea-pos/ui/ChoiceList";
 import { Field } from "@tea-pos/ui/form/Field";
+import { PickOptionButton } from "@tea-pos/ui/form/PickInput";
 import { Switch } from "@tea-pos/ui/form/Switch";
 import { TextInput } from "@tea-pos/ui/form/TextInput";
 import { Panel, PanelLabel } from "@tea-pos/ui/Panel";
 import { InfoList, InfoRow } from "@tea-pos/ui/DetailList";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
+import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
+import { TickMark } from "@tea-pos/ui/TickMark";
+import { NewGroupButton, useChatAdmin } from "@tea-pos/chat/groups";
+import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { ConfirmSheet, FormFooter } from "@tea-pos/shell/FormFooter";
 import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
@@ -18,22 +23,26 @@ import { useAccess, useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { useRouter } from "@tanstack/react-router";
 import {
     BadgePercent,
-    Check,
+    CookingPot,
     LayoutGrid,
+    MessageCircle,
     Pencil,
     ReceiptText,
     Store,
     UserCheck,
     Users,
+    type LucideIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { AppBadges } from "./AppBadges";
 import { midSentence, SessionsCard } from "./Sessions";
 import { useClaimTypes, useCommissionTypes, usePayWrite, writes } from "../pay/pay";
 import {
-    appsSummary,
+    OWNER_MAKES_ADMIN,
     storeGroups,
     storesSummary,
+    useCanEdit,
     useSetChatGroups,
     useSetDetails,
     useSetPerson,
@@ -50,16 +59,14 @@ import {
 /** The levels each app offers (auth.Levels in Go); '' is no access. */
 const LEVELS = {
     seller: ["", "member"],
-    backoffice: ["", "guest", "admin"],
+    backoffice: ["", "guest", "member", "admin"],
     center: ["", "member", "admin"],
     chat: ["", "member", "vip", "admin"],
-    tasks: ["", "guest", "admin"],
-    finance: ["", "guest", "admin"],
 } as const;
 
 // Chat's levels mean other things than the apps' own.
 const CHAT_HINTS: Record<string, MessageKey> = {
-    "": "uac.noneHint",
+    "": "uac.chatNoneHint",
     member: "uac.chatMemberHint",
     vip: "uac.chatVipHint",
     admin: "uac.chatAdminHint",
@@ -72,18 +79,35 @@ const CENTER_HINTS: Record<string, MessageKey> = {
     admin: "uac.centerAdminHint",
 };
 
+// The Office's member does the daily work; pay, stores and people are its admins'.
+const OFFICE_HINTS: Record<string, MessageKey> = {
+    "": "uac.noneHint",
+    guest: "uac.guestHint",
+    member: "uac.officeMemberHint",
+    admin: "uac.adminHint",
+};
+
 const HINTS: Record<string, MessageKey> = {
     "": "uac.noneHint",
     member: "uac.memberHint",
-    guest: "uac.guestHint",
-    admin: "uac.adminHint",
+};
+
+const APP_ICON: Record<(typeof APPS)[number], LucideIcon> = {
+    seller: Store,
+    backoffice: LayoutGrid,
+    center: CookingPot,
+    chat: MessageCircle,
 };
 
 // Apps whose levels mean something of their own; the rest share HINTS.
 const HINTS_BY_APP: Record<string, Record<string, MessageKey>> = {
+    backoffice: OFFICE_HINTS,
     chat: CHAT_HINTS,
     center: CENTER_HINTS,
 };
+
+// Until the person loads: nobody to change.
+const NOBODY = { id: "", owner: true, access: { seller: "", backoffice: "" } };
 
 type Part = "details" | "apps" | "stores" | "groups" | "commission" | "claims";
 
@@ -92,22 +116,22 @@ export function PersonPage({ userId }: { userId: string }) {
     const t = useT();
     const locale = useLocale();
     const slug = useSlug();
-    const { canWrite, owner } = useAccess();
+    const { admin } = useAccess();
     const stores = useTenant()?.tenant.stores ?? [];
     const { data: p } = useUacPerson(userId);
     const { data: claimTypes } = useClaimTypes();
     const { data: groups } = useUacChatGroups(userId);
+    const canEdit = useCanEdit(p ?? NOBODY);
     if (!p) return <Skeleton className="h-60 rounded-2xl" />;
     const bank = p.bank;
     // The owner keeps full access, and someone turned off has none to change.
-    const access = canWrite && !p.owner && p.active;
-    // Their stores are for the owner alone to change.
-    const storesOpen = canWrite && p.active && (!p.owner || owner);
+    const access = canEdit && !p.owner && p.active;
+    const storesOpen = canEdit && p.active;
     const row = (
         part: Part,
         icon: ReactNode,
         label: string,
-        sublabel: string,
+        sublabel: ReactNode,
         editable: boolean,
     ) => (
         <SettingsRow
@@ -136,19 +160,21 @@ export function PersonPage({ userId }: { userId: string }) {
             {!p.active && <Callout>{t("uac.offNote")}</Callout>}
 
             <SettingsGroup>
-                <StatusRow person={p} editable={canWrite && !p.owner} />
+                <StatusRow person={p} editable={canEdit && !p.owner} />
                 {row(
                     "details",
                     <Pencil {...rowIcon} />,
                     t("uac.details"),
                     p.phone ? `${p.name} · ${p.phone}` : p.name,
-                    canWrite,
+                    canEdit,
                 )}
                 {row(
                     "apps",
                     <LayoutGrid {...rowIcon} />,
                     t("uac.apps"),
-                    appsSummary(t, p.access),
+                    <span className="block pt-1.5">
+                        <AppBadges access={p.access} owner={p.owner} />
+                    </span>,
                     access,
                 )}
                 {row(
@@ -167,7 +193,7 @@ export function PersonPage({ userId }: { userId: string }) {
                         .filter((g) => g.member)
                         .map((g) => g.name)
                         .join(", ") || t("uac.noGroupChats"),
-                    canWrite && p.active && !!groups?.groups.length,
+                    admin && p.active,
                 )}
                 {row(
                     "commission",
@@ -176,7 +202,7 @@ export function PersonPage({ userId }: { userId: string }) {
                     p.commissionName
                         ? `${p.commissionName} · ${t("pay.perCup").replace("{rate}", formatMoney(p.commissionRate))}`
                         : t("pay.noCommission"),
-                    canWrite,
+                    admin,
                 )}
                 {row(
                     "claims",
@@ -186,7 +212,7 @@ export function PersonPage({ userId }: { userId: string }) {
                         .filter((c) => p.claimTypeIds.includes(c.id))
                         .map((c) => c.name)
                         .join(", ") || t("uac.noClaims"),
-                    canWrite,
+                    admin,
                 )}
             </SettingsGroup>
 
@@ -218,18 +244,13 @@ export function PersonPage({ userId }: { userId: string }) {
                     <SectionLabel>{t("uac.push")}</SectionLabel>
                     <div className="rounded-2xl bg-white px-4 py-1">
                         {p.push.map((x) => (
-                            <PushRow
-                                key={x.app}
-                                person={p}
-                                push={x}
-                                editable={canWrite && (!p.owner || owner)}
-                            />
+                            <PushRow key={x.app} person={p} push={x} editable={canEdit} />
                         ))}
                     </div>
                 </section>
             )}
 
-            {canWrite && <SessionsCard person={p} />}
+            {admin && <SessionsCard person={p} />}
         </div>
     );
 }
@@ -293,21 +314,21 @@ export function PersonCard({
 /** One of a person's settings on its own page; saved only after the footer's sheet says yes. */
 export function PersonSetting({ userId, part }: { userId: string; part: Part }) {
     const { data } = useUacPerson(userId);
-    const { canWrite, owner } = useAccess();
+    const { admin } = useAccess();
+    const canEdit = useCanEdit(data ?? NOBODY);
     if (!data) return <Skeleton className="h-60 rounded-2xl" />;
     // Keyed by what was saved, so a change from elsewhere starts the form again.
     const key = JSON.stringify(data);
-    if (part === "details") return <DetailsForm key={key} person={data} canWrite={canWrite} />;
-    if (part === "commission")
-        return <CommissionForm key={key} person={data} canWrite={canWrite} />;
-    if (part === "claims") return <ClaimsForm key={key} person={data} canWrite={canWrite} />;
-    if (part === "groups") return <GroupsForm person={data} canWrite={canWrite && data.active} />;
+    if (part === "details") return <DetailsForm key={key} person={data} canWrite={canEdit} />;
+    if (part === "commission") return <CommissionForm key={key} person={data} canWrite={admin} />;
+    if (part === "claims") return <ClaimsForm key={key} person={data} canWrite={admin} />;
+    if (part === "groups") return <GroupsForm person={data} canWrite={admin && data.active} />;
     return (
         <ChangeForm
             key={key}
             person={data}
             fields={part === "apps" ? AppLevels : StoreChecks}
-            canWrite={canWrite && data.active && (!data.owner || (part === "stores" && owner))}
+            canWrite={canEdit && data.active && (!data.owner || part === "stores")}
         />
     );
 }
@@ -557,13 +578,7 @@ function CheckRow({
                 <span className="block text-base font-medium text-gray-900">{label}</span>
                 {sublabel && <span className="block text-sm text-gray-900">{sublabel}</span>}
             </span>
-            <span
-                className={`flex size-6 shrink-0 items-center justify-center rounded-md border-2 ${
-                    on ? "border-brand/90 bg-brand/90 text-white" : "border-gray-300 bg-white"
-                }`}
-            >
-                {on && <Check size={16} strokeWidth={4} />}
-            </span>
+            <TickMark on={on} />
         </button>
     );
 }
@@ -588,26 +603,37 @@ function GroupChecks({
     groups,
 }: FormProps & { groups: { id: string; name: string; archived?: boolean; member: boolean }[] }) {
     const t = useT();
+    const chatAdmin = useChatAdmin();
     const save = useSetChatGroups(p.id);
     const saved = groups.filter((g) => g.member).map((g) => g.id);
     const [ids, setIds] = useState(saved);
     return (
         <>
-            <Panel>
-                <div className="bg-slate-100 rounded-xl px-4 py-1">
-                    {groups.map((g) => (
-                        <CheckRow
-                            key={g.id}
-                            label={g.name}
-                            sublabel={g.archived ? t("uac.archived") : undefined}
-                            disabled={!canWrite}
-                            on={ids.includes(g.id)}
-                            onToggle={() => setIds(toggled(ids, g.id))}
-                        />
-                    ))}
-                </div>
-            </Panel>
-            {canWrite && (
+            <div className="space-y-4">
+                {/* Only someone with a chat level can be in a group. */}
+                {canWrite && chatAdmin && (
+                    <NewGroupButton person={p.owner || p.access.chat ? p.id : undefined} />
+                )}
+                {groups.length === 0 ? (
+                    <EmptyState title={t("uac.noGroupChats")} icon={Users} />
+                ) : (
+                    <Panel>
+                        <div className="bg-slate-100 rounded-xl px-4 py-1">
+                            {groups.map((g) => (
+                                <CheckRow
+                                    key={g.id}
+                                    label={g.name}
+                                    sublabel={g.archived ? t("uac.archived") : undefined}
+                                    disabled={!canWrite}
+                                    on={ids.includes(g.id)}
+                                    onToggle={() => setIds(toggled(ids, g.id))}
+                                />
+                            ))}
+                        </div>
+                    </Panel>
+                )}
+            </div>
+            {canWrite && groups.length > 0 && (
                 <Save
                     person={p}
                     access
@@ -619,27 +645,58 @@ function GroupChecks({
     );
 }
 
-/** Each app's level, picked from a radio list; each level says what it means. */
+/** A row per app with its level; a tap opens the levels, each saying what it means. */
 export function AppLevels({ change, set, disabled }: Parameters<Fields>[0]) {
     const t = useT();
+    const { owner } = useAccess();
+    const [open, setOpen] = useState(false);
+    const [picking, setPicking] = useState<(typeof APPS)[number]>(APPS[0]);
+    const name = (level: string) => t(`uac.${level || "none"}` as MessageKey);
+    // Offered to the owner alone, except where someone already is one.
+    const offered = (app: (typeof APPS)[number], level: string) =>
+        level !== "admin" ||
+        owner ||
+        change.access[app] === "admin" ||
+        !(OWNER_MAKES_ADMIN as readonly string[]).includes(app);
     return (
-        <div className="space-y-3">
-            {APPS.map((app) => (
-                <section key={app} className="space-y-1.5">
-                    <PanelLabel>{t(APP_LABEL[app])}</PanelLabel>
-                    <ChoiceList
-                        value={change.access[app] ?? ""}
-                        onChange={(level) => set({ access: { ...change.access, [app]: level } })}
-                        choices={LEVELS[app].map((level) => ({
-                            value: level as string,
-                            label: t(`uac.${level || "none"}` as MessageKey),
-                            sublabel: t((HINTS_BY_APP[app] ?? HINTS)[level as string]!),
-                            disabled,
-                        }))}
-                    />
-                </section>
-            ))}
-        </div>
+        <>
+            <fieldset disabled={disabled} className="-my-2 px-1">
+                {APPS.map((app) => {
+                    const Icon = APP_ICON[app];
+                    return (
+                        <SettingsRow
+                            key={app}
+                            icon={<Icon {...rowIcon} />}
+                            label={t(APP_LABEL[app])}
+                            sublabel={name(change.access[app] ?? "")}
+                            onClick={() => {
+                                setPicking(app);
+                                setOpen(true);
+                            }}
+                        />
+                    );
+                })}
+            </fieldset>
+            <Sheet open={open} onClose={() => setOpen(false)} title={t(APP_LABEL[picking])}>
+                {(LEVELS[picking] as readonly string[])
+                    .filter((level) => offered(picking, level))
+                    .map((level) => (
+                        <PickOptionButton
+                            key={level}
+                            option={{
+                                value: level,
+                                label: name(level),
+                                sub: t((HINTS_BY_APP[picking] ?? HINTS)[level]!),
+                            }}
+                            on={level === (change.access[picking] ?? "")}
+                            onClick={() => {
+                                set({ access: { ...change.access, [picking]: level } });
+                                setOpen(false);
+                            }}
+                        />
+                    ))}
+            </Sheet>
+        </>
     );
 }
 

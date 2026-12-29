@@ -19,6 +19,11 @@ var backofficeRead = auth.App("backoffice", auth.Guest)
 
 // store finds a store by name among the person's stores (/me).
 func (s *Session) store(name string) (contract.MeStore, error) {
+	if p := s.picked(name, TagStore); p != nil {
+		if i := slices.IndexFunc(s.Me.Stores, func(st contract.MeStore) bool { return st.ID == p.ID }); i >= 0 {
+			return s.Me.Stores[i], nil
+		}
+	}
 	return match(name, s.Me.Stores, func(st contract.MeStore) string { return st.Name }, "store")
 }
 

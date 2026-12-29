@@ -3,6 +3,7 @@
     "private": true,
     "type": "module",
     "exports": {
+        "./ActionTiles": "./frame/ActionTiles.tsx",
         "./AccountScreen": "./screens/AccountScreen.tsx",
         "./app": "./session/app.tsx",
         "./AppContext": "./session/AppContext.tsx",
@@ -28,7 +29,9 @@
         "./PermissionsScreen": "./screens/PermissionsScreen.tsx",
         "./OrderCard": "./views/OrderCard.tsx",
         "./PersonalDetailsScreen": "./screens/PersonalDetailsScreen.tsx",
+        "./pockets": "./views/pockets.tsx",
         "./push": "./session/push.tsx",
+        "./MonthBar": "./frame/MonthBar.tsx",
         "./RemoveMenu": "./frame/RemoveMenu.tsx",
         "./ScreenLabScreen": "./screens/ScreenLabScreen.tsx",
         "./searchParam": "./session/searchParam.ts",

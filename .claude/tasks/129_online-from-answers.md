@@ -1,6 +1,6 @@
 # Task 129 — Connection check, light and smart
 
-**Status: built 2026-12-20 (steps 1-9). Unit tests for the rules pass. Checked locally in the Browser pane: no `/api/health` while healthy; after an `offline` event one check at 2 s cleared it, then "Back online"; `?preview=offline` held; a timed-out read fails as `TimeoutError`, a cancelled one as `AbortError`. Staging on both test phones after the merge.**
+**Status: done 2026-12-20 (PR 282, made simpler in PR 283), released in 2026.12.17.**
 
 ## The goal
 

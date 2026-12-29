@@ -62,7 +62,7 @@ JOIN chat_channels c ON c.id = @channel_id
 JOIN tenants t ON t.id = c.tenant_id
 LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = ps.user_id AND x.app = 'chat'
 LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = ps.user_id
-WHERE (t.owner_id = ps.user_id OR x.access IS NOT NULL)
+WHERE (t.owner_id = ps.user_id OR x.access IS NOT NULL OR c.kind = 'personal')
   AND (CASE c.kind
     WHEN 'general' THEN true
     WHEN 'admin' THEN t.owner_id = ps.user_id OR x.access IN ('vip', 'admin')
@@ -98,20 +98,22 @@ RETURNING id;
 -- name: ChatUnreadTotal :one
 -- A person's unread messages across their chats (stops at 100), carried in each push so the
 -- phone's app badge is right even with the app closed (task 079); as the Chats tab counts them,
--- with the Assistant's unread answers in the app that has it (@assistant).
-SELECT (count(*) + CASE WHEN @assistant::bool THEN (SELECT count(*) FROM (
+-- with the Assistant's unread answers. Without a chat level only the Inbox's count.
+SELECT (count(*) + (SELECT count(*) FROM (
     SELECT 1 FROM assistant_messages am
     JOIN assistant_chats ac ON ac.id = am.chat_id
-    WHERE ac.user_id = @user_id AND ac.tenant_id = @tenant_id AND am.created_at > ac.read_at
+    WHERE ac.user_id = @user_id AND ac.tenant_id = @tenant_id AND ac.thread_id IS NULL AND am.created_at > ac.read_at
         AND am.role = 'assistant' AND am.content <> '' AND am.tool_calls IS NULL
-    LIMIT 100) an) ELSE 0 END)::int FROM (
+    LIMIT 100) an))::int FROM (
     SELECT 1
     FROM chat_channels c
     JOIN tenants t ON t.id = c.tenant_id
     JOIN chat_messages m ON m.channel_id = c.id
     LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = @user_id AND x.app = 'chat'
     LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = @user_id
-    WHERE c.tenant_id = @tenant_id
+    LEFT JOIN stores s ON s.id = c.store_id
+    WHERE c.tenant_id = @tenant_id AND s.status IS DISTINCT FROM 'fake'
+      AND (t.owner_id = @user_id OR x.access IS NOT NULL OR c.kind = 'personal')
       AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN t.owner_id = @user_id OR x.access IN ('vip', 'admin')

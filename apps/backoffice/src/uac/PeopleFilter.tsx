@@ -11,7 +11,7 @@ import type { Person } from "./uac";
 /** The levels each app offers, plus any; '' is no access (as on the person's page). */
 const LEVELS = {
     seller: ["any", "member", ""],
-    backoffice: ["any", "admin", "guest", ""],
+    backoffice: ["any", "admin", "member", "guest", ""],
 } as const;
 type App = keyof typeof LEVELS;
 

@@ -7,7 +7,7 @@ export const Route = createFileRoute("/_shell/$tenant/chats/$channelId")({
         shell: { titleKey: "nav.chats", parent: "..", scrollPaddingBottom: "pb-2", white: true },
     },
     // "more" holds the weather words a rain message draws.
-    loader: () => Promise.all([loadArea("chat"), loadArea("more")]),
+    loader: () => Promise.all([loadArea("chat"), loadArea("more"), loadArea("supply")]),
     component: function Screen() {
         return <ChannelScreen channelId={Route.useParams().channelId} />;
     },

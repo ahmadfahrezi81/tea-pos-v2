@@ -9,6 +9,7 @@ import {
     CalendarDays,
     ChevronRight,
     ClipboardCheck,
+    Package,
     Sparkles,
     Wallet,
     type LucideIcon,
@@ -28,6 +29,7 @@ const KINDS: Record<ChatLink["kind"], { icon: LucideIcon; label: MessageKey }> =
     payout: { icon: Banknote, label: "chat.linkPayout" },
     whats_new: { icon: Sparkles, label: "chat.linkWhatsNew" },
     waiting: { icon: ClipboardCheck, label: "chat.linkWaiting" },
+    supply: { icon: Package, label: "chat.linkSupply" },
 };
 
 /** A link's kind as an icon. */
@@ -42,7 +44,9 @@ export const linkLabel = (kind: ChatLink["kind"]): MessageKey => (KINDS[kind] ??
 export function linkTo(l: ChatLink, slug: string, app: string): string | null {
     if (!l.open) return null;
     if (l.kind === "whats_new") return `/${slug}/whats-new`;
-    if (app !== "backoffice") return l.kind === "payout" ? `/${slug}/more/earnings/${l.id}` : null;
+    if (l.kind === "supply") return `/${slug}/supply${l.id === "check" ? "/check" : ""}`;
+    if (app !== "backoffice")
+        return app === "seller" && l.kind === "payout" ? `/${slug}/more/earnings/${l.id}` : null;
     switch (l.kind) {
         case "day":
             return l.storeId ? `/${slug}/store/${l.storeId}/analytics/days/${l.id}` : null;

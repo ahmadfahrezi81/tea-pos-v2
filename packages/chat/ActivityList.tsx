@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 
+import { AiBadge, AssistantFace } from "./AssistantFace";
 import { eventText } from "./events";
 import { BotBadge, SystemFace, ViaAi } from "./SystemFace";
 import { channelName, KIND_ICON, listTime } from "./labels";
@@ -144,7 +145,7 @@ function ActivityRow({ a }: { a: Activity }) {
     const locale = useLocale();
     const slug = useSlug();
     const navigate = useNavigate();
-    const system = !a.authorId && !a.reacted;
+    const system = !a.authorId && !a.reacted && !a.answer;
     const Icon = KIND_ICON[a.channelKind];
     const where = channelName({ kind: a.channelKind, name: a.channelName }, t);
     const how = a.reacted
@@ -181,7 +182,13 @@ function ActivityRow({ a }: { a: Activity }) {
             className="group flex w-full items-start gap-3 text-left active:opacity-70"
         >
             <span className="relative mt-3 shrink-0">
-                {system ? <SystemFace size={36} /> : <Avatar url={a.avatar} size={36} />}
+                {system ? (
+                    <SystemFace size={36} />
+                ) : a.answer && !a.reacted ? (
+                    <AssistantFace size={36} />
+                ) : (
+                    <Avatar url={a.avatar} size={36} />
+                )}
                 <span className="absolute -right-1 -bottom-1 flex size-[18px] items-center justify-center rounded-full bg-white ring-2 ring-white">
                     <Icon size={12} strokeWidth={2.5} className="text-gray-900" />
                 </span>
@@ -198,6 +205,11 @@ function ActivityRow({ a }: { a: Activity }) {
                             </span>
                         ) : a.reacted ? (
                             withEmoji(`${a.reacted.names.join(", ")} ${a.reacted.emojis.join("")}`)
+                        ) : a.answer ? (
+                            <span className="inline-flex items-center gap-1.5">
+                                {t("chat.assistant")}
+                                <AiBadge />
+                            </span>
                         ) : a.via ? (
                             <span className="inline-flex max-w-full items-center gap-1.5">
                                 <span className="truncate">{a.author}</span>

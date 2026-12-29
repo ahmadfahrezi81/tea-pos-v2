@@ -20,10 +20,10 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
 
-// Fixing a day after the fact (task 106): only the backoffice's admins.
+// Fixing a day after the fact (task 106): the backoffice's members.
 var (
-	fixRead  = auth.App("backoffice", auth.Admin)
-	fixWrite = auth.App("backoffice", auth.Admin).Idempotent()
+	fixRead  = auth.App("backoffice", auth.Member)
+	fixWrite = auth.App("backoffice", auth.Member).Idempotent()
 
 	errDayTooOld       = httpx.New(http.StatusUnprocessableEntity, "day_too_old", "Only days of the last 3 months can be fixed")
 	errDayNotClosed    = httpx.New(http.StatusUnprocessableEntity, "day_not_closed", "Counted cash can be fixed once the day is closed")

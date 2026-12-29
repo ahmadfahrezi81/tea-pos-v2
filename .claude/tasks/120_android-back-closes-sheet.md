@@ -1,6 +1,6 @@
 # Task 120 — Android Back closes the sheet, not the screen
 
-**Status: in progress 2026-12-17 (owner: "go ahead… if you want to do some fixes").**
+**Status: done 2026-12-17 (PR 272), released in 2026.12.14.**
 
 ## The goal
 

@@ -15,11 +15,29 @@ export function askedName(before: string, names: string[]): string | undefined {
     return asked;
 }
 
+/** What tags the Assistant in VIP, as Go reads it (domain.TagsAssistant); the first is what a pick writes. */
+export const ASSISTANT_TAGS = ["Assistant", "assistant", "Asisten", "asisten"];
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** Every @ and one of the names after it, the longest that fits. */
 export function mentionsOf(names: string[]) {
     const all = [...new Set(names)].filter(Boolean).sort((a, b) => b.length - a.length);
-    const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return all.length ? new RegExp(`@(${all.map(escape).join("|")})`, "g") : null;
+}
+
+/** The names, wherever a text says them, the longest that fits. */
+export function namedIn(names: string[]) {
+    const all = [...new Set(names)].filter(Boolean).sort((a, b) => b.length - a.length);
+    return all.length ? new RegExp(all.map(escape).join("|"), "g") : null;
+}
+
+/** The picked stores a text still names, each once. */
+export function storesIn<P extends Person>(text: string, picked: P[]): P[] {
+    const said = new Set(text.match(namedIn(picked.map((p) => p.name)) ?? /$^/));
+    return picked.filter(
+        (p, i) => said.has(p.name) && picked.findIndex((x) => x.id === p.id) === i,
+    );
 }
 
 interface Person {

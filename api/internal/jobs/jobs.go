@@ -22,6 +22,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/push"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/supply"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/weather"
 )
 
@@ -88,6 +89,8 @@ type Deps struct {
 	Push *push.Sender
 	// Assistant runs the Assistant's turns; nil (no OpenRouter key) runs none.
 	Assistant TurnRunner
+	// SupplyReader reads Supply's receipts; nil runs none.
+	SupplyReader SupplyReader
 }
 
 // Schedule is one job on v2's cron, with when it runs in each environment; nil is never.
@@ -113,6 +116,11 @@ var Schedules = []Schedule{
 		Args: func(string) river.JobArgs { return DaySummaryArgs{} }},
 	{ID: "pay_total", Production: At{8, 0}, Staging: At{8, 0},
 		Args: func(string) river.JobArgs { return PayTotalArgs{} }},
+	// Supply in VIP (tasks 151, 158): what runs out soon, and Mondays the stock check.
+	{ID: "supply_warning", Production: At{8, 0}, Staging: At{8, 0},
+		Args: func(string) river.JobArgs { return SupplyWarningArgs{} }},
+	{ID: "supply_reminder", Production: At{8, 0}, Staging: At{8, 0},
+		Args: func(string) river.JobArgs { return SupplyReminderArgs{} }},
 	// The owner's Developer cards (task 123): the morning's checks, Mondays the usage.
 	{ID: "developer", Production: At{8, 0}, Staging: At{8, 0},
 		Args: func(env string) river.JobArgs { return DeveloperArgs{Backups: env == "prod"} }},
@@ -135,6 +143,8 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 	river.AddWorker(workers, &WeatherWorker{Fetcher: d.Weather, Events: events})
 	river.AddWorker(workers, &DaySummaryWorker{Events: events})
 	river.AddWorker(workers, &PayTotalWorker{Events: events})
+	river.AddWorker(workers, &SupplyWarningWorker{Market: supply.Market{Queries: d.Queries}, Events: events})
+	river.AddWorker(workers, &SupplyReminderWorker{Events: events})
 	river.AddWorker(workers, &DeveloperWorker{Events: events})
 	river.AddWorker(workers, &MoveDeveloperWorker{Events: events})
 	release := &ReleaseWorker{Events: events}
@@ -151,6 +161,10 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 		// Ten at once: each waits on the model, not on the database. Someone is watching for the
 		// answer, so a missed notice or a retry waits 5 s at most, not the minute below.
 		queues[AssistantQueue] = river.QueueConfig{MaxWorkers: 10, FetchPollInterval: 5 * time.Second}
+	}
+
+	if d.SupplyReader != nil {
+		river.AddWorker(workers, &SupplyReceiptWorker{Reader: d.SupplyReader})
 	}
 
 	var periodic []*river.PeriodicJob
@@ -268,7 +282,7 @@ func (w *MoveDeveloperWorker) Work(ctx context.Context, _ *river.Job[MoveDevelop
 }
 
 // CleanupArgs drops what is only kept for a while: Idempotency-Keys after 24 hours (017e), the
-// Assistant's chats after 30 days (135).
+// Assistant's chats after 30 days (135), what was read on a receipt (158).
 type CleanupArgs struct{}
 
 func (CleanupArgs) Kind() string { return "cleanup" }
@@ -290,6 +304,9 @@ func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 	// The Assistant's messages are logs: each is removed 30 days after it was written (tasks 135, 137).
 	// Their photos first: should Storage fail, the rows stay and the next run tries again.
 	if err := w.deleteOldPhotos(ctx); err != nil {
+		return err
+	}
+	if _, err := w.Queries.DeleteOldSupplyReceipts(ctx); err != nil {
 		return err
 	}
 	messages, err := w.Queries.DeleteOldAssistantMessages(ctx)

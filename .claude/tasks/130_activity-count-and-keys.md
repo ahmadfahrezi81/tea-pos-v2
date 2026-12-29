@@ -1,6 +1,6 @@
 # Task 130 — Activity's count as a badge, and the new keys declared
 
-**Status: built 2026-12-20 on `fix/activity-count-and-keys`, waiting on the owner's check on staging.**
+**Status: merged into staging 2026-12-20 (PR 285), waiting on the owner's check there. Not released yet.**
 
 ## The goal
 

@@ -160,7 +160,7 @@ func TestAssistantPhotos(t *testing.T) {
 	}
 	sent := m.sent[0][len(m.sent[0])-1]
 	raw, _ := json.Marshal(sent)
-	if !strings.Contains(string(raw), `"image_url":{"url":"data:image/jpeg;base64,`) || strings.Contains(string(raw), fake.URL) {
+	if !strings.Contains(string(raw), `"image_url":{"url":"data:image/jpeg;base64,`) || strings.Contains(string(raw), fake.URL) || strings.Contains(string(raw), `"type":"text"`) {
 		t.Errorf("as sent: %s", raw)
 	}
 	m = &script{}

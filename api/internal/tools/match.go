@@ -64,11 +64,13 @@ func match[T any](name string, items []T, nameOf func(T) string, what string) (T
 
 // tagged is the person tagged in the question with exactly this name; nil when there is none, or
 // more than one. Never by a part of it: "Dewi" may be somebody else.
-func (s *Session) tagged(name string) *Person {
+func (s *Session) tagged(name string) *Tag { return s.picked(name, "") }
+
+func (s *Session) picked(name, kind string) *Tag {
 	want := folded(strings.TrimPrefix(strings.TrimSpace(name), "@"))
-	var found *Person
+	var found *Tag
 	for i, p := range s.Tagged {
-		if folded(p.Name) != want {
+		if p.Kind != kind || folded(p.Name) != want {
 			continue
 		}
 		if found != nil {

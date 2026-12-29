@@ -18,7 +18,6 @@ import { Check, ChevronRight, LayoutGrid, ListTodo, Repeat, Search, Store } from
 
 import { useState } from "react";
 
-import { AreaLock } from "../access/AreaGate";
 import { useAllTasks, useTaskDays, type DueTask, type Task } from "./tasks";
 
 /** "Every day", "Mon, Thu", or nothing for a one-off. */
@@ -76,7 +75,7 @@ function TaskRow({ task, date }: { task: DueTask; date: string }) {
     const locale = useLocale();
     const slug = useSlug();
     const navigate = useNavigate();
-    const { canWrite } = useAccess("tasks");
+    const { canWrite } = useAccess();
     const repeat = useRepeatLabel()(task);
     const toggle = useToggleTask();
     const done = !!task.tick;
@@ -157,7 +156,7 @@ export function TasksTab() {
     const t = useT();
     const slug = useSlug();
     const locale = useLocale();
-    const { canWrite } = useAccess("tasks");
+    const { canWrite } = useAccess();
     const today = localDate();
     const [param, setDate] = useSearchParam("date");
     const date = /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : today;
@@ -251,7 +250,7 @@ function DayList({ date, q, show }: { date: string; q: string; show: (x: DueTask
 export function ManageTasks() {
     const t = useT();
     const slug = useSlug();
-    const { canWrite } = useAccess("tasks");
+    const { canWrite } = useAccess();
     return (
         <div className="pb-20">
             {canWrite && <Fab to={`/${slug}/tasks/add`} label={t("tasks.newTask")} />}
@@ -271,7 +270,7 @@ function TaskList({
     const t = useT();
     const slug = useSlug();
     const navigate = useNavigate();
-    const { canWrite } = useAccess("tasks");
+    const { canWrite } = useAccess();
     const repeat = useRepeatLabel();
     const [search, setSearch] = useSearchText();
     const q = search.trim().toLowerCase();
@@ -338,7 +337,6 @@ export function StoreRoutine({ storeId }: { storeId: string }) {
     const t = useT();
     // Every store's tasks land only on open stores, never a demo or closed one.
     const open = useTenant()?.tenant.stores.find((s) => s.id === storeId)?.status === "active";
-    if (!useAccess("tasks").level) return null;
     return (
         <div className="space-y-3 pb-20">
             <AddToRoutine store={storeId} />
@@ -354,7 +352,6 @@ export function StoreRoutine({ storeId }: { storeId: string }) {
 
 /** Every open store's routine: the tasks on each of their lists, with a search. */
 export function EveryStoreRoutine() {
-    if (!useAccess("tasks").level) return <AreaLock />;
     return (
         <div className="pb-20">
             <AddToRoutine store="every" />
@@ -366,7 +363,7 @@ export function EveryStoreRoutine() {
 function AddToRoutine({ store }: { store: string }) {
     const t = useT();
     const slug = useSlug();
-    const { canWrite } = useAccess("tasks");
+    const { canWrite } = useAccess();
     return canWrite ? (
         <Fab to={`/${slug}/tasks/add`} search={{ store }} label={t("tasks.newTask")} />
     ) : null;

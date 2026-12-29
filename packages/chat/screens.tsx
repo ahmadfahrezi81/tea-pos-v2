@@ -15,9 +15,11 @@ import {
     ChevronRight,
     ClipboardCheck,
     CloudRain,
-    EllipsisVertical,
     Download,
+    EllipsisVertical,
     ExternalLink,
+    ListChecks,
+    Package,
     ReceiptText,
     RefreshCw,
     Sparkles,
@@ -385,7 +387,8 @@ export const hasScreen = (link: ChatLink) =>
         link.period ||
         link.payslip ||
         link.waiting ||
-        (link.kind === "whats_new" && link.notes?.length)
+        (link.kind === "whats_new" && link.notes?.length) ||
+        (link.kind === "supply" && link.open)
     );
 
 const OPEN: Partial<Record<ChatLink["kind"], MessageKey>> = {
@@ -394,6 +397,7 @@ const OPEN: Partial<Record<ChatLink["kind"], MessageKey>> = {
     payout: "chat.openPayslip",
     whats_new: "chat.openWhatsNew",
     waiting: "chat.openPay",
+    supply: "chat.openSupply",
 };
 
 /**
@@ -414,6 +418,7 @@ export function ScreenCard({ link }: { link: ChatLink }) {
                   search: (link.kind === "whats_new" ? { v: link.id } : {}) as never,
               })
         : null;
+    const check = link.kind === "supply" && link.id === "check";
     let body: ReactNode = null;
     let head: Head | null = null;
     if (link.day) {
@@ -464,13 +469,17 @@ export function ScreenCard({ link }: { link: ChatLink }) {
     } else if (link.kind === "whats_new" && link.notes?.length) {
         head = { icon: Sparkles, title: link.id, line: t("chat.linkWhatsNew") };
         body = <ReleaseScreen link={link} />;
+    } else if (link.kind === "supply") {
+        head = check
+            ? { icon: ListChecks, title: t("chat.stockCheck"), line: t("chat.stockCheckLine") }
+            : { icon: Package, title: t("chat.linkSupply"), line: t("chat.supplyLine") };
     }
     if (!head) return null;
     return (
         <Frame
             head={head}
             open={open}
-            openLabel={OPEN[link.kind] ?? "chat.openDay"}
+            openLabel={check ? "chat.openStockCheck" : (OPEN[link.kind] ?? "chat.openDay")}
             below={
                 link.kind === "whats_new" ? (
                     <UpdateButton version={link.id} />

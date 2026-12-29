@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -49,4 +50,11 @@ func ends(s, name string) bool {
 	}
 	r, _ := utf8.DecodeRuneInString(s[len(name):])
 	return r == utf8.RuneError || !(unicode.IsLetter(r) || unicode.IsDigit(r))
+}
+
+// TagsAssistant: body tags the Assistant, @Assistant as picked or typed small, and not someone whose
+// longer name starts so.
+func TagsAssistant(body string, names []string) bool {
+	_, named := Mentions(body, append(slices.Clone(names), "Assistant", "assistant", "Asisten", "asisten"))
+	return slices.ContainsFunc(named, func(i int) bool { return i >= len(names) })
 }

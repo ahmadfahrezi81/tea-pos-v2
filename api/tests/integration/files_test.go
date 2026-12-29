@@ -69,6 +69,10 @@ func TestUploadAddresses(t *testing.T) {
 			t.Errorf("%s: %d, want %d (%v)", c.name, status, c.want, out)
 		}
 	}
+	// What counts is the Office's level, not v1's role.
+	if status, out := upload("seller", testkit.Session(a.SignIn(t, testkit.AdminA, "seller")), `{"purpose":"product_image","contentType":"image/webp","size":1}`); status != http.StatusForbidden {
+		t.Errorf("an admin's product image from the seller app: %d %v", status, out)
+	}
 	if resp := a.Send(t, http.MethodPost, "/tenants/tenant-b/files", "seller", `{"purpose":"reimbursement","contentType":"image/webp","size":1}`, nil, seller); resp.StatusCode != http.StatusForbidden {
 		t.Errorf("another tenant: %d", resp.StatusCode)
 	}

@@ -40,6 +40,7 @@
         "from": "Dari",
         "note": "Catatan",
         "notePlaceholder": "Tambah detail",
+        "photoFailed": "Foto gagal diunggah. Ketuk untuk coba lagi.",
         "receipt": "Foto struk",
         "saving": "Menyimpan…",
         "removeTitle": "Hapus ini?",
@@ -117,7 +118,7 @@
         "onlyLatest": "Hanya hitungan terakhir dari kantong yang bisa dihapus.",
         "removeCount": "Hapus hitungan ini",
         "removeCountTitle": "Hapus hitungan ini?",
-        "removeCountBody": "Kantong kembali ke hitungan sebelum ini, dan penjelasannya ikut dihapus.",
+        "removeCountBody": "Kantong kembali ke hitungan sebelum ini, dan penjelasannya ikut dihapus. Pembelian Supply tetap ada.",
         "flow": {
             "in": "Uang masuk",
             "out": "Uang keluar",

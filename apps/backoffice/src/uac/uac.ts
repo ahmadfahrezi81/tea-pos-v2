@@ -2,18 +2,24 @@ import type { MessageKey } from "@tea-pos/i18n";
 import { $api, api } from "@tea-pos/api-client";
 import { STALE } from "@tea-pos/api-client/query";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
-import { useSlug } from "@tea-pos/shell/tenant";
+import { useMe } from "@tea-pos/api-client/me";
+import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { useQueryClient } from "@tanstack/react-query";
 import type { components } from "@tea-pos/api-client";
 
 export type Person = components["schemas"]["UacPerson"];
 export type Change = components["schemas"]["UacPersonChange"];
 
-/** The Apps row's line: each app's level. */
-export const appsSummary = (t: (key: MessageKey) => string, access: Change["access"]) =>
-    APPS.map(
-        (app) => `${t(APP_LABEL[app])}: ${t(`uac.${access[app] || "none"}` as MessageKey)}`,
-    ).join(" · ");
+/** The apps where only the owner makes someone an admin (Go's mayEdit). */
+export const OWNER_MAKES_ADMIN = ["backoffice", "chat"] as const;
+
+/** Whether the caller may change this person: an admin, but another admin or the owner only by the owner. */
+export function useCanEdit(p: Pick<Person, "id" | "owner" | "access">) {
+    const { admin, owner } = useAccess();
+    const self = useMe().data?.user.id === p.id;
+    const above = p.owner || OWNER_MAKES_ADMIN.some((app) => p.access[app] === "admin");
+    return admin && (owner || self || !above);
+}
 
 /** The Stores row's line: the picked stores' names, or No stores. */
 export const storesSummary = (
@@ -273,14 +279,12 @@ export function useSetChatGroups(userId: string) {
     );
 }
 
-/** Every app and area a person gets a level in, as UAC lists them (auth.Levels in Go). */
-export const APPS = ["seller", "backoffice", "center", "chat", "tasks", "finance"] as const;
+/** Every app a person gets a level in, as UAC lists them (auth.Levels in Go). */
+export const APPS = ["seller", "backoffice", "center", "chat"] as const;
 
 export const APP_LABEL = {
     seller: "uac.seller",
     backoffice: "uac.office",
     center: "uac.center",
     chat: "uac.chat",
-    tasks: "uac.tasks",
-    finance: "uac.finance",
 } as const;

@@ -29,7 +29,7 @@ func TestCenterApp(t *testing.T) {
 	}
 
 	// Given Member: in, with their own tasks; seller and backoffice still from users.role.
-	grantArea(t, pool, testkit.SellerA, "center", "member")
+	setLevel(t, pool, testkit.SellerA, "center", "member")
 	if s := status(testkit.SellerA, "/tenants/tenant-a/tasks"); s != http.StatusOK {
 		t.Errorf("a Center member's tasks: %d", s)
 	}
@@ -43,7 +43,7 @@ func TestCenterApp(t *testing.T) {
 	if me := getMe(t, a, testkit.SellerA, "seller").Tenants[0].Access; me.Seller != "member" || me.Center != "member" {
 		t.Errorf("/me in seller after Center: %+v", me)
 	}
-	grantArea(t, pool, testkit.AdminA, "center", "admin")
+	setLevel(t, pool, testkit.AdminA, "center", "admin")
 	if me := getMe(t, a, testkit.AdminA, "backoffice").Tenants[0].Access; me.Backoffice != "admin" || me.Center != "admin" {
 		t.Errorf("/me in backoffice after Center: %+v", me)
 	}

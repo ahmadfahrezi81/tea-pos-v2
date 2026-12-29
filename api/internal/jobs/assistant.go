@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -42,6 +43,12 @@ type TurnRunner interface {
 	Fail(ctx context.Context, turnID pgtype.UUID) error
 }
 
+// ErrTurnWaits: the same person's earlier question in the thread is still being answered (task 152).
+var ErrTurnWaits = errors.New("an earlier turn is running")
+
+// turnWait is how soon a waiting turn is tried again.
+const turnWait = 3 * time.Second
+
 type AssistantTurnWorker struct {
 	river.WorkerDefaults[AssistantTurnArgs]
 	Runner TurnRunner
@@ -57,6 +64,9 @@ func (w *AssistantTurnWorker) Work(ctx context.Context, j *river.Job[AssistantTu
 		return river.JobCancel(err)
 	}
 	err := w.Runner.Run(ctx, id)
+	if errors.Is(err, ErrTurnWaits) {
+		return river.JobSnooze(turnWait)
+	}
 	if err != nil && j.Attempt >= j.MaxAttempts {
 		// The last try: end the turn so the chat takes the next question.
 		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)

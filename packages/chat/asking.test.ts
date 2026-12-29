@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { askedEmoji, askedName, taggedIn } from "./asking";
+import { askedEmoji, askedName, storesIn, taggedIn } from "./asking";
 
 const names = ["Zaki Abd", "everyone"];
 
@@ -49,5 +49,16 @@ describe("taggedIn", () => {
     });
     it("knows a pick before the list is read again", () => {
         expect(taggedIn("@Dewi", [], [dewi2])).toEqual([dewi2]);
+    });
+});
+
+describe("storesIn", () => {
+    const north = { id: "1", name: "North" };
+    const mall = { id: "2", name: "North Mall" };
+    it("keeps the picked stores the text still names, once", () => {
+        expect(storesIn("How is North Mall today", [north, mall, mall])).toEqual([mall]);
+        expect(storesIn("North and North Mall", [north, mall])).toEqual([north, mall]);
+        expect(storesIn("How is it", [north])).toEqual([]);
+        expect(storesIn("North", [])).toEqual([]);
     });
 });

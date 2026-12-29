@@ -48,7 +48,8 @@ export function useAssistantChat() {
         queryKey: keyOf(tenant),
         enabled: !!tenant,
         staleTime: STALE.HOT,
-        meta: { live: ["assistant"] },
+        // Supply: a saved card asks for a price until there is one.
+        meta: { live: ["assistant", "supply"] },
         refetchInterval: (q) =>
             isWorking(q.state.data?.items.at(-1)?.status) ? WORKING_MS : false,
         queryFn: async ({ signal }) => {
@@ -94,8 +95,8 @@ function usePatch() {
     };
 }
 
-/** Someone picked with an @. */
-export type Tagged = components["schemas"]["AssistantPerson"];
+/** Someone picked with an @, or a store from the store button. */
+export type Tagged = components["schemas"]["AssistantTag"];
 
 /** A question on its way. */
 export interface Asked {
@@ -125,6 +126,18 @@ export function useEveryone(wanted: boolean) {
         { enabled: !!tenant && wanted, staleTime: STALE.QUICK, meta: { live: ["access"] } },
     );
     return data?.people ?? [];
+}
+
+/** The business's stores, for the store button; only someone with Office access has it. */
+export function useAskableStores(wanted: boolean) {
+    const tenant = useSlug();
+    const { data } = $api.useQuery(
+        "get",
+        "/tenants/{tenant}/assistant/stores",
+        { params: { path: { tenant } } },
+        { enabled: !!tenant && wanted, staleTime: STALE.QUICK },
+    );
+    return data?.stores ?? [];
 }
 
 /** One question. `onFailed` gives it back; the day's limit closes the box, without an error. */
@@ -198,6 +211,8 @@ export function useCard(id: string, card: AssistantCard, onSaved?: () => void) {
     const t = useT();
     const tenant = useSlug();
     const { patch, refetch } = usePatch();
+    // Until the message itself says so: in a thread it is the chat's, not this chat's.
+    const [ended, setEnded] = useState<CardEnd>();
     const [late, setLate] = useState(() => Date.now() >= Date.parse(card.expiresAt));
     useEffect(() => {
         const timer = setTimeout(
@@ -218,20 +233,22 @@ export function useCard(id: string, card: AssistantCard, onSaved?: () => void) {
         },
         {
             onSuccess: (result, { save }) => {
+                setEnded(result);
                 patch(id, (m) => ({ ...m, card: m.card && { ...m.card, result } }));
                 if (save) onSaved?.();
             },
             onError: (error) => {
                 const code = (error as { code?: string } | null)?.code;
                 if (code === "preview_expired") setLate(true);
-                else if (code === "preview_changed")
+                else if (code === "preview_changed") {
+                    setEnded("changed");
                     patch(id, (m) => ({ ...m, card: m.card && { ...m.card, result: "changed" } }));
-                else showFailure(t, error);
+                } else showFailure(t, error);
                 void refetch();
             },
         },
     );
-    const end: CardEnd | undefined = card.result ?? (late ? "expired" : undefined);
+    const end: CardEnd | undefined = card.result ?? ended ?? (late ? "expired" : undefined);
     return { end, decide };
 }
 

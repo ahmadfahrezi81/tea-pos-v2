@@ -38,7 +38,7 @@
                     "Di tokonya, buka harinya (Analitik, atau Detail kalau satu hari dipilih), ketuk ⋯ di atas, lalu Ubah hari.",
                     "Di sana kamu bisa mengubah Saldo awal, Kas dihitung (saat closing), atau pengeluaran: tulis apa yang terjadi, lalu Simpan perbaikan.",
                     "Pesanan salah: ketuk ⋮ pada pesanannya di daftar pesanan, lalu Ubah pesanan atau Hapus pesanan.",
-                    "Hanya admin yang bisa, untuk hari dalam 3 bulan terakhir; Kas dihitung setelah hari ditutup."
+                    "Member dan admin yang bisa, untuk hari dalam 3 bulan terakhir; Kas dihitung setelah hari ditutup."
                 ],
                 "if": "Kalau kas hari yang sudah ditutup kurang karena salah hitung atau salah ketik: perbaiki Kas dihitung di sana."
             },
@@ -49,6 +49,17 @@
                     "Angka di-refresh setiap menit, atau saat ditarik ke bawah.",
                     "Cup per hari berasal dari hari yang sudah ditutup, jadi hari yang masih buka bisa terbaca rendah."
                 ]
+            },
+            {
+                "id": "products",
+                "title": "Yang kita jual",
+                "points": [
+                    "Lainnya, lalu Produk: semua minuman dengan harga dan isinya.",
+                    "Admin menambah dengan tombol +, atau mengubah nama, harga atau foto lewat Ubah.",
+                    "Harga baru langsung sampai ke HP penjual. Pesanan lama tetap dengan harganya.",
+                    "Isinya apa saja menunjukkan barang Supply yang dipakai, supaya Supply tahu apa yang berkurang dari cup terjual. Tekan Ubah di sampingnya, centang, lalu Simpan."
+                ],
+                "if": "Kalau minumannya tidak dijual lagi: Ubah, lalu matikan Dijual di toko. Pesanan lamanya tetap ada."
             }
         ]
     },
@@ -96,6 +107,79 @@
         ]
     },
     {
+        "id": "supply",
+        "title": "Supply",
+        "topics": [
+            {
+                "id": "supply",
+                "title": "Yang tersisa",
+                "points": [
+                    "Yang paling cepat habis ada di atas. Merah artinya menipis, lingkaran penuh artinya dua minggu atau lebih.",
+                    "Cup yang terjual mengurangi barang dengan sendirinya, sesuai minuman yang memakainya: di halamannya, tekan Ubah di samping Dipakai di. Catat hanya yang dibeli.",
+                    "Tekan Lihat semua barang untuk sisanya, atau cari. Barang baru: tombol ⋮ di samping pencarian, lalu Barang baru.",
+                    "Barang yang belum pernah dihitung tertulis Hitung: tekan, lalu isi sisanya berapa."
+                ]
+            },
+            {
+                "id": "supply-low",
+                "title": "Stok menipis",
+                "points": [
+                    "Merah artinya menipis: cukup untuk kurang dari 3 hari. Admin bisa mengubah angkanya: Supply, tombol ⋮ di samping pencarian, lalu Stok menipis. Angkanya sama untuk semua barang.",
+                    "Mau VIP dikabari di pagi hari? Tekan barangnya, ⋯ di atas, Ubah barang, lalu nyalakan Kabari VIP kalau hampir habis.",
+                    "VIP juga dikabari kalau sebelum hari libur sisanya kurang dari seminggu, dan kalau harganya naik."
+                ],
+                "if": "Kalau tertulis Hanya kalau harganya naik: tidak ada minuman yang memakainya, atau belum pernah dihitung, jadi aplikasi tidak tahu cukup untuk berapa lama."
+            },
+            {
+                "id": "supply-stock-check",
+                "title": "Cek stok, setiap Senin",
+                "points": [
+                    "Tekan Waktunya cek stok di paling atas Supply. Tulisannya tetap ada sampai cek stok week ini disimpan.",
+                    "Semua barang sudah diisi dengan perkiraan kami. Ubah yang salah saja, dengan −, + atau diketik, lalu Simpan cek stok.",
+                    "Setiap cek stok membuat perkiraan week berikutnya lebih tepat."
+                ],
+                "if": "Kalau mau cek stok di hari lain: tombol +, lalu Cek stok."
+            },
+            {
+                "id": "supply-bought",
+                "title": "Ada yang dibeli",
+                "points": [
+                    "Tekan tombol +, lalu Tambah pembelian. Tekan yang kamu beli, isi berapa, lalu Simpan.",
+                    "Ada struknya? Tekan Isi dari foto struk. Daftarnya terisi sendiri, dan semuanya masih bisa diubah sebelum disimpan.",
+                    "Belum ada di daftar? Tekan Barang baru, di akhir daftar. Jumlahnya salah? Tekan pembeliannya di Riwayat untuk mengubah atau menghapus."
+                ],
+                "if": "Kalau muncul Sebelum disimpan: jawab apakah barangnya sudah ada waktu hitungan terakhir, supaya tidak terhitung dua kali."
+            },
+            {
+                "id": "supply-check",
+                "title": "Angkanya salah",
+                "points": [
+                    "Tekan barangnya, lalu Sesuaikan. Ketik angka yang benar, atau pakai − dan +, lalu Simpan. Ini tidak disimpan sebagai pembelian.",
+                    "Salah isi? Ubah saja lagi. Atau tekan Penyesuaian terbarunya di Riwayat, lalu Batalkan hitungan ini."
+                ]
+            },
+            {
+                "id": "supply-price",
+                "title": "Berapa harganya",
+                "points": [
+                    "Isi Total dibayar waktu menyimpan pembelian, atau nanti: tekan pembeliannya di Riwayat.",
+                    "Jadinya satu pengeluaran di Finance, dari kantong yang kamu pilih.",
+                    "Tea-Center tidak pernah melihat harga."
+                ]
+            },
+            {
+                "id": "supply-recipe",
+                "title": "Resep",
+                "points": [
+                    "Supply, tombol ⋮ di samping pencarian, lalu Resep. Tambah satu baris untuk tiap isi satu cup, dengan kata-kata sendiri: Gula, 40 g, satu pak isi 1 kg.",
+                    "Centang barangnya, satu atau beberapa. Lalu baris itu menunjukkan satu pak kira-kira cukup untuk berapa cups.",
+                    "\"Secukupnya\" atau catatan juga boleh. Baris dikelompokkan, dan nama kelompoknya bebas.",
+                    "Supply mulai dari resep; lalu cek stok yang membetulkannya. Tea-Center tidak pernah melihatnya."
+                ]
+            }
+        ]
+    },
+    {
         "id": "access",
         "title": "Orang",
         "topics": [
@@ -120,7 +204,8 @@
                 "id": "office",
                 "title": "Level backoffice",
                 "points": [
-                    "Admin: melihat dan mengubah semuanya, dan memberi akses ke orang lain.",
+                    "Admin: melihat dan mengubah semuanya, menyetujui dan membayar gaji, mengubah toko, dan memberi akses ke orang lain.",
+                    "Member: melihat semuanya, dan mengerjakan kerja harian: Finance, Tugas, serta memperbaiki hari atau pesanan.",
                     "Tamu: melihat semuanya, tidak mengubah apa pun.",
                     "Tidak ada: tidak bisa membukanya."
                 ]
@@ -130,7 +215,8 @@
                 "title": "Pemilik",
                 "points": [
                     "Selalu admin di setiap aplikasi.",
-                    "Tidak ada yang bisa menonaktifkan pemilik atau menurunkan levelnya."
+                    "Tidak ada yang bisa menonaktifkan pemilik atau menurunkan levelnya.",
+                    "Hanya pemilik yang bisa menjadikan seseorang admin di Office atau di chat, atau mengubah admin."
                 ]
             },
             {

@@ -88,6 +88,8 @@ func NewAPI(mux *http.ServeMux, d Deps) huma.API {
 	registerPush(api, d)
 	registerTasks(api, d)
 	registerFinance(api, d)
+	registerCatalog(api, d)
+	registerSupply(api, d)
 	registerTestLogin(api, d)
 	registerAssistant(api, mux, d)
 	registerMCP(mux, d)

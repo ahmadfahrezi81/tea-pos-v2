@@ -44,7 +44,12 @@ function Menu() {
     const t = useT();
     const { data } = useProducts();
     const createOrder = useCreateOrder();
-    const [items, setItems] = useState<CartItem[]>([]);
+    const [cart, setItems] = useState<CartItem[]>([]);
+    // At today's price: the Office may change one while the cart is open.
+    const items = cart.flatMap((i) => {
+        const product = data ? data.products.find((p) => p.id === i.product.id) : i.product;
+        return product ? [{ ...i, product }] : [];
+    });
     const [open, setOpen] = useState(false);
     const count = items.reduce((n, i) => n + i.quantity, 0);
     const total = items.reduce((n, i) => n + i.product.price * i.quantity, 0);

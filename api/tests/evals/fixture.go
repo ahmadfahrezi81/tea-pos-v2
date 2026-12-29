@@ -278,6 +278,31 @@ func load(t *testing.T, pool *pgxpool.Pool, now time.Time) {
 		('%[1]s', '%[2]s', 90000, '%[3]s', 'utilities', '', '%[5]s'),
 		('%[1]s', '%[2]s', 60000, '%[3]s', 'equipment', '', '%[5]s'),
 		('%[1]s', '%[2]s', 500000, '%[4]s', 'owner', '', '%[5]s')`, tenant, date(today), pockets["bank"], pockets["cash"], owner)
+	// Supply: counted two mornings ago, one tea never; syrup bought since, without a price.
+	var recipe []string
+	for i, it := range []struct {
+		name, unit, cups, counted string
+	}{
+		{"Gula", "pack", "20", "40"}, {"Teh Gopek", "pack", "50", "12"}, {"Teh Tong Tji", "pack", "", ""},
+		{"Cup 16oz", "pack", "50", "60"}, {"Sirup Leci", "bottle", "", "4"}, {"Sedotan", "pack", "", "5"},
+	} {
+		id := fmt.Sprintf("e0000000-0000-0000-006%d-0000000000e1", i)
+		w(`INSERT INTO supply_items (id, tenant_id, name, unit, created_by) VALUES ('%s', '%s', '%s', '%s', '%s')`,
+			id, tenant, it.name, it.unit, owner)
+		if it.cups != "" {
+			recipe = append(recipe, fmt.Sprintf(`{"what":"%s","holds":"%s cups","items":["%s"]}`, it.name, it.cups, id))
+			w(`INSERT INTO supply_item_products (tenant_id, item_id, product_id) SELECT '%[1]s', '%[2]s', id FROM tenant_products WHERE tenant_id = '%[1]s'`, tenant, id)
+		}
+		if it.counted != "" {
+			w(`INSERT INTO supply_checks (tenant_id, item_id, counted, at, created_by) VALUES ('%s', '%s', %s, '%s', '%s')`,
+				tenant, id, it.counted, today.AddDate(0, 0, -2).Add(8*time.Hour).Format(time.RFC3339), owner)
+		}
+		if it.name == "Sirup Leci" {
+			w(`INSERT INTO supply_entries (tenant_id, item_id, amount, bought_on, at, created_by) VALUES ('%s', '%s', 3, '%s', '%s', '%s')`,
+				tenant, id, date(y), y.Add(12*time.Hour).Format(time.RFC3339), owner)
+		}
+	}
+	w(`INSERT INTO supply_recipes (tenant_id, groups, updated_by) VALUES ('%s', '[{"title":"Semua teh","lines":[%s]}]', '%s')`, tenant, strings.Join(recipe, ","), owner)
 	// Payout totals as the app keeps them: the approved rows.
 	w(`UPDATE payroll_payouts p SET
 		commissions_total = coalesce((SELECT sum(total_commission) FROM payroll_commissions c WHERE c.payout_id = p.id AND c.status = 'approved'), 0),

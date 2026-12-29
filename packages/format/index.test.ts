@@ -70,8 +70,8 @@ describe("formatRelative", () => {
 
 describe("formatMoney", () => {
     it("is rupiah with Indonesian grouping", () => {
-        expect(formatMoney(15000)).toBe("Rp 15.000");
-        expect(formatMoney(0)).toBe("Rp 0");
+        expect(formatMoney(15000)).toBe("Rp\u00a015.000");
+        expect(formatMoney(0)).toBe("Rp\u00a00");
     });
 });
 

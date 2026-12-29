@@ -1,6 +1,6 @@
 # Task 122 — Day totals match their orders (v1's old days, and a nightly check)
 
-**Status: in progress 2026-12-17 (branch `feat/developer-channel`): the migration is written and checked; it runs on production with the next release.**
+**Status: done 2026-12-17 (PR 274), released in 2026.12.14 with its migration.**
 
 ## Checked before the PR
 
