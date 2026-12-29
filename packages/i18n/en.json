@@ -168,6 +168,7 @@
         "updateRestart": "Restart",
         "updateKeepOpen": "Please keep the app open",
         "updateReady": "Update ready",
+        "screenFailed": "This screen couldn't open.",
         "store": "Store",
         "storeAndDate": "Store and date",
         "date": "Date",

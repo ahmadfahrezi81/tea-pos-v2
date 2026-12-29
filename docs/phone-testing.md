@@ -11,7 +11,7 @@ Phone behaviour (installing, the keyboard, gestures, scroll, sheets) is seen on 
 
 ## The rules
 
-- **Staging only.** Test the deployed staging apps, never a localhost build on a phone.
+- **Staging only.** Test the deployed staging apps, never a localhost build on a phone. The one exception is how the app updates (below): staging cannot swap versions on demand.
 - **The owner signs in.** Google sign-in, the phone's Google account, and anything that accepts terms (Chrome's first open, an app's first screen) are the owner's to tap. Claude never types a password.
 - **No other phones.** If one breaks, fix or remake that one (`pnpm android fresh`; the simulator's Erase), don't add a second.
 
@@ -58,3 +58,10 @@ Only if the Mac is new or the phone was deleted.
 4. In the phone: open Chrome once and tap **Use without an account**.
 
 A real Android phone, when one is at hand: turn on USB debugging (Settings → About phone → tap Build number 7 times → Developer options → USB debugging), plug it in, and `adb devices` shows it. `pnpm android` drives only the emulator.
+
+## Updates, on both
+
+`pnpm update-test` tries every way an update can go wrong, in Chrome on the Mac (task 160). The same on the phones:
+
+- **Android:** `adb -e forward tcp:9333 localabstract:chrome_devtools_remote`, `adb -e reverse tcp:5173 tcp:5173`, then `pnpm update-test --android http://localhost:9333` (about 7 minutes, Chrome open in front).
+- **iPhone:** `pnpm update-test --serve`, then in Safari `http://localhost:5173/__login?to=/test-a/home`. Swap its version with `/__set?host=localhost&state={"build":"b"}` (the fields are in `scripts/update-test/server.mjs`), and read what it asked for at `/__asked?host=localhost`.

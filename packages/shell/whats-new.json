@@ -7,12 +7,16 @@
             "en": [
                 "Chats has an Inbox only you see: when you are paid, open your payslip from there.",
                 "Chats fits more chats on the screen, and a chat's members come first on its page.",
-                "A phone stops getting chat notifications once its person signs out."
+                "A phone stops getting chat notifications once its person signs out.",
+                "Updates go in by themselves, without a countdown, and never while you are typing or selling.",
+                "A screen that can't load now says so, with a Retry button."
             ],
             "id": [
                 "Di Chat ada Inbox yang hanya kamu lihat: saat kamu dibayar, buka slip gajimu dari sana.",
                 "Daftar Chat memuat lebih banyak chat di layar, dan anggota tampil paling atas di halaman chat.",
-                "HP berhenti menerima notifikasi chat setelah orangnya keluar."
+                "HP berhenti menerima notifikasi chat setelah orangnya keluar.",
+                "Update masuk sendiri, tanpa hitung mundur, dan tidak pernah saat kamu mengetik atau berjualan.",
+                "Layar yang gagal dimuat sekarang memberi tahu, dengan tombol Coba Lagi."
             ]
         }
     },

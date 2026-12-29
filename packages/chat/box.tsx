@@ -205,7 +205,7 @@ export function PickedPhotos({
     const t = useT();
     if (photos.length === 0) return null;
     return (
-        <div className="flex gap-2 pt-1.5 pb-2">
+        <div data-hold-update className="flex gap-2 pt-1.5 pb-2">
             {photos.map((p) => (
                 <span key={p.local} className="relative size-16 shrink-0">
                     <img src={p.local} alt="" className="size-16 rounded-xl object-cover" />
