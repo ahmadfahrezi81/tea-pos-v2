@@ -34,7 +34,7 @@ export function Payslip({ id }: { id: string }) {
     const locale = useLocale();
     const pathname = useLocation({ select: (l) => l.pathname });
     const { data: slip } = usePayslip(id);
-    const { canWrite } = useAccess();
+    const { admin } = useAccess();
     const [confirm, setConfirm] = useState<Confirm | null>(null);
     const [warningDismissed, setWarningDismissed] = useState(false);
     const commission = usePayWrite(decisions.commission);
@@ -80,7 +80,7 @@ export function Payslip({ id }: { id: string }) {
                     onClick={() =>
                         setConfirm({ kind, id: r.id, status: s, label, amount: r.amount })
                     }
-                    disabled={slip.status !== "pending" || !canWrite}
+                    disabled={slip.status !== "pending" || !admin}
                     className={`p-2 rounded-lg disabled:opacity-40 ${
                         r.status === s
                             ? s === "approved"
@@ -132,7 +132,7 @@ export function Payslip({ id }: { id: string }) {
                     // With one left, its own buttons already are the day's.
                     pending.length > 1 &&
                     slip.status === "pending" &&
-                    canWrite && (
+                    admin && (
                         <div className="flex gap-2 px-4 py-3 border-t border-gray-100 bg-gray-50/60">
                             {(["rejected", "approved"] as const).map((s) => (
                                 <button
@@ -166,7 +166,7 @@ export function Payslip({ id }: { id: string }) {
                 }
             />
 
-            {slip.status === "pending" && slip.pending === 0 && canWrite && (
+            {slip.status === "pending" && slip.pending === 0 && admin && (
                 <FooterSlot>
                     <div className="bg-white border-t border-gray-200 px-4 py-3">
                         {left > 0 ? (

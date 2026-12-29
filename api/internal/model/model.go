@@ -6,6 +6,7 @@ package model
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -43,7 +44,11 @@ func (m Message) MarshalJSON() ([]byte, error) {
 		Text  string            `json:"text,omitempty"`
 		Image map[string]string `json:"image_url,omitempty"`
 	}
-	parts := []part{{Type: "text", Text: m.Content}}
+	var parts []part
+	// A photo without words: an empty text part is refused.
+	if m.Content != "" {
+		parts = append(parts, part{Type: "text", Text: m.Content})
+	}
 	for _, url := range m.Images {
 		parts = append(parts, part{Type: "image_url", Image: map[string]string{"url": url}})
 	}
@@ -133,6 +138,8 @@ type Client struct {
 	HTTP   *http.Client
 	// Wait is how long before the one retry; 0 is 1.5 s (tests pass a millisecond).
 	Wait time.Duration
+	// MaxOut caps one answer, thinking included; 0 is maxOut.
+	MaxOut int
 
 	mu        sync.Mutex
 	failures  int
@@ -244,7 +251,7 @@ type response struct {
 const maxOut = 2000
 
 func (c *Client) once(ctx context.Context, session string, messages []Message, tools []Tool) (Answer, error) {
-	body := request{Session: session, Messages: messages, Tools: tools, MaxTokens: maxOut,
+	body := request{Session: session, Messages: messages, Tools: tools, MaxTokens: cmp.Or(c.MaxOut, maxOut),
 		Provider: provider{ZDR: true, DataCollection: "deny", RequireParameters: true, Only: c.Hosts}}
 	if len(c.Models) == 1 {
 		body.Model = c.Models[0]

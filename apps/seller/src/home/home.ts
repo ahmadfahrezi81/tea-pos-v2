@@ -20,7 +20,7 @@ export function useProducts() {
         "get",
         "/tenants/{tenant}/products",
         { params: { path: { tenant } } },
-        { enabled: !!tenant, staleTime: STALE.COOL },
+        { enabled: !!tenant, staleTime: STALE.COOL, meta: { live: ["product"] } },
     );
 }
 
@@ -54,7 +54,14 @@ function useStoreWrite<V extends object>(
     return useApiMutation<unknown, V>(
         async (vars, headers) => {
             const res = await write({ path: { tenant, storeId } }, vars, headers);
-            if (res.error) throw res.error;
+            if (res.error) {
+                // This phone missed a change in the Office: the next try has the new price.
+                if ((res.error as { code?: string }).code === "product_changed")
+                    void queryClient.invalidateQueries({
+                        predicate: (q) => String(q.queryKey[1] ?? "").endsWith("/products"),
+                    });
+                throw res.error;
+            }
             return res.data;
         },
         {

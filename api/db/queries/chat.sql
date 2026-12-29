@@ -3,20 +3,21 @@
 -- general, chat admins for admin, the person for personal, whoever works the store for a store's, the people picked for a
 -- group. A chat admin may open any channel but someone's Inbox; 'owner' is the old
 -- Developer channel (task 138), empty and shown to nobody;
--- one they follow counts as theirs for badges, Activity and pushes (task 070).
+-- one they follow counts as theirs for badges, Activity and pushes (task 070). Someone's own Inbox
+-- needs no chat level (task 148). A demo store ('fake') has no channel: none is made, an old one is shown nowhere (task 155).
 
 -- name: EnsureChatChannels :exec
 -- Makes whichever of the caller's channels do not exist yet: General, their Inbox, Admin
 -- for a VIP (or admin: the VIP chat, kind admin), one per store they work (a chat admin: every
 -- store, for Other channels). Reads only, once they all exist.
 WITH want AS (
-    SELECT 'general'::text AS kind, NULL::uuid AS store_id, NULL::uuid AS user_id
+    SELECT 'general'::text AS kind, NULL::uuid AS store_id, NULL::uuid AS user_id WHERE @has_chat::bool
     UNION SELECT 'personal', NULL, @user_id::uuid
     UNION SELECT 'admin', NULL, NULL WHERE @chat_vip::bool
     UNION
     SELECT 'store', s.id, NULL
     FROM stores s
-    WHERE s.tenant_id = @tenant_id AND (@chat_admin::bool OR EXISTS (
+    WHERE s.tenant_id = @tenant_id AND s.status IS DISTINCT FROM 'fake' AND @has_chat AND (@chat_admin::bool OR EXISTS (
         SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = s.id AND sa.user_id = @user_id
     ))
 )
@@ -66,7 +67,7 @@ LEFT JOIN stores s ON s.id = c.store_id
 LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = @user_id
 LEFT JOIN chat_messages m ON m.id = c.last_message_id
 LEFT JOIN users au ON au.id = m.author_id
-WHERE c.tenant_id = @tenant_id AND s.deleted_at IS NULL AND (CASE c.kind
+WHERE c.tenant_id = @tenant_id AND s.deleted_at IS NULL AND s.status IS DISTINCT FROM 'fake' AND (@has_chat::bool OR c.kind = 'personal') AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id
@@ -93,7 +94,7 @@ SELECT c.id, c.kind, coalesce(s.name, c.name, '')::text AS name, coalesce(s.stat
     c.cleared_at
 FROM chat_channels c
 LEFT JOIN stores s ON s.id = c.store_id
-WHERE c.id = @id AND c.tenant_id = @tenant_id AND (CASE c.kind
+WHERE c.id = @id AND c.tenant_id = @tenant_id AND s.status IS DISTINCT FROM 'fake' AND (@has_chat::bool OR c.kind = 'personal') AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
         WHEN 'personal' THEN c.user_id = @user_id
@@ -124,7 +125,7 @@ JOIN users u ON u.id = a.user_id
 LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = a.user_id AND x.app = 'chat'
 LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = a.user_id
 WHERE c.id = @channel_id
-  AND (t.owner_id = a.user_id OR x.access IS NOT NULL)
+  AND (t.owner_id = a.user_id OR x.access IS NOT NULL OR c.kind = 'personal')
   AND (CASE c.kind
     WHEN 'general' THEN true
     WHEN 'admin' THEN t.owner_id = a.user_id OR x.access IN ('vip', 'admin')
@@ -146,11 +147,11 @@ SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS auth
     -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
     (SELECT count(*) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::int AS thread_replies,
     (SELECT max(tr.created_at) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::timestamptz AS thread_last,
-    coalesce((SELECT jsonb_agg(jsonb_build_object('name', fu.full_name, 'avatar', coalesce(fu.avatar_url, '')) ORDER BY f.at DESC)
+    coalesce((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('name', coalesce(fu.full_name, 'Assistant'), 'avatar', coalesce(fu.avatar_url, ''), 'assistant', CASE WHEN fu.id IS NULL THEN true END)) ORDER BY f.at DESC)
         FROM (SELECT tr.author_id, max(tr.created_at) AS at FROM chat_messages tr
-            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_id IS NOT NULL
+            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_type <> 'system'
             GROUP BY tr.author_id ORDER BY at DESC LIMIT 3) f
-        JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
+        LEFT JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
 LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread
@@ -172,11 +173,11 @@ SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS auth
     -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
     (SELECT count(*) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::int AS thread_replies,
     (SELECT max(tr.created_at) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::timestamptz AS thread_last,
-    coalesce((SELECT jsonb_agg(jsonb_build_object('name', fu.full_name, 'avatar', coalesce(fu.avatar_url, '')) ORDER BY f.at DESC)
+    coalesce((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('name', coalesce(fu.full_name, 'Assistant'), 'avatar', coalesce(fu.avatar_url, ''), 'assistant', CASE WHEN fu.id IS NULL THEN true END)) ORDER BY f.at DESC)
         FROM (SELECT tr.author_id, max(tr.created_at) AS at FROM chat_messages tr
-            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_id IS NOT NULL
+            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_type <> 'system'
             GROUP BY tr.author_id ORDER BY at DESC LIMIT 3) f
-        JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
+        LEFT JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
 LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread
@@ -197,11 +198,11 @@ SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS auth
     -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
     (SELECT count(*) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::int AS thread_replies,
     (SELECT max(tr.created_at) FROM chat_messages tr WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL)::timestamptz AS thread_last,
-    coalesce((SELECT jsonb_agg(jsonb_build_object('name', fu.full_name, 'avatar', coalesce(fu.avatar_url, '')) ORDER BY f.at DESC)
+    coalesce((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('name', coalesce(fu.full_name, 'Assistant'), 'avatar', coalesce(fu.avatar_url, ''), 'assistant', CASE WHEN fu.id IS NULL THEN true END)) ORDER BY f.at DESC)
         FROM (SELECT tr.author_id, max(tr.created_at) AS at FROM chat_messages tr
-            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_id IS NOT NULL
+            WHERE tr.thread_root_id = m.id AND tr.in_thread AND tr.deleted_at IS NULL AND tr.author_type <> 'system'
             GROUP BY tr.author_id ORDER BY at DESC LIMIT 3) f
-        JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
+        LEFT JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
 LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread
@@ -289,7 +290,7 @@ WITH chans AS (
     FROM chat_channels c
     LEFT JOIN stores s ON s.id = c.store_id
     LEFT JOIN chat_reads cr ON cr.channel_id = c.id AND cr.user_id = @user_id
-    WHERE c.tenant_id = @tenant_id
+    WHERE c.tenant_id = @tenant_id AND s.status IS DISTINCT FROM 'fake'
       AND (CASE c.kind
         WHEN 'general' THEN true
         WHEN 'admin' THEN @chat_vip::bool
@@ -349,7 +350,7 @@ WHERE (a.created_at, a.id) < (@cursor_at::timestamptz, @cursor_id::uuid)
     WHEN 'mentions' THEN a.mentions_me
     WHEN 'replies' THEN a.to_me OR a.thread_root IS NOT NULL
     WHEN 'reactions' THEN a.reaction
-    WHEN 'system' THEN a.author_id IS NULL AND NOT a.reaction
+    WHEN 'system' THEN a.author_type = 'system' AND NOT a.reaction
     ELSE true
   END)
 ORDER BY a.created_at DESC, a.id DESC
@@ -361,8 +362,9 @@ SELECT count(*)::int FROM (
     SELECT 1
     FROM chat_messages m
     JOIN chat_channels c ON c.id = m.channel_id
+    LEFT JOIN stores s ON s.id = c.store_id
     LEFT JOIN chat_reads cr ON cr.channel_id = c.id AND cr.user_id = @user_id
-    WHERE c.tenant_id = @tenant_id AND m.deleted_at IS NULL
+    WHERE c.tenant_id = @tenant_id AND s.status IS DISTINCT FROM 'fake' AND m.deleted_at IS NULL
       AND m.created_at > coalesce(c.cleared_at, '-infinity')
       AND (NOT m.in_thread OR EXISTS (SELECT 1 FROM chat_messages pr
           WHERE (pr.id = m.thread_root_id OR (pr.thread_root_id = m.thread_root_id AND pr.in_thread)) AND pr.deleted_at IS NULL
@@ -503,7 +505,7 @@ LIMIT @lim;
 SELECT m.id, m.metadata, m.created_at, coalesce(u.full_name, '')::text AS author_name
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
-WHERE m.channel_id = @channel_id AND m.deleted_at IS NULL AND m.metadata ? 'link'
+WHERE m.channel_id = @channel_id AND m.deleted_at IS NULL AND m.author_type <> 'assistant' AND m.metadata ? 'link'
   AND m.metadata->'link'->>'kind' <> 'whats_new'
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = @channel_id), '-infinity')
   -- A reply in a thread whose first message was deleted is out of sight too.

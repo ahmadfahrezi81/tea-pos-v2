@@ -28,3 +28,15 @@ func TestMentions(t *testing.T) {
 		}
 	}
 }
+
+func TestTagsAssistant(t *testing.T) {
+	names := []string{"Ani", "Assistant Budi"}
+	for body, want := range map[string]bool{
+		"@Assistant 5 lychee": true, "@assistant, berapa?": true, "sisa 5 @Asisten": true,
+		"Assistant 5": false, "@Assistants": false, "@Assistant Budi beli gula": false, "@Ani": false,
+	} {
+		if got := TagsAssistant(body, names); got != want {
+			t.Errorf("%q: %v", body, got)
+		}
+	}
+}

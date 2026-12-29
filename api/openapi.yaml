@@ -131,7 +131,7 @@ components:
             - array
             - "null"
         tagged:
-          description: "The people picked with an @, by id: the tools use exactly them"
+          description: "The people and stores picked from the lists, by id: the tools use exactly them"
           items:
             type: string
           maxItems: 10
@@ -162,7 +162,17 @@ components:
             - approve
             - reject
             - post
+            - buy
+            - check
+            - cost
           type: string
+        also:
+          description: Paid too, but not kept in stock
+          items:
+            $ref: "#/components/schemas/AssistantCardExtra"
+          type:
+            - array
+            - "null"
         amount:
           format: int64
           type: integer
@@ -171,8 +181,38 @@ components:
         count:
           format: int64
           type: integer
+        date:
+          description: "buy: the day it was bought"
+          format: date
+          type: string
         expiresAt:
           format: date-time
+          type: string
+        leftOut:
+          description: On the receipt, not for the business
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        lines:
+          items:
+            $ref: "#/components/schemas/AssistantCardLine"
+          type:
+            - array
+            - "null"
+        noPrice:
+          description: Saved purchases that have no price yet, by id, for someone who may give one
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        noPriceHere:
+          description: "A price was said, and left out: prices are the Office's"
+          type: boolean
+        paidFrom:
+          description: The pocket's name, in the person's language
           type: string
         people:
           items:
@@ -180,6 +220,13 @@ components:
           type:
             - array
             - "null"
+        prices:
+          description: The lines' own prices together, when that is not amount
+          format: int64
+          type: integer
+        receipt:
+          description: The question's photo goes to Finance with it
+          type: boolean
         result:
           description: "How it ended; empty while it waits. Changed: something in it changed first, nothing was saved"
           enum:
@@ -201,6 +248,65 @@ components:
       required:
         - action
         - expiresAt
+      type: object
+    AssistantCardExtra:
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        price:
+          format: int64
+          type: integer
+      required:
+        - name
+        - price
+      type: object
+    AssistantCardLine:
+      additionalProperties: false
+      properties:
+        amount:
+          description: "check: what is really there"
+          format: int64
+          type: integer
+        countedOn:
+          description: "buy: the count that already saw it, so it does not add"
+          format: date
+          type: string
+        date:
+          description: "cost: the day it was bought"
+          format: date
+          type: string
+        daysLeft:
+          description: After this
+          format: int64
+          type: integer
+        expected:
+          description: "check: what the app thought"
+          format: int64
+          type: integer
+        name:
+          type: string
+        new:
+          description: Added to the list with this
+          type: boolean
+        price:
+          format: int64
+          type: integer
+        same:
+          description: "buy: the same item, amount and day is saved already"
+          type: boolean
+        unit:
+          enum:
+            - pack
+            - bottle
+            - box
+            - sack
+            - pcs
+          type: string
+      required:
+        - name
+        - amount
+        - unit
       type: object
     AssistantCardOutputBody:
       additionalProperties: false
@@ -276,9 +382,9 @@ components:
             - failed
           type: string
         tagged:
-          description: The people tagged in a question
+          description: The people and stores picked in a question
           items:
-            $ref: "#/components/schemas/AssistantPerson"
+            $ref: "#/components/schemas/AssistantTag"
           type:
             - array
             - "null"
@@ -308,18 +414,6 @@ components:
           type: string
       required:
         - items
-      type: object
-    AssistantPerson:
-      additionalProperties: false
-      properties:
-        id:
-          format: uuid
-          type: string
-        name:
-          type: string
-      required:
-        - id
-        - name
       type: object
     AssistantPhoto:
       additionalProperties: false
@@ -366,6 +460,35 @@ components:
       required:
         - unread
       type: object
+    AssistantStoresOutputBody:
+      additionalProperties: false
+      properties:
+        stores:
+          items:
+            $ref: "#/components/schemas/AssistantTag"
+          type:
+            - array
+            - "null"
+      required:
+        - stores
+      type: object
+    AssistantTag:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+        kind:
+          description: Absent for a person
+          enum:
+            - store
+          type: string
+        name:
+          type: string
+      required:
+        - id
+        - name
+      type: object
     Bank:
       additionalProperties: false
       properties:
@@ -375,6 +498,92 @@ components:
           type: string
         name:
           type: string
+      type: object
+    CatalogChange:
+      additionalProperties: false
+      properties:
+        imageUrl:
+          description: From POST /files (purpose product_image), or the one it has
+          maxLength: 1000
+          type: string
+        items:
+          description: "The supply that goes in it; left out of a change: as it was"
+          items:
+            format: uuid
+            type: string
+          maxItems: 100
+          type: array
+        name:
+          maxLength: 60
+          minLength: 1
+          type: string
+        price:
+          description: "Rupiah: what sellers charge from now on"
+          format: int64
+          maximum: 10000000
+          minimum: 1
+          type: integer
+        sold:
+          description: "false: it leaves the seller app, and stays in old orders"
+          type: boolean
+      required:
+        - name
+        - price
+        - sold
+      type: object
+    CatalogItem:
+      additionalProperties: false
+      properties:
+        icon:
+          type: string
+        id:
+          format: uuid
+          type: string
+        name:
+          type: string
+      required:
+        - id
+        - name
+      type: object
+    CatalogOutputBody:
+      additionalProperties: false
+      properties:
+        products:
+          description: Sold ones first, most popular on top
+          items:
+            $ref: "#/components/schemas/CatalogProduct"
+          type: array
+      required:
+        - products
+      type: object
+    CatalogProduct:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+        imageUrl:
+          type: string
+        items:
+          description: The supply that goes in it
+          items:
+            $ref: "#/components/schemas/CatalogItem"
+          type: array
+        name:
+          type: string
+        price:
+          description: Rupiah
+          format: int64
+          type: integer
+        sold:
+          description: In the seller app now
+          type: boolean
+      required:
+        - id
+        - name
+        - price
+        - sold
+        - items
       type: object
     ChangePaymentInputBody:
       additionalProperties: false
@@ -398,6 +607,9 @@ components:
     ChatActivity:
       additionalProperties: false
       properties:
+        answer:
+          $ref: "#/components/schemas/ChatAnswer"
+          description: Set when the Assistant wrote it, for whoever tagged it (task 152)
         at:
           format: date-time
           type: string
@@ -532,6 +744,123 @@ components:
         - names
         - emojis
       type: object
+    ChatAnswer:
+      additionalProperties: false
+      properties:
+        cards:
+          items:
+            $ref: "#/components/schemas/ChatCard"
+          type:
+            - array
+            - "null"
+        to:
+          format: uuid
+          type: string
+        toName:
+          type: string
+      required:
+        - to
+        - toName
+      type: object
+    ChatCard:
+      additionalProperties: false
+      properties:
+        action:
+          enum:
+            - approve
+            - reject
+            - post
+            - buy
+            - check
+            - cost
+          type: string
+        also:
+          description: Paid too, but not kept in stock
+          items:
+            $ref: "#/components/schemas/AssistantCardExtra"
+          type:
+            - array
+            - "null"
+        amount:
+          format: int64
+          type: integer
+        channel:
+          type: string
+        count:
+          format: int64
+          type: integer
+        date:
+          description: "buy: the day it was bought"
+          format: date
+          type: string
+        expiresAt:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        leftOut:
+          description: On the receipt, not for the business
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        lines:
+          items:
+            $ref: "#/components/schemas/AssistantCardLine"
+          type:
+            - array
+            - "null"
+        noPrice:
+          description: Saved purchases that have no price yet, by id, for someone who may give one
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        noPriceHere:
+          description: "A price was said, and left out: prices are the Office's"
+          type: boolean
+        paidFrom:
+          description: The pocket's name, in the person's language
+          type: string
+        people:
+          items:
+            $ref: "#/components/schemas/AssistantCardPerson"
+          type:
+            - array
+            - "null"
+        prices:
+          description: The lines' own prices together, when that is not amount
+          format: int64
+          type: integer
+        receipt:
+          description: The question's photo goes to Finance with it
+          type: boolean
+        result:
+          description: "How it ended; empty while it waits. Changed: something in it changed first, nothing was saved"
+          enum:
+            - confirmed
+            - cancelled
+            - changed
+          type: string
+        screen:
+          description: The screen shared with the message, in words
+          type: string
+        tagged:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        text:
+          type: string
+      required:
+        - id
+        - action
+        - expiresAt
+      type: object
     ChatChannel:
       additionalProperties: false
       properties:
@@ -650,6 +979,8 @@ components:
     ChatFace:
       additionalProperties: false
       properties:
+        assistant:
+          type: boolean
         avatar:
           type: string
         name:
@@ -778,6 +1109,7 @@ components:
             - payout
             - whats_new
             - waiting
+            - supply
           type: string
         notes:
           items:
@@ -878,6 +1210,9 @@ components:
     ChatMessage:
       additionalProperties: false
       properties:
+        answer:
+          $ref: "#/components/schemas/ChatAnswer"
+          description: Set when the Assistant wrote it, for whoever tagged it (task 152)
         at:
           format: date-time
           type: string
@@ -1921,6 +2256,7 @@ components:
       properties:
         code:
           enum:
+            - admin_kept
             - already_member
             - app_too_old
             - assistant_busy
@@ -2002,6 +2338,7 @@ components:
             - preview_changed
             - preview_expired
             - product_changed
+            - product_not_found
             - product_not_sold
             - proof_required
             - route_not_found
@@ -2012,6 +2349,22 @@ components:
             - store_not_found
             - store_not_open
             - store_required
+            - supply_bad_cost
+            - supply_bad_date
+            - supply_bad_item
+            - supply_bad_line
+            - supply_bad_unit
+            - supply_check_late
+            - supply_check_not_found
+            - supply_check_not_latest
+            - supply_entry_not_found
+            - supply_entry_type
+            - supply_has_cost
+            - supply_item_not_found
+            - supply_name_taken
+            - supply_receipt_not_found
+            - supply_recipe_changed
+            - supply_unit_locked
             - task_not_due
             - task_not_found
             - tick_closed
@@ -2758,22 +3111,22 @@ components:
       additionalProperties: false
       properties:
         backoffice:
-          description: guest, admin, or '' for none
+          description: guest, member, admin, or '' for none
           type: string
         center:
           description: "member, admin, or '' for none: Tea-Center"
           type: string
         chat:
-          description: "member, admin, or '' for none: shown inside either app"
+          description: "member, vip, admin, or '' for none: shown inside the other apps"
           type: string
         finance:
-          description: "guest, admin, or '' for none: the backoffice's Finance"
+          description: Follows backoffice; only for apps from before 2026.12.18, ignored when saving
           type: string
         seller:
           description: member, or '' for none
           type: string
         tasks:
-          description: "guest, admin, or '' for none: the backoffice's Tasks"
+          description: Follows backoffice; only for apps from before 2026.12.18, ignored when saving
           type: string
       required:
         - seller
@@ -4518,6 +4871,905 @@ components:
         - date
         - stores
       type: object
+    SupplyBoughtLine:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          type: integer
+        ask:
+          description: "Bought the day of the last count: only the person knows whether it was in it"
+          type: boolean
+        counted:
+          description: "The last count already saw it: it does not add to what is left"
+          type: boolean
+        countedOn:
+          format: date
+          type: string
+        daysLeft:
+          format: int64
+          type: integer
+        entryId:
+          description: None in a preview
+          format: uuid
+          type: string
+        itemId:
+          description: None for a new item in a preview
+          format: uuid
+          type: string
+        left:
+          description: "After this; none: never counted"
+          format: int64
+          type: integer
+        name:
+          type: string
+        new:
+          description: The line made its item
+          type: boolean
+        price:
+          format: int64
+          type: integer
+        same:
+          description: The same item, amount and day is saved already
+          type: boolean
+        unclear:
+          description: "Preview: not the item's own unit; say how many of its own it is"
+          enum:
+            - unit
+          type: string
+        unit:
+          enum:
+            - pack
+            - bottle
+            - box
+            - sack
+            - pcs
+          type: string
+      required:
+        - name
+        - unit
+        - amount
+      type: object
+    SupplyBuyInputBody:
+      additionalProperties: false
+      properties:
+        cost:
+          $ref: "#/components/schemas/SupplyCost"
+          description: Only from the Office
+        date:
+          description: "The day it was bought; none: today"
+          format: date
+          type: string
+        expect:
+          description: "seen, from the preview: refused (preview_changed) when an item, a purchase or a count it rests on changed since"
+          maxLength: 64
+          type: string
+        lines:
+          items:
+            $ref: "#/components/schemas/SupplyBuyLine"
+          maxItems: 100
+          minItems: 1
+          type: array
+        note:
+          maxLength: 500
+          type: string
+      required:
+        - lines
+      type: object
+    SupplyBuyLine:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          maximum: 9999999
+          minimum: 1
+          type: integer
+        inCount:
+          description: "Whether the item's last count already saw it; none: by the date"
+          type: boolean
+        itemId:
+          format: uuid
+          type: string
+        new:
+          $ref: "#/components/schemas/SupplyItemFields"
+        price:
+          description: "Rupiah: this line's own, when there is a cost"
+          format: int64
+          minimum: 0
+          type: integer
+        unit:
+          description: "The word said for what the amount is in; none: the item's own. Another than the item's own is refused, never worked out"
+          maxLength: 20
+          type: string
+      required:
+        - amount
+      type: object
+    SupplyBuyOutputBody:
+      additionalProperties: false
+      properties:
+        cost:
+          $ref: "#/components/schemas/SupplyCostDone"
+        lines:
+          items:
+            $ref: "#/components/schemas/SupplyBoughtLine"
+          type: array
+        seen:
+          description: "A preview's: send it back as expect"
+          type: string
+      required:
+        - lines
+        - seen
+      type: object
+    SupplyCheckInputBody:
+      additionalProperties: false
+      properties:
+        at:
+          description: "When it was counted, at most a day ago; none: now"
+          format: date-time
+          type: string
+        expect:
+          description: "seen, from the preview: refused (preview_changed) when an item, a purchase or a count it rests on changed since"
+          maxLength: 64
+          type: string
+        lines:
+          items:
+            $ref: "#/components/schemas/SupplyCountLine"
+          maxItems: 200
+          minItems: 1
+          type: array
+        stockCheck:
+          description: The whole stock check, not only some items
+          type: boolean
+      required:
+        - lines
+      type: object
+    SupplyCheckOutputBody:
+      additionalProperties: false
+      properties:
+        lines:
+          items:
+            $ref: "#/components/schemas/SupplyCountedLine"
+          type: array
+        seen:
+          description: "A preview's: send it back as expect"
+          type: string
+      required:
+        - lines
+        - seen
+      type: object
+    SupplyCost:
+      additionalProperties: false
+      properties:
+        also:
+          description: "What else it paid for, not kept in stock (soap): added to the spending's note"
+          maxLength: 300
+          type: string
+        assistantPhoto:
+          description: "In place of photo: the path of the caller's own photo to the Assistant; copied to the receipts"
+          maxLength: 300
+          type: string
+        checkId:
+          description: The pocket's balance check it was already missing at (missing in the preview), so it is not counted twice
+          format: uuid
+          type: string
+        from:
+          description: The pocket it was paid from
+          format: uuid
+          type: string
+        photo:
+          description: The receipt's address, from POST /files (purpose reimbursement)
+          type: string
+        total:
+          description: "Rupiah; none: the prices together"
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - from
+      type: object
+    SupplyCostDone:
+      additionalProperties: false
+      properties:
+        missing:
+          $ref: "#/components/schemas/SupplyMissing"
+          description: "That pocket was counted after this was bought and was short by at least this: ask whether it was this"
+        prices:
+          description: The lines' own prices together, when given
+          format: int64
+          type: integer
+        spendingId:
+          description: The spending made in Finance; none in a preview
+          format: uuid
+          type: string
+        total:
+          format: int64
+          type: integer
+      required:
+        - total
+      type: object
+    SupplyCostInputBody:
+      additionalProperties: false
+      properties:
+        also:
+          description: "What else it paid for, not kept in stock (soap): added to the spending's note"
+          maxLength: 300
+          type: string
+        assistantPhoto:
+          description: "In place of photo: the path of the caller's own photo to the Assistant; copied to the receipts"
+          maxLength: 300
+          type: string
+        checkId:
+          description: The pocket's balance check it was already missing at (missing in the preview), so it is not counted twice
+          format: uuid
+          type: string
+        entries:
+          items:
+            $ref: "#/components/schemas/SupplyPrice"
+          maxItems: 30
+          minItems: 1
+          type: array
+        expect:
+          description: "seen, from the preview: refused (preview_changed) when an item, a purchase or a count it rests on changed since"
+          maxLength: 64
+          type: string
+        from:
+          description: The pocket it was paid from
+          format: uuid
+          type: string
+        photo:
+          description: The receipt's address, from POST /files (purpose reimbursement)
+          type: string
+        total:
+          description: "Rupiah; none: the prices together"
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - entries
+        - from
+      type: object
+    SupplyCostOutputBody:
+      additionalProperties: false
+      properties:
+        missing:
+          $ref: "#/components/schemas/SupplyMissing"
+          description: "That pocket was counted after this was bought and was short by at least this: ask whether it was this"
+        prices:
+          description: The lines' own prices together, when given
+          format: int64
+          type: integer
+        seen:
+          description: "A preview's: send it back as expect"
+          type: string
+        spendingId:
+          description: The spending made in Finance; none in a preview
+          format: uuid
+          type: string
+        total:
+          format: int64
+          type: integer
+      required:
+        - seen
+        - total
+      type: object
+    SupplyCountLine:
+      additionalProperties: false
+      properties:
+        counted:
+          description: The full ones really there
+          format: int64
+          maximum: 9999999
+          minimum: 0
+          type: integer
+        itemId:
+          format: uuid
+          type: string
+        new:
+          $ref: "#/components/schemas/SupplyItemFields"
+        unit:
+          description: "The word said for what the amount is in; none: the item's own. Another than the item's own is refused, never worked out"
+          maxLength: 20
+          type: string
+      required:
+        - counted
+      type: object
+    SupplyCountedLine:
+      additionalProperties: false
+      properties:
+        checkId:
+          description: None in a preview
+          format: uuid
+          type: string
+        counted:
+          format: int64
+          type: integer
+        daysLeft:
+          format: int64
+          type: integer
+        expected:
+          description: What the app thought; none at the first count
+          format: int64
+          type: integer
+        itemId:
+          format: uuid
+          type: string
+        name:
+          type: string
+        new:
+          description: The line made its item
+          type: boolean
+        unclear:
+          enum:
+            - unit
+          type: string
+        unit:
+          enum:
+            - pack
+            - bottle
+            - box
+            - sack
+            - pcs
+          type: string
+      required:
+        - name
+        - unit
+        - counted
+      type: object
+    SupplyEntriesOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/SupplyEntry"
+          type: array
+        next:
+          type: string
+      required:
+        - items
+      type: object
+    SupplyEntry:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          type: integer
+        amountBefore:
+          description: Before its latest change
+          format: int64
+          type: integer
+        changedAt:
+          format: date-time
+          type: string
+        changedBy:
+          type: string
+        counted:
+          description: The item's last count already saw it, so it does not add to what is left
+          type: boolean
+        countedOn:
+          description: The day of the item's last count
+          format: date
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        createdBy:
+          type: string
+        date:
+          description: The day it was bought
+          format: date
+          type: string
+        id:
+          format: uuid
+          type: string
+        item:
+          type: string
+        itemId:
+          format: uuid
+          type: string
+        note:
+          type: string
+        price:
+          description: "Rupiah: its own share, when known"
+          format: int64
+          type: integer
+        spending:
+          description: "Rupiah: that whole spending"
+          format: int64
+          type: integer
+        spendingId:
+          description: "The spending in Finance; none: no price yet"
+          format: uuid
+          type: string
+        spendingItems:
+          description: How many purchases it paid
+          format: int64
+          type: integer
+        unit:
+          enum:
+            - pack
+            - bottle
+            - box
+            - sack
+            - pcs
+          type: string
+      required:
+        - id
+        - itemId
+        - item
+        - unit
+        - amount
+        - date
+        - counted
+        - createdBy
+        - createdAt
+      type: object
+    SupplyHistoryOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/SupplyLine"
+          type: array
+      required:
+        - items
+      type: object
+    SupplyItem:
+      additionalProperties: false
+      properties:
+        bought:
+          description: What came in since the last count, or ever when never counted
+          format: int64
+          type: integer
+        checkedAt:
+          format: date-time
+          type: string
+        checkedBy:
+          type: string
+        checkedByAvatar:
+          type: string
+        daysLeft:
+          description: "None: never counted, or nothing uses it by itself"
+          format: int64
+          type: integer
+        icon:
+          description: "Its picture, by the apps' own names; none: guessed from its name"
+          maxLength: 20
+          type: string
+        id:
+          format: uuid
+          type: string
+        lastOpen:
+          description: left is 0, but one is still in use
+          type: boolean
+        left:
+          description: "The full ones; may be below 0 (then it needs a count). None: never counted"
+          format: int64
+          type: integer
+        low:
+          description: It runs out in under lowDays
+          type: boolean
+        name:
+          maxLength: 60
+          minLength: 1
+          type: string
+        perWeek:
+          description: What a normal week uses, by the last 14 days
+          format: double
+          type: number
+        products:
+          description: "The products it goes in; left out of a change: as they were"
+          items:
+            format: uuid
+            type: string
+          maxItems: 200
+          type: array
+        recipePerWeek:
+          description: What a week would use by the recipe, when the counts say clearly otherwise
+          format: double
+          type: number
+        unit:
+          description: What is counted, in whole ones
+          enum:
+            - pack
+            - bottle
+            - box
+            - sack
+            - pcs
+          type: string
+        watched:
+          description: Warn before it runs out
+          type: boolean
+      required:
+        - id
+        - bought
+        - name
+        - unit
+      type: object
+    SupplyItemFields:
+      additionalProperties: false
+      properties:
+        icon:
+          description: "Its picture, by the apps' own names; none: guessed from its name"
+          maxLength: 20
+          type: string
+        name:
+          maxLength: 60
+          minLength: 1
+          type: string
+        products:
+          description: "The products it goes in; left out of a change: as they were"
+          items:
+            format: uuid
+            type: string
+          maxItems: 200
+          type: array
+        unit:
+          description: What is counted, in whole ones
+          enum:
+            - pack
+            - bottle
+            - box
+            - sack
+            - pcs
+          type: string
+        watched:
+          description: Warn before it runs out
+          type: boolean
+      required:
+        - name
+        - unit
+      type: object
+    SupplyLine:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          type: integer
+        amountBefore:
+          format: int64
+          type: integer
+        at:
+          format: date-time
+          type: string
+        createdBy:
+          type: string
+        date:
+          format: date
+          type: string
+        expected:
+          description: "check: what the app thought; none at the first"
+          format: int64
+          type: integer
+        id:
+          format: uuid
+          type: string
+        item:
+          type: string
+        itemId:
+          format: uuid
+          type: string
+        kind:
+          enum:
+            - bought
+            - check
+          type: string
+        latest:
+          description: "check: the item's latest, the only one that can be taken back"
+          type: boolean
+        note:
+          type: string
+        price:
+          description: "Rupiah: its own share, when known"
+          format: int64
+          type: integer
+        spending:
+          description: "Rupiah: that whole spending"
+          format: int64
+          type: integer
+        spendingId:
+          description: "The spending in Finance; none: no price yet"
+          format: uuid
+          type: string
+        spendingItems:
+          description: How many purchases it paid
+          format: int64
+          type: integer
+        stockCheckId:
+          description: "check: the stock check it was part of; none: one item by itself"
+          format: uuid
+          type: string
+        unit:
+          enum:
+            - pack
+            - bottle
+            - box
+            - sack
+            - pcs
+          type: string
+      required:
+        - kind
+        - id
+        - itemId
+        - item
+        - unit
+        - date
+        - at
+        - amount
+        - createdBy
+      type: object
+    SupplyLow:
+      additionalProperties: false
+      properties:
+        days:
+          format: int64
+          maximum: 14
+          minimum: 1
+          type: integer
+      required:
+        - days
+      type: object
+    SupplyMissing:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Rupiah still unexplained there
+          format: int64
+          type: integer
+        at:
+          format: date-time
+          type: string
+        checkId:
+          format: uuid
+          type: string
+      required:
+        - checkId
+        - at
+        - amount
+      type: object
+    SupplyOutputBody:
+      additionalProperties: false
+      properties:
+        checkDue:
+          description: This week's stock check, since Monday, is still to be done
+          type: boolean
+        items:
+          description: What runs out first, then the rest by name
+          items:
+            $ref: "#/components/schemas/SupplyItem"
+          type: array
+        lastCheck:
+          $ref: "#/components/schemas/SupplyStockCheck"
+          description: The last one
+        lowDays:
+          description: Under this many days an item is low, the same for every item
+          format: int64
+          type: integer
+        paidFrom:
+          description: The pocket last paid from; only in the Office
+          format: uuid
+          type: string
+        products:
+          description: What we sell, to say what an item goes in
+          items:
+            $ref: "#/components/schemas/SupplyProduct"
+          type: array
+      required:
+        - items
+        - products
+        - checkDue
+        - lowDays
+      type: object
+    SupplyPrice:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+        price:
+          description: "Rupiah: this one's own"
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - id
+      type: object
+    SupplyProduct:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+        imageUrl:
+          type: string
+        name:
+          type: string
+        sold:
+          type: boolean
+      required:
+        - id
+        - name
+        - sold
+      type: object
+    SupplyReceipt:
+      additionalProperties: false
+      properties:
+        date:
+          description: The day on it, when it has one
+          format: date
+          type: string
+        id:
+          format: uuid
+          type: string
+        lines:
+          items:
+            $ref: "#/components/schemas/SupplyReceiptLine"
+          type: array
+        status:
+          enum:
+            - reading
+            - done
+            - failed
+          type: string
+        total:
+          description: Rupiah; only in the Office
+          format: int64
+          type: integer
+      required:
+        - id
+        - status
+        - lines
+      type: object
+    SupplyReceiptInputBody:
+      additionalProperties: false
+      properties:
+        photo:
+          description: Its address, from POST /files (purpose reimbursement)
+          maxLength: 500
+          type: string
+      required:
+        - photo
+      type: object
+    SupplyReceiptLine:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          type: integer
+        itemId:
+          description: "The item it is; none: not on our list"
+          format: uuid
+          type: string
+        name:
+          description: As the receipt has it
+          type: string
+        unit:
+          enum:
+            - pack
+            - bottle
+            - box
+            - sack
+            - pcs
+          type: string
+      required:
+        - name
+        - unit
+        - amount
+      type: object
+    SupplyRecipe:
+      additionalProperties: false
+      properties:
+        groups:
+          items:
+            $ref: "#/components/schemas/SupplyRecipeGroup"
+          type: array
+        updatedAt:
+          format: date-time
+          type: string
+        updatedBy:
+          type: string
+      required:
+        - groups
+      type: object
+    SupplyRecipeGroup:
+      additionalProperties: false
+      properties:
+        lines:
+          items:
+            $ref: "#/components/schemas/SupplyRecipeLine"
+          type: array
+        title:
+          type: string
+      required:
+        - title
+        - lines
+      type: object
+    SupplyRecipeGroupFields:
+      additionalProperties: false
+      properties:
+        lines:
+          items:
+            $ref: "#/components/schemas/SupplyRecipeLineFields"
+          maxItems: 60
+          type: array
+        title:
+          maxLength: 60
+          minLength: 1
+          type: string
+      required:
+        - title
+        - lines
+      type: object
+    SupplyRecipeLine:
+      additionalProperties: false
+      properties:
+        again:
+          description: "A line above already says it for these items: this one is not used"
+          type: boolean
+        amount:
+          description: "In one cup: 40 g, about 2 g, to taste"
+          maxLength: 40
+          type: string
+        cups:
+          description: "How many cups one is enough for, by this; none: not known"
+          format: int64
+          type: integer
+        holds:
+          description: "What one pack or bottle holds: 1 kg, 25 cups"
+          maxLength: 40
+          type: string
+        items:
+          description: "The items it is; none: not kept in Supply"
+          items:
+            format: uuid
+            type: string
+          maxItems: 200
+          type: array
+        what:
+          description: In their own words; alone, a note
+          maxLength: 200
+          minLength: 1
+          type: string
+      required:
+        - what
+      type: object
+    SupplyRecipeLineFields:
+      additionalProperties: false
+      properties:
+        amount:
+          description: "In one cup: 40 g, about 2 g, to taste"
+          maxLength: 40
+          type: string
+        holds:
+          description: "What one pack or bottle holds: 1 kg, 25 cups"
+          maxLength: 40
+          type: string
+        items:
+          description: "The items it is; none: not kept in Supply"
+          items:
+            format: uuid
+            type: string
+          maxItems: 200
+          type: array
+        what:
+          description: In their own words; alone, a note
+          maxLength: 200
+          minLength: 1
+          type: string
+      required:
+        - what
+      type: object
+    SupplyStockCheck:
+      additionalProperties: false
+      properties:
+        at:
+          format: date-time
+          type: string
+        by:
+          type: string
+      required:
+        - at
+        - by
+      type: object
     Task:
       additionalProperties: false
       properties:
@@ -4923,6 +6175,42 @@ components:
           maximum: 1000000
           minimum: 0
           type: integer
+      type: object
+    UpdateSupplyEntryInputBody:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          maximum: 9999999
+          minimum: 1
+          type: integer
+        date:
+          format: date
+          type: string
+        inCount:
+          description: "Whether the item's last count already saw it; none: by its date"
+          type: boolean
+        note:
+          maxLength: 500
+          type: string
+      required:
+        - amount
+        - date
+      type: object
+    UpdateSupplyRecipeInputBody:
+      additionalProperties: false
+      properties:
+        groups:
+          items:
+            $ref: "#/components/schemas/SupplyRecipeGroupFields"
+          maxItems: 30
+          type: array
+        seen:
+          description: "updatedAt of the one this was changed from; none: there was none"
+          format: date-time
+          type: string
+      required:
+        - groups
       type: object
     UploadInputBody:
       additionalProperties: false
@@ -5424,8 +6712,6 @@ paths:
       tags:
         - assistant
       x-access:
-        app: backoffice
-        level: admin
         tenant: true
         repeatable: true
         signedIn: true
@@ -5461,8 +6747,6 @@ paths:
       tags:
         - assistant
       x-access:
-        app: backoffice
-        level: admin
         tenant: true
         repeatable: true
         signedIn: true
@@ -5516,8 +6800,6 @@ paths:
       tags:
         - assistant
       x-access:
-        app: backoffice
-        level: admin
         tenant: true
         signedIn: true
     post:
@@ -5551,8 +6833,6 @@ paths:
       tags:
         - assistant
       x-access:
-        app: backoffice
-        level: admin
         tenant: true
         idempotent: true
         signedIn: true
@@ -5584,10 +6864,36 @@ paths:
       tags:
         - assistant
       x-access:
-        app: backoffice
-        level: admin
         tenant: true
         repeatable: true
+        signedIn: true
+  /tenants/{tenant}/assistant/stores:
+    get:
+      operationId: listAssistantStores
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantStoresOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: The stores a question can pick, for someone with Office access
+      tags:
+        - assistant
+      x-access:
+        tenant: true
         signedIn: true
   /tenants/{tenant}/assistant/turns/{id}/rating:
     put:
@@ -5623,10 +6929,117 @@ paths:
       tags:
         - assistant
       x-access:
+        tenant: true
+        repeatable: true
+        signedIn: true
+  /tenants/{tenant}/catalog:
+    get:
+      operationId: listCatalog
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Every product, sold or not, with the supply that goes in it
+      tags:
+        - catalog
+      x-access:
+        app: backoffice
+        level: guest
+        tenant: true
+        signedIn: true
+    post:
+      operationId: createProduct
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogProduct"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Add a product; an open seller app shows it at once
+      tags:
+        - catalog
+      x-access:
         app: backoffice
         level: admin
         tenant: true
-        repeatable: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/catalog/{id}:
+    put:
+      operationId: updateProduct
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogProduct"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Change a product, or stop selling it; sold orders keep their price
+      tags:
+        - catalog
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
         signedIn: true
   /tenants/{tenant}/chat/activity:
     get:
@@ -5723,8 +7136,6 @@ paths:
       tags:
         - chat
       x-access:
-        app: chat
-        level: member
         tenant: true
         signedIn: true
   /tenants/{tenant}/chat/channels/{id}:
@@ -5759,8 +7170,6 @@ paths:
       tags:
         - chat
       x-access:
-        app: chat
-        level: member
         tenant: true
         signedIn: true
   /tenants/{tenant}/chat/channels/{id}/clear:
@@ -5953,8 +7362,6 @@ paths:
       tags:
         - chat
       x-access:
-        app: chat
-        level: member
         tenant: true
         signedIn: true
     post:
@@ -6255,8 +7662,6 @@ paths:
       tags:
         - chat
       x-access:
-        app: chat
-        level: member
         tenant: true
         repeatable: true
         signedIn: true
@@ -6724,7 +8129,7 @@ paths:
         - store
       x-access:
         app: backoffice
-        level: admin
+        level: member
         tenant: true
         idempotent: true
         signedIn: true
@@ -6810,7 +8215,7 @@ paths:
         - store
       x-access:
         app: backoffice
-        level: admin
+        level: member
         tenant: true
         idempotent: true
         signedIn: true
@@ -6887,7 +8292,7 @@ paths:
         - store
       x-access:
         app: backoffice
-        level: admin
+        level: member
         tenant: true
         idempotent: true
         signedIn: true
@@ -6929,7 +8334,7 @@ paths:
         - store
       x-access:
         app: backoffice
-        level: admin
+        level: member
         tenant: true
         idempotent: true
         signedIn: true
@@ -7006,7 +8411,6 @@ paths:
       x-access:
         app: backoffice
         level: guest
-        area: finance
         tenant: true
         signedIn: true
   /tenants/{tenant}/finance/checks:
@@ -7042,8 +8446,7 @@ paths:
         - finance
       x-access:
         app: backoffice
-        level: admin
-        area: finance
+        level: member
         tenant: true
         idempotent: true
         signedIn: true
@@ -7076,8 +8479,7 @@ paths:
         - finance
       x-access:
         app: backoffice
-        level: admin
-        area: finance
+        level: member
         tenant: true
         idempotent: true
         signedIn: true
@@ -7114,7 +8516,6 @@ paths:
       x-access:
         app: backoffice
         level: guest
-        area: finance
         tenant: true
         signedIn: true
   /tenants/{tenant}/finance/entries:
@@ -7150,8 +8551,7 @@ paths:
         - finance
       x-access:
         app: backoffice
-        level: admin
-        area: finance
+        level: member
         tenant: true
         idempotent: true
         signedIn: true
@@ -7184,8 +8584,7 @@ paths:
         - finance
       x-access:
         app: backoffice
-        level: admin
-        area: finance
+        level: member
         tenant: true
         repeatable: true
         signedIn: true
@@ -7222,7 +8621,6 @@ paths:
       x-access:
         app: backoffice
         level: guest
-        area: finance
         tenant: true
         signedIn: true
     put:
@@ -7263,8 +8661,7 @@ paths:
         - finance
       x-access:
         app: backoffice
-        level: admin
-        area: finance
+        level: member
         tenant: true
         idempotent: true
         signedIn: true
@@ -7306,7 +8703,6 @@ paths:
       x-access:
         app: backoffice
         level: guest
-        area: finance
         tenant: true
         signedIn: true
   /tenants/{tenant}/finance/months:
@@ -7347,7 +8743,6 @@ paths:
       x-access:
         app: backoffice
         level: guest
-        area: finance
         tenant: true
         signedIn: true
   /tenants/{tenant}/finance/places/{id}:
@@ -7389,8 +8784,7 @@ paths:
         - finance
       x-access:
         app: backoffice
-        level: admin
-        area: finance
+        level: member
         tenant: true
         repeatable: true
         signedIn: true
@@ -7732,7 +9126,7 @@ paths:
         - store
       x-access:
         app: backoffice
-        level: admin
+        level: member
         tenant: true
         idempotent: true
         signedIn: true
@@ -7768,7 +9162,7 @@ paths:
         - store
       x-access:
         app: backoffice
-        level: admin
+        level: member
         tenant: true
         signedIn: true
     put:
@@ -7809,7 +9203,7 @@ paths:
         - store
       x-access:
         app: backoffice
-        level: admin
+        level: member
         tenant: true
         idempotent: true
         signedIn: true
@@ -9472,6 +10866,819 @@ paths:
         tenant: true
         idempotent: true
         signedIn: true
+  /tenants/{tenant}/supply:
+    get:
+      operationId: getSupply
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "Every item: what is left, and for how many days"
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: guest
+        altApp: center
+        altLevel: member
+        tenant: true
+        signedIn: true
+  /tenants/{tenant}/supply/checks:
+    post:
+      operationId: checkSupply
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplyCheckInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyCheckOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: How many are left, of one item or of all (a stock check)
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        altApp: center
+        altLevel: member
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/supply/checks/preview:
+    post:
+      operationId: previewCheckSupply
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplyCheckInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyCheckOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: What saving a count would do; saves nothing
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        altApp: center
+        altLevel: member
+        tenant: true
+        repeatable: true
+        signedIn: true
+  /tenants/{tenant}/supply/checks/{id}:
+    delete:
+      operationId: deleteSupplyCheck
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "Take back an item's latest count (soft): the one before counts again"
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        altApp: center
+        altLevel: member
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/supply/costs:
+    post:
+      operationId: costSupply
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplyCostInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyCostOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "What purchases cost: one spending in Finance"
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/supply/costs/preview:
+    post:
+      operationId: previewCostSupply
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplyCostInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyCostOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: What saving a cost would do; saves nothing
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        tenant: true
+        repeatable: true
+        signedIn: true
+  /tenants/{tenant}/supply/entries:
+    get:
+      operationId: listSupplyEntries
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: cursor
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 30
+            format: int64
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: Only those without a price; only in the Office
+          explode: false
+          in: query
+          name: noPrice
+          schema:
+            description: Only those without a price; only in the Office
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyEntriesOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Purchases, newest first
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: guest
+        altApp: center
+        altLevel: member
+        tenant: true
+        signedIn: true
+    post:
+      operationId: buySupply
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplyBuyInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyBuyOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "What was bought: every line, or none"
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        altApp: center
+        altLevel: member
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/supply/entries/preview:
+    post:
+      operationId: previewBuySupply
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplyBuyInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyBuyOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: What saving a purchase would do; saves nothing
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        altApp: center
+        altLevel: member
+        tenant: true
+        repeatable: true
+        signedIn: true
+  /tenants/{tenant}/supply/entries/{id}:
+    delete:
+      operationId: deleteSupplyEntry
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Remove a purchase (soft); its spending stays in Finance
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        altApp: center
+        altLevel: member
+        tenant: true
+        idempotent: true
+        signedIn: true
+    get:
+      operationId: getSupplyEntry
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyEntry"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: One purchase, to change
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: guest
+        altApp: center
+        altLevel: member
+        tenant: true
+        signedIn: true
+    put:
+      operationId: updateSupplyEntry
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSupplyEntryInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyEntry"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Change a purchase, or say whether the last count saw it
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        altApp: center
+        altLevel: member
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/supply/history:
+    get:
+      operationId: listSupplyHistory
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - description: Only this item's
+          explode: false
+          in: query
+          name: item
+          schema:
+            description: Only this item's
+            format: uuid
+            type: string
+        - description: All of that month; the latest 60 when left out
+          explode: false
+          in: query
+          name: month
+          schema:
+            description: All of that month; the latest 60 when left out
+            examples:
+              - 2026-12
+            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyHistoryOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "Purchases and counts, newest first: a month's, or the latest; of one item when given"
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: guest
+        altApp: center
+        altLevel: member
+        tenant: true
+        signedIn: true
+  /tenants/{tenant}/supply/items:
+    post:
+      operationId: createSupplyItem
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplyItemFields"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyItem"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Add an item to keep stock of
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        altApp: center
+        altLevel: member
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/supply/items/{id}:
+    delete:
+      operationId: deleteSupplyItem
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Stop keeping stock of an item (soft; its purchases stay)
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        altApp: center
+        altLevel: member
+        tenant: true
+        idempotent: true
+        signedIn: true
+    put:
+      operationId: updateSupplyItem
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplyItemFields"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyItem"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Change an item
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        altApp: center
+        altLevel: member
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/supply/low:
+    put:
+      operationId: updateSupplyLow
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplyLow"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyLow"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Say under how many days an item is low
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/supply/receipts:
+    post:
+      operationId: readSupplyReceipt
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplyReceiptInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyReceipt"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Read a receipt's photo, to fill in a purchase; saves no purchase
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        altApp: center
+        altLevel: member
+        tenant: true
+        idempotent: true
+        signedIn: true
+  /tenants/{tenant}/supply/receipts/{id}:
+    get:
+      operationId: getSupplyReceipt
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyReceipt"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: What was read on your receipt
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        altApp: center
+        altLevel: member
+        tenant: true
+        signedIn: true
+  /tenants/{tenant}/supply/recipe:
+    get:
+      operationId: getSupplyRecipe
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyRecipe"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: What goes in a cup, and how many cups one of each item is enough for by it
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: guest
+        tenant: true
+        signedIn: true
+    put:
+      operationId: updateSupplyRecipe
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSupplyRecipeInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplyRecipe"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Change the recipe, all of it at once
+      tags:
+        - supply
+      x-access:
+        app: backoffice
+        level: member
+        tenant: true
+        idempotent: true
+        signedIn: true
   /tenants/{tenant}/tasks:
     get:
       operationId: listDueTasks
@@ -9551,8 +11758,7 @@ paths:
         - tasks
       x-access:
         app: backoffice
-        level: admin
-        area: tasks
+        level: member
         tenant: true
         idempotent: true
         signedIn: true
@@ -9584,7 +11790,6 @@ paths:
       x-access:
         app: backoffice
         level: guest
-        area: tasks
         tenant: true
         signedIn: true
   /tenants/{tenant}/tasks/days:
@@ -9631,7 +11836,6 @@ paths:
       x-access:
         app: backoffice
         level: guest
-        area: tasks
         tenant: true
         signedIn: true
   /tenants/{tenant}/tasks/{id}:
@@ -9663,8 +11867,7 @@ paths:
         - tasks
       x-access:
         app: backoffice
-        level: admin
-        area: tasks
+        level: member
         tenant: true
         repeatable: true
         signedIn: true
@@ -9706,8 +11909,7 @@ paths:
         - tasks
       x-access:
         app: backoffice
-        level: admin
-        area: tasks
+        level: member
         tenant: true
         idempotent: true
         signedIn: true

@@ -32,8 +32,6 @@ type Caller struct {
 	Owner bool
 	// ChatLevel is the caller's chat level there (tenant routes), whatever the app around it.
 	ChatLevel Level
-	// Areas: the caller's level in each backoffice area there (tasks, finance).
-	Areas map[string]Level
 	// ShutOut: signed in, but this app is not theirs (in no tenant here, turned off, no level):
 	// only routes marked EvenShutOut reach them, to show why and offer a way out.
 	ShutOut bool
@@ -139,7 +137,8 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 		}
 
 		app := middleware.App(ctx.Context())
-		if session.App != app {
+		// The Assistant's calls, from inside Go, may speak as another app; its own level is checked below.
+		if session.App != app && !byID {
 			write(ctx, errNotAllowed)
 			return
 		}
@@ -190,24 +189,19 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 			level := LevelIn(app, Membership{Status: m.Status, Owner: m.IsOwner, Access: m.Access, HasLevels: m.HasLevels, Role: session.Role})
 			// Seller also needs an active account, read fresh so someone just let in gets in at once.
 			chat := GrantedLevel(m.Status, m.IsOwner, m.ChatAccess)
-			areas := map[string]Level{
-				"tasks":   GrantedLevel(m.Status, m.IsOwner, m.TasksAccess),
-				"finance": GrantedLevel(m.Status, m.IsOwner, m.FinanceAccess),
-			}
 			ok := level != None && (app != "seller" || m.UserStatus == "active")
 			switch {
-			case access.Area != "":
-				ok = ok && access.App == app && areas[access.Area].AtLeast(access.Level)
 			case access.App == Chat:
 				ok = ok && chat.AtLeast(access.Level)
 			case access.App != "":
-				ok = ok && access.App == app && level.AtLeast(access.Level)
+				need, here := access.LevelFor(app)
+				ok = ok && here && level.AtLeast(need)
 			}
 			if !ok {
 				write(ctx, errNotAllowed)
 				return
 			}
-			caller.TenantID, caller.Level, caller.Owner, caller.ChatLevel, caller.Areas = m.ID, level, m.IsOwner, chat, areas
+			caller.TenantID, caller.Level, caller.Owner, caller.ChatLevel = m.ID, level, m.IsOwner, chat
 			info.SetCaller(caller.UserID.String(), m.ID.String())
 		}
 		// After the tenant, so a rule can name one; routes outside a tenant match on role and app only.

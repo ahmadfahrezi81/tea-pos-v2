@@ -1,0 +1,41 @@
+# Task 154 — The Assistant, in production
+
+**Status: planned 2026-12-24, waiting on the owner's review. After every check on the testing page and the Help guide (task 146).**
+
+## The goal
+
+One release with everything since 2026.12.17: the Assistant, Office levels, Supply, the Inbox, the new chat look. The Assistant starts switched off, is tried by the owner in production, then goes on for everyone.
+
+## The plan
+
+1. **Railway** (`.railway/railway.ts`): production's api and worker get what staging's have, without `testlogin` and `/mcp`: `OPENROUTER_API_KEY` (the api declares it already), `ASSISTANT_SIGNING_KEY`, `ASSISTANT_MODELS`, `ASSISTANT_HOSTS`, `ASSISTANT_DAILY_CAP_USD`, and for the worker `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY`. The worker's `DB_MAX_CONNS` goes from 2 to 3 as on staging, 9 of the pooler's 24. The release PR shows Railway's plan before anything changes
+2. **`internal/config`:** in production, a model key without a signing key refuses to start
+3. **The production image** built locally: no `/auth/test`, no `/mcp`
+4. **Migrations,** checked on a copy of staging: every one from tasks 135 to 153, in order, and the levels of task 147 twice. On that copy the version before is also started once, on a VIP chat that already has the Assistant's messages, since going back means that
+5. **What's new and the Help guide** (task 146), both languages; `about.md` and `instructions.md` read once more against what is really there
+6. **Cleaning up:** the `move_developer` job goes in the release after this one
+7. **The release** with the `release` skill, the flag `feature-assistant` off
+8. **After it:** the owner sets the levels in UAC, types the first Supply list, and gets the flag alone; 5 questions and one card in production; then everyone
+9. **The first week:** cost a day, failed turns and thumbs down, read from PostHog and told to the owner on days 1, 3 and 7
+
+## Owner's part, all before the release PR merges
+
+- **OpenRouter:** the owner tops up the credit (2026-12-24: good testing matters more than what it costs). The workspace's budget of $5 a month is a setting of its own and has to go up too, to at least $10, or it stops the Assistant whatever the credit is
+- **Infisical, `prod`, folder `/app`:** `OPENROUTER_API_KEY` is there. Add what is missing of `ASSISTANT_SIGNING_KEY` (`openssl rand -hex 32`, a new one, not staging's), `ASSISTANT_MODELS`, `ASSISTANT_HOSTS` and `ASSISTANT_DAILY_CAP_USD`
+- **PostHog, production:** the flag `feature-assistant` does not exist there yet (looked up 2026-12-24). Claude makes it, switched off, after telling the owner
+- **The Approve** of the migrations, and the merge
+- **Afterwards in UAC:** the one other Office admin becomes a member
+
+## If it goes wrong
+
+- **The Assistant:** the flag off, at once; everything else keeps working
+- **Supply's messages:** both jobs stop when no item is watched or due
+- **Anything else:** `docs/runbook.md`, roll back. The version before keeps working on the new tables, but it can't save the levels of someone who is an Office member: they keep what they have (task 147, step 5)
+
+## Done when
+
+- The release is out, the owner asked it something in production, saved a purchase through it, and a seller got an answer from Help
+
+## Not in this task
+
+- `/mcp` in production, voice, routines: later, in [RFC: Assistant and MCP](https://app.notion.com/p/43095a71540581e4add8ccfcf48fbf18)

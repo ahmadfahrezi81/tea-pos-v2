@@ -67,6 +67,9 @@ func forwardFrom(ctx context.Context, q *store.Queries, caller auth.Caller, in *
 	} else {
 		c.Author, c.Avatar = r.AuthorName, r.AuthorAvatar
 	}
+	if r.AuthorType == "assistant" {
+		c.Author = chatevent.Assistant
+	}
 	var meta struct {
 		Link *chatevent.Link `json:"link"`
 	}

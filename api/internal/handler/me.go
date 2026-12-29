@@ -86,6 +86,8 @@ func registerMe(api huma.API, d Deps) {
 					Status: t.Status, Owner: t.IsOwner, Access: access, HasLevels: t.HasLevels, Role: me.Role,
 				}))
 			}
+			office := level("backoffice", t.BackofficeAccess)
+			area := string(auth.OldArea(auth.Level(office)))
 			out.Body.Tenants = append(out.Body.Tenants, contract.MeTenant{
 				ID:           id,
 				Slug:         t.Slug,
@@ -94,11 +96,11 @@ func registerMe(api huma.API, d Deps) {
 				Since:        sinceDay(t.CreatedAt),
 				Access: contract.MeAccess{
 					Seller:     level("seller", t.SellerAccess),
-					Backoffice: level("backoffice", t.BackofficeAccess),
+					Backoffice: office,
 					Center:     level(auth.Center, t.CenterAccess),
 					Chat:       string(auth.GrantedLevel(t.Status, t.IsOwner, t.ChatAccess)),
-					Tasks:      string(auth.GrantedLevel(t.Status, t.IsOwner, t.TasksAccess)),
-					Finance:    string(auth.GrantedLevel(t.Status, t.IsOwner, t.FinanceAccess)),
+					Tasks:      area,
+					Finance:    area,
 				},
 				PushOff: slices.Contains(t.PushOff, caller.App),
 				Owner:   t.IsOwner,

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 )
 
 // The apps' Help, copied in by generate (api/package.json) so Go and the screens never differ.
@@ -32,7 +34,7 @@ type HelpOutput struct {
 }
 
 type HelpTopic struct {
-	App    string   `json:"app" jsonschema:"where it is done: seller (the selling phone app) or backoffice; say which"`
+	App    string   `json:"app" jsonschema:"where it is done: seller (the selling phone app), backoffice (the Office) or center (the Tea-Center); say which when it is not the app they are in"`
 	Group  string   `json:"group"`
 	Title  string   `json:"title"`
 	Points []string `json:"points"`
@@ -41,16 +43,15 @@ type HelpTopic struct {
 
 var helpTool = define(Tool{
 	Name: "help",
-	Description: "How to do something in the apps, from their own Help screens (seller and backoffice, English and Indonesian): " +
+	Description: "How to do something in the apps, from their own Help screens (only the apps this person has, English and Indonesian): " +
 		"the 3 best topics for a question, never a whole file. Answer from these points; if none fit, say Help has nothing on it.",
-	Access: backofficeRead,
+	Access: auth.SignedIn.InTenant(),
 }, func(_ context.Context, s *Session, in HelpInput) (HelpOutput, error) {
 	words := helpWords(in.Question)
 	if len(words) == 0 {
 		return HelpOutput{}, fmt.Errorf("question: say what the person wants to do")
 	}
-	// The backoffice's first: a tie goes to the app the person is using.
-	apps := []string{"backoffice", "seller"}
+	apps := s.helpApps()
 	langs := []string{"en", "id"}
 	if s.Language == "id" {
 		langs = []string{"id", "en"}
@@ -109,6 +110,20 @@ var helpTool = define(Tool{
 	}
 	return best, nil
 })
+
+// helpApps is whose Help the person reads: the app they are in first (it wins a tie); with an Office
+// level also the others', since they show their staff how.
+func (s *Session) helpApps() []string {
+	apps := []string{s.App}
+	if s.Office() {
+		for _, app := range []string{office, "seller", "center"} {
+			if app != s.App {
+				apps = append(apps, app)
+			}
+		}
+	}
+	return apps
+}
 
 // stop is the words too common to tell topics apart, in both languages.
 var stop = map[string]bool{

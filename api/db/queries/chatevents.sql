@@ -1,5 +1,5 @@
 -- name: EnsureChatChannel :one
--- One channel of a tenant (General, VIP, a store's, someone's Inbox), made if missing.
+-- One channel of a tenant (General, VIP, a store's, someone's Inbox), made if missing. No row for a demo store: it has none.
 WITH made AS (
     INSERT INTO chat_channels (tenant_id, kind, store_id, user_id)
     SELECT @tenant_id, @kind, sqlc.narg(store_id)::uuid, sqlc.narg(user_id)::uuid
@@ -8,7 +8,7 @@ WITH made AS (
         WHERE c.tenant_id = @tenant_id AND c.kind = @kind
             AND c.store_id IS NOT DISTINCT FROM sqlc.narg(store_id)::uuid
             AND c.user_id IS NOT DISTINCT FROM sqlc.narg(user_id)::uuid
-    )
+    ) AND NOT EXISTS (SELECT 1 FROM stores s WHERE s.id = sqlc.narg(store_id)::uuid AND s.status = 'fake')
     ON CONFLICT DO NOTHING
     RETURNING id
 )
@@ -18,6 +18,7 @@ SELECT c.id FROM chat_channels c
 WHERE c.tenant_id = @tenant_id AND c.kind = @kind
     AND c.store_id IS NOT DISTINCT FROM sqlc.narg(store_id)::uuid
     AND c.user_id IS NOT DISTINCT FROM sqlc.narg(user_id)::uuid
+    AND NOT EXISTS (SELECT 1 FROM stores s WHERE s.id = c.store_id AND s.status = 'fake')
 LIMIT 1;
 
 -- name: InsertChatEvent :one

@@ -37,11 +37,11 @@ type MeTenant struct {
 
 type MeAccess struct {
 	Seller     string `json:"seller" doc:"member, or '' for none"`
-	Backoffice string `json:"backoffice" doc:"guest, admin, or '' for none"`
+	Backoffice string `json:"backoffice" doc:"guest, member, admin, or '' for none"`
 	Center     string `json:"center" required:"false" doc:"member, admin, or '' for none: Tea-Center"`
-	Chat       string `json:"chat" required:"false" doc:"member, admin, or '' for none: shown inside either app"`
-	Tasks      string `json:"tasks" required:"false" doc:"guest, admin, or '' for none: the backoffice's Tasks"`
-	Finance    string `json:"finance" required:"false" doc:"guest, admin, or '' for none: the backoffice's Finance"`
+	Chat       string `json:"chat" required:"false" doc:"member, vip, admin, or '' for none: shown inside the other apps"`
+	Tasks      string `json:"tasks" required:"false" doc:"Follows backoffice; only for apps from before 2026.12.18, ignored when saving"`
+	Finance    string `json:"finance" required:"false" doc:"Follows backoffice; only for apps from before 2026.12.18, ignored when saving"`
 }
 
 type MeStore struct {

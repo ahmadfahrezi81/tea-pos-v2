@@ -38,7 +38,7 @@
                     "In the store, open the day (Analytics, or Details when one day is picked), tap ⋯ at the top, then Edit day.",
                     "There you change its Opening balance, Counted cash (at closing) or expenses: say what happened, then Save fix.",
                     "A wrong order: tap ⋮ on it in the orders list, then Edit order or Delete order.",
-                    "Only admins can, for days of the last 3 months; Counted cash once the day is closed."
+                    "Members and admins can, for days of the last 3 months; Counted cash once the day is closed."
                 ],
                 "if": "If a closed day's cash is short because it was counted or typed wrong: correct Counted cash there."
             },
@@ -49,6 +49,17 @@
                     "The numbers refresh every minute, or when you pull down.",
                     "Cups by day come from closed days, so a day still open can read low there."
                 ]
+            },
+            {
+                "id": "products",
+                "title": "What we sell",
+                "points": [
+                    "More, then Products: every drink with its price and what goes in it.",
+                    "An admin adds one with the + button, or changes its name, price or photo with Edit.",
+                    "A new price reaches the sellers' phones right away. Old orders keep their price.",
+                    "What goes in it says which supply a drink uses, so Supply knows what the cups sold take. Tap Change next to it, tick, then Save."
+                ],
+                "if": "If a drink is not sold anymore: Edit, then turn off Sold in the stores. Its old orders stay."
             }
         ]
     },
@@ -96,6 +107,79 @@
         ]
     },
     {
+        "id": "supply",
+        "title": "Supply",
+        "topics": [
+            {
+                "id": "supply",
+                "title": "What is left",
+                "points": [
+                    "What runs out first is on top. Red means it is low, a full ring is two weeks or more.",
+                    "Cups sold take from an item by themselves, by the drinks it is used in: on its page, tap Change next to Used in. Write down only what was bought.",
+                    "Tap Show all items for the rest, or search. A new item: the ⋮ button next to the search, then New item.",
+                    "An item that was never counted says Count it: tap it and fill in how many are left."
+                ]
+            },
+            {
+                "id": "supply-low",
+                "title": "Low stock",
+                "points": [
+                    "Red means low: less than 3 days left. An admin can change the number: Supply, the ⋮ button next to the search, then Low stock. It is the same for every item.",
+                    "Want VIP to get a message in the morning? Tap the item, ⋯ at the top, Edit item, then turn on Tell VIP when it's low.",
+                    "VIP then also hears when less than a week is left before a holiday, and when its price goes up."
+                ],
+                "if": "If the button says Only when its price goes up: no drink uses the item, or it was never counted, so the app can't tell how long it lasts."
+            },
+            {
+                "id": "supply-stock-check",
+                "title": "The stock check, every Monday",
+                "points": [
+                    "Tap Stock check is due on top of Supply. It stays there until this week's is saved.",
+                    "Every item is filled in already with what we think is left. Change only what is wrong, with −, + or by typing, then Save stock check.",
+                    "Each one makes our guess for the next week better."
+                ],
+                "if": "If you want to do one on another day: the + button, then Stock check."
+            },
+            {
+                "id": "supply-bought",
+                "title": "Something was bought",
+                "points": [
+                    "Tap the + button, then Add purchase. Tap what you bought, set how many, then Save.",
+                    "Have a receipt? Tap Fill in from a receipt photo. It fills in the list for you, and you can still change everything before you save.",
+                    "Something new? New item, at the end of the list. Wrong amount? Tap the purchase in History to change or remove it."
+                ],
+                "if": "If you see Before saving: say whether it was already there at the last count, so it is not counted twice."
+            },
+            {
+                "id": "supply-check",
+                "title": "A number is wrong",
+                "points": [
+                    "Tap the item, then Adjust. Type the right number, or use − and +, then Save. It is not saved as a purchase.",
+                    "A mistake? Just change it again. Or tap its latest Adjustment under History, then Take back this count."
+                ]
+            },
+            {
+                "id": "supply-price",
+                "title": "What it cost",
+                "points": [
+                    "Fill in Total paid when you save a purchase, or later: tap the purchase in History.",
+                    "It becomes one spending in Finance, from the pocket you pick.",
+                    "The Tea-Center never sees prices."
+                ]
+            },
+            {
+                "id": "supply-recipe",
+                "title": "The recipe",
+                "points": [
+                    "Supply, the ⋮ button next to the search, then Recipe. Add a line for what goes in one cup, in your own words: Sugar, 40 g, one pack holds 1 kg.",
+                    "Tick which supply it is, one or several. The line then says how many cups one pack is about enough for.",
+                    "\"To taste\" or a note is fine too. Lines go in groups you name yourself.",
+                    "Supply starts from the recipe; the stock checks then correct it. The Tea-Center never sees it."
+                ]
+            }
+        ]
+    },
+    {
         "id": "access",
         "title": "People",
         "topics": [
@@ -120,7 +204,8 @@
                 "id": "office",
                 "title": "Backoffice levels",
                 "points": [
-                    "Admin: sees and changes everything, and gives others access.",
+                    "Admin: sees and changes everything, approves and pays, changes stores and gives others access.",
+                    "Member: sees everything, and does the daily work: Finance, Tasks and fixing a day or an order.",
                     "Guest: sees everything, changes nothing.",
                     "None: cannot open it."
                 ]
@@ -130,7 +215,8 @@
                 "title": "The owner",
                 "points": [
                     "Always an admin in every app.",
-                    "Nobody can turn the owner off or lower their levels."
+                    "Nobody can turn the owner off or lower their levels.",
+                    "Only the owner can make someone an admin in the Office or in chat, or change an admin."
                 ]
             },
             {

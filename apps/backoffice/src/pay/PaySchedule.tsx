@@ -43,7 +43,7 @@ export function PaySchedule() {
     const { data: p } = usePayPeriod();
     const [pending, setPending] = useState<Frequency | null>(null);
     const save = usePayWrite(writes.setSchedule);
-    const { canWrite } = useAccess();
+    const { admin } = useAccess();
     if (!p) return <Skeleton className="h-40 rounded-2xl" />;
     const current = p.frequency;
     const left = daysLeft(p.end, localDate());
@@ -107,7 +107,7 @@ export function PaySchedule() {
                         <button
                             key={f}
                             disabled={isCurrent}
-                            onClick={() => canWrite && setPending(f)}
+                            onClick={() => admin && setPending(f)}
                             className={`w-full flex items-center justify-between gap-3 p-4 text-left ${i > 0 ? "border-t border-gray-100" : ""} ${isCurrent ? "" : "active:bg-gray-50"}`}
                         >
                             <div className="min-w-0">

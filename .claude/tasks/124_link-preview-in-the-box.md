@@ -1,6 +1,6 @@
 # Task 124 — A pasted message link shows its preview in the box
 
-**Status: in progress 2026-12-17 (branch `feat/developer-channel`): built and tested; checked on localhost (preview above the box, ✕ sends the plain link).**
+**Status: done 2026-12-17 (PR 274), released in 2026.12.14.**
 
 ## The goal
 

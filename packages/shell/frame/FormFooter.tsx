@@ -43,13 +43,16 @@ export function FormFooter({
     onError?: (error: unknown) => void;
     confirmTitle?: string;
     confirmMessage?: string;
-    /** The sheet's note; by default, that pay settings apply from now on, not to what is recorded. */
-    note?: { title: string; body: string };
+    /** The sheet's note; by default, that pay settings apply from now on, not to what is recorded. `null`: none. */
+    note?: { title: string; body: string } | null;
     emoji?: EmojiName;
 }) {
     const t = useT();
     const [confirming, setConfirming] = useState(false);
-    const shown = note ?? { title: t("shell.form.noteTitle"), body: t("shell.form.noteBody") };
+    const shown =
+        note === undefined
+            ? { title: t("shell.form.noteTitle"), body: t("shell.form.noteBody") }
+            : (note ?? undefined);
     const button = `w-full ${TONE[tone]} text-white rounded-xl font-semibold text-base disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[0.98] transition-transform`;
     return (
         <>

@@ -28,7 +28,6 @@ const SUBLABEL = {
 export function PermissionsScreen() {
     const t = useT();
     const tenant = useTenant()?.tenant;
-    const hasChat = !!tenant?.access.chat;
     const offByManager = !!tenant?.pushOff;
     const [push, setPush] = useState<PushState | null>(null);
     const [camera, setCamera] = useState<PermissionState | null>(null);
@@ -40,7 +39,7 @@ export function PermissionsScreen() {
     }, []);
     return (
         <div className="bg-white rounded-2xl px-4 py-1">
-            {hasChat && (
+            {tenant && (
                 <SettingsRow
                     icon={<Bell {...rowIcon} />}
                     label={t("account.chatNotifications")}

@@ -1,22 +1,21 @@
-import { uploadPhoto } from "@tea-pos/api-client/files";
 import { addDays, formatDate, formatDateTime, formatMoney, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { FormFooter } from "@tea-pos/shell/FormFooter";
 import { RemoveMenu } from "@tea-pos/shell/RemoveMenu";
 import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
+import { PocketInput, ReceiptInput, useFinance, type FinancePlace } from "@tea-pos/shell/pockets";
 import { useSearchParam } from "@tea-pos/shell/searchParam";
-import { useFirstMonth, useSlug, useTenant } from "@tea-pos/shell/tenant";
+import { useFirstMonth, useTenant } from "@tea-pos/shell/tenant";
 import { DateInput } from "@tea-pos/ui/form/DateInput";
 import { NumberInput } from "@tea-pos/ui/form/NumberInput";
 import { PickInput, PickOptionButton } from "@tea-pos/ui/form/PickInput";
 import { PickRow } from "@tea-pos/ui/form/PickRow";
-import { PhotoInput } from "@tea-pos/ui/PhotoInput";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useRouter } from "@tanstack/react-router";
-import { ArrowDownToLine, CalendarDays, Camera, Pencil, Store, Tag, Wallet } from "lucide-react";
+import { ArrowDownToLine, CalendarDays, Pencil, Store, Tag, Wallet } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import {
@@ -26,16 +25,13 @@ import {
     SPENDING_TYPES,
     TYPE_WORD,
     useDeleteEntry,
-    useFinance,
     useFinanceEntry,
-    usePlaceName,
     useSaveEntry,
     type FinanceEntry,
     type FinanceEntryChange,
-    type FinancePlace,
     type SpendingType,
 } from "./finance";
-import { POCKET_ICON, POCKET_TONE, TYPE_ICON } from "./Pockets";
+import { TYPE_ICON } from "./Pockets";
 
 /** Spending leaves a pocket; a move goes from one to another; money in comes from outside. */
 export type EntryMode = "spending" | "move" | "in";
@@ -135,7 +131,6 @@ export function EntryFields({
     const id = entry?.id;
     const t = useT();
     const locale = useLocale();
-    const slug = useSlug();
     const router = useRouter();
     const firstMonth = useFirstMonth();
     const stores = (useTenant()?.tenant.stores ?? []).filter((s) => s.status === "active");
@@ -144,17 +139,6 @@ export function EntryFields({
     // The pocket picked above can change under a fixed form.
     if (fixed && form.to !== initial.to) setForm({ ...form, to: initial.to });
     const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm({ ...form, [k]: v });
-    const placeName = usePlaceName();
-    const pockets = (except?: string) =>
-        places
-            .filter((p) => p.id !== except)
-            .map((p) => ({
-                value: p.id,
-                label: placeName(p),
-                icon: POCKET_ICON[p.kind],
-                tone: POCKET_TONE[p.kind],
-                detail: formatMoney(p.balance),
-            }));
     const today = localDate();
     const yesterday = addDays(today, -1);
     // At most three months back: this month and the two before.
@@ -232,11 +216,9 @@ export function EntryFields({
                         />
                     )}
                     {mode !== "in" && (
-                        <PickInput
-                            rowIcon={Wallet}
-                            title={t("finance.pickPocket")}
+                        <PocketInput
+                            places={places}
                             label={t("finance.from")}
-                            placeholder={t("finance.pickPocket")}
                             value={form.from}
                             onChange={(v) =>
                                 setForm({
@@ -249,18 +231,15 @@ export function EntryFields({
                                             : form.to,
                                 })
                             }
-                            options={pockets()}
                         />
                     )}
                     {(mode === "move" || (mode === "in" && !fixed)) && (
-                        <PickInput
+                        <PocketInput
                             rowIcon={ArrowDownToLine}
-                            title={t("finance.pickPocket")}
+                            places={places.filter((p) => mode === "in" || p.id !== form.from)}
                             label={t(mode === "move" ? "finance.to" : "finance.into")}
-                            placeholder={t("finance.pickPocket")}
                             value={form.to}
                             onChange={(v) => set("to", v)}
-                            options={pockets(mode === "move" ? form.from : undefined)}
                         />
                     )}
                     {mode === "in" && (
@@ -293,30 +272,10 @@ export function EntryFields({
                         locale={locale}
                     />
                     {mode === "spending" && (
-                        <PhotoInput
-                            row={Camera}
-                            choose={{
-                                title: t("finance.receipt"),
-                                camera: t("finance.takePhoto"),
-                                gallery: t("finance.fromGallery"),
-                            }}
+                        <ReceiptInput
                             preview={entry?.photoUrl}
-                            upload={async (photo, onProgress) => {
-                                const { url } = await uploadPhoto(
-                                    { tenant: slug, purpose: "reimbursement" },
-                                    photo,
-                                    onProgress,
-                                );
-                                setForm((f) => ({ ...f, photo: url }));
-                            }}
-                            onRemove={() => setForm((f) => ({ ...f, photo: undefined }))}
-                            failedLabel={t("manage.photoProcessFailed")}
-                            retakeLabel={t("common.retake")}
-                            removeLabel={t("common.remove")}
-                            title={t("finance.receipt")}
-                        >
-                            {t("finance.receipt")}
-                        </PhotoInput>
+                            onChange={(photo) => setForm((f) => ({ ...f, photo }))}
+                        />
                     )}
                     {mode === "spending" && stores.length > 0 && (
                         <PickInput

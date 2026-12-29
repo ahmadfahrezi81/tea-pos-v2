@@ -1,6 +1,7 @@
 // Background jobs and v2's cron (River): the job kinds and schedules are in internal/jobs.
 // `worker -once weather` runs the weather once for every store area and exits (by hand);
-// `worker -once developer` posts the morning's Developer cards now (task 123).
+// `worker -once developer` posts the morning's Developer cards now (task 123);
+// `worker -once supply` posts Supply's messages now (task 151).
 package main
 
 import (
@@ -14,7 +15,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/assistant"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
@@ -27,13 +30,15 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/platform"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/push"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/supply"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/supply/reader"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/telemetry"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/version"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/weather"
 )
 
 func main() {
-	once := flag.String("once", "", "run one job now and exit: weather or developer")
+	once := flag.String("once", "", "run one job now and exit: weather, developer or supply")
 	flag.Parse()
 
 	cfg, err := config.Load()
@@ -80,6 +85,13 @@ func main() {
 			os.Exit(1)
 		}
 		return
+	case "supply":
+		events := chatevent.Poster{Pool: db}
+		if err := errors.Join(jobs.SupplyWarning(ctx, supply.Market{Queries: q}, events, time.Now()), events.SupplyReminder(ctx, time.Now())); err != nil {
+			slog.Error("supply", "err", err)
+			os.Exit(1)
+		}
+		return
 	default:
 		slog.Error("unknown job", "once", *once)
 		os.Exit(1)
@@ -87,7 +99,10 @@ func main() {
 
 	photos := files.NewStorage(cfg.SupabaseURL, cfg.SupabaseSecretKey)
 	deps := jobs.Deps{Weather: fetcher, Queries: q, Files: photos, Push: push.New(cfg.VapidPublicKey, cfg.VapidPrivateKey, cfg.VapidSubject)}
+	reads := &reader.Reader{Pool: db, Photos: photos}
+	deps.SupplyReader = reads
 	if cfg.OpenRouterKey != "" {
+		reads.Model = &model.Client{Key: cfg.OpenRouterKey, Models: cfg.AssistantModels, Hosts: cfg.AssistantHosts, HTTP: &http.Client{}, MaxOut: reader.MaxOut}
 		deps.Assistant = assistantRunner(cfg, db, q, tel, photos)
 		slog.Info("assistant on", "models", cfg.AssistantModels, "hosts", cfg.AssistantHosts)
 	}
@@ -130,5 +145,9 @@ func assistantRunner(cfg config.Config, db *pgxpool.Pool, q *store.Queries, tel 
 		SigningKey: []byte(cfg.AssistantSigningKey),
 		Telemetry:  tel,
 		Photos:     photos,
+		Pool:       db,
+		ThreadQueue: func(ctx context.Context) chatevent.ThreadQueue {
+			return jobs.ChatThreadPushQueue(river.ClientFromContext[pgx.Tx](ctx))
+		},
 	}
 }

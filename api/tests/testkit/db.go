@@ -68,6 +68,8 @@ func DB(t *testing.T) *pgxpool.Pool {
 	cfg.ConnConfig.Database = name
 	load(t, ctx, cfg.ConnConfig)
 	cfg.ConnConfig.Tracer = platform.DBTimer{}
+	// Off on Supabase: compiling a query takes longer than running it.
+	cfg.ConnConfig.RuntimeParams["jit"] = "off"
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {

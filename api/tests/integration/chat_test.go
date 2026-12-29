@@ -18,6 +18,7 @@ import (
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
 )
@@ -45,6 +46,18 @@ func chatChannels(t *testing.T, a *testkit.API, user, app string) []contract.Cha
 }
 
 // kinds lists a channel list as "kind" or "kind:name", sorted.
+func getInto(t *testing.T, a *testkit.API, path, app string, c *http.Cookie, out any) {
+	t.Helper()
+	resp := a.Request(t, http.MethodGet, path, app, c)
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%s: %d", path, resp.StatusCode)
+	}
+	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func kinds(cs []contract.ChatChannel) []string {
 	out := make([]string, len(cs))
 	for i, c := range cs {
@@ -57,11 +70,67 @@ func kinds(cs []contract.ChatChannel) []string {
 	return out
 }
 
-func TestChatNeedsAChatLevel(t *testing.T) {
-	a := testkit.NewAPI(t, testkit.DB(t), "")
-	resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels", "seller", testkit.Session(a.SignIn(t, testkit.SellerA, "seller")))
-	if resp.StatusCode != http.StatusForbidden || code(t, resp) != "not_allowed" {
-		t.Fatalf("status %d", resp.StatusCode)
+// TestChatWithoutALevel: only the Assistant and one's own Inbox, which is live, pushed and counted
+// like anyone's; nothing else of chat (task 148).
+func TestChatWithoutALevel(t *testing.T) {
+	db := testkit.DB(t)
+	giveChat(t, db, testkit.AdminA, "admin")
+	a := testkit.NewAPIWith(t, db, testkit.Options{Flags: testkit.Flags{handler.AssistantFlag: true}})
+	general := channelOf(t, a, testkit.AdminA, "backoffice", "general", "")
+	me := testkit.Session(a.SignIn(t, testkit.SellerA, "seller"))
+
+	var list contract.ChatChannelsOutput
+	getInto(t, a, "/tenants/tenant-a/chat/channels", "seller", me, &list.Body)
+	if len(list.Body.Channels) != 1 || list.Body.Channels[0].Kind != "personal" || list.Body.Assistant == nil {
+		t.Fatalf("channels: %+v", list.Body)
+	}
+	inbox := list.Body.Channels[0].ID
+	execT(t, db, `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent, app) VALUES ($1, 'https://push.test/1', 'k', 'a', 'phone', 'seller')`, testkit.SellerA)
+	execT(t, db, `WITH m AS (INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, metadata) VALUES ($2, $1, 'system', 'payout_paid', 'Paid', '{}') RETURNING id, created_at)
+		UPDATE chat_channels c SET last_message_id = m.id, last_message_at = m.created_at FROM m WHERE c.id = $1`, inbox, tenantA)
+	q := store.New(db)
+	ctx := context.Background()
+	if members, err := q.ListChatMembers(ctx, uuid(t, inbox)); err != nil || len(members) != 1 {
+		t.Errorf("told live: %+v %v", members, err)
+	}
+	targets, err := q.ChatPushTargets(ctx, store.ChatPushTargetsParams{ChannelID: uuid(t, inbox), System: true, At: pgtype.Timestamptz{Time: time.Now(), Valid: true}})
+	if err != nil || len(targets) != 1 {
+		t.Errorf("pushed: %+v %v", targets, err)
+	}
+	count := func() int32 {
+		n, err := q.ChatUnreadTotal(ctx, store.ChatUnreadTotalParams{UserID: uuid(t, testkit.SellerA), TenantID: uuid(t, tenantA)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	// General's message is not theirs to be told of.
+	if resp, _ := post(t, a, testkit.AdminA, "backoffice", general, "hello", "general-000001"); resp.StatusCode != http.StatusOK {
+		t.Fatalf("post: %d", resp.StatusCode)
+	}
+	if n := count(); n != 1 {
+		t.Errorf("the app's number: %d, want the Inbox's 1", n)
+	}
+	if got := messages(t, a, testkit.SellerA, "seller", inbox, ""); len(got) != 1 {
+		t.Errorf("the Inbox: %+v", got)
+	}
+	resp := a.Send(t, http.MethodPost, "/tenants/tenant-a/chat/channels/"+inbox+"/read", "seller", `{"at":"2099-01-01T00:00:00Z"}`, nil, me)
+	if resp.StatusCode != http.StatusNoContent || count() != 0 {
+		t.Errorf("read: %d, %d left", resp.StatusCode, count())
+	}
+
+	for _, path := range []string{"/channels/" + general, "/channels/" + general + "/messages"} {
+		if resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat"+path, "seller", me); resp.StatusCode != http.StatusNotFound {
+			t.Errorf("General at %s: %d", path, resp.StatusCode)
+		}
+	}
+	for _, path := range []string{"/activity", "/channels/" + inbox + "/search?q=paid"} {
+		if resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat"+path, "seller", me); resp.StatusCode != http.StatusForbidden {
+			t.Errorf("%s: %d", path, resp.StatusCode)
+		}
+	}
+	if resp, _ := post(t, a, testkit.SellerA, "seller", general, "hi", "general-000002"); resp.StatusCode != http.StatusForbidden {
+		t.Errorf("posting: %d", resp.StatusCode)
 	}
 }
 
@@ -513,5 +582,81 @@ func TestChatTyping(t *testing.T) {
 	inbox := channelOf(t, a, testkit.SellerA, "seller", "personal", "")
 	if resp := typing("seller", sellerToken, inbox); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("inbox: %d", resp.StatusCode)
+	}
+}
+
+// TestChatDemoStore: a demo store has no channel: none made, an old one shown and counted nowhere,
+// nothing posted; it is there once the store is a real one (task 155).
+func TestChatDemoStore(t *testing.T) {
+	db := testkit.DB(t)
+	giveChat(t, db, testkit.AdminA, "admin")
+	giveChat(t, db, testkit.SellerA, "member")
+	a := testkit.NewAPIWith(t, db, testkit.Options{})
+	q := store.New(db)
+	ctx := context.Background()
+	stores := func() (out []contract.ChatChannel) {
+		for _, u := range [][2]string{{testkit.AdminA, "backoffice"}, {testkit.SellerA, "seller"}} {
+			for _, c := range chatChannels(t, a, u[0], u[1]) {
+				if c.Kind == "store" {
+					out = append(out, c)
+				}
+			}
+		}
+		return out
+	}
+	unread := func() int32 {
+		n, err := q.ChatUnreadTotal(ctx, store.ChatUnreadTotalParams{UserID: uuid(t, testkit.SellerA), TenantID: uuid(t, tenantA)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	execT(t, db, `UPDATE stores SET status = 'fake' WHERE tenant_id = $1`, tenantA)
+	if got := stores(); len(got) != 0 {
+		t.Fatalf("a demo store's channel: %+v", got)
+	}
+	var made int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM chat_channels WHERE kind = 'store'`).Scan(&made); err != nil || made != 0 {
+		t.Errorf("made: %d %v", made, err)
+	}
+
+	execT(t, db, `UPDATE stores SET status = 'active' WHERE tenant_id = $1`, tenantA)
+	mine := chatChannels(t, a, testkit.SellerA, "seller")
+	var ch string
+	for _, c := range mine {
+		if c.Kind == "store" {
+			ch = c.ID
+		}
+	}
+	if resp, _ := post(t, a, testkit.AdminA, "backoffice", ch, "hello", "demo-store-0001"); resp.StatusCode != http.StatusOK {
+		t.Fatalf("post: %d", resp.StatusCode)
+	}
+	if n := unread(); n != 1 {
+		t.Errorf("a real store's count: %d", n)
+	}
+	seen := len(activity(t, a, testkit.SellerA, "seller").Body.Items)
+
+	execT(t, db, `UPDATE stores SET status = 'fake' WHERE tenant_id = $1`, tenantA)
+	if got := stores(); len(got) != 0 {
+		t.Errorf("still listed: %+v", got)
+	}
+	if n, act := unread(), activity(t, a, testkit.SellerA, "seller").Body; n != 0 || act.Unread != 0 || len(act.Items) != seen-1 {
+		t.Errorf("still counted: %d, activity %d unread, %d rows of %d", n, act.Unread, len(act.Items), seen)
+	}
+	resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+ch, "seller", testkit.Session(a.SignIn(t, testkit.SellerA, "seller")))
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("by its address: %d", resp.StatusCode)
+	}
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var id string
+	if err := db.QueryRow(ctx, `SELECT store_id::text FROM chat_channels WHERE id = $1`, ch).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if posted, err := chatevent.Post(ctx, tx, nil, chatevent.Event{Tenant: uuid(t, tenantA), Where: chatevent.Store(uuid(t, id)), Type: chatevent.DayFixed}); err != nil || posted {
+		t.Errorf("posted: %v %v", posted, err)
 	}
 }

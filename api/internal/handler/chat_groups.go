@@ -65,7 +65,7 @@ func registerChatGroups(api huma.API, d Deps) {
 			if name == "" {
 				return nil, errBlankGroupName
 			}
-			members, err := uuids(in.Body.Members)
+			members, err := uuids(in.Body.Members, errBadPerson)
 			if err != nil {
 				return nil, err
 			}
@@ -121,7 +121,7 @@ func registerChatGroups(api huma.API, d Deps) {
 			if err != nil {
 				return nil, err
 			}
-			members, err := uuids(in.Body.Members)
+			members, err := uuids(in.Body.Members, errBadPerson)
 			if err != nil {
 				return nil, err
 			}
@@ -191,7 +191,7 @@ func registerChatGroups(api huma.API, d Deps) {
 			if err != nil {
 				return nil, err
 			}
-			groups, err := uuids(in.Body.Groups)
+			groups, err := uuids(in.Body.Groups, errBadPerson)
 			if err != nil {
 				return nil, err
 			}
@@ -241,17 +241,4 @@ func chatGroup(ctx context.Context, q *store.Queries, caller auth.Caller, id str
 		return ch, errChannelNotFound
 	}
 	return ch, nil
-}
-
-// uuids reads a list of ids; one that is not an id refuses the whole list.
-func uuids(ss []string) ([]pgtype.UUID, error) {
-	out := make([]pgtype.UUID, 0, len(ss))
-	for _, s := range ss {
-		var id pgtype.UUID
-		if err := id.Scan(s); err != nil {
-			return nil, errBadPerson
-		}
-		out = append(out, id)
-	}
-	return out, nil
 }

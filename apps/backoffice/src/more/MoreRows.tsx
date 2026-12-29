@@ -7,23 +7,20 @@ import { Share2, SlidersHorizontal } from "lucide-react";
 export function MoreRows() {
     const t = useT();
     const slug = useSlug();
-    const { canWrite, level, owner } = useAccess();
+    const { admin } = useAccess();
+    if (!admin) return null;
     return (
         <>
-            {canWrite && (
-                <SettingsRow
-                    to={`/${slug}/settings`}
-                    icon={<SlidersHorizontal {...rowIcon} />}
-                    label={t("moreRows.settings")}
-                />
-            )}
-            {(level === "admin" || owner) && (
-                <SettingsRow
-                    to={`/${slug}/get-apps`}
-                    icon={<Share2 {...rowIcon} />}
-                    label={t("moreRows.getApps")}
-                />
-            )}
+            <SettingsRow
+                to={`/${slug}/settings`}
+                icon={<SlidersHorizontal {...rowIcon} />}
+                label={t("moreRows.settings")}
+            />
+            <SettingsRow
+                to={`/${slug}/get-apps`}
+                icon={<Share2 {...rowIcon} />}
+                label={t("moreRows.getApps")}
+            />
         </>
     );
 }

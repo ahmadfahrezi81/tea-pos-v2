@@ -93,6 +93,13 @@ func Text(event string, d map[string]any, lang string) string {
 		return pick("What's new in ", "Yang baru di ") + str(d["version"])
 	case DayFixed:
 		return dayFixed(d, lang)
+	case SupplyLow:
+		return supplyLow(d, lang)
+	case SupplyCheck:
+		if d["again"] == true {
+			return pick("The stock check is not done yet. How many are left?", "Cek stok belum dilakukan. Sisa berapa?")
+		}
+		return pick("Stock check today: how many are left?", "Hari ini cek stok: sisa berapa?")
 	case DevJoin:
 		return pick("New person waiting to join: ", "Orang baru menunggu masuk: ") + str(d["name"]) + " (" + str(d["email"]) + ")"
 	case DevBackup:

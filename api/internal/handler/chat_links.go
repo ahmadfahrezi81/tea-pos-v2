@@ -90,12 +90,19 @@ func sharedLink(ctx context.Context, q *store.Queries, caller auth.Caller, in *c
 
 // resolveLinks fills each link's screen for a reader who may open it, a page at a time: one read
 // per kind. What's new carries its lines for everyone.
+// Supply's opens where Supply is; elsewhere its message is words only.
 func resolveLinks(ctx context.Context, fs *files.Storage, q *store.Queries, caller auth.Caller, items []contract.ChatMessage) error {
 	var days, payouts []pgtype.UUID
 	periods := map[string]bool{}
 	waits := false
-	for _, m := range items {
+	for i, m := range items {
 		if m.Link == nil {
+			continue
+		}
+		if m.Link.Kind == chatevent.LinkSupply {
+			if m.Link.Open = canOpenLinks(caller) || caller.App == "center" && caller.Level != auth.None; !m.Link.Open {
+				items[i].Link = nil
+			}
 			continue
 		}
 		if m.Link.Kind == chatevent.LinkWhatsNew {

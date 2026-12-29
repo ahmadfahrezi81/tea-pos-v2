@@ -30,6 +30,69 @@ const FIX_KIND: Record<string, MessageKey> = {
     order_deleted: "chat.evFixOrderDeleted",
 };
 
+// Supply's words (task 151): one of them, and more.
+const UNIT: Record<string, [MessageKey, MessageKey]> = {
+    pack: ["chat.unitPack", "chat.unitPacks"],
+    bottle: ["chat.unitBottle", "chat.unitBottles"],
+    box: ["chat.unitBox", "chat.unitBoxes"],
+    sack: ["chat.unitSack", "chat.unitSacks"],
+};
+const HOLIDAY: Record<string, MessageKey> = {
+    ramadan: "chat.holidayRamadan",
+    eid_al_fitr: "chat.holidayFitr",
+    eid_al_adha: "chat.holidayAdha",
+    christmas: "chat.holidayChristmas",
+};
+const rows = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
+
+/** `Sugar: about 15 packs left, 3 days.`, a line per item. */
+function supplyLow(d: Data, t: T, locale: Locale): string {
+    const amount = (n: number, unit: string) => {
+        const word = UNIT[unit]?.[n === 1 ? 0 : 1];
+        return `${formatCount(n)} ${word ? t(word) : unit}`;
+    };
+    const days = (n: number) =>
+        n === 0
+            ? t("chat.evLessDay")
+            : n === 1
+              ? t("chat.evOneDay")
+              : t("chat.evDays").replace("{n}", String(n));
+    const holiday = d?.holiday as { name?: string; date?: string } | undefined;
+    const name = HOLIDAY[holiday?.name ?? ""];
+    return rows(d?.items)
+        .map((i) => {
+            const parts: string[] = [];
+            if (typeof i.left === "number")
+                parts.push(
+                    i.left <= 0 && !i.open
+                        ? t("chat.evSupplyOut")
+                        : `${[
+                              i.left <= 0
+                                  ? t("chat.evSupplyLast1").replace("{one}", amount(1, str(i.unit)))
+                                  : t("chat.evSupplyLeft").replace(
+                                        "{left}",
+                                        amount(i.left, str(i.unit)),
+                                    ),
+                              typeof i.days === "number" ? days(i.days) : "",
+                          ]
+                              .filter(Boolean)
+                              .join(", ")}.`,
+                );
+            if (i.holiday && name && holiday?.date)
+                parts.push(
+                    t("chat.evSupplyHoliday")
+                        .replace("{holiday}", t(name))
+                        .replace("{day}", formatCalendarDay(holiday.date, locale, "short")),
+                );
+            if (num(i.market) > 0)
+                parts.push(t("chat.evSupplyMarket").replace("{n}", formatCount(num(i.market))));
+            if (num(i.last) > 0)
+                parts.push(t("chat.evSupplyLast").replace("{n}", formatCount(num(i.last))));
+            return `${str(i.name)}: ${parts.join(" ")}`;
+        })
+        .join("\n");
+}
+
 /**
  * The app's own message in the reader's language (Step 74; Go's twin is chatevent/text.go,
  * for the push). An event this build does not know shows its body, Go's English.
@@ -169,6 +232,10 @@ export function eventText(
                 .filter(Boolean)
                 .join(" · ");
         }
+        case "supply_low":
+            return supplyLow(d, t, locale);
+        case "supply_check":
+            return t(d?.again ? "chat.evSupplyCheckAgain" : "chat.evSupplyCheck");
         case "dev_join":
             return t("chat.evDevJoin");
         case "dev_backup":

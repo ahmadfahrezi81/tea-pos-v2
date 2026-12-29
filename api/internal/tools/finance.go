@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 )
 
@@ -46,7 +45,7 @@ var financeTool = define(Tool{
 	Name: "finance",
 	Description: "The business's money, as the Finance screen shows it: one month's sales, costs by type and what is left after costs (the profit), " +
 		"and how much is in cash, in the bank and in savings now. For sales alone use sales.",
-	Access: auth.Area("finance", auth.Guest),
+	Access: backofficeRead,
 	Routes: []string{"getFinance"},
 }, func(ctx context.Context, s *Session, in FinanceInput) (FinanceOutput, error) {
 	month, err := s.month(in.Month)

@@ -14,8 +14,9 @@ type Access struct {
 	// App and Level: the caller's level in that app, in the route's tenant, must be at least Level.
 	App   string `json:"app,omitempty"`
 	Level Level  `json:"level,omitempty"`
-	// Area: a part of the backoffice with its own access (tasks, finance); Level is then the caller's level there.
-	Area string `json:"area,omitempty"`
+	// AltApp and AltLevel: a second app the route also answers (Supply: the Tea-Center), and the level there.
+	AltApp   string `json:"altApp,omitempty"`
+	AltLevel Level  `json:"altLevel,omitempty"`
 	// Tenant routes carry {tenant} (a slug) in the path; the caller must be assigned to it.
 	Tenant bool `json:"tenant,omitempty"`
 	// RateLimited routes allow a few calls a minute per caller IP (sign-in).
@@ -35,12 +36,22 @@ var (
 	SignedIn = Access{}
 )
 
-// App is a tenant route for callers with at least level in app: a guest reads, an admin writes.
+// App is a tenant route for callers with at least level in app: a guest reads, a member does the
+// daily work, an admin manages.
 func App(app string, level Level) Access { return Access{App: app, Level: level, Tenant: true} }
 
-// Area is a backoffice route inside one of its Areas: any backoffice level, and at least level in area.
-func Area(area string, level Level) Access {
-	return Access{App: "backoffice", Area: area, Level: level, Tenant: true}
+// Or lets a second app call the route too, with at least level there.
+func (a Access) Or(app string, level Level) Access { a.AltApp, a.AltLevel = app, level; return a }
+
+// LevelFor is the level the route needs from a caller in app; false: not that app's.
+func (a Access) LevelFor(app string) (Level, bool) {
+	switch {
+	case app != "" && app == a.App:
+		return a.Level, true
+	case app != "" && app == a.AltApp:
+		return a.AltLevel, true
+	}
+	return None, false
 }
 
 func (a Access) InTenant() Access    { a.Tenant = true; return a }
@@ -92,11 +103,9 @@ const (
 // Levels is what each app offers; the UAC screens show only these, and Go refuses any other.
 var Levels = map[string][]Level{
 	"seller":     {Member},
-	"backoffice": {Guest, Admin},
+	"backoffice": {Guest, Member, Admin},
 	"center":     {Member, Admin},
 	"chat":       {Member, VIP, Admin},
-	"tasks":      {Guest, Admin},
-	"finance":    {Guest, Admin},
 }
 
 // Chat is the app shown inside the others: its routes are reached from any app's session, with
@@ -107,7 +116,7 @@ const Chat = "chat"
 // has it until given it.
 const Center = "center"
 
-// GrantedLevel is someone's level in chat or an area in one tenant: the owner always an admin, an
+// GrantedLevel is someone's level in chat in one tenant: the owner always an admin, an
 // inactive member none, else their row; never users.role, so nobody has one until given it.
 func GrantedLevel(status string, owner bool, access string) Level {
 	switch {
@@ -145,6 +154,15 @@ func LevelIn(app string, m Membership) Level {
 	default:
 		return roleLevels[m.Role][app]
 	}
+}
+
+// OldArea is what the backoffice's Tasks and Finance were before task 147, from the backoffice level:
+// still sent and stored for one release, for phones on the old build and for going back a version.
+func OldArea(office Level) Level {
+	if office == Member {
+		return Admin
+	}
+	return office
 }
 
 // Membership is what LevelIn reads about one person in one tenant.

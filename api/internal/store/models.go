@@ -66,6 +66,7 @@ type AssistantChat struct {
 	CreatedAt pgtype.Timestamptz
 	LastAt    pgtype.Timestamptz
 	ReadAt    pgtype.Timestamptz
+	ThreadID  pgtype.UUID
 }
 
 type AssistantMessage struct {
@@ -85,6 +86,7 @@ type AssistantMessage struct {
 	Link       []byte
 	Photos     []byte
 	Tagged     []byte
+	Saved      []pgtype.UUID
 }
 
 type AssistantTurn struct {
@@ -108,6 +110,9 @@ type AssistantTurn struct {
 	FinishedAt    pgtype.Timestamptz
 	MarkedWrongAt pgtype.Timestamptz
 	MarkedGoodAt  pgtype.Timestamptz
+	ThreadID      pgtype.UUID
+	MessageID     pgtype.UUID
+	AnswerID      pgtype.UUID
 }
 
 type AuthUser struct {
@@ -601,6 +606,109 @@ type StoreSession struct {
 	Status            string
 	PreviousSessionID pgtype.UUID
 	CreatedAt         pgtype.Timestamptz
+}
+
+type SupplyCheck struct {
+	ID           pgtype.UUID
+	TenantID     pgtype.UUID
+	ItemID       pgtype.UUID
+	Counted      pgtype.Numeric
+	Expected     pgtype.Numeric
+	At           pgtype.Timestamptz
+	CreatedBy    pgtype.UUID
+	CreatedAt    pgtype.Timestamptz
+	DeletedBy    pgtype.UUID
+	DeletedAt    pgtype.Timestamptz
+	StockCheckID pgtype.UUID
+}
+
+type SupplyEntry struct {
+	ID           pgtype.UUID
+	TenantID     pgtype.UUID
+	ItemID       pgtype.UUID
+	Amount       pgtype.Numeric
+	AmountBefore pgtype.Numeric
+	BoughtOn     pgtype.Date
+	At           pgtype.Timestamptz
+	Price        pgtype.Int8
+	EntryID      pgtype.UUID
+	Note         string
+	CreatedBy    pgtype.UUID
+	CreatedAt    pgtype.Timestamptz
+	UpdatedBy    pgtype.UUID
+	UpdatedAt    pgtype.Timestamptz
+	DeletedAt    pgtype.Timestamptz
+}
+
+type SupplyItem struct {
+	ID        pgtype.UUID
+	TenantID  pgtype.UUID
+	Name      string
+	Unit      string
+	Watched   bool
+	CreatedBy pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+	UpdatedBy pgtype.UUID
+	UpdatedAt pgtype.Timestamptz
+	DeletedAt pgtype.Timestamptz
+	Market    pgtype.Text
+	Icon      pgtype.Text
+}
+
+type SupplyItemProduct struct {
+	ItemID    pgtype.UUID
+	ProductID pgtype.UUID
+	TenantID  pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
+type SupplyPrice struct {
+	Commodity string
+	Province  string
+	Week      pgtype.Date
+	Price     int64
+	FetchedAt pgtype.Timestamptz
+}
+
+type SupplyReceipt struct {
+	ID        pgtype.UUID
+	TenantID  pgtype.UUID
+	Photo     string
+	Status    string
+	Found     []byte
+	CreatedBy pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
+type SupplyRecipe struct {
+	TenantID  pgtype.UUID
+	UpdatedBy pgtype.UUID
+	UpdatedAt pgtype.Timestamptz
+	Groups    []byte
+}
+
+type SupplySetting struct {
+	TenantID  pgtype.UUID
+	LowDays   int16
+	UpdatedBy pgtype.UUID
+	UpdatedAt pgtype.Timestamptz
+}
+
+type SupplyStockCheck struct {
+	ID        pgtype.UUID
+	TenantID  pgtype.UUID
+	At        pgtype.Timestamptz
+	CreatedBy pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
+type SupplyTold struct {
+	ID       pgtype.UUID
+	TenantID pgtype.UUID
+	ItemID   pgtype.UUID
+	Reason   string
+	ToldAt   pgtype.Timestamptz
+	EndedAt  pgtype.Timestamptz
 }
 
 type Task struct {

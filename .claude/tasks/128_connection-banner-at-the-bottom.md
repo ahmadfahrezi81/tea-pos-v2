@@ -1,6 +1,6 @@
 # Task 128 — Connection banner at the bottom
 
-**Status: built 2026-12-19 (steps 0-4; the bottom room capped at 20 px, the owner's pick after the lab test). Step 5 waits on RFC item 9. Checked locally in the Browser pane; phones on staging after the merge.**
+**Status: done 2026-12-19 (PR 281), released in 2026.12.17: steps 0-4, the bottom room capped at 20 px (the owner's pick after the lab test). Step 5 waits on RFC item 9.**
 
 ## The goal
 

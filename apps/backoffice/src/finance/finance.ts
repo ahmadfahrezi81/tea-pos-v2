@@ -2,13 +2,11 @@ import { $api, api, type components } from "@tea-pos/api-client";
 import { STALE } from "@tea-pos/api-client/query";
 import { localDate } from "@tea-pos/format";
 import type { MessageKey } from "@tea-pos/i18n";
-import { useT } from "@tea-pos/i18n/react";
+import type { FinancePlace } from "@tea-pos/shell/pockets";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
-import { useSearchParam } from "@tea-pos/shell/searchParam";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { useQueryClient } from "@tanstack/react-query";
 
-export type FinancePlace = components["schemas"]["FinancePlace"];
 export type FinanceLine = components["schemas"]["FinanceLine"];
 export type FinanceMonth = components["schemas"]["FinanceMonth"];
 export type FinanceTotal = components["schemas"]["FinanceTotal"];
@@ -36,12 +34,6 @@ export const TYPE_WORD = {
     other: "finance.types.other",
 } as const satisfies Record<OutType, MessageKey>;
 
-export const PLACE_WORD = {
-    cash: "finance.cash",
-    bank: "finance.bank",
-    savings: "finance.savings",
-} as const satisfies Record<FinancePlace["kind"], MessageKey>;
-
 /** Where money in comes from. */
 export const SOURCES = ["owner", "other"] as const satisfies readonly SpendingType[];
 
@@ -49,35 +41,8 @@ export const SOURCES = ["owner", "other"] as const satisfies readonly SpendingTy
 export const pocketKind = (p: string): FinancePlace["kind"] =>
     p === "bank" || p === "savings" ? p : "cash";
 
-/** A place's own name (BCA), else the app's word for it. */
-export function usePlaceName() {
-    const t = useT();
-    return (p: FinancePlace | undefined) => (p ? p.name || t(PLACE_WORD[p.kind]) : "");
-}
-
-const isMonth = (m: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
-
-/** The month in the address (`?month=2026-11`), or this one. */
-export function useMonth() {
-    const [param, setParam] = useSearchParam("month");
-    const thisMonth = localDate().slice(0, 7);
-    const month = isMonth(param) && param <= thisMonth ? param : thisMonth;
-    return [month, (m: string) => setParam(m === thisMonth ? "" : m)] as const;
-}
-
 // A closed day changes the balance too.
 const LIVE = { live: ["finance", "day"] } as const;
-
-/** The places and this month. */
-export function useFinance() {
-    const tenant = useSlug();
-    return $api.useQuery(
-        "get",
-        "/tenants/{tenant}/finance",
-        { params: { path: { tenant } } },
-        { enabled: !!tenant, staleTime: STALE.WARM, meta: LIVE },
-    );
-}
 
 /** The 12 months up to this one, oldest first, for Insight. */
 export function useFinanceMonths() {

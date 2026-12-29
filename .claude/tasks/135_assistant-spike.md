@@ -1,6 +1,6 @@
 # Task 135 — MCP phase 5: the spike, the fake model and the evals
 
-**Status: in progress. Approved by the owner 2026-12-20 ("continue development on 135"); built on top of task 134's branch, tested on staging with 134 before its PR.**
+**Status: merged into staging 2026-12-20 (PR 292), with fixes in PRs 294 to 297. Not released yet.**
 
 ## The goal
 

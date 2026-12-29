@@ -1,6 +1,7 @@
 import { formatCalendarDay, formatMoney, formatMonth } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
+import { useFinance, type FinancePlace } from "@tea-pos/shell/pockets";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Change, pctChange } from "@tea-pos/ui/Change";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
@@ -8,13 +9,7 @@ import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { Sparkline } from "@tea-pos/ui/Sparkline";
 import { Link } from "@tanstack/react-router";
 
-import {
-    useFinance,
-    useFinanceLines,
-    type FinanceMonth,
-    type FinancePlace,
-    type FinanceTotal,
-} from "./finance";
+import { useFinanceLines, type FinanceMonth, type FinanceTotal } from "./finance";
 import { HistorySnippet } from "./History";
 import { MonthCard } from "./MonthCard";
 import { ActionTiles, PocketRow } from "./Pockets";

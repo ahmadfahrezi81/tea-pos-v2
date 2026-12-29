@@ -34,6 +34,9 @@ const (
 	WeatherLine = "weather_line"
 	// A fix to a store's day from the backoffice (task 106), in the store's chat.
 	DayFixed = "day_fixed"
+	// Supply in VIP (task 151): what to buy in the morning, what to check in the evening.
+	SupplyLow   = "supply_low"
+	SupplyCheck = "supply_check"
 )
 
 // What a weather line says (its data's "kind").
@@ -77,12 +80,15 @@ type Event struct {
 const changed = "chat"
 
 // Post writes e inside tx and tells the channel's people, then queues its push; false when
-// its key was posted already.
+// its key was posted already, or its store is a demo one: those have no channel.
 func Post(ctx context.Context, tx pgx.Tx, queue Queue, e Event) (bool, error) {
 	q := store.New(tx)
 	ch, err := q.EnsureChatChannel(ctx, store.EnsureChatChannelParams{
 		TenantID: e.Tenant, Kind: e.Where.Kind, StoreID: e.Where.Store, UserID: e.Where.User,
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}

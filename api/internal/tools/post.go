@@ -46,12 +46,17 @@ var postTool = define(Tool{
 		"Saves nothing: it returns a preview (the chat, the exact text, who is tagged) to show the person; " +
 		"only after they say yes, call confirm with the preview.",
 	Access: auth.App("chat", auth.Member),
-	Routes: []string{"listChatChannels", "getChatChannel", "listDays", "getPayPeriodAt"},
-	Saves:  "postChatMessage",
+	Routes: []string{"listChatChannels", "getChatChannel"},
+	// A card's.
+	OfficeRoutes: []string{"listDays", "getPayPeriodAt"},
+	Saves:        "postChatMessage",
 }, func(ctx context.Context, s *Session, in PostInput) (PostOutput, error) {
 	text := strings.TrimSpace(in.Message)
 	if text == "" && in.Card == nil {
 		return PostOutput{}, errors.New("say what to post: a message, a card, or both")
+	}
+	if in.Card != nil && !s.Office() {
+		return PostOutput{}, errors.New("they have no access to that screen, so it can't be posted: post the words alone")
 	}
 	ch, err := s.channel(ctx, in.Channel)
 	if err != nil {

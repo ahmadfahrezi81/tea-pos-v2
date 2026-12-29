@@ -248,14 +248,14 @@ func TestAssistantTurn(t *testing.T) {
 	if sent[0].Role != "system" || !strings.Contains(sent[0].Content, "You are the Assistant") {
 		t.Errorf("first message: %+v", sent[0])
 	}
-	if who := sent[1].Content; !strings.Contains(who, "Admin A") || !strings.Contains(who, "WIB") || !strings.Contains(who, "backoffice admin") {
+	if who := sent[1].Content; !strings.Contains(who, "Admin A") || !strings.Contains(who, "WIB") || !strings.Contains(who, "Office admin") {
 		t.Errorf("who and when: %s", who)
 	}
 	var names []string
 	for _, tl := range m.tools[0] {
 		names = append(names, tl.Function.Name)
 	}
-	if got := strings.Join(names, ","); got != "approve,day,find,help,orders,pay,post,sales,waiting" {
+	if got := strings.Join(names, ","); got != "approve,buy,check,cost,day,finance,find,help,orders,pay,post,sales,supply,waiting" {
 		t.Errorf("tools: %s (never confirm: the person taps it)", got)
 	}
 	if tool := m.sent[1][len(m.sent[1])-1]; tool.Role != "tool" || tool.Name != "waiting" || !strings.Contains(tool.Content, "{") {
@@ -338,14 +338,11 @@ func TestAssistantUnread(t *testing.T) {
 	if n := k.unread(); n != 1 {
 		t.Errorf("after reading past now: %d, want 1", n)
 	}
-	// A push's app badge counts it too, in the app that has the Assistant.
-	for _, on := range []bool{true, false} {
-		n, err := store.New(k.pool).ChatUnreadTotal(context.Background(), store.ChatUnreadTotalParams{
-			UserID: uuid(t, testkit.AdminA), TenantID: uuid(t, tenantA), Assistant: on,
-		})
-		if err != nil || (n == 1) != on {
-			t.Errorf("badge, assistant %v: %d %v", on, n, err)
-		}
+	// A push's app badge counts it too.
+	if n, err := store.New(k.pool).ChatUnreadTotal(context.Background(), store.ChatUnreadTotalParams{
+		UserID: uuid(t, testkit.AdminA), TenantID: uuid(t, tenantA),
+	}); err != nil || n != 1 {
+		t.Errorf("badge: %d %v", n, err)
 	}
 	// Thumbs: one of the two, the last one tapped, or none once it is taken back.
 	last := k.list("").Items[0]

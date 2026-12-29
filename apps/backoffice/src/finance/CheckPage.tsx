@@ -1,20 +1,21 @@
 import { formatDateTime, formatMoney } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
+import { PLACE_WORD } from "@tea-pos/shell/pockets";
 import { RemoveMenu } from "@tea-pos/shell/RemoveMenu";
 import { useAccess } from "@tea-pos/shell/tenant";
 import { InfoList, InfoRow } from "@tea-pos/ui/DetailList";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useRouter } from "@tanstack/react-router";
 
-import { PLACE_WORD, useDeleteCheck, useFinanceCheck } from "./finance";
+import { useDeleteCheck, useFinanceCheck } from "./finance";
 
 /** A balance check (task 108): what was counted against what was expected; the pocket's latest can be removed. */
 export function CheckPage({ id }: { id: string }) {
     const t = useT();
     const locale = useLocale();
     const router = useRouter();
-    const { canWrite } = useAccess("finance");
+    const { canWrite } = useAccess();
     const { data: c, error } = useFinanceCheck(id);
     const remove = useDeleteCheck(id);
     if (error && !c) return <LoadFailed error={error} />;

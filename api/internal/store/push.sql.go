@@ -38,7 +38,7 @@ JOIN chat_channels c ON c.id = $1
 JOIN tenants t ON t.id = c.tenant_id
 LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = ps.user_id AND x.app = 'chat'
 LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = ps.user_id
-WHERE (t.owner_id = ps.user_id OR x.access IS NOT NULL)
+WHERE (t.owner_id = ps.user_id OR x.access IS NOT NULL OR c.kind = 'personal')
   AND (CASE c.kind
     WHEN 'general' THEN true
     WHEN 'admin' THEN t.owner_id = ps.user_id OR x.access IN ('vip', 'admin')
@@ -181,44 +181,45 @@ func (q *Queries) ChatThreadMessage(ctx context.Context, id pgtype.UUID) (ChatTh
 }
 
 const chatUnreadTotal = `-- name: ChatUnreadTotal :one
-SELECT (count(*) + CASE WHEN $1::bool THEN (SELECT count(*) FROM (
+SELECT (count(*) + (SELECT count(*) FROM (
     SELECT 1 FROM assistant_messages am
     JOIN assistant_chats ac ON ac.id = am.chat_id
-    WHERE ac.user_id = $2 AND ac.tenant_id = $3 AND am.created_at > ac.read_at
+    WHERE ac.user_id = $1 AND ac.tenant_id = $2 AND ac.thread_id IS NULL AND am.created_at > ac.read_at
         AND am.role = 'assistant' AND am.content <> '' AND am.tool_calls IS NULL
-    LIMIT 100) an) ELSE 0 END)::int FROM (
+    LIMIT 100) an))::int FROM (
     SELECT 1
     FROM chat_channels c
     JOIN tenants t ON t.id = c.tenant_id
     JOIN chat_messages m ON m.channel_id = c.id
-    LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = $2 AND x.app = 'chat'
-    LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = $2
-    WHERE c.tenant_id = $3
+    LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = $1 AND x.app = 'chat'
+    LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = $1
+    LEFT JOIN stores s ON s.id = c.store_id
+    WHERE c.tenant_id = $2 AND s.status IS DISTINCT FROM 'fake'
+      AND (t.owner_id = $1 OR x.access IS NOT NULL OR c.kind = 'personal')
       AND (CASE c.kind
         WHEN 'general' THEN true
-        WHEN 'admin' THEN t.owner_id = $2 OR x.access IN ('vip', 'admin')
-        WHEN 'personal' THEN c.user_id = $2
-        WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = $2)
-        WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = $2)
+        WHEN 'admin' THEN t.owner_id = $1 OR x.access IN ('vip', 'admin')
+        WHEN 'personal' THEN c.user_id = $1
+        WHEN 'store' THEN EXISTS (SELECT 1 FROM user_store_assignments sa WHERE sa.store_id = c.store_id AND sa.user_id = $1)
+        WHEN 'group' THEN EXISTS (SELECT 1 FROM chat_channel_members gm WHERE gm.channel_id = c.id AND gm.user_id = $1)
         ELSE false
-      END OR (r.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner') AND (t.owner_id = $2 OR x.access = 'admin')))
+      END OR (r.followed_at IS NOT NULL AND c.kind NOT IN ('personal', 'owner') AND (t.owner_id = $1 OR x.access = 'admin')))
       AND m.created_at > greatest(coalesce(r.last_read_at, '-infinity'), coalesce(c.cleared_at, '-infinity'))
-      AND m.deleted_at IS NULL AND NOT m.in_thread AND m.author_id IS DISTINCT FROM $2
+      AND m.deleted_at IS NULL AND NOT m.in_thread AND m.author_id IS DISTINCT FROM $1
     LIMIT 100
 ) u
 `
 
 type ChatUnreadTotalParams struct {
-	Assistant bool
-	UserID    pgtype.UUID
-	TenantID  pgtype.UUID
+	UserID   pgtype.UUID
+	TenantID pgtype.UUID
 }
 
 // A person's unread messages across their chats (stops at 100), carried in each push so the
 // phone's app badge is right even with the app closed (task 079); as the Chats tab counts them,
-// with the Assistant's unread answers in the app that has it (@assistant).
+// with the Assistant's unread answers. Without a chat level only the Inbox's count.
 func (q *Queries) ChatUnreadTotal(ctx context.Context, arg ChatUnreadTotalParams) (int32, error) {
-	row := q.db.QueryRow(ctx, chatUnreadTotal, arg.Assistant, arg.UserID, arg.TenantID)
+	row := q.db.QueryRow(ctx, chatUnreadTotal, arg.UserID, arg.TenantID)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err

@@ -7,6 +7,7 @@
 @source "../**/*.{ts,tsx}";
 @source "../../shell/**/*.{ts,tsx}";
 @source "../../chat/**/*.{ts,tsx}";
+@source "../../supply/**/*.{ts,tsx}";
 
 /* Inter, Latin only: one variable file for every weight. */
 @font-face {

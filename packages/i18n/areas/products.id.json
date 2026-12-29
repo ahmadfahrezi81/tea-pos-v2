@@ -1,0 +1,30 @@
+{
+    "products": {
+        "sold": "Dijual sekarang",
+        "notSold": "Tidak dijual lagi",
+        "none": "Belum ada produk",
+        "new": "Produk baru",
+        "edit": "Ubah produk",
+        "goesIn": "Isinya apa saja",
+        "change": "Ubah",
+        "goesInTitle": "Isi {name}",
+        "inIt": "Isinya",
+        "goesInNone": "Belum dipilih",
+        "name": "Nama",
+        "namePlaceholder": "Misalnya Leci",
+        "price": "Harga",
+        "photo": "Foto",
+        "takePhoto": "Ambil foto",
+        "fromGallery": "Pilih dari galeri",
+        "photoFailed": "Fotonya gagal terkirim. Ketuk untuk coba lagi.",
+        "inStores": "Dijual di toko",
+        "saving": "Menyimpan…",
+        "confirmPrice": "Mulai sekarang penjual menagih {price}",
+        "confirmPriceBody": "Sebelumnya {before}. Pesanan lama tetap dengan harganya.",
+        "confirmNew": "Mulai jual {name} seharga {price}?",
+        "confirmNewBody": "Langsung muncul di aplikasi penjual.",
+        "confirmStop": "Berhenti menjual {name}?",
+        "confirmStopBody": "Langsung hilang dari aplikasi penjual. Pesanan dan laporan lama tetap ada.",
+        "confirmAgain": "Jual {name} lagi seharga {price}?"
+    }
+}

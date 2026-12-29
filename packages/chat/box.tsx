@@ -1,7 +1,7 @@
 import { useT } from "@tea-pos/i18n/react";
 import { cameraCameBackEmpty, isIPhone, openCamera } from "@tea-pos/ui/permissions";
 import { Sheet, SheetChoice } from "@tea-pos/ui/Sheet";
-import { AtSign, Camera, Image as ImageIcon, Plus, X } from "lucide-react";
+import { AtSign, Camera, Image as ImageIcon, Plus, Store, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import { useGrowingBox } from "./messages";
@@ -36,6 +36,11 @@ export function useTyped(initial: () => string) {
         insert,
         mention: (name: string) =>
             insert(`@${name} `, caret, caret - text.slice(0, caret).lastIndexOf("@")),
+        /** A word of its own where the caret last was, a space on both sides. */
+        word: (add: string) => {
+            const at = caret || text.length;
+            insert(`${/(^|\s)$/.test(text.slice(0, at)) ? "" : " "}${add} `, at);
+        },
         // The @ button: an @ where the caret is (a space before it if needed), and the names show.
         atSign: () => {
             const el = box.current;
@@ -104,7 +109,7 @@ export function Suggestions({
     onPick,
 }: {
     /** A name, or an emoji; `more` tells two people with one name apart. */
-    rows: { key: string; icon: ReactNode; label: string; more?: string }[];
+    rows: { key: string; icon: ReactNode; label: string; more?: string; badge?: ReactNode }[];
     onPick: (key: string) => void;
 }) {
     if (rows.length === 0) return null;
@@ -119,7 +124,10 @@ export function Suggestions({
                 >
                     {x.icon}
                     <span className="min-w-0">
-                        <span className="block truncate text-[15px] text-gray-900">{x.label}</span>
+                        <span className="flex items-center gap-1.5 text-[15px] text-gray-900">
+                            <span className="truncate">{x.label}</span>
+                            {x.badge}
+                        </span>
                         {x.more && (
                             <span className="block truncate text-[13px] text-gray-600">
                                 {x.more}
@@ -143,6 +151,46 @@ export function MentionButton({ onClick }: { onClick: () => void }) {
         >
             <AtSign size={19} />
         </button>
+    );
+}
+
+/** The store button (task 148): the business's stores in a sheet; a pick writes its name. */
+export function StoreButton<S extends { id: string; name: string }>({
+    stores,
+    onPick,
+}: {
+    stores: S[];
+    onPick: (store: S) => void;
+}) {
+    const t = useT();
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <button
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => setOpen(true)}
+                disabled={stores.length === 0}
+                aria-label={t("chat.pickStore")}
+                className={TOOL}
+            >
+                <Store size={19} />
+            </button>
+            <Sheet open={open} onClose={() => setOpen(false)} title={t("chat.pickStore")}>
+                <div className="chat space-y-2 pb-2">
+                    {stores.map((s) => (
+                        <SheetChoice
+                            key={s.id}
+                            icon={Store}
+                            label={s.name}
+                            onClick={() => {
+                                setOpen(false);
+                                onPick(s);
+                            }}
+                        />
+                    ))}
+                </div>
+            </Sheet>
+        </>
     );
 }
 

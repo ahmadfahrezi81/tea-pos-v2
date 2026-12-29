@@ -130,9 +130,9 @@ export function fixFrom() {
     return localDate(d);
 }
 
-/** Whether the caller may fix this day: an admin, on a day of the last 3 months. */
+/** Whether the caller may fix this day: a member or an admin, on a day of the last 3 months. */
 export function useCanFixDay(id: string) {
-    const admin = useAccess().level === "admin";
+    const { canWrite } = useAccess();
     const { data } = useDay(id);
-    return admin && !!data && data.date >= fixFrom();
+    return canWrite && !!data && data.date >= fixFrom();
 }

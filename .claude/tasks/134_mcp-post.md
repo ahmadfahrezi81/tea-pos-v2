@@ -1,6 +1,6 @@
 # Task 134 — MCP phase 4: post, labelled via Assistant
 
-**Status: in progress 2026-12-20 (owner: "Start 134 after merge"). Go side built: `post`, `confirm` for both previews, `via` saved and returned, the seed; format, lint, typecheck, unit, integration (also with `testlogin`), e2e here and generate:check pass. The label built as the owner picked. Waiting on the owner for the PR.**
+**Status: merged into staging 2026-12-20 (PR 291). Not released yet.**
 
 ## The goal
 

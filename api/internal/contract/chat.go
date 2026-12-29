@@ -35,6 +35,8 @@ type ChatChannel struct {
 type ChatFace struct {
 	Name   string `json:"name"`
 	Avatar string `json:"avatar,omitempty"`
+	// Assistant: its own face.
+	Assistant bool `json:"assistant,omitempty"`
 }
 
 // ChatPreview is a channel's last message, one line on the list.
@@ -113,7 +115,22 @@ type ChatMessage struct {
 	Link      *ChatLink      `json:"link,omitempty" doc:"What it points at: a card that opens it, or a plain chip"`
 	Thread    *ChatThreadSum `json:"thread,omitempty" doc:"Its thread, when it has replies"`
 	Forward   *ChatForward   `json:"forward,omitempty" doc:"A message forwarded here: a copy of it as it was (task 089)"`
+	Answer    *ChatAnswer    `json:"answer,omitempty" doc:"Set when the Assistant wrote it, for whoever tagged it (task 152)"`
 	Via       string         `json:"via,omitempty" enum:"assistant" doc:"Written for its author by the Assistant: shows via Assistant beside the name (task 134)"`
+}
+
+// ChatAnswer is the Assistant's part of its message in a thread: whom it answers, and the cards only
+// that person can save.
+type ChatAnswer struct {
+	To     string     `json:"to" format:"uuid"`
+	ToName string     `json:"toName"`
+	Cards  []ChatCard `json:"cards,omitempty"`
+}
+
+// ChatCard is one of its cards; what it cost and anyone's pay are left out for someone without the Office.
+type ChatCard struct {
+	ID string `json:"id" format:"uuid"`
+	AssistantCard
 }
 
 // ChatForward is the card of a forwarded message: what it said when forwarded, and where it is.
@@ -145,7 +162,7 @@ type ChatThreadSum struct {
 // ChatLink is a shared screen (Step 75). With Open, the reader may open it and the card's
 // details are filled; without, the phone shows a plain chip.
 type ChatLink struct {
-	Kind    string `json:"kind" enum:"day,pay_period,payout,whats_new,waiting"`
+	Kind    string `json:"kind" enum:"day,pay_period,payout,whats_new,waiting,supply"`
 	ID      string `json:"id" doc:"A day's or a payout's id, a pay period's first day, a version"`
 	Open    bool   `json:"open,omitempty"`
 	Store   string `json:"store,omitempty"`

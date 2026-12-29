@@ -8,8 +8,9 @@ import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { LayoutGrid, Store } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { AppBadges } from "./AppBadges";
 import { AppLevels, PersonCard, StoreChecks } from "./PersonPage";
-import { appsSummary, storesSummary, useAddPerson, useFindByCode, type Change } from "./uac";
+import { storesSummary, useAddPerson, useFindByCode, type Change } from "./uac";
 
 /**
  * Adding someone (task 111): type the code on their phone, see who it is, then set their apps and
@@ -85,7 +86,11 @@ export function AddPersonPage() {
                         <SettingsRow
                             icon={<LayoutGrid {...rowIcon} />}
                             label={t("uac.apps")}
-                            sublabel={appsSummary(t, change.access)}
+                            sublabel={
+                                <span className="block pt-1.5">
+                                    <AppBadges access={change.access} />
+                                </span>
+                            }
                             to={`/${slug}/uac/add`}
                             search={{ part: "apps" }}
                         />

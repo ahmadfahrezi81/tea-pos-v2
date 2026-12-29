@@ -30,6 +30,7 @@ import (
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/assistant"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/config"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
@@ -66,6 +67,7 @@ type preview struct {
 	Text     string   `json:"text"`
 	Tagged   []string `json:"tagged"`
 	Card     string   `json:"card"`
+	contract.AssistantSupply
 }
 
 // A case passes when every check says "" (each says what is wrong otherwise). ask's lines are one
@@ -97,16 +99,18 @@ func TestEvals(t *testing.T) {
 	only := os.Getenv("EVAL")
 	t.Run("cases", func(t *testing.T) {
 		for _, set := range []struct {
-			lang  string
+			as    question
 			cases []evalCase
-		}{{"id", cases()}, {"en", englishApp()}} {
+		}{{question{lang: "id"}, cases()}, {question{lang: "en"}, englishApp()}, {question{lang: "id", seller: true}, sellers()}, {question{lang: "id", guest: true}, guests()}, {question{lang: "id"}, supplies()}, {question{lang: "id", center: true}, centers()}, {question{lang: "id", vip: true}, threads()}, {question{lang: "en", vip: true}, officeThreads()}} {
 			for _, c := range set.cases {
 				if only != "" && !slices.ContainsFunc(strings.Split(only, "|"), func(o string) bool { return strings.Contains(c.name, o) }) {
 					continue
 				}
 				t.Run(c.name, func(t *testing.T) {
 					t.Parallel()
-					r := turn(t, client, question{lang: set.lang, ask: c.ask})
+					q := set.as
+					q.ask = c.ask
+					r := turn(t, client, q)
 					var fails []string
 					for _, check := range c.checks {
 						if f := check(r); f != "" {
@@ -161,11 +165,28 @@ func envOr(k, v string) string {
 	return v
 }
 
-// question is asked by the owner, or by Sari as a manager: a backoffice admin without Finance. Their
+// question is asked by the owner, or by Sari as an Office admin. Their
 // apps are in lang. A request whose path ends with broken answers 500, as when something of ours is down.
 type question struct {
 	lang, ask, broken string
 	manager           bool
+	// Asked from the seller app: by a seller, or by someone who is a guest of the Office too.
+	seller, guest bool
+	// Asked from the Tea-Center app.
+	center bool
+	// A thread in VIP, written by several people (vip_test.go).
+	vip bool
+}
+
+// evalKit is one case's own business.
+type evalKit struct {
+	pool   *pgxpool.Pool
+	a      *testkit.API
+	routes http.Handler
+}
+
+func (k evalKit) runner(m assistant.Model) *assistant.Runner {
+	return &assistant.Runner{Queries: store.New(k.pool), Model: m, Handler: k.routes, SigningKey: []byte(testkit.AssistantKey), Photos: photoFolder{}}
 }
 
 // turn asks on a fresh eval business and runs each message's turn to its end; it returns the last one.
@@ -180,11 +201,26 @@ func turn(t *testing.T, m assistant.Model, q question) *run {
 			t.Fatal(err)
 		}
 	}
+	app := "backoffice"
+	if q.seller || q.guest {
+		who, app = dewiL, "seller"
+	}
+	if q.center {
+		who, app = dewiL, "center"
+		if _, err := pool.Exec(context.Background(), `INSERT INTO user_app_access (tenant_id, user_id, app, access) VALUES ($1, $2, 'center', 'member')`, tenant, who); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if q.guest {
+		if _, err := pool.Exec(context.Background(), `INSERT INTO user_app_access (tenant_id, user_id, app, access) VALUES ($1, $2, 'backoffice', 'guest')`, tenant, who); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := pool.Exec(context.Background(), `UPDATE users SET preferred_language = $1 WHERE id = $2`, q.lang, who); err != nil {
 		t.Fatal(err)
 	}
 	a := testkit.NewAPIWith(t, pool, testkit.Options{Flags: testkit.Flags{handler.AssistantFlag: true}})
-	cookie := testkit.Session(a.SignIn(t, who, "backoffice"))
+	cookie := testkit.Session(a.SignIn(t, who, app))
 	routes := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if q.broken != "" && strings.HasSuffix(req.URL.Path, q.broken) {
 			http.Error(w, `{"status":500,"code":"internal","message":"internal error"}`, http.StatusInternalServerError)
@@ -192,7 +228,11 @@ func turn(t *testing.T, m assistant.Model, q question) *run {
 		}
 		a.Mux.ServeHTTP(w, req)
 	})
-	runner := &assistant.Runner{Queries: store.New(pool), Model: m, Handler: routes, SigningKey: []byte(testkit.AssistantKey), Photos: photoFolder{}}
+	k := evalKit{pool, a, routes}
+	if q.vip {
+		return ran(t, pool, now, threadTurn(t, k, m, q))
+	}
+	runner := k.runner(m)
 	var out struct{ Turn string }
 	for i, line := range strings.Split(q.ask, "\n") {
 		if ago, ok := strings.CutPrefix(line, "+"); ok {
@@ -210,7 +250,7 @@ func turn(t *testing.T, m assistant.Model, q question) *run {
 			if err := pool.QueryRow(context.Background(), `SELECT id FROM assistant_messages WHERE preview IS NOT NULL ORDER BY seq DESC LIMIT 1`).Scan(&card); err != nil {
 				t.Fatalf("no card to tap: %v", err)
 			}
-			resp := a.Send(t, http.MethodPost, "/tenants/eval/assistant/cards/"+card+"/"+strings.Trim(line, "()"), "backoffice", "", nil, cookie)
+			resp := a.Send(t, http.MethodPost, "/tenants/eval/assistant/cards/"+card+"/"+strings.Trim(line, "()"), app, "", nil, cookie)
 			if resp.StatusCode != http.StatusOK {
 				t.Fatalf("%s: %d", line, resp.StatusCode)
 			}
@@ -231,7 +271,7 @@ func turn(t *testing.T, m assistant.Model, q question) *run {
 		}
 		asked["text"], asked["tagged"] = line, tagged
 		body, _ := json.Marshal(asked)
-		resp := a.Send(t, http.MethodPost, "/tenants/eval/assistant/messages", "backoffice", string(body), []string{fmt.Sprintf("Idempotency-Key: eval-turn-%d", i)}, cookie)
+		resp := a.Send(t, http.MethodPost, "/tenants/eval/assistant/messages", app, string(body), []string{fmt.Sprintf("Idempotency-Key: eval-turn-%d", i)}, cookie)
 		if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&out) != nil {
 			t.Fatalf("ask: %d", resp.StatusCode)
 		}
@@ -242,13 +282,18 @@ func turn(t *testing.T, m assistant.Model, q question) *run {
 		}
 	}
 
+	return ran(t, pool, now, out.Turn)
+}
+
+// ran is what a turn did.
+func ran(t *testing.T, pool *pgxpool.Pool, now time.Time, turn string) *run {
 	r := &run{db: pool, now: now}
 	ctx := context.Background()
-	if err := pool.QueryRow(ctx, `SELECT status, coalesce(error, ''), coalesce(host, ''), model_calls, tokens_in, tokens_cached, tokens_out, cost::float8, ms FROM assistant_turns WHERE id = $1`, out.Turn).
+	if err := pool.QueryRow(ctx, `SELECT status, coalesce(error, ''), coalesce(host, ''), model_calls, tokens_in, tokens_cached, tokens_out, cost::float8, ms FROM assistant_turns WHERE id = $1`, turn).
 		Scan(&r.status, &r.error, &r.host, &r.calls, &r.in, &r.cached, &r.out, &r.cost, &r.ms); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := pool.Query(ctx, `SELECT role, content, coalesce(tool_calls, 'null'), coalesce(tool_name, ''), preview IS NOT NULL, coalesce(link->>'kind', '') FROM assistant_messages WHERE turn_id = $1 ORDER BY seq`, out.Turn)
+	rows, err := pool.Query(ctx, `SELECT role, content, coalesce(tool_calls, 'null'), coalesce(tool_name, ''), preview IS NOT NULL, coalesce(link->>'kind', '') FROM assistant_messages WHERE turn_id = $1 ORDER BY seq`, turn)
 	if err != nil {
 		t.Fatal(err)
 	}

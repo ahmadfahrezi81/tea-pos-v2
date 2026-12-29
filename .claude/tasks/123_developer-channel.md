@@ -1,6 +1,6 @@
 # Task 123 — A Developer channel only the owner sees
 
-**Status: in progress 2026-12-17 (branch `feat/developer-channel`): the channel and 5 cards built, tests pass; Railway and the week from PostHog wait on their keys.**
+**Status: 5 cards done 2026-12-17 (PR 274), released in 2026.12.14. Left: Railway's cost and the week from PostHog; their keys are in Infisical since 2026-12-20.**
 
 ## Built
 

@@ -13,10 +13,10 @@ import (
 var errSomeoneElses = errors.New("that preview was made for someone else: make it again")
 
 // ErrPreviewChanged: something in the preview changed since it was shown, so nothing was saved.
-var ErrPreviewChanged = errors.New("preview_changed: some of these changed since the preview, so nothing was saved; call approve again and show the new preview")
+var ErrPreviewChanged = errors.New("preview_changed: some of these changed since the preview, so nothing was saved; make it again and show the new preview")
 
 type ConfirmInput struct {
-	Preview string `json:"preview" jsonschema:"the preview from approve or post, unchanged"`
+	Preview string `json:"preview" jsonschema:"the preview, unchanged"`
 }
 
 type ConfirmOutput struct {
@@ -27,13 +27,15 @@ type ConfirmOutput struct {
 	Claims       int64  `json:"claims,omitempty" jsonschema:"approve's: how many claims were decided"`
 	Posted       string `json:"posted,omitempty" jsonschema:"post's: the chat it went to"`
 	Tagged       int    `json:"tagged,omitempty" jsonschema:"post's: how many people it tagged"`
+	// Purchases are buy's: their ids, for cost.
+	Purchases []string `json:"purchases,omitempty" jsonschema:"buy's: the purchases saved, by id, for cost"`
 }
 
 var confirmTool = define(Tool{
 	Name: "confirm",
-	Description: "Saves what the person said yes to, from approve's or post's preview, unchanged. A decision is all or nothing: " +
+	Description: "Saves what the person said yes to, from a preview, unchanged. A decision is all or nothing: " +
 		"if any row changed since the preview (someone decided it, or the payout was paid), nothing is saved; call approve again " +
-		"and show the new preview. A post goes into the chat under the person's name, marked via Assistant. " +
+		"and show the new preview. A post goes into the chat under the person's name, marked via Assistant. What was bought, counted or paid for Supply is saved whole or not at all. " +
 		"Confirming the same preview twice saves once.",
 	Access:   backofficeRead,
 	Write:    true,
@@ -56,6 +58,8 @@ func Confirm(ctx context.Context, s *Session, token string) (ConfirmOutput, erro
 		return confirmDecision(ctx, s, token, key)
 	case domain.PreviewPost:
 		return confirmPost(ctx, s, token, key)
+	case domain.PreviewSupply:
+		return confirmSupply(ctx, s, token, key)
 	}
 	return ConfirmOutput{}, domain.ErrPreviewBad
 }

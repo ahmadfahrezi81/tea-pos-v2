@@ -1,6 +1,6 @@
 # Task 143 — Photos, @ and dictation in the Assistant's box
 
-**Status: built 2026-12-24 (branch `feat/assistant-box`, not merged): photos and @. No dictation button: the phone keyboard's own mic does it (the owner, 2026-12-24).** The drawing is the one the owner accepted while testing.
+**Status: merged 2026-12-24 (PR 300): photos and @. No dictation button: the phone keyboard's own mic does it (the owner, 2026-12-24).** The drawing is the one the owner accepted while testing.
 
 ## The goal
 

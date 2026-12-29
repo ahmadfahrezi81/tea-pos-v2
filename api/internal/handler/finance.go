@@ -39,8 +39,7 @@ func registerFinance(api huma.API, d Deps) {
 	op := func(id, method, path, summary string) huma.Operation {
 		return huma.Operation{OperationID: id, Method: method, Path: "/tenants/{tenant}/finance" + path, Summary: summary, Tags: []string{"finance"}}
 	}
-	// The company's money: only for those given Finance (task 100); its guests read.
-	read, admin := auth.Area("finance", auth.Guest), auth.Area("finance", auth.Admin)
+	read, write := auth.App("backoffice", auth.Guest), auth.App("backoffice", auth.Member)
 
 	route(api, op("getFinance", http.MethodGet, "", "The places with their balance, and a month's money"), read,
 		func(ctx context.Context, in *contract.FinanceInput) (*contract.FinanceOutput, error) {
@@ -109,7 +108,7 @@ func registerFinance(api huma.API, d Deps) {
 			return out, nil
 		})
 
-	route(api, op("renameFinancePlace", http.MethodPut, "/places/{id}", "Rename a pocket"), admin.Repeatable(),
+	route(api, op("renameFinancePlace", http.MethodPut, "/places/{id}", "Rename a pocket"), write.Repeatable(),
 		func(ctx context.Context, in *contract.RenameFinancePlaceInput) (*contract.FinancePlacesOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			id, err := uuid(in.ID, errPlaceNotFound)
@@ -133,7 +132,7 @@ func registerFinance(api huma.API, d Deps) {
 			return out, err
 		})
 
-	route(api, op("checkFinance", http.MethodPost, "/checks", "A balance check: what is really in each place, and what explains a gap"), admin.Idempotent(),
+	route(api, op("checkFinance", http.MethodPost, "/checks", "A balance check: what is really in each place, and what explains a gap"), write.Idempotent(),
 		func(ctx context.Context, in *contract.FinanceCheckInput) (*contract.FinancePlacesOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			q := idem.Queries(ctx, d.Queries)
@@ -198,7 +197,7 @@ func registerFinance(api huma.API, d Deps) {
 			return financeEntry(ctx, d, d.Queries, caller, id)
 		})
 
-	route(api, op("createFinanceEntry", http.MethodPost, "/entries", "Spending, or money moved between places"), admin.Idempotent(),
+	route(api, op("createFinanceEntry", http.MethodPost, "/entries", "Spending, or money moved between places"), write.Idempotent(),
 		func(ctx context.Context, in *contract.CreateFinanceEntryInput) (*contract.FinanceEntryOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			q := idem.Queries(ctx, d.Queries)
@@ -217,7 +216,7 @@ func registerFinance(api huma.API, d Deps) {
 			return financeEntry(ctx, d, q, caller, id)
 		})
 
-	route(api, op("updateFinanceEntry", http.MethodPut, "/entries/{id}", "Change a spending or move"), admin.Idempotent(),
+	route(api, op("updateFinanceEntry", http.MethodPut, "/entries/{id}", "Change a spending or move"), write.Idempotent(),
 		func(ctx context.Context, in *contract.UpdateFinanceEntryInput) (*contract.FinanceEntryOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			id, err := uuid(in.ID, errEntryNotFound)
@@ -229,6 +228,16 @@ func registerFinance(api huma.API, d Deps) {
 			if err != nil {
 				return nil, err
 			}
+			// What a purchase in Supply cost stays that.
+			if p.Type.String != "supply" || p.ToPlace.Valid {
+				linked, err := q.SupplySpendingLinked(ctx, store.SupplySpendingLinkedParams{EntryID: id, TenantID: caller.TenantID})
+				if err != nil {
+					return nil, err
+				}
+				if linked {
+					return nil, errSupplyType
+				}
+			}
 			// What explains a check stays spending from its pocket, within the check's gap.
 			x, err := q.FinanceExplainRoom(ctx, store.FinanceExplainRoomParams{ID: id, TenantID: caller.TenantID})
 			switch {
@@ -239,6 +248,9 @@ func registerFinance(api huma.API, d Deps) {
 				return nil, errBadEntry
 			case p.Amount > x.Room:
 				return nil, errTooMuch
+			}
+			if err := q.FollowSupplySpending(ctx, store.FollowSupplySpendingParams{EntryID: id, TenantID: caller.TenantID, Amount: p.Amount}); err != nil {
+				return nil, err
 			}
 			n, err := q.UpdateFinanceEntry(ctx, store.UpdateFinanceEntryParams{
 				ID: id, TenantID: caller.TenantID, OnDate: p.OnDate, Amount: p.Amount, FromPlace: p.FromPlace, ToPlace: p.ToPlace,
@@ -258,7 +270,7 @@ func registerFinance(api huma.API, d Deps) {
 
 	del := op("deleteFinanceEntry", http.MethodDelete, "/entries/{id}", "Remove a spending or move (soft)")
 	del.DefaultStatus = http.StatusNoContent
-	route(api, del, admin.Repeatable(),
+	route(api, del, write.Repeatable(),
 		func(ctx context.Context, in *contract.DeleteFinanceEntryInput) (*struct{}, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			id, err := uuid(in.ID, errEntryNotFound)
@@ -301,7 +313,7 @@ func registerFinance(api huma.API, d Deps) {
 	rm := op("deleteFinanceCheck", http.MethodDelete, "/checks/{id}", "Remove a pocket's latest balance check and what explained it (soft)")
 	rm.DefaultStatus = http.StatusNoContent
 	// Saved once per key: removing again would take the check before it.
-	route(api, rm, admin.Idempotent(),
+	route(api, rm, write.Idempotent(),
 		func(ctx context.Context, in *contract.FinanceCheckGetInput) (*struct{}, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			id, err := uuid(in.ID, errCheckNotFound)
@@ -318,6 +330,9 @@ func registerFinance(api huma.API, d Deps) {
 					return nil, errCheckNotFound
 				}
 				return nil, errCheckNotLast
+			}
+			if err := q.KeepSupplySpending(ctx, store.KeepSupplySpendingParams{CheckID: id, TenantID: caller.TenantID}); err != nil {
+				return nil, err
 			}
 			if err := q.DeleteFinanceCheckEntries(ctx, store.DeleteFinanceCheckEntriesParams{CheckID: id, TenantID: caller.TenantID, UpdatedBy: caller.UserID}); err != nil {
 				return nil, err

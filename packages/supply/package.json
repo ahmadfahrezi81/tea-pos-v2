@@ -1,0 +1,54 @@
+{
+    "name": "@tea-pos/supply",
+    "private": true,
+    "type": "module",
+    "exports": {
+        "./AdjustScreen": "./AdjustScreen.tsx",
+        "./BuyScreen": "./BuyScreen.tsx",
+        "./CheckScreen": "./CheckScreen.tsx",
+        "./EntryScreen": "./EntryScreen.tsx",
+        "./HistoryScreen": "./HistoryScreen.tsx",
+        "./ItemFormScreen": "./ItemForm.tsx",
+        "./ItemScreen": "./ItemScreen.tsx",
+        "./LowScreen": "./LowScreen.tsx",
+        "./PriceScreen": "./PriceScreen.tsx",
+        "./ProductPhoto": "./ProductPhoto.tsx",
+        "./RecipeForms": "./RecipeForms.tsx",
+        "./RecipeScreen": "./RecipeScreen.tsx",
+        "./SupplyScreen": "./SupplyScreen.tsx",
+        "./SectionHead": "./SectionHead.tsx",
+        "./TickScreen": "./TickScreen.tsx",
+        "./UsedInScreen": "./UsedInScreen.tsx",
+        "./fields": "./fields.tsx",
+        "./icons": "./icons.tsx",
+        "./supply": "./supply.ts",
+        "./words": "./words.ts"
+    },
+    "scripts": {
+        "lint": "eslint .",
+        "typecheck": "tsc -p ."
+    },
+    "peerDependencies": {
+        "@tanstack/react-query": "^5",
+        "@tanstack/react-router": "^1",
+        "react": "^19",
+        "react-dom": "^19"
+    },
+    "devDependencies": {
+        "@tanstack/react-query": "5.108.4",
+        "@tanstack/react-router": "1.170.46",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+        "vite": "8.4.1"
+    },
+    "dependencies": {
+        "@tea-pos/api-client": "workspace:*",
+        "@tea-pos/format": "workspace:*",
+        "@tea-pos/i18n": "workspace:*",
+        "@tea-pos/shell": "workspace:*",
+        "@tea-pos/ui": "workspace:*",
+        "lucide-react": "1.86.0"
+    }
+}

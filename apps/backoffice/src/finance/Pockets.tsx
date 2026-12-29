@@ -1,5 +1,7 @@
 import { formatCalendarDay, formatMoney, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
+import { ActionTiles as Tiles } from "@tea-pos/shell/ActionTiles";
+import { POCKET_COLOR, POCKET_ICON, usePlaceName, type FinancePlace } from "@tea-pos/shell/pockets";
 import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { Link } from "@tanstack/react-router";
 import {
@@ -8,20 +10,17 @@ import {
     Ellipsis,
     Truck,
     House,
-    Landmark,
     Lightbulb,
     ListChecks,
     Package,
     Pencil,
-    PiggyBank,
     Receipt,
     UserRound,
-    Wallet,
     Wrench,
     type LucideIcon,
 } from "lucide-react";
 
-import { usePlaceName, type FinancePlace, type SpendingType } from "./finance";
+import type { SpendingType } from "./finance";
 
 /** "Checked today", "Checked 7 Dec", or nothing before the first count. */
 function useChecked(place: FinancePlace) {
@@ -33,19 +32,6 @@ function useChecked(place: FinancePlace) {
         ? t("finance.checkedToday")
         : t("finance.checkedOn").replace("{date}", formatCalendarDay(day, locale, "dayMonth"));
 }
-
-const POCKET_COLOR = {
-    cash: "bg-emerald-700",
-    bank: "bg-sky-800",
-    savings: "bg-violet-800",
-} as const;
-export const POCKET_ICON = { cash: Wallet, bank: Landmark, savings: PiggyBank } as const;
-/** A pocket's icon in a picker: white on its colour. */
-export const POCKET_TONE = {
-    cash: `${POCKET_COLOR.cash} text-white`,
-    bank: `${POCKET_COLOR.bank} text-white`,
-    savings: `${POCKET_COLOR.savings} text-white`,
-} as const;
 
 export const TYPE_ICON: Record<SpendingType, LucideIcon> = {
     supply: Package,
@@ -125,26 +111,30 @@ export function PocketRow({ place }: { place: FinancePlace }) {
 export function ActionTiles({ pocket }: { pocket?: FinancePlace["kind"] }) {
     const t = useT();
     const slug = useSlug();
-    if (!useAccess("finance").canWrite) return null;
-    const tiles = [
-        ["/$tenant/finance/spending", Receipt, t("finance.spending")],
-        ["/$tenant/finance/move", ArrowLeftRight, t("finance.moveMoney")],
-        ["/$tenant/finance/check", ListChecks, t("finance.check")],
-    ] as const;
+    if (!useAccess().canWrite) return null;
+    const search = pocket ? { pocket } : undefined;
     return (
-        <div className="grid grid-cols-3 gap-2">
-            {tiles.map(([to, Icon, label]) => (
-                <Link
-                    key={to}
-                    to={to}
-                    params={{ tenant: slug }}
-                    search={pocket ? { pocket } : undefined}
-                    className="flex min-w-0 flex-col items-center justify-center gap-2 rounded-2xl bg-white px-1 py-4 text-center text-[13px] leading-tight font-semibold text-gray-900 active:bg-slate-100"
-                >
-                    <Icon size={28} strokeWidth={2} className="text-brand" />
-                    {label}
-                </Link>
-            ))}
-        </div>
+        <Tiles
+            tiles={[
+                {
+                    to: `/${slug}/finance/spending`,
+                    search,
+                    icon: Receipt,
+                    label: t("finance.spending"),
+                },
+                {
+                    to: `/${slug}/finance/move`,
+                    search,
+                    icon: ArrowLeftRight,
+                    label: t("finance.moveMoney"),
+                },
+                {
+                    to: `/${slug}/finance/check`,
+                    search,
+                    icon: ListChecks,
+                    label: t("finance.check"),
+                },
+            ]}
+        />
     );
 }

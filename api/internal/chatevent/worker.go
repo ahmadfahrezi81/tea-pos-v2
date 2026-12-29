@@ -50,14 +50,18 @@ func (p Poster) post(ctx context.Context, e Event) (bool, error) {
 	var posted bool
 	err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
 		var err error
-		var queue Queue
-		if p.Queue != nil {
-			queue = p.Queue(ctx)
-		}
-		posted, err = Post(ctx, tx, queue, e)
+		posted, err = p.postIn(ctx, tx, e)
 		return err
 	})
 	return posted, err
+}
+
+func (p Poster) postIn(ctx context.Context, tx pgx.Tx, e Event) (bool, error) {
+	var queue Queue
+	if p.Queue != nil {
+		queue = p.Queue(ctx)
+	}
+	return Post(ctx, tx, queue, e)
 }
 
 func date(t time.Time) pgtype.Date {

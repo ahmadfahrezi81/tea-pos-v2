@@ -9,7 +9,7 @@ type AssistantAskInput struct {
 	Body   struct {
 		Text   string           `json:"text" maxLength:"2000" doc:"May be empty with a photo"`
 		Photos []ChatPhotoInput `json:"photos,omitempty" maxItems:"3" doc:"Uploaded first (purpose assistant_photo)"`
-		Tagged []string         `json:"tagged,omitempty" maxItems:"10" doc:"The people picked with an @, by id: the tools use exactly them"`
+		Tagged []string         `json:"tagged,omitempty" maxItems:"10" doc:"The people and stores picked from the lists, by id: the tools use exactly them"`
 	}
 }
 
@@ -34,13 +34,13 @@ type AssistantMessagesOutput struct {
 
 // AssistantMessage is a question, an answer or a card, as the phone shows it.
 type AssistantMessage struct {
-	ID     string            `json:"id" format:"uuid"`
-	Turn   string            `json:"turn" format:"uuid"`
-	Role   string            `json:"role" enum:"user,assistant,card"`
-	Text   string            `json:"text,omitempty" doc:"The question or the answer"`
-	Photos []AssistantPhoto  `json:"photos,omitempty" doc:"A question's photos"`
-	Tagged []AssistantPerson `json:"tagged,omitempty" doc:"The people tagged in a question"`
-	At     string            `json:"at" format:"date-time"`
+	ID     string           `json:"id" format:"uuid"`
+	Turn   string           `json:"turn" format:"uuid"`
+	Role   string           `json:"role" enum:"user,assistant,card"`
+	Text   string           `json:"text,omitempty" doc:"The question or the answer"`
+	Photos []AssistantPhoto `json:"photos,omitempty" doc:"A question's photos"`
+	Tagged []AssistantTag   `json:"tagged,omitempty" doc:"The people and stores picked in a question"`
+	At     string           `json:"at" format:"date-time"`
 	// The turn it belongs to: a question shows Thinking or why it failed; an answer, its rating.
 	Status string         `json:"status" enum:"queued,running,done,failed"`
 	Error  string         `json:"error,omitempty" doc:"Why the turn failed: assistant_unavailable, assistant_budget, assistant_too_much, assistant_cut_off, assistant_signed_out, assistant_failed"`
@@ -56,16 +56,24 @@ type AssistantPhoto struct {
 	PreviewPath string `json:"previewPath"`
 }
 
-// AssistantPerson is someone tagged in a question.
-type AssistantPerson struct {
+// AssistantTag is a person or a store picked in a question.
+type AssistantTag struct {
 	ID   string `json:"id" format:"uuid"`
 	Name string `json:"name"`
+	Kind string `json:"kind,omitempty" enum:"store" doc:"Absent for a person"`
+}
+
+// AssistantStoresOutput is what the box's store button offers.
+type AssistantStoresOutput struct {
+	Body struct {
+		Stores []AssistantTag `json:"stores"`
+	}
 }
 
 // AssistantCard is a change that waits for the person's own tap: commissions and claims to
-// approve or reject, or a message to post.
+// approve or reject, a message to post, or what was bought, counted or paid for Supply.
 type AssistantCard struct {
-	Action    string `json:"action" enum:"approve,reject,post"`
+	Action    string `json:"action" enum:"approve,reject,post,buy,check,cost"`
 	ExpiresAt string `json:"expiresAt" format:"date-time"`
 	Result    string `json:"result,omitempty" enum:"confirmed,cancelled,changed" doc:"How it ended; empty while it waits. Changed: something in it changed first, nothing was saved"`
 	// Approve and reject.
@@ -77,6 +85,41 @@ type AssistantCard struct {
 	Text    string   `json:"text,omitempty"`
 	Tagged  []string `json:"tagged,omitempty"`
 	Screen  string   `json:"screen,omitempty" doc:"The screen shared with the message, in words"`
+	// Buy, check and cost; amount is what was paid.
+	AssistantSupply
+	NoPrice []string `json:"noPrice,omitempty" doc:"Saved purchases that have no price yet, by id, for someone who may give one"`
+}
+
+// AssistantSupply is what a card about Supply shows.
+type AssistantSupply struct {
+	Lines    []AssistantCardLine  `json:"lines,omitempty"`
+	Date     string               `json:"date,omitempty" format:"date" doc:"buy: the day it was bought"`
+	PaidFrom string               `json:"paidFrom,omitempty" doc:"The pocket's name, in the person's language"`
+	Also     []AssistantCardExtra `json:"also,omitempty" doc:"Paid too, but not kept in stock"`
+	LeftOut  []string             `json:"leftOut,omitempty" doc:"On the receipt, not for the business"`
+	Receipt  bool                 `json:"receipt,omitempty" doc:"The question's photo goes to Finance with it"`
+	Prices   int64                `json:"prices,omitempty" doc:"The lines' own prices together, when that is not amount"`
+	// NoPriceHere: a price was said by someone who may not see prices.
+	NoPriceHere bool `json:"noPriceHere,omitempty" doc:"A price was said, and left out: prices are the Office's"`
+}
+
+type AssistantCardExtra struct {
+	Name  string `json:"name"`
+	Price int64  `json:"price"`
+}
+
+// AssistantCardLine is an item bought, counted or paid for.
+type AssistantCardLine struct {
+	Name      string `json:"name"`
+	Amount    int    `json:"amount" doc:"check: what is really there"`
+	Unit      string `json:"unit" enum:"pack,bottle,box,sack,pcs"`
+	New       bool   `json:"new,omitempty" doc:"Added to the list with this"`
+	Price     int64  `json:"price,omitempty"`
+	Date      string `json:"date,omitempty" format:"date" doc:"cost: the day it was bought"`
+	DaysLeft  *int   `json:"daysLeft,omitempty" doc:"After this"`
+	Same      bool   `json:"same,omitempty" doc:"buy: the same item, amount and day is saved already"`
+	CountedOn string `json:"countedOn,omitempty" format:"date" doc:"buy: the count that already saw it, so it does not add"`
+	Expected  *int   `json:"expected,omitempty" doc:"check: what the app thought"`
 }
 
 type AssistantCardPerson struct {

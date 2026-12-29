@@ -23,8 +23,8 @@ import (
 // Purpose is what a photo is for: it decides the bucket and who may upload.
 type Purpose struct {
 	Bucket string
-	// Roles allowed to upload; empty means anyone signed in.
-	Roles []string
+	// OfficeAdmin: only the Office's admins upload it; else anyone signed in.
+	OfficeAdmin bool
 	// Store photos are kept under their store, which must be the tenant's.
 	ByStore bool
 	// Own photos are kept in this folder, under their person.
@@ -39,8 +39,8 @@ var Purposes = map[string]Purpose{
 	"report":        {Bucket: "store-reports", ByStore: true, Private: true},
 	"request":       {Bucket: "store-requests", ByStore: true, Private: true},
 	"reimbursement": {Bucket: "reimbursements", Private: true},
-	"payroll_proof": {Bucket: "payroll-proofs", Roles: []string{"ADMIN"}, Private: true},
-	"product_image": {Bucket: "product-images", Roles: []string{"ADMIN"}},
+	"payroll_proof": {Bucket: "payroll-proofs", OfficeAdmin: true, Private: true},
+	"product_image": {Bucket: "product-images", OfficeAdmin: true},
 	"chat_photo":    {Bucket: "chat-photos", Private: true},
 	// The Assistant's, removed after 30 days (task 143).
 	"assistant_photo": {Bucket: "chat-photos", Own: "assistant", Private: true},
@@ -106,6 +106,17 @@ func (s *Storage) Read(ctx context.Context, bucket, path string) ([]byte, error)
 	}
 	defer resp.Body.Close()
 	return io.ReadAll(io.LimitReader(resp.Body, MaxBytes))
+}
+
+// Copy puts a second copy of a photo in another bucket.
+func (s *Storage) Copy(ctx context.Context, bucket, path, toBucket, toPath string) error {
+	resp, err := s.do(ctx, http.MethodPost, "/object/copy", map[string]any{
+		"bucketId": bucket, "sourceKey": path, "destinationBucket": toBucket, "destinationKey": toPath,
+	})
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
 }
 
 // deleteAtOnce is Storage's own limit.
