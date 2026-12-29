@@ -39,6 +39,20 @@ var (
 
 type txKey struct{}
 
+type tryKey struct{}
+
+// Try marks a call made only to hear whether the write would be refused: it runs in its transaction,
+// which is then undone. A write that has none is refused.
+func Try(ctx context.Context) context.Context { return context.WithValue(ctx, tryKey{}, true) }
+
+// Trying: this call is undone, so nothing outside its transaction may change.
+func Trying(ctx context.Context) bool { return ctx.Value(tryKey{}) != nil }
+
+type savedKey struct{}
+
+// Saved marks a call that only asks for the answer this key was saved with: nothing runs, and 404 is never saved.
+func Saved(ctx context.Context) context.Context { return context.WithValue(ctx, savedKey{}, true) }
+
 // work is the write's transaction, and what waits for its commit.
 type work struct {
 	tx    pgx.Tx
@@ -77,6 +91,12 @@ func AfterCommit(ctx context.Context, fn func()) {
 func Middleware(pool *pgxpool.Pool) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
 		access, _ := auth.AccessOf(ctx.Operation())
+		trying := Trying(ctx.Context()) && ctx.Method() != http.MethodGet
+		if trying && (!access.SavedOnce || pool == nil) {
+			slog.ErrorContext(ctx.Context(), "tried a write that cannot be undone", "operation", ctx.Operation().OperationID)
+			write(ctx, errInternal)
+			return
+		}
 		if !access.SavedOnce || pool == nil {
 			next(ctx)
 			return
@@ -112,6 +132,22 @@ func run(ctx huma.Context, next func(huma.Context), pool *pgxpool.Pool, user pgt
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(c)) }()
 	q := store.New(pool).WithTx(tx)
+	if Trying(c) {
+		held := hold(ctx, tx, body)
+		next(held)
+		flush(ctx, held.status, held.out.Bytes())
+		return
+	}
+
+	if c.Value(savedKey{}) != nil {
+		if a, err := q.GetIdempotentAnswer(c, store.GetIdempotentAnswerParams{UserID: user, Key: key}); err == nil && a.Status.Valid {
+			ctx.SetHeader("Idempotent-Replayed", "true")
+			flush(ctx, int(a.Status.Int16), a.Body)
+			return
+		}
+		ctx.SetStatus(http.StatusNotFound)
+		return
+	}
 
 	first, err := q.ClaimIdempotencyKey(c, store.ClaimIdempotencyKeyParams{UserID: user, Key: key, RequestHash: hash})
 	if err != nil {
@@ -129,8 +165,7 @@ func run(ctx huma.Context, next func(huma.Context), pool *pgxpool.Pool, user pgt
 		write(ctx, errInternal)
 		return
 	}
-	w := &work{tx: tx}
-	held := &capture{inner: huma.WithValue(ctx, txKey{}, w), body: bytes.NewReader(body), status: http.StatusOK}
+	held := hold(ctx, tx, body)
 	next(held)
 	// A failure that may be passing (5xx) is not kept: the next try runs again.
 	if held.status >= 500 {
@@ -144,7 +179,7 @@ func run(ctx huma.Context, next func(huma.Context), pool *pgxpool.Pool, user pgt
 			write(ctx, errInternal)
 			return
 		}
-		w.after = nil
+		held.work.after = nil
 	}
 	err = q.SaveIdempotentAnswer(c, store.SaveIdempotentAnswerParams{
 		UserID: user, Key: key,
@@ -160,7 +195,7 @@ func run(ctx huma.Context, next func(huma.Context), pool *pgxpool.Pool, user pgt
 		write(ctx, errInternal)
 		return
 	}
-	for _, fn := range w.after {
+	for _, fn := range held.work.after {
 		fn()
 	}
 	flush(ctx, held.status, held.out.Bytes())
@@ -206,10 +241,16 @@ type inner = huma.Context
 // capture holds the handler's answer until its transaction commits.
 type capture struct {
 	inner
+	work        *work
 	body        io.Reader
 	status      int
 	contentType string
 	out         bytes.Buffer
+}
+
+func hold(ctx huma.Context, tx pgx.Tx, body []byte) *capture {
+	w := &work{tx: tx}
+	return &capture{inner: huma.WithValue(ctx, txKey{}, w), work: w, body: bytes.NewReader(body), status: http.StatusOK}
 }
 
 func (c *capture) BodyReader() io.Reader { return c.body }

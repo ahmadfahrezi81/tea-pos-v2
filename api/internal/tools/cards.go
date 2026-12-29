@@ -51,6 +51,11 @@ func CardOf(tool, content string, made time.Time) *contract.AssistantCard {
 		c.Channel, c.Text, c.Tagged, c.Screen = p.Channel, p.Text, p.Tagged, p.Card
 		return c
 	}
+	if strings.HasPrefix(tool, "change_") {
+		c.Action = "change"
+		_ = json.Unmarshal([]byte(content), &c.AssistantChange)
+		return c
+	}
 	var p ApproveOutput
 	_ = json.Unmarshal([]byte(content), &p)
 	c.Action, c.Count, c.Amount = p.Decision, p.Count, p.Amount

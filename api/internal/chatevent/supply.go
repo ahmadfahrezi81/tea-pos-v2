@@ -216,7 +216,7 @@ func supplyLow(d map[string]any, lang string) string {
 		if h, ok := d["holiday"].(map[string]any); ok && i["holiday"] == true {
 			name, day := holidayName(str(h["name"]), lang), str(h["date"])
 			if at, err := time.Parse(time.DateOnly, day); err == nil {
-				day = dayName(at, lang)
+				day = Day(at, lang)
 			}
 			s = append(s, fmt.Sprintf(pick("%s is coming, %s.", "Sebentar lagi %s, %s."), name, day))
 		}

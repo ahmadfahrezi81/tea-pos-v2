@@ -451,20 +451,22 @@ func TestMCP_ToolsAnswerAsThePerson(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	slices.Sort(names)
-	if strings.Join(names, ",") != "approve,buy,check,confirm,cost,day,finance,find,help,orders,pay,post,sales,supply,waiting" {
+	if strings.Join(names, ",") != "approve,buy,change_chat,change_day,change_money,change_pay,change_people,change_products,change_recipe,change_stock,change_stores,change_tasks,chats,check,confirm,cost,day,finance,find,help,orders,pay,pay_settings,post,products,sales,supply,tasks,waiting,weather" {
 		t.Fatalf("tools: %v", names)
 	}
 	// Each answers, within about 2,000 tokens (8,000 bytes) on the seed's data.
 	for _, call := range []struct{ name, args string }{
 		{"sales", `{"when":"this_month","byDay":true,"products":true}`}, {"orders", `{"limit":50}`}, {"pay", `{}`},
 		{"day", `{"store":"Test A Central","when":"yesterday"}`}, {"find", `{"name":"test"}`}, {"waiting", `{"limit":50}`},
-		{"help", `{"question":"how do I close a day?"}`}, {"finance", `{}`},
+		{"help", `{"question":"how do I close a day?"}`}, {"finance", `{"lines":true,"year":true}`},
+		{"tasks", `{"every":true}`}, {"chats", `{}`}, {"chats", `{"chat":"General","limit":40}`}, {"products", `{}`},
+		{"pay_settings", `{"people":true}`}, {"weather", `{}`}, {"supply", `{"history":true,"recipe":true}`},
 	} {
 		var args map[string]any
 		_ = json.Unmarshal([]byte(call.args), &args)
 		res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: call.name, Arguments: args})
 		if err != nil || res.IsError {
-			t.Errorf("%s: %v %+v", call.name, err, res)
+			t.Errorf("%s: %v %+v", call.name, err, res.Content[0])
 			continue
 		}
 		if text := res.Content[0].(*mcp.TextContent).Text; len(text) > 8000 {

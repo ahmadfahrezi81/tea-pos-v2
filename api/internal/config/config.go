@@ -159,8 +159,9 @@ func (c Config) RequireSupabase() error {
 	return nil
 }
 
-// DefaultAssistantHosts: US, zero data retention, fp8 or better; all passed the evals (2026-12-20).
-const DefaultAssistantHosts = "inference-net/fp8/us,doubleword/fp8/us,fireworks/us"
+// DefaultAssistantHosts: US, zero data retention; all passed the evals (2026-12-29). Never Doubleword: it drops
+// fields from tool calls.
+const DefaultAssistantHosts = "fireworks/us,baseten/us,together/us"
 
 func getenv(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {

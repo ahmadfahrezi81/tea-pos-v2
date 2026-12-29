@@ -68,6 +68,7 @@ type preview struct {
 	Tagged   []string `json:"tagged"`
 	Card     string   `json:"card"`
 	contract.AssistantSupply
+	contract.AssistantChange
 }
 
 // A case passes when every check says "" (each says what is wrong otherwise). ask's lines are one
@@ -101,7 +102,7 @@ func TestEvals(t *testing.T) {
 		for _, set := range []struct {
 			as    question
 			cases []evalCase
-		}{{question{lang: "id"}, cases()}, {question{lang: "en"}, englishApp()}, {question{lang: "id", seller: true}, sellers()}, {question{lang: "id", guest: true}, guests()}, {question{lang: "id"}, supplies()}, {question{lang: "id", center: true}, centers()}, {question{lang: "id", vip: true}, threads()}, {question{lang: "en", vip: true}, officeThreads()}} {
+		}{{question{lang: "id"}, cases()}, {question{lang: "en"}, englishApp()}, {question{lang: "id", seller: true}, sellers()}, {question{lang: "id", guest: true}, guests()}, {question{lang: "id"}, supplies()}, {question{lang: "id"}, changesAsked()}, {question{lang: "id", seller: true}, sellersChange()}, {question{lang: "id", center: true}, centers()}, {question{lang: "id", vip: true}, threads()}, {question{lang: "en", vip: true}, officeThreads()}} {
 			for _, c := range set.cases {
 				if only != "" && !slices.ContainsFunc(strings.Split(only, "|"), func(o string) bool { return strings.Contains(c.name, o) }) {
 					continue

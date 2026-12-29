@@ -38,8 +38,10 @@ import (
 const (
 	MaxModelCalls = 6
 	MaxToolCalls  = 10
+	// sameRefusals: a tool that said no this often in the same words is not asked again.
+	sameRefusals = 3
 	// MaxTokensIn caps what a turn may send in all its calls together.
-	MaxTokensIn = 150_000
+	MaxTokensIn = 200_000
 	// earlier is how many of the chat's past questions and answers go with each call (item 16).
 	earlier = 10
 	// earlierCards is how many of its last cards the model is told the end of.
@@ -198,6 +200,7 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 		}
 	}
 	nudged := false
+	refused := map[string]int{}
 	for {
 		if st.calls >= MaxModelCalls || st.in > MaxTokensIn {
 			return ErrTooMuch, nil
@@ -251,6 +254,7 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 			return "", nil
 		}
 
+		stuck := false
 		// One after another, never together: the API has 4 database connections (item 33).
 		for _, c := range reply.ToolCalls {
 			if st.toolCalls >= MaxToolCalls {
@@ -268,6 +272,16 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 				return "", err
 			}
 			messages = append(messages, model.Message{Role: "tool", Content: content, ToolCallID: c.ID, Name: c.Function.Name})
+			// Refused the same way again and again: only words are left, so it asks the person.
+			if strings.HasPrefix(content, "error: ") {
+				if refused[c.Function.Name+content]++; refused[c.Function.Name+content] == sameRefusals {
+					stuck = true
+				}
+			}
+		}
+		if stuck {
+			defs = nil
+			messages = append(messages, model.Message{Role: "system", Content: "That can't be prepared like this. Answer now without tools, in their language: ask the person what is missing, in one short question. Nothing was prepared, so name no button."})
 		}
 	}
 }
@@ -283,7 +297,7 @@ func (r *Runner) answer(s *tools.Session, reply *model.Message, turn []model.Mes
 	}
 	text, link := tools.TakeCard(reply.Content, results)
 	reply.Content = strings.TrimSpace(sentAt.ReplaceAllString(text, ""))
-	if button := repeatedCard(turn); button != "" && !strings.Contains(reply.Content, "?") {
+	if button := repeatedCard(turn); button != "" && !strings.Contains(reply.Content, "?") && !strings.Contains(reply.Content, "\n- ") {
 		reply.Content = tapLine(s, button, turn, reply.Content)
 	}
 	if link == nil {
@@ -292,11 +306,14 @@ func (r *Runner) answer(s *tools.Session, reply *model.Message, turn []model.Mes
 	return json.Marshal(link)
 }
 
+// lookups are what a change is prepared from. An answer that lists something keeps its words.
+var lookups = map[string]bool{"find": true, "supply": true, "tasks": true, "chats": true}
+
 // repeatedCard is the button ("post", "save") of a card that shows every word of what it saves, when
 // the turn looked up nothing they may have asked besides.
 func repeatedCard(turn []model.Message) (button string) {
 	for _, m := range turn {
-		if m.Role != "tool" || m.Name == "find" || m.Name == "supply" || strings.HasPrefix(m.Content, "error: ") {
+		if m.Role != "tool" || lookups[m.Name] || strings.HasPrefix(m.Content, "error: ") {
 			continue
 		}
 		if strings.Contains(m.Content, `"note":`) || !strings.Contains(m.Content, `"preview":`) {
@@ -308,7 +325,13 @@ func repeatedCard(turn []model.Message) (button string) {
 		case "buy", "check", "cost":
 			button = "save"
 		default:
-			return ""
+			if !strings.HasPrefix(m.Name, "change_") {
+				return ""
+			}
+			button = "save"
+			if strings.Contains(m.Content, `"button":"delete"`) {
+				button = "delete"
+			}
 		}
 	}
 	return button
@@ -567,7 +590,7 @@ func accessWords(s *tools.Session) string {
 	words := map[string]string{
 		"":       "none to the Office. Sales, days, orders, anyone's pay, the business's money, people and stores are not open to them.",
 		"guest":  "Office guest: they see everything in the Office and change nothing there. Approving, rejecting and paying are not open to them.",
-		"member": "Office member: they see everything in the Office and do its daily work (Finance, Tasks, Supply, fixing a day). Approving, rejecting and paying are not open to them.",
+		"member": "Office member: they see everything in the Office and do its daily work (Finance, Tasks, Supply and its recipe, fixing a day). Approving, rejecting, paying, how pay is set up, products, stores and people's access are not open to them to change.",
 		"admin":  "Office admin: they see and change everything in the Office.",
 	}[level]
 	if a.Center == "member" && level != "member" && level != "admin" {
@@ -575,12 +598,20 @@ func accessWords(s *tools.Session) string {
 	} else if level == "" {
 		words += " The stock (Supply) is not open to them either."
 	}
-	if a.Chat == "" && !s.Me.Owner {
-		words += " No chat: posting is not open to them."
+	if a.Seller != "" || s.Me.Owner {
+		words += " Seller app: their own pay, claims and days worked (mine), and making a claim of their own."
 	} else {
-		words += " Chat: they may post into the chats they are in."
+		words += " No seller app: they have no pay or claims of their own to see."
 	}
-	return words
+	switch {
+	case s.Me.Owner || a.Chat == "admin":
+		words += " Chat admin: they read and post in every chat, and make and change groups."
+	case a.Chat == "":
+		words += " No chat: reading chats and posting are not open to them, only their own Inbox."
+	default:
+		words += " Chat: they read and post in the chats they are in; making or changing groups is not open to them."
+	}
+	return words + " Tasks: everyone's in the Office; anyone else sees and ticks only their own and their stores'."
 }
 
 // failure is the code a model failure ends the turn with (item 64).

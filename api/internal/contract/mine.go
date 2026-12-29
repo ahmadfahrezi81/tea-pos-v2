@@ -62,10 +62,11 @@ type MyClaimType struct {
 type CreateMyClaimInput struct {
 	Tenant string `path:"tenant"`
 	Body   struct {
-		TypeID   string `json:"typeId" format:"uuid"`
-		Date     string `json:"date" format:"date"`
-		StoreID  string `json:"storeId,omitempty" required:"false" format:"uuid"`
-		Notes    string `json:"notes,omitempty" required:"false" maxLength:"500"`
-		PhotoURL string `json:"photoUrl,omitempty" required:"false" maxLength:"1000" doc:"The address from POST /files (purpose reimbursement)"`
+		TypeID         string `json:"typeId" format:"uuid"`
+		Date           string `json:"date" format:"date"`
+		StoreID        string `json:"storeId,omitempty" required:"false" format:"uuid"`
+		Notes          string `json:"notes,omitempty" required:"false" maxLength:"500"`
+		PhotoURL       string `json:"photoUrl,omitempty" required:"false" maxLength:"1000" doc:"The address from POST /files (purpose reimbursement)"`
+		AssistantPhoto string `json:"assistantPhoto,omitempty" maxLength:"300" doc:"In place of photoUrl: the path of the caller's own photo to the Assistant, copied to where these are kept"`
 	}
 }

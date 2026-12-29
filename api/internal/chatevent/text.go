@@ -29,7 +29,7 @@ func Text(event string, d map[string]any, lang string) string {
 		cups := num(d["cups"])
 		s := pick("Day recap", "Rekap hari")
 		if day, err := time.Parse(time.DateOnly, str(d["date"])); err == nil {
-			s += ", " + dayName(day, lang)
+			s += ", " + Day(day, lang)
 		}
 		s += ": " + count(cups) + " cups · " + Money(num(d["sales"]))
 		if prev, ok := d["prevCups"]; ok && prev != nil {
@@ -65,7 +65,7 @@ func Text(event string, d map[string]any, lang string) string {
 		if err != nil {
 			return pick("Weather today", "Cuaca hari ini")
 		}
-		return pick("Weather today, ", "Cuaca hari ini, ") + dayName(day, lang)
+		return pick("Weather today, ", "Cuaca hari ini, ") + Day(day, lang)
 	case WeatherLine:
 		return weatherLine(d, pick)
 	case PayoutPaid:
@@ -231,8 +231,8 @@ func str(v any) string {
 	return s
 }
 
-// dayName is "Sun 7 Dec", or "Min 7 Des".
-func dayName(day time.Time, lang string) string {
+// Day is "Sun 7 Dec", or "Min 7 Des".
+func Day(day time.Time, lang string) string {
 	names := [...]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
 	month := day.Format("Jan")
 	if lang != "en" {
@@ -265,7 +265,7 @@ func dayFixed(d map[string]any, lang string) string {
 	}
 	s := pick("Day fixed", "Hari diperbaiki")
 	if day, err := time.Parse(time.DateOnly, str(d["date"])); err == nil {
-		s += ", " + dayName(day, lang)
+		s += ", " + Day(day, lang)
 	}
 	s += " · " + str(d["by"]) + ": " + what
 	if n := str(d["note"]); n != "" {

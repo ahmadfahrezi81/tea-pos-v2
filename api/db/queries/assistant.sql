@@ -43,7 +43,8 @@ WHERE t.id = $1 AND t.status IN ('queued', 'running')
 
 -- name: FinishAssistantTurn :exec
 -- The turn's end and its numbers, and its chat as used now, in one statement. A Supply card it made
--- closes the ones of its kind still waiting: the new one holds what still stands.
+-- closes the ones of its kind still waiting: the new one holds what still stands. A change (task 162) closes
+-- only the one it says it replaces, by something that card shows.
 WITH t AS (
     UPDATE assistant_turns u
     SET status = @status, error = @error, model = @model, host = @host, model_calls = @model_calls,
@@ -55,8 +56,13 @@ WITH t AS (
     UPDATE assistant_messages o SET result = 'cancelled', decided_at = now()
     FROM t
     WHERE t.status = 'done' AND o.chat_id = t.chat_id AND o.turn_id <> t.id AND o.preview IS NOT NULL AND o.result IS NULL
-        AND o.created_at > now() - interval '1 hour' AND o.tool_name IN ('buy', 'check', 'cost')
-        AND EXISTS (SELECT 1 FROM assistant_messages n WHERE n.turn_id = t.id AND n.preview IS NOT NULL AND n.tool_name = o.tool_name)
+        AND o.created_at > now() - interval '1 hour' AND (o.tool_name IN ('buy', 'check', 'cost') OR starts_with(o.tool_name, 'change_'))
+        AND EXISTS (
+            SELECT 1 FROM assistant_messages n
+            WHERE n.turn_id = t.id AND n.preview IS NOT NULL AND n.tool_name = o.tool_name
+                AND CASE WHEN starts_with(n.tool_name, 'change_') AND n.preview IS NOT NULL
+                    THEN strpos(o.content, nullif(n.content::jsonb ->> 'replaces', '')) > 0 ELSE true END
+        )
 )
 UPDATE assistant_chats c SET last_at = now() FROM t WHERE c.id = t.chat_id;
 
@@ -175,8 +181,8 @@ WHERE c.last_at < now() - interval '30 days'
     AND NOT EXISTS (SELECT 1 FROM assistant_turns t WHERE t.chat_id = c.id);
 
 -- name: AssistantStores :many
--- The stores a question can be about: the business's, but the ones no longer open.
-SELECT id, name FROM stores WHERE tenant_id = $1 AND deleted_at IS NULL AND status <> 'inactive' ORDER BY name;
+-- The stores a question can be about: the open ones, not a demo store.
+SELECT id, name FROM stores WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'active' ORDER BY name;
 
 -- name: AssistantThread :many
 -- A thread as it was when the Assistant was tagged in it: its first message and the last 20 before

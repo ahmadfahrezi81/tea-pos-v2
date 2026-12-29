@@ -197,6 +197,9 @@ func registerMine(api huma.API, d Deps) {
 					return nil, errNoWorkThatDay
 				}
 			}
+			if err := keepPhoto(ctx, d, caller, "reimbursement", in.Body.AssistantPhoto, &in.Body.PhotoURL); err != nil {
+				return nil, err
+			}
 			if in.Body.PhotoURL != "" && !strings.HasPrefix(files.PathIn(files.Purposes["reimbursement"].Bucket, in.Body.PhotoURL), caller.TenantID.String()+"/") {
 				return nil, errBadReceipt
 			}

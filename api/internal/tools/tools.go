@@ -191,6 +191,9 @@ type Tool struct {
 	Write bool
 	// Saves is the route confirm calls with this tool's preview (approve, post).
 	Saves string
+	// Actions are a change tool's, by the word the model gives; again asks one of them anew (confirmChange).
+	Actions map[string]Action
+	again   func(context.Context, *Session, json.RawMessage) (*Session, *change, error)
 	// Confirms: offered to whoever may use a tool that makes previews (confirm).
 	Confirms bool
 	add      mcpAdd
@@ -224,36 +227,84 @@ func define[In, Out any](t Tool, fn func(context.Context, *Session, In) (Out, er
 			if err := json.Unmarshal(raw, &in); err != nil {
 				return nil, err
 			}
+			if err := wholeLines(t, raw); err != nil {
+				return nil, err
+			}
 		}
 		return safe(ctx, s, in)
 	}
 	return t
 }
 
+// wholeLines refuses a list's line without a number it must have: a forgotten count would be a 0.
+func wholeLines(t Tool, raw json.RawMessage) error {
+	js, err := t.schema()
+	if err != nil {
+		return err
+	}
+	var schema struct {
+		Properties map[string]struct {
+			Items struct {
+				Required   []string
+				Properties map[string]struct{ Type any }
+			}
+		}
+	}
+	var said map[string]json.RawMessage
+	if err := errors.Join(json.Unmarshal(js, &schema), json.Unmarshal(raw, &said)); err != nil {
+		return err
+	}
+	for name, p := range schema.Properties {
+		var lines []map[string]json.RawMessage
+		if len(p.Items.Required) == 0 || json.Unmarshal(said[name], &lines) != nil {
+			continue
+		}
+		for i, line := range lines {
+			for _, field := range p.Items.Required {
+				if v := line[field]; p.Items.Properties[field].Type == "integer" && (len(v) == 0 || string(v) == "null") {
+					return missing(fmt.Sprintf("%s in line %d of %s", field, i+1, name), "what is it?")
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // All is every tool (tools/list sorts them by name).
 func All() []Tool {
-	return []Tool{salesTool, dayTool, ordersTool, payTool, financeTool, findTool, waitingTool, helpTool, supplyTool, approveTool, postTool, buyTool, checkTool, costTool, confirmTool}
+	return []Tool{salesTool, dayTool, ordersTool, payTool, financeTool, findTool, waitingTool, helpTool, supplyTool, approveTool, postTool, buyTool, checkTool, costTool, confirmTool,
+		tasksTool, mineTool, chatsTool, productsTool, paySettingsTool, weatherTool,
+		changeTasksTool, claimTool, changeDayTool, changeMoneyTool, changeStockTool, changeRecipeTool, changeChatTool,
+		changePayTool, changeProductTool, changeStoreTool, changePersonTool}
 }
+
+// previews: it saves nothing itself, only prepares a card.
+func (t Tool) previews() bool { return t.Saves != "" || t.Actions != nil }
 
 // Allowed says whether the person may use the tool: their level in its app is enough (the owner
 // always is), and a tool that previews or saves a change needs the signing key.
 func (t Tool) Allowed(s *Session) bool {
-	if (t.Saves != "" || t.Confirms) && len(s.SigningKey) == 0 {
+	if (t.previews() || t.Confirms) && len(s.SigningKey) == 0 {
 		return false
 	}
 	if t.Confirms {
 		for _, other := range All() {
-			if other.Saves != "" && other.Allowed(s) {
+			if other.previews() && other.Allowed(s) {
 				return true
 			}
 		}
 		return false
 	}
-	// No app: anyone in the business (help).
-	if s.Me.Owner || t.Access.App == "" {
-		return true
+	return s.may(t.Access)
+}
+
+// may: the person's level is enough for a. No app: anyone in the business (help).
+func (s *Session) may(a auth.Access) bool {
+	// A cookie (/mcp) is good in its own app only.
+	if s.Cookie != nil && a.App != "" && a.App != auth.Chat && a.App != s.App && a.AltApp != s.App {
+		return false
 	}
-	return s.has(t.Access.App, t.Access.Level) || s.has(t.Access.AltApp, t.Access.AltLevel)
+	return s.Me.Owner || a.App == "" || s.has(a.App, a.Level) || s.has(a.AltApp, a.AltLevel)
 }
 
 // has: the person's level in app reaches level.
@@ -285,7 +336,7 @@ func find(s *Session, name string) (Tool, error) {
 }
 
 // Buttons are a card's button words, English then Indonesian, as packages/i18n/areas/chat has them.
-var Buttons = map[string][2]string{"approve": {"Approve", "Setujui"}, "reject": {"Reject", "Tolak"}, "post": {"Post", "Kirim"}, "save": {"Save", "Simpan"}}
+var Buttons = map[string][2]string{"approve": {"Approve", "Setujui"}, "reject": {"Reject", "Tolak"}, "post": {"Post", "Kirim"}, "save": {"Save", "Simpan"}, "delete": {"Delete", "Hapus"}}
 
 // previewShown stands in for a preview's signed id in what the model reads: the card's button, in
 // the language of the person's apps.
@@ -296,6 +347,9 @@ func previewShown(s *Session, tool string, m map[string]any) string {
 	}
 	if d, ok := m["decision"].(string); ok {
 		action = d
+	}
+	if b, ok := m["button"].(string); ok {
+		action = b
 	}
 	word := s.say(Buttons[action][0], Buttons[action][1])
 	return "shown to the person as a card: nothing is saved until they tap " + word + " on it"
@@ -339,7 +393,7 @@ func RunForModel(ctx context.Context, s *Session, name, input string) (content, 
 	if s.App != office {
 		raw = cardField.ReplaceAll(raw, nil)
 	}
-	if err != nil || t.Saves == "" {
+	if err != nil || !t.previews() {
 		return string(raw), "", err
 	}
 	var m map[string]any

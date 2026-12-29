@@ -648,32 +648,41 @@ func supplyReceipt(ctx context.Context, d Deps, caller auth.Caller, c *contract.
 	if c == nil {
 		return nil
 	}
-	receipts := files.Purposes["reimbursement"].Bucket
-	if c.AssistantPhoto != "" {
-		own := ownAssistantPhoto(caller, c.AssistantPhoto)
-		if !own {
-			// Or one they sent in a chat, tagging it there: the same bucket.
-			var err error
-			if own, err = d.Queries.OwnChatPhoto(ctx, store.OwnChatPhotoParams{Path: c.AssistantPhoto, UserID: caller.UserID, TenantID: caller.TenantID}); err != nil {
-				return err
-			}
-		}
-		if !own {
-			return errBadReceipt
-		}
-		if preview {
-			return nil
-		}
-		to := files.Path(caller.TenantID.String(), caller.UserID.String(), "image/"+strings.TrimPrefix(path.Ext(c.AssistantPhoto), "."))
-		if err := d.Files.Copy(ctx, files.Purposes["assistant_photo"].Bucket, c.AssistantPhoto, receipts, to); err != nil {
-			return err
-		}
-		c.Photo = d.Files.PublicURL(receipts, to)
+	if preview {
+		ctx = idem.Try(ctx)
 	}
-	if c.Photo != "" && !strings.HasPrefix(files.PathIn(receipts, c.Photo), caller.TenantID.String()+"/") {
+	if err := keepPhoto(ctx, d, caller, "reimbursement", c.AssistantPhoto, &c.Photo); err != nil {
+		return err
+	}
+	if c.Photo != "" && !strings.HasPrefix(files.PathIn(files.Purposes["reimbursement"].Bucket, c.Photo), caller.TenantID.String()+"/") {
 		return errBadReceipt
 	}
 	return nil
+}
+
+// keepPhoto copies the caller's own photo to the Assistant, or one they sent in a chat, to where a purpose's
+// photos are kept, and sets address to it; none given: address stays. Nothing is copied when only trying.
+func keepPhoto(ctx context.Context, d Deps, caller auth.Caller, purpose, assistantPhoto string, address *string) error {
+	if assistantPhoto == "" {
+		return nil
+	}
+	own := ownAssistantPhoto(caller, assistantPhoto)
+	if !own {
+		var err error
+		if own, err = d.Queries.OwnChatPhoto(ctx, store.OwnChatPhotoParams{Path: assistantPhoto, UserID: caller.UserID, TenantID: caller.TenantID}); err != nil {
+			return err
+		}
+	}
+	if !own {
+		return errBadReceipt
+	}
+	bucket := files.Purposes[purpose].Bucket
+	to := files.Path(caller.TenantID.String(), caller.UserID.String(), "image/"+strings.TrimPrefix(path.Ext(assistantPhoto), "."))
+	*address = d.Files.PublicURL(bucket, to)
+	if idem.Trying(ctx) {
+		return nil
+	}
+	return d.Files.Copy(ctx, files.Purposes["assistant_photo"].Bucket, assistantPhoto, bucket, to)
 }
 
 // supplyWhat is a line's item, found or just made.

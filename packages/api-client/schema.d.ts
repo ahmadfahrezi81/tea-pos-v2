@@ -2305,7 +2305,7 @@ export interface components {
         };
         AssistantCard: {
             /** @enum {string} */
-            action: "approve" | "reject" | "post" | "buy" | "check" | "cost";
+            action: "approve" | "reject" | "post" | "buy" | "check" | "cost" | "change";
             /** @description Paid too, but not kept in stock */
             also?: components["schemas"]["AssistantCardExtra"][] | null;
             /** Format: int64 */
@@ -2318,6 +2318,8 @@ export interface components {
              * @description buy: the day it was bought
              */
             date?: string;
+            /** @description It takes something away: the button says Delete, in red */
+            delete?: boolean;
             /** Format: date-time */
             expiresAt: string;
             /** @description On the receipt, not for the business */
@@ -2342,10 +2344,15 @@ export interface components {
              * @enum {string}
              */
             result?: "confirmed" | "cancelled" | "changed";
+            rows?: components["schemas"]["AssistantCardRow"][] | null;
             /** @description The screen shared with the message, in words */
             screen?: string;
             tagged?: string[] | null;
             text?: string;
+            /** @description What it does, in words: New task */
+            title?: string;
+            /** @description What else happens with it, to read before saving */
+            warn?: string[] | null;
         };
         AssistantCardExtra: {
             name: string;
@@ -2400,6 +2407,12 @@ export interface components {
             /** Format: int64 */
             commissions?: number;
             name: string;
+        };
+        AssistantCardRow: {
+            label: string;
+            now: string;
+            /** @description Before; none: new, or only named */
+            was?: string;
         };
         AssistantMessage: {
             /** Format: date-time */
@@ -2516,6 +2529,8 @@ export interface components {
             sold: boolean;
         };
         ChangePaymentInputBody: {
+            /** @description In place of paymentProofUrl: the path of the caller's own photo to the Assistant, copied to where these are kept */
+            assistantPhoto?: string;
             /** @description For the staff member; left out: none */
             notes?: string;
             /** @description A new transfer screenshot from POST /files (purpose payroll_proof); left out: the one there */
@@ -2607,7 +2622,7 @@ export interface components {
         };
         ChatCard: {
             /** @enum {string} */
-            action: "approve" | "reject" | "post" | "buy" | "check" | "cost";
+            action: "approve" | "reject" | "post" | "buy" | "check" | "cost" | "change";
             /** @description Paid too, but not kept in stock */
             also?: components["schemas"]["AssistantCardExtra"][] | null;
             /** Format: int64 */
@@ -2620,6 +2635,8 @@ export interface components {
              * @description buy: the day it was bought
              */
             date?: string;
+            /** @description It takes something away: the button says Delete, in red */
+            delete?: boolean;
             /** Format: date-time */
             expiresAt: string;
             /** Format: uuid */
@@ -2646,10 +2663,15 @@ export interface components {
              * @enum {string}
              */
             result?: "confirmed" | "cancelled" | "changed";
+            rows?: components["schemas"]["AssistantCardRow"][] | null;
             /** @description The screen shared with the message, in words */
             screen?: string;
             tagged?: string[] | null;
             text?: string;
+            /** @description What it does, in words: New task */
+            title?: string;
+            /** @description What else happens with it, to read before saving */
+            warn?: string[] | null;
         };
         ChatChannel: {
             /** @description An archived group: read only, its history kept */
@@ -3023,6 +3045,8 @@ export interface components {
             type: string;
         };
         CreateMyClaimInputBody: {
+            /** @description In place of photoUrl: the path of the caller's own photo to the Assistant, copied to where these are kept */
+            assistantPhoto?: string;
             /** Format: date */
             date: string;
             notes?: string;
@@ -3399,6 +3423,8 @@ export interface components {
              * @description The amount before its latest amount change
              */
             amountBefore?: number;
+            /** @description In place of photo: the path of the caller's own photo to the Assistant, copied to where these are kept */
+            assistantPhoto?: string;
             /** @description Why, when it was changed before reasons were dropped */
             changeReason?: string;
             /** Format: date-time */
@@ -3446,6 +3472,8 @@ export interface components {
              * @description Rupiah
              */
             amount: number;
+            /** @description In place of photo: the path of the caller's own photo to the Assistant, copied to where these are kept */
+            assistantPhoto?: string;
             /** Format: date */
             date: string;
             /**
@@ -4444,6 +4472,8 @@ export interface components {
             groups: string[] | null;
         };
         SettlePayoutInputBody: {
+            /** @description In place of paymentProofUrl: the path of the caller's own photo to the Assistant, copied to where these are kept */
+            assistantPhoto?: string;
             /** @description For the staff member, on their payslip */
             notes?: string;
             /** @description The transfer screenshot's address from POST /files (purpose payroll_proof); needed to pay */

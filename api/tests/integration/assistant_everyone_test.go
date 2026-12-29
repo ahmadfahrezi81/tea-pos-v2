@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -39,7 +40,14 @@ func TestToolsFollowThePerson(t *testing.T) {
 	pool := testkit.DB(t)
 	a := testkit.NewAPI(t, pool, "")
 	execT(t, pool, `UPDATE tenants SET owner_id = $1 WHERE id = $2`, testkit.DriverA, tenantA)
-	const read = "day,finance,find,help,orders,pay,sales,supply,waiting"
+	const (
+		everyone = "change_claims,change_tasks,chats,help,mine,tasks,weather"
+		chat     = ",change_chat,post"
+		stock    = ",buy,change_stock,check,supply"
+		read     = ",day,finance,find,orders,pay,pay_settings,products,sales,supply,waiting"
+		work     = stock + ",change_day,change_money,change_recipe,cost" + read
+		admin    = work + ",approve,change_pay,change_people,change_products,change_stores"
+	)
 	for _, c := range []struct {
 		name   string
 		levels map[string]string
@@ -47,15 +55,18 @@ func TestToolsFollowThePerson(t *testing.T) {
 		apps   []string
 		want   string
 	}{
-		{"seller", map[string]string{"seller": "member"}, testkit.SellerA, []string{"seller"}, "help"},
-		{"seller with chat", map[string]string{"seller": "member", "chat": "member"}, testkit.SellerA, []string{"seller"}, "help,post"},
-		{"center member", map[string]string{"seller": "member", "center": "member"}, testkit.SellerA, []string{"seller", "center"}, "buy,check,help,supply"},
-		{"office guest", map[string]string{"seller": "member", "backoffice": "guest"}, testkit.SellerA, []string{"seller", "backoffice"}, read},
-		{"office guest and center member", map[string]string{"seller": "member", "backoffice": "guest", "center": "member"}, testkit.SellerA, []string{"center", "backoffice"}, "buy,check," + read},
-		{"office member", map[string]string{"seller": "member", "backoffice": "member", "chat": "vip"}, testkit.SellerA, []string{"seller", "backoffice"}, "buy,check,cost,day,finance,find,help,orders,pay,post,sales,supply,waiting"},
-		{"office admin", map[string]string{"seller": "member", "backoffice": "admin"}, testkit.SellerA, []string{"seller", "backoffice"}, "approve,buy,check,cost," + read},
-		{"owner", map[string]string{"seller": "member", "backoffice": "admin"}, testkit.DriverA, []string{"seller", "backoffice"}, "approve,buy,check,cost,day,finance,find,help,orders,pay,post,sales,supply,waiting"},
+		{"seller", map[string]string{"seller": "member"}, testkit.SellerA, []string{"seller"}, everyone},
+		{"seller with chat", map[string]string{"seller": "member", "chat": "member"}, testkit.SellerA, []string{"seller"}, everyone + chat},
+		{"center member", map[string]string{"seller": "member", "center": "member"}, testkit.SellerA, []string{"seller", "center"}, everyone + stock},
+		{"office guest", map[string]string{"seller": "member", "backoffice": "guest"}, testkit.SellerA, []string{"seller", "backoffice"}, everyone + read},
+		{"office guest and center member", map[string]string{"seller": "member", "backoffice": "guest", "center": "member"}, testkit.SellerA, []string{"center", "backoffice"}, everyone + stock + read},
+		{"office member", map[string]string{"seller": "member", "backoffice": "member", "chat": "vip"}, testkit.SellerA, []string{"seller", "backoffice"}, everyone + chat + work},
+		{"office admin", map[string]string{"seller": "member", "backoffice": "admin"}, testkit.SellerA, []string{"seller", "backoffice"}, everyone + admin},
+		{"owner", map[string]string{"seller": "member", "backoffice": "admin"}, testkit.DriverA, []string{"seller", "backoffice"}, everyone + chat + admin},
 	} {
+		want := strings.Split(c.want, ",")
+		slices.Sort(want)
+		c.want = strings.Join(slices.Compact(want), ",")
 		execT(t, pool, `DELETE FROM user_app_access WHERE user_id = $1`, c.user)
 		for app, level := range c.levels {
 			setLevel(t, pool, c.user, app, level)
@@ -90,7 +101,8 @@ func TestToolsFollowThePerson(t *testing.T) {
 				if input == "" {
 					input = `{}`
 				}
-				if _, _, err := tools.RunForModel(t.Context(), s, name, input); err != nil && !strings.Contains(err.Error(), "did not open") && !strings.Contains(err.Error(), "nothing waiting") && !strings.Contains(err.Error(), "at least one line") {
+				if _, _, err := tools.RunForModel(t.Context(), s, name, input); err != nil && !strings.Contains(err.Error(), "did not open") && !strings.Contains(err.Error(), "nothing waiting") && !strings.Contains(err.Error(), "at least one line") &&
+					!strings.Contains(err.Error(), "action: one of") && !strings.Contains(err.Error(), "no claim they can make") {
 					t.Errorf("%s in %s, %s: %v", c.name, app, name, err)
 				}
 			}
@@ -173,6 +185,8 @@ func TestAssistantInTheSellerApp(t *testing.T) {
 	if q := list.Body.Items[0]; len(q.Tagged) != 1 || q.Tagged[0].Kind != "store" {
 		t.Errorf("the question: %+v", q)
 	}
+	// Neither a demo store nor a closed one is offered.
+	execT(t, pool, `INSERT INTO stores (tenant_id, name, status) SELECT tenant_id, name || ' ' || s, s FROM stores, unnest(ARRAY['fake', 'inactive']) s WHERE id = $1`, storeACentral)
 	var stores contract.AssistantStoresOutput
 	getInto(t, a, "/tenants/tenant-a/assistant/stores", "seller", testkit.Session(a.SignIn(t, testkit.GuestA, "seller")), &stores.Body)
 	if len(stores.Body.Stores) != 2 {

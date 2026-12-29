@@ -35,6 +35,8 @@ const TITLE = {
     buy: "chat.buyTitle",
     check: "chat.checkTitle",
     cost: "chat.costTitle",
+    // A change says its own title.
+    change: "chat.save",
 } as const;
 const BUTTON = {
     approve: "chat.approve",
@@ -43,6 +45,7 @@ const BUTTON = {
     buy: "chat.save",
     check: "chat.save",
     cost: "chat.save",
+    change: "chat.save",
 } as const;
 const DONE = {
     approve: "chat.approvedLine",
@@ -51,6 +54,7 @@ const DONE = {
     buy: "chat.savedMany",
     check: "chat.savedMany",
     cost: "chat.savedCost",
+    change: "chat.savedChange",
 } as const;
 
 const isSupply = (c: AssistantCard) =>
@@ -61,11 +65,16 @@ const words = (t: Translate, key: MessageKey, c: AssistantCard) =>
     t(key)
         .replace("{n}", String(c.count ?? c.lines?.length ?? 0))
         .replace("{amount}", formatMoney(c.amount ?? 0))
-        .replace("{name}", () => c.channel ?? "");
+        .replace("{name}", () => c.channel ?? "")
+        .replace("{what}", () => changeOf(c));
+
+/** A change in a few words: "New task, Buy ice". */
+const changeOf = (c: AssistantCard) => [c.title, c.rows?.[0]?.now].filter(Boolean).join(", ");
 
 function useTitle(c: AssistantCard) {
     const t = useT();
     const locale = useLocale();
+    if (c.action === "change") return c.title ?? "";
     return words(t, TITLE[c.action], c).replace("{date}", () =>
         c.date ? formatDay(c.date, locale) : "",
     );
@@ -73,16 +82,25 @@ function useTitle(c: AssistantCard) {
 
 /** What a saved card did. */
 const done = (t: Translate, c: AssistantCard) =>
-    words(t, c.action !== "cost" && c.lines?.length === 1 ? "chat.savedOne" : DONE[c.action], c);
+    words(
+        t,
+        c.delete
+            ? "chat.deletedChange"
+            : c.action !== "cost" && c.lines?.length === 1
+              ? "chat.savedOne"
+              : DONE[c.action],
+        c,
+    );
 
 /** The same with who did it: "Saved by Ani · 2 items". */
 function doneBy(t: Translate, c: AssistantCard, name: string) {
     // Without the amount, for someone who may not see it.
-    const what = isSupply(c)
-        ? cancelled(t, c)
-        : c.action === "post" || c.amount
-          ? done(t, c)
-          : words(t, "chat.manyItems", c);
+    const what =
+        c.action === "change" || isSupply(c)
+            ? cancelled(t, c)
+            : c.action === "post" || c.amount
+              ? done(t, c)
+              : words(t, "chat.manyItems", c);
     return t("chat.savedBy")
         .replace("{name}", () => name)
         .replace("{what}", () => what);
@@ -90,6 +108,7 @@ function doneBy(t: Translate, c: AssistantCard, name: string) {
 
 /** Who and how much a cancelled card was about, or which chat. */
 function cancelled(t: Translate, c: AssistantCard) {
+    if (c.action === "change") return changeOf(c);
     if (isSupply(c))
         return c.lines?.length === 1 ? c.lines[0]!.name : words(t, "chat.manyItems", c);
     const people = c.people ?? [];
@@ -241,6 +260,42 @@ function SupplyMoney({ card: c }: { card: AssistantCard }) {
     );
 }
 
+/** What a change sets, one thing under another: its name, what it will be, and what it was. */
+function ChangeRows({ card: c }: { card: AssistantCard }) {
+    const t = useT();
+    return (
+        <dl>
+            {c.rows?.map((r, i) => (
+                <div key={i} className="border-b border-slate-100 py-2.5 last:border-b-0">
+                    <dt className="text-[14px] wrap-anywhere text-gray-700">{r.label}</dt>
+                    <dd className="text-[16px] font-semibold wrap-anywhere whitespace-pre-wrap text-gray-900">
+                        {r.now}
+                    </dd>
+                    {r.was && (
+                        <dd className="text-[14px] wrap-anywhere whitespace-pre-wrap text-gray-700">
+                            {t("chat.rowBefore").replace("{was}", () => r.was!)}
+                        </dd>
+                    )}
+                </div>
+            ))}
+        </dl>
+    );
+}
+
+/** What else happens with it, to read before the button. */
+function Warnings({ card: c }: { card: AssistantCard }) {
+    if (!c.warn?.length) return null;
+    return (
+        <ul className="space-y-1.5 rounded-xl bg-amber-50 px-3 py-2.5 text-[15px] text-amber-900">
+            {c.warn.map((w) => (
+                <li key={w} className="wrap-anywhere">
+                    {w}
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 /** On a saved purchase without a price, for someone who may give one. Only the Office has the form. */
 function AskPrice({ ids }: { ids: string[] }) {
     const t = useT();
@@ -289,9 +344,9 @@ function SaveButton({ card: c, onSave }: { card: AssistantCard; onSave: () => Pr
             action={onSave}
             // Shown by the save itself.
             onError={() => {}}
-            className={`${BIG} text-white ${c.action === "reject" ? "bg-red-600" : "bg-brand"}`}
+            className={`${BIG} text-white ${c.action === "reject" || c.delete ? "bg-red-600" : "bg-brand"}`}
         >
-            {t(BUTTON[c.action])}
+            {t(c.delete ? "chat.delete" : BUTTON[c.action])}
         </ActionButton>
     );
 }
@@ -378,6 +433,13 @@ function CardBody({ id, card: c, all }: { id: string; card: AssistantCard; all?:
             </>
         );
     }
+    if (c.action === "change")
+        return (
+            <>
+                <ChangeRows card={c} />
+                <Warnings card={c} />
+            </>
+        );
     if (c.action === "post")
         return (
             <>
