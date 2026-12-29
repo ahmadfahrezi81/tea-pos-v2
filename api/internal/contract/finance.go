@@ -90,16 +90,17 @@ type FinancePlacesOutput struct {
 
 // FinanceEntryChange is spending (from, a type), a move (from and to, no type) or money in (to, owner or other).
 type FinanceEntryChange struct {
-	Date    string `json:"date" format:"date"`
-	Amount  int64  `json:"amount" minimum:"1" doc:"Rupiah"`
-	From    string `json:"from,omitempty" format:"uuid" doc:"The place it left; none: money in from outside"`
-	To      string `json:"to,omitempty" format:"uuid" doc:"A move or money in: the place it went to"`
-	Type    string `json:"type,omitempty" enum:"supply,rent,utilities,equipment,transport,owner,other" doc:"Spending's type (owner: for ourselves, not a cost); money in: where from (owner or other)"`
-	Title   string `json:"title,omitempty" maxLength:"60" doc:"Spending of type other: its own name, like Gas for the motorbike"`
-	StoreID string `json:"storeId,omitempty" format:"uuid"`
-	Note    string `json:"note,omitempty" maxLength:"500"`
-	Photo   string `json:"photo,omitempty" doc:"The receipt's address, from POST /files (purpose reimbursement)"`
-	Reason  string `json:"reason,omitempty" maxLength:"500" doc:"Ignored: apps from before task 104 still send it"`
+	Date           string `json:"date" format:"date"`
+	Amount         int64  `json:"amount" minimum:"1" doc:"Rupiah"`
+	From           string `json:"from,omitempty" format:"uuid" doc:"The place it left; none: money in from outside"`
+	To             string `json:"to,omitempty" format:"uuid" doc:"A move or money in: the place it went to"`
+	Type           string `json:"type,omitempty" enum:"supply,rent,utilities,equipment,transport,owner,other" doc:"Spending's type (owner: for ourselves, not a cost); money in: where from (owner or other)"`
+	Title          string `json:"title,omitempty" maxLength:"60" doc:"Spending of type other: its own name, like Gas for the motorbike"`
+	StoreID        string `json:"storeId,omitempty" format:"uuid"`
+	Note           string `json:"note,omitempty" maxLength:"500"`
+	Photo          string `json:"photo,omitempty" doc:"The receipt's address, from POST /files (purpose reimbursement)"`
+	AssistantPhoto string `json:"assistantPhoto,omitempty" maxLength:"300" doc:"In place of photo: the path of the caller's own photo to the Assistant, copied to where these are kept"`
+	Reason         string `json:"reason,omitempty" maxLength:"500" doc:"Ignored: apps from before task 104 still send it"`
 }
 
 type FinanceEntry struct {

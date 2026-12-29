@@ -73,7 +73,8 @@ function Menu() {
         <>
             {items.length > 0 && (
                 <FooterSlot>
-                    <div className="bg-white border-y border-gray-400 p-4">
+                    {/* An update waits until the order is saved: a restart would empty the cart. */}
+                    <div data-hold-update className="bg-white border-y border-gray-400 p-4">
                         <div className="flex items-center justify-between max-w-md mx-auto">
                             <div className="flex-1">
                                 <p className="text-sm text-gray-600">

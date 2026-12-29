@@ -58,7 +58,7 @@ var postTool = define(Tool{
 	if in.Card != nil && !s.Office() {
 		return PostOutput{}, errors.New("they have no access to that screen, so it can't be posted: post the words alone")
 	}
-	ch, err := s.channel(ctx, in.Channel)
+	ch, err := s.postable(ctx, in.Channel)
 	if err != nil {
 		return PostOutput{}, err
 	}
@@ -89,8 +89,9 @@ var postTool = define(Tool{
 		return PostOutput{}, fmt.Errorf("the text is %d characters; at most 4000", len(body))
 	}
 	everyone, idx := domain.Mentions(body, namesOf(members))
-	if everyone {
-		return PostOutput{}, errors.New("never tag everyone: name the people instead")
+	// One by one is still everyone (they themselves aside); in a small chat it is just the people in it.
+	if everyone || len(idx) > 3 && len(idx) >= len(members)-1 {
+		return PostOutput{}, errors.New("never tag everyone: post it without tags and say so, or tag only people they named")
 	}
 	out := PostOutput{Channel: name, Text: body, Tagged: []string{}}
 	for _, i := range idx {
@@ -162,7 +163,7 @@ func (s *Session) channelName(ch contract.ChatChannel) string {
 	return names[0]
 }
 
-// channel is the one chat the person can see that answers to name, and that takes messages.
+// channel is the one chat the person can see that answers to name.
 func (s *Session) channel(ctx context.Context, name string) (contract.ChatChannel, error) {
 	var list contract.ChatChannelsOutput
 	if err := s.get(ctx, "/chat/channels", nil, &list.Body); err != nil {
@@ -202,10 +203,16 @@ func (s *Session) channel(ctx context.Context, name string) (contract.ChatChanne
 		}
 		return contract.ChatChannel{}, fmt.Errorf("%q matches more than one chat: %s. Ask which one", name, strings.Join(names, ", "))
 	}
-	if chats[0].ReadOnly {
-		return contract.ChatChannel{}, fmt.Errorf("%s is read only: nobody posts there", s.channelName(chats[0]))
-	}
 	return chats[0], nil
+}
+
+// postable is channel, for one that takes messages.
+func (s *Session) postable(ctx context.Context, name string) (contract.ChatChannel, error) {
+	ch, err := s.channel(ctx, name)
+	if err == nil && ch.ReadOnly {
+		err = fmt.Errorf("%s is read only: nobody posts there", s.channelName(ch))
+	}
+	return ch, err
 }
 
 // memberCalled is the member a name means; two with the very same full name are one tag (both get it).

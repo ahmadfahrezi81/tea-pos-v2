@@ -201,6 +201,9 @@ func registerFinance(api huma.API, d Deps) {
 		func(ctx context.Context, in *contract.CreateFinanceEntryInput) (*contract.FinanceEntryOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			q := idem.Queries(ctx, d.Queries)
+			if err := keepPhoto(ctx, d, caller, "reimbursement", in.Body.AssistantPhoto, &in.Body.Photo); err != nil {
+				return nil, err
+			}
 			p, err := checkEntry(ctx, q, caller.TenantID, in.Body)
 			if err != nil {
 				return nil, err
@@ -224,6 +227,9 @@ func registerFinance(api huma.API, d Deps) {
 				return nil, err
 			}
 			q := idem.Queries(ctx, d.Queries)
+			if err := keepPhoto(ctx, d, caller, "reimbursement", in.Body.AssistantPhoto, &in.Body.Photo); err != nil {
+				return nil, err
+			}
 			p, err := checkEntry(ctx, q, caller.TenantID, in.Body)
 			if err != nil {
 				return nil, err

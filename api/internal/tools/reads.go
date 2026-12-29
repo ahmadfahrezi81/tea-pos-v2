@@ -3,6 +3,7 @@ package tools
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -41,6 +42,8 @@ type SalesInput struct {
 	ByDay    bool   `json:"byDay,omitempty" jsonschema:"also each day's totals (all stores together, or the one store)"`
 	Products bool   `json:"products,omitempty" jsonschema:"also what sold, most first (top 20)"`
 	Sellers  bool   `json:"sellers,omitempty" jsonschema:"also each person's cups in the range, most first (all stores together, or the one store)"`
+	Hours    bool   `json:"hours,omitempty" jsonschema:"also each hour's cups and sales, for one day only"`
+	TeaLeft  bool   `json:"teaLeft,omitempty" jsonschema:"also the litres of tea left over at closing, each day it was measured"`
 }
 
 type SalesOutput struct {
@@ -50,7 +53,21 @@ type SalesOutput struct {
 	Days     []DaySales     `json:"days,omitempty"`
 	Products []ProductSales `json:"products,omitempty"`
 	Sellers  []SellerCups   `json:"sellers,omitempty" jsonschema:"who sold how many cups, approved or not; someone missing sold none"`
+	Hours    []HourSales    `json:"hours,omitempty"`
+	TeaLeft  []TeaLeft      `json:"teaLeft,omitempty" jsonschema:"all stores together, or the one store; a day not listed was not measured"`
 	Card     string         `json:"card,omitempty" jsonschema:"one store on one day: the card that opens it"`
+}
+
+type HourSales struct {
+	Hour   int   `json:"hour"`
+	Orders int64 `json:"orders"`
+	Cups   int64 `json:"cups"`
+	Sales  int64 `json:"sales"`
+}
+
+type TeaLeft struct {
+	Date   string  `json:"date"`
+	Litres float64 `json:"litres"`
 }
 
 type SellerCups struct {
@@ -93,10 +110,11 @@ type ProductSales struct {
 var salesTool = define(Tool{
 	Name: "sales",
 	Description: "Sales, orders and cups per store over a range (at most 400 days), from the orders themselves, with the total worked out; " +
-		"openNow is someone selling there right now. Optionally each day's totals (from the day summaries), the top 20 products, and how many cups each person sold (sellers). " +
+		"openNow is someone selling there right now. Optionally each day's totals (from the day summaries), the top 20 products, how many cups each person sold (sellers), " +
+		"a day by the hour, and the tea left over at closing. " +
 		"For one store's day in full use day; for single orders use orders.",
 	Access: backofficeRead,
-	Routes: []string{"storesLive", "listDays", "salesDays", "salesProducts"},
+	Routes: []string{"storesLive", "listDays", "salesDays", "salesProducts", "salesHours", "teaWaste"},
 }, func(ctx context.Context, s *Session, in SalesInput) (SalesOutput, error) {
 	from, to, err := s.dates(in.When)
 	if err != nil {
@@ -161,6 +179,31 @@ var salesTool = define(Tool{
 		}
 		if id != "" {
 			out.Card = cardRef(chatevent.LinkDay, id)
+		}
+	}
+	if in.Hours {
+		if from != to {
+			return out, errors.New("hours is for one day only")
+		}
+		one := url.Values{"date": {from}}
+		if storeID != "" {
+			one.Set("storeId", storeID)
+		}
+		var h contract.SalesHoursOutput
+		if err := s.get(ctx, "/sales/hours", one, &h.Body); err != nil {
+			return out, err
+		}
+		for _, x := range h.Body.Hours {
+			out.Hours = append(out.Hours, HourSales(x))
+		}
+	}
+	if in.TeaLeft {
+		var w contract.TeaWasteOutput
+		if err := s.get(ctx, "/tea-waste", q, &w.Body); err != nil {
+			return out, err
+		}
+		for _, d := range w.Body.Days {
+			out.TeaLeft = append(out.TeaLeft, TeaLeft(d))
 		}
 	}
 	if in.ByDay {
@@ -229,6 +272,7 @@ type DayOutput struct {
 }
 
 type DayExpense struct {
+	ID     string `json:"id"`
 	Type   string `json:"type"`
 	Amount int64  `json:"amount"`
 	Notes  string `json:"notes,omitempty"`
@@ -291,7 +335,7 @@ var dayTool = define(Tool{
 		Notes: b.Notes, Spent: []DayExpense{}, Sellers: []DaySeller{}, Products: []DayProduct{}, Events: []DayActivity{},
 		Card: cardRef(chatevent.LinkDay, b.ID)}
 	for _, e := range b.ExpenseItems {
-		out.Spent = append(out.Spent, DayExpense{e.Type, e.Amount, e.Notes})
+		out.Spent = append(out.Spent, DayExpense{e.ID, e.Type, e.Amount, e.Notes})
 	}
 	for _, p := range b.Sellers {
 		out.Sellers = append(out.Sellers, DaySeller{p.Name, p.Cups})
@@ -311,6 +355,7 @@ type OrdersInput struct {
 	Store string `json:"store,omitempty" jsonschema:"one store's name; empty is every store"`
 	When  string `json:"when,omitempty" jsonschema:"today (default), yesterday, or a date 2026-12-20"`
 	Limit int    `json:"limit,omitempty" jsonschema:"how many, newest first: 10 by default, at most 50"`
+	IDs   bool   `json:"ids,omitempty" jsonschema:"true: also each order's id, to fix or remove one"`
 }
 
 type OrdersOutput struct {
@@ -321,6 +366,7 @@ type OrdersOutput struct {
 }
 
 type OrderLine struct {
+	ID      string      `json:"id,omitempty"`
 	At      string      `json:"at"`
 	Store   string      `json:"store"`
 	Seller  string      `json:"seller,omitempty"`
@@ -373,6 +419,9 @@ var ordersTool = define(Tool{
 	for _, o := range page.Body.Items {
 		line := OrderLine{At: wib(o.At), Store: o.StoreName, Seller: o.Seller, Total: o.Total, Payment: o.PaymentMethod,
 			Cups: o.Cups, Items: []OrderItem{}}
+		if in.IDs {
+			line.ID = o.ID
+		}
 		for _, it := range o.Items {
 			line.Items = append(line.Items, OrderItem{it.Name, it.Quantity, it.TotalPrice})
 		}
@@ -386,6 +435,7 @@ var ordersTool = define(Tool{
 type PayInput struct {
 	Period string `json:"period,omitempty" jsonschema:"current (default), previous, this_pay_period, last_pay_period, or any date inside the period"`
 	Person string `json:"person,omitempty" jsonschema:"one person's name; empty is everyone"`
+	Rows   bool   `json:"rows,omitempty" jsonschema:"with person: also every commission and claim of the period, day by day, with its id and whether it was approved or rejected"`
 }
 
 type PayOutput struct {
@@ -395,6 +445,7 @@ type PayOutput struct {
 	Owed           int64       `json:"owed" jsonschema:"approved and not yet paid or skipped, everyone"`
 	PeopleToReview int         `json:"peopleToReview" jsonschema:"how many people have commissions or claims still to review"`
 	People         []PersonPay `json:"people"`
+	Payslip        *PaySlip    `json:"payslip,omitempty"`
 	Card           string      `json:"card,omitempty" jsonschema:"asked for everyone: the card that opens this pay period"`
 }
 
@@ -413,39 +464,25 @@ type PersonPay struct {
 var payTool = define(Tool{
 	Name: "pay",
 	Description: "A pay period and each person's payout: commissions, claims and total (approved ones only), paid or not, and how many still to review. " +
-		"Rejected claims and commissions show in no tool: say you can't see them, never that there were none. How many cups someone sold is in sales (sellers), not here. " +
+		"What was rejected is not in these numbers: for it, and for anything day by day, ask for one person with rows. How many cups someone sold is in sales (sellers), not here. " +
 		"current moves to the period before while someone there is still to be paid (the note says so). " +
 		"No bank details. The items still to approve themselves: waiting.",
 	Access: backofficeRead,
-	Routes: []string{"getPayPeriodAt"},
+	Routes: []string{"getPayPeriodAt", "getPayslip"},
 }, func(ctx context.Context, s *Session, in PayInput) (PayOutput, error) {
-	start := strings.TrimSpace(strings.ToLower(in.Period))
-	previous := start == "previous"
-	if start == "" || start == "current" || previous {
-		start = "current"
-	} else {
-		from, to, err := s.dates(start)
-		if err != nil || (from != to && !strings.HasSuffix(start, "_pay_period")) {
-			return PayOutput{}, fmt.Errorf("period: current, previous, this_pay_period, last_pay_period, or a date 2026-12-20")
-		}
-		start = from
-	}
-	var p contract.PayPeriodAtOutput
-	if err := s.get(ctx, "/pay/periods/"+url.PathEscape(start), nil, &p.Body); err != nil {
+	b, err := s.payPeriod(ctx, in.Period)
+	if err != nil {
 		return PayOutput{}, err
 	}
-	if previous {
-		if err := s.get(ctx, "/pay/periods/"+url.PathEscape(p.Body.Previous), nil, &p.Body); err != nil {
-			return PayOutput{}, err
-		}
-	}
-	b := p.Body
 	out := PayOutput{Period: Period{b.Start, b.End}, PayDay: b.PayoutDate, Owed: b.Owed, PeopleToReview: b.ToReview, People: []PersonPay{}}
 	if b.ThisWeek != "" {
 		out.Note = "Someone in this period is still to be paid, so it shows instead of the current one (" + b.ThisWeek + " to " + b.ThisWeekEnd + ")"
 	}
 	people := b.People
 	if in.Person == "" {
+		if in.Rows {
+			return out, errors.New("rows is for one person: say whose")
+		}
 		out.Card = cardRef(chatevent.LinkPayPeriod, b.Start)
 	} else {
 		one, err := matchPerson(s, in.Person, people, payoutName, payoutUser, "person in this period")
@@ -453,6 +490,13 @@ var payTool = define(Tool{
 			return out, err
 		}
 		people = []contract.Payout{one}
+		if in.Rows {
+			var full contract.PayslipOutput
+			if err := s.get(ctx, "/pay/payouts/"+one.ID, nil, &full.Body); err != nil {
+				return out, err
+			}
+			out.Payslip = paySlip(full.Body)
+		}
 	}
 	for _, x := range people {
 		p := PersonPay{Name: x.Name, Status: x.Status, PaidAt: wib(x.PaidAt),

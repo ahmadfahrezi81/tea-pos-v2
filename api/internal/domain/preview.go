@@ -21,6 +21,7 @@ const (
 	PreviewDecision byte = 1
 	PreviewPost     byte = 2
 	PreviewSupply   byte = 3
+	PreviewChange   byte = 4
 )
 
 var (
@@ -59,6 +60,17 @@ type SupplyPreview struct {
 	previewHead
 	Route string
 	Body  string
+}
+
+// ChangePreview is any other change: Tool asked again with Body must still say the same, and is then saved.
+type ChangePreview struct {
+	previewHead
+	Tool string
+	Body string
+}
+
+func NewChangePreview(user, tenant string, now time.Time) ChangePreview {
+	return ChangePreview{previewHead: previewHead{now.Add(PreviewTTL), user, tenant}}
 }
 
 func NewSupplyPreview(user, tenant string, now time.Time) SupplyPreview {
@@ -102,6 +114,13 @@ func (p PostPreview) Sign(key []byte) (string, error) {
 func (p SupplyPreview) Sign(key []byte) (string, error) {
 	w := p.head(PreviewSupply)
 	w.str8(p.Route)
+	w.str16(p.Body)
+	return w.seal(key)
+}
+
+func (p ChangePreview) Sign(key []byte) (string, error) {
+	w := p.head(PreviewChange)
+	w.str8(p.Tool)
 	w.str16(p.Body)
 	return w.seal(key)
 }
@@ -159,6 +178,20 @@ func ReadSupplyPreview(token string, key []byte, now time.Time) (SupplyPreview, 
 		return p, err
 	}
 	p.Route, p.Body = r.str8(), r.str16()
+	if r.err != nil || r.r.Len() != 0 {
+		return p, ErrPreviewBad
+	}
+	return p, p.expired(now)
+}
+
+// ReadChangePreview checks the signature and the expiry, then unpacks; whose it is is the caller's to check.
+func ReadChangePreview(token string, key []byte, now time.Time) (ChangePreview, error) {
+	var p ChangePreview
+	r, err := readHead(token, key, PreviewChange, &p.previewHead)
+	if err != nil {
+		return p, err
+	}
+	p.Tool, p.Body = r.str8(), r.str16()
 	if r.err != nil || r.r.Len() != 0 {
 		return p, ErrPreviewBad
 	}

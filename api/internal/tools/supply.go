@@ -34,12 +34,18 @@ type SupplyInput struct {
 	Item         string `json:"item,omitempty" jsonschema:"one item by its name on the list; empty is all of them"`
 	Purchases    bool   `json:"purchases,omitempty" jsonschema:"true: also the last purchases, newest first"`
 	WithoutPrice bool   `json:"withoutPrice,omitempty" jsonschema:"true: also the purchases nobody gave a price, with their ids for cost"`
+	History      bool   `json:"history,omitempty" jsonschema:"true: also purchases and counts together, newest first, with their ids: to change, delete or take one back"`
+	Month        string `json:"month,omitempty" jsonschema:"with history: all of that month, as 2026-12; empty is the latest"`
+	Recipe       bool   `json:"recipe,omitempty" jsonschema:"true, only for the Office: also what goes in one cup, as they wrote it"`
 }
 
 type SupplyOutput struct {
 	Items        []SupplyItem     `json:"items" jsonschema:"what runs out first, then the rest by name"`
 	Purchases    []SupplyPurchase `json:"purchases,omitempty"`
 	WithoutPrice []SupplyPurchase `json:"withoutPrice,omitempty"`
+	History      []SupplyEvent    `json:"history,omitempty"`
+	Recipe       []RecipeGroup    `json:"recipe,omitempty"`
+	LowUnder     int              `json:"lowUnderDays" jsonschema:"an item is low under this many days left"`
 	Note         string           `json:"note,omitempty"`
 }
 
@@ -52,7 +58,34 @@ type SupplyItem struct {
 	Counted    string  `json:"counted,omitempty" jsonschema:"when someone last counted it"`
 	Bought     int     `json:"bought,omitempty" jsonschema:"bought since that count, or ever when never counted"`
 	PerWeek    float64 `json:"perWeek,omitempty" jsonschema:"how much a normal week uses, by the last 14 days"`
+	GoesIn     string  `json:"goesIn,omitempty" jsonschema:"asked for one item: the products it goes in"`
+	TellVIP    bool    `json:"tellVip,omitempty" jsonschema:"VIP is told when it runs low"`
 	CountAgain bool    `json:"countAgain,omitempty" jsonschema:"more was sold than the app thinks was there: the number is wrong until someone counts it"`
+}
+
+type SupplyEvent struct {
+	ID      string `json:"id"`
+	Kind    string `json:"kind" jsonschema:"bought, or check (a count)"`
+	Item    string `json:"item"`
+	Date    string `json:"date"`
+	Amount  int    `json:"amount" jsonschema:"check: what was counted"`
+	Thought *int   `json:"thought,omitempty" jsonschema:"check: what the app thought was there"`
+	Latest  bool   `json:"latest,omitempty" jsonschema:"check: the item's latest, the only one that can be taken back"`
+	By      string `json:"by"`
+	Note    string `json:"note,omitempty"`
+}
+
+type RecipeGroup struct {
+	Title string       `json:"title"`
+	Lines []RecipeLine `json:"lines"`
+}
+
+type RecipeLine struct {
+	What   string   `json:"what"`
+	Amount string   `json:"amount,omitempty" jsonschema:"in one cup"`
+	Holds  string   `json:"holds,omitempty" jsonschema:"what one pack or bottle holds"`
+	Items  []string `json:"items,omitempty" jsonschema:"the stock's items it is"`
+	Cups   int      `json:"cups,omitempty" jsonschema:"how many cups one pack or bottle is enough for by this"`
 }
 
 type SupplyPurchase struct {
@@ -70,8 +103,9 @@ var supplyTool = define(Tool{
 	Name: "supply",
 	Description: "The business's stock (Supply): what is left of each item (sugar, tea, cups) and for how many days, when it was last counted, " +
 		"and on request the last purchases and the ones without a price. Everything is counted in whole packs, bottles, boxes, sacks or pieces, never in kg. One stock for the whole business, never one per store.",
-	Access: supplyRead,
-	Routes: []string{"getSupply", "listSupplyEntries"},
+	Access:       supplyRead,
+	Routes:       []string{"getSupply", "listSupplyEntries", "listSupplyHistory"},
+	OfficeRoutes: []string{"getSupplyRecipe"},
 }, func(ctx context.Context, s *Session, in SupplyInput) (SupplyOutput, error) {
 	s = s.in(supplyRead)
 	list, err := s.supplyList(ctx)
@@ -86,9 +120,12 @@ var supplyTool = define(Tool{
 		}
 		items = []contract.SupplyItem{one}
 	}
-	out := SupplyOutput{Items: []SupplyItem{}}
+	out := SupplyOutput{Items: []SupplyItem{}, LowUnder: list.LowDays}
 	for _, i := range items {
-		it := SupplyItem{Name: i.Name, Left: i.Left, LastOpen: i.LastOpen, Unit: i.Unit, DaysLeft: i.DaysLeft, Counted: wib(i.CheckedAt), Bought: i.Bought, PerWeek: i.PerWeek}
+		it := SupplyItem{Name: i.Name, Left: i.Left, LastOpen: i.LastOpen, Unit: i.Unit, DaysLeft: i.DaysLeft, Counted: wib(i.CheckedAt), Bought: i.Bought, PerWeek: i.PerWeek, TellVIP: i.Watched}
+		if in.Item != "" {
+			it.GoesIn = namesIn(i.Products, list.Products, func(p contract.SupplyProduct) string { return p.Name }, func(p contract.SupplyProduct) string { return p.ID })
+		}
 		it.CountAgain = i.Left != nil && *i.Left < 0
 		out.Items = append(out.Items, it)
 	}
@@ -125,6 +162,45 @@ var supplyTool = define(Tool{
 	if in.Purchases {
 		if out.Purchases, err = purchases(url.Values{"limit": {"15"}}); err != nil {
 			return SupplyOutput{}, err
+		}
+	}
+	if in.History {
+		one := ""
+		if in.Item != "" {
+			one = items[0].ID
+		}
+		lines, err := s.stockHistory(ctx, one, in.Month)
+		if err != nil {
+			return SupplyOutput{}, err
+		}
+		for _, l := range lines[:min(len(lines), maxSupplyLines)] {
+			out.History = append(out.History, SupplyEvent{l.ID, l.Kind, l.Item, l.Date, l.Amount, l.Expected, l.Latest, l.CreatedBy, l.Note})
+		}
+		if n := len(lines) - maxSupplyLines; n > 0 {
+			out.Note = strings.TrimSpace(fmt.Sprintf("%d older ones are not in history: ask for one item or a month. ", n) + out.Note)
+		}
+	}
+	if in.Recipe {
+		if s.as != office {
+			return SupplyOutput{}, errors.New("the recipe is only for the Office: they don't have access to it")
+		}
+		var r contract.SupplyRecipeOutput
+		if err := s.get(ctx, "/supply/recipe", nil, &r.Body); err != nil {
+			return SupplyOutput{}, err
+		}
+		out.Recipe = []RecipeGroup{}
+		for _, g := range r.Body.Groups {
+			group := RecipeGroup{Title: g.Title, Lines: []RecipeLine{}}
+			for _, l := range g.Lines {
+				line := RecipeLine{What: l.What, Amount: l.Amount, Holds: l.Holds, Cups: l.Cups}
+				for _, i := range list.Items {
+					if slices.Contains(l.Items, i.ID) {
+						line.Items = append(line.Items, i.Name)
+					}
+				}
+				group.Lines = append(group.Lines, line)
+			}
+			out.Recipe = append(out.Recipe, group)
 		}
 	}
 	if in.WithoutPrice {
@@ -454,6 +530,10 @@ var costTool = define(Tool{
 // else as the second app a names.
 func (s *Session) in(a auth.Access) *Session {
 	c := *s
+	// No app, or chat: heard in whichever app they are in.
+	if a.App == "" || a.App == auth.Chat {
+		return &c
+	}
 	c.as = a.App
 	if a.AltApp != "" && !s.Me.Owner && !auth.Level(s.Me.Access.Backoffice).AtLeast(a.Level) {
 		c.as = a.AltApp
@@ -463,11 +543,13 @@ func (s *Session) in(a auth.Access) *Session {
 
 func (s *Session) supplyList(ctx context.Context) (list struct {
 	Items    []contract.SupplyItem
+	Products []contract.SupplyProduct
 	PaidFrom string
+	LowDays  int
 }, err error) {
 	var out contract.SupplyOutput
 	err = s.get(ctx, "/supply", nil, &out.Body)
-	list.Items, list.PaidFrom = out.Body.Items, out.Body.PaidFrom
+	list.Items, list.Products, list.PaidFrom, list.LowDays = out.Body.Items, out.Body.Products, out.Body.PaidFrom, out.Body.LowDays
 	return list, err
 }
 

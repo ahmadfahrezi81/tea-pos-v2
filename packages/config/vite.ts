@@ -166,6 +166,25 @@ function inlineCss(): Plugin {
     };
 }
 
+// A screen that asks for a file the build doesn't hold: on an iPhone it reads as "this screen is gone"
+// and restarts the app (task 160, the inlined stylesheet).
+function onlyRealFiles(): Plugin {
+    return {
+        name: "tea-pos:only-real-files",
+        apply: "build",
+        writeBundle(_options, bundle) {
+            for (const file of Object.values(bundle)) {
+                if (file.type !== "chunk") continue;
+                for (const [, name] of file.code.matchAll(
+                    /["'`]\/?(assets\/[\w.$-]+\.(?:js|css))["'`]/g,
+                ))
+                    if (!(name! in bundle))
+                        this.error(`${file.fileName} asks for ${name}, not in the build`);
+            }
+        },
+    };
+}
+
 // The splash: plain HTML with its styles inline, on screen before any CSS file or
 // JavaScript arrives. React never touches it; the app fades it out once (shell/splash.ts).
 const BOOT_CSS = readFileSync(new URL("../ui/styles/boot.css", import.meta.url), "utf8")
@@ -250,6 +269,8 @@ function emojiFiles(): Plugin {
             }
             // An emoji the set lacks answers 404, not the app's page (Pages' fallback), so the phone's own shows.
             this.emitFile({ type: "asset", fileName: "emoji/404.html", source: "" });
+            // Nor a code file of another version: the app's page saved as code breaks the app (task 160).
+            this.emitFile({ type: "asset", fileName: "assets/404.html", source: "" });
         },
     };
 }
@@ -395,6 +416,7 @@ export function appConfig(config: AppConfig) {
             preloadFirstScreen(),
             pickLanguage(app),
             inlineCss(),
+            onlyRealFiles(),
             appHtml(app),
             versionFile(app),
             devVersionFile(app),
@@ -431,13 +453,14 @@ export function appConfig(config: AppConfig) {
                 injectManifest: {
                     // The whole app is stored on the phone; heavy screens (charts, maps) are left out here when they arrive.
                     globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
-                    globIgnores: ["emoji/**"],
+                    globIgnores: ["emoji/**", "assets/404.html"],
                 },
             }),
         ],
         // The bundle-size check reads which files the first screen loads.
         // Maps for PostHog to read app errors with (pages.yml uploads and deletes them); the files never point to them.
-        build: { manifest: true, sourcemap: "hidden" },
+        // One stylesheet, and it goes inside index.html (inlineCss): split, some screens would still ask for its file.
+        build: { manifest: true, sourcemap: "hidden", cssCodeSplit: false },
         // Local dev reaches the API the way the Pages forwarder does (API_ORIGIN=http://localhost:8080 for a local Go).
         server: {
             port: app.port,

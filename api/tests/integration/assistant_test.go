@@ -255,7 +255,7 @@ func TestAssistantTurn(t *testing.T) {
 	for _, tl := range m.tools[0] {
 		names = append(names, tl.Function.Name)
 	}
-	if got := strings.Join(names, ","); got != "approve,buy,check,cost,day,finance,find,help,orders,pay,post,sales,supply,waiting" {
+	if got := strings.Join(names, ","); got != "approve,buy,change_chat,change_claims,change_day,change_money,change_pay,change_people,change_products,change_recipe,change_stock,change_stores,change_tasks,chats,check,cost,day,finance,find,help,mine,orders,pay,pay_settings,post,products,sales,supply,tasks,waiting,weather" {
 		t.Errorf("tools: %s (never confirm: the person taps it)", got)
 	}
 	if tool := m.sent[1][len(m.sent[1])-1]; tool.Role != "tool" || tool.Name != "waiting" || !strings.Contains(tool.Content, "{") {
@@ -577,6 +577,9 @@ func TestAssistantFailures(t *testing.T) {
 		{"after a tool", &script{steps: []func(int) (model.Answer, error){use(`help {"question":"close a day"}`), fail(model.Unavailable)}}, "failed", assistant.ErrUnavailable, 1, 1},
 		{"loops", always(use(`help {"question":"pay"}`)), "failed", assistant.ErrTooMuch, assistant.MaxModelCalls, assistant.MaxModelCalls},
 		{"too many tools at once", &script{steps: []func(int) (model.Answer, error){use(manyHelps(11)...)}}, "failed", assistant.ErrTooMuch, 1, assistant.MaxToolCalls},
+		// Refused the same way three times: the last call has no tools, so it asks.
+		{"stuck", &script{steps: []func(int) (model.Answer, error){use(`change_tasks {"action":"add","person":"Seller A"}`), use(`change_tasks {"action":"add","person":"Seller A"}`),
+			use(`change_tasks {"action":"add","person":"Seller A"}`), say("What is the task?")}}, "done", "", 4, 3},
 		{"empty twice", always(say("")), "failed", assistant.ErrCutOff, 2, 0},
 		{"empty once", &script{steps: []func(int) (model.Answer, error){say(""), say("Here it is.")}}, "done", "", 2, 0},
 		{"unknown tool", &script{steps: []func(int) (model.Answer, error){use(`refund {}`), say("I can't do refunds.")}}, "done", "", 2, 1},
@@ -587,6 +590,9 @@ func TestAssistantFailures(t *testing.T) {
 			_, r := k.turn(c.model, `{"text":"`+c.name+`"}`)
 			if r.Status != c.status || r.Error != c.code || r.Calls != c.calls || r.Tools != c.tools {
 				t.Errorf("got %+v, want %s %s, %d calls, %d tools", r, c.status, c.code, c.calls, c.tools)
+			}
+			if c.name == "stuck" && (len(c.model.tools[2]) == 0 || len(c.model.tools[3]) != 0) {
+				t.Errorf("tools on its last calls: %d, then %d", len(c.model.tools[2]), len(c.model.tools[3]))
 			}
 			if c.name == "unknown tool" || c.name == "broken input" || c.name == "refused input" {
 				if back := c.model.sent[1][len(c.model.sent[1])-1]; !strings.HasPrefix(back.Content, "error: ") {

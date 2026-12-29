@@ -71,9 +71,9 @@ type AssistantStoresOutput struct {
 }
 
 // AssistantCard is a change that waits for the person's own tap: commissions and claims to
-// approve or reject, a message to post, or what was bought, counted or paid for Supply.
+// approve or reject, a message to post, what was bought, counted or paid for Supply, or any other change.
 type AssistantCard struct {
-	Action    string `json:"action" enum:"approve,reject,post,buy,check,cost"`
+	Action    string `json:"action" enum:"approve,reject,post,buy,check,cost,change"`
 	ExpiresAt string `json:"expiresAt" format:"date-time"`
 	Result    string `json:"result,omitempty" enum:"confirmed,cancelled,changed" doc:"How it ended; empty while it waits. Changed: something in it changed first, nothing was saved"`
 	// Approve and reject.
@@ -88,6 +88,22 @@ type AssistantCard struct {
 	// Buy, check and cost; amount is what was paid.
 	AssistantSupply
 	NoPrice []string `json:"noPrice,omitempty" doc:"Saved purchases that have no price yet, by id, for someone who may give one"`
+	AssistantChange
+}
+
+// AssistantChange is what a card of any other change shows, in the language of the person's apps.
+type AssistantChange struct {
+	Title  string             `json:"title,omitempty" doc:"What it does, in words: New task"`
+	Rows   []AssistantCardRow `json:"rows,omitempty"`
+	Warn   []string           `json:"warn,omitempty" doc:"What else happens with it, to read before saving"`
+	Delete bool               `json:"delete,omitempty" doc:"It takes something away: the button says Delete, in red"`
+}
+
+// AssistantCardRow is one thing a change sets.
+type AssistantCardRow struct {
+	Label string `json:"label"`
+	Was   string `json:"was,omitempty" doc:"Before; none: new, or only named"`
+	Now   string `json:"now"`
 }
 
 // AssistantSupply is what a card about Supply shows.

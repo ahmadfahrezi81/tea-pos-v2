@@ -14,6 +14,10 @@ import (
 type FinanceInput struct {
 	Month   string `json:"month,omitempty" jsonschema:"this_month (default), last_month, or a month as 2026-12; one month at a time"`
 	Details bool   `json:"details,omitempty" jsonschema:"true: also every type of cost by name, when each place was last counted, and what the owner took out. Only when they ask about one of those (transport, equipment, the last count, money we took); without it the small costs come as one line"`
+	Lines   bool   `json:"lines,omitempty" jsonschema:"true: also the month's entries typed into Finance, newest first, with their ids: spending, money moved or put in, and the pockets' counts"`
+	Find    string `json:"find,omitempty" jsonschema:"with lines: only those with this word in their type, name, store or note"`
+	Auto    bool   `json:"auto,omitempty" jsonschema:"with lines: also what comes in by itself, the days' sales and the payouts"`
+	Year    bool   `json:"year,omitempty" jsonschema:"true: also each of the 12 months up to that one"`
 }
 
 type FinanceOutput struct {
@@ -26,6 +30,28 @@ type FinanceOutput struct {
 	Note       string         `json:"note,omitempty"`
 	Pockets    []Pocket       `json:"pockets" jsonschema:"where the money is now, whatever month was asked"`
 	TotalNow   int64          `json:"totalNow" jsonschema:"every pocket together, now"`
+	Lines      []FinanceLine  `json:"lines,omitempty"`
+	LinesNote  string         `json:"linesNote,omitempty"`
+	Months     []FinanceMonth `json:"months,omitempty" jsonschema:"oldest first"`
+}
+
+type FinanceLine struct {
+	ID     string `json:"id"`
+	Kind   string `json:"kind" jsonschema:"spending, move, in (money from outside), check (a count: amount is what nobody recorded), day or payout"`
+	Date   string `json:"date"`
+	Amount int64  `json:"amount"`
+	What   string `json:"what,omitempty"`
+	Pocket string `json:"pocket,omitempty" jsonschema:"where it left, went to, or was counted"`
+	To     string `json:"to,omitempty"`
+	Note   string `json:"note,omitempty"`
+}
+
+type FinanceMonth struct {
+	Month      string `json:"month"`
+	Sales      int64  `json:"sales"`
+	Spent      int64  `json:"spent"`
+	AfterCosts int64  `json:"afterCosts"`
+	Ours       int64  `json:"ownerTook,omitempty"`
 }
 
 type FinanceSpent struct {
@@ -46,7 +72,7 @@ var financeTool = define(Tool{
 	Description: "The business's money, as the Finance screen shows it: one month's sales, costs by type and what is left after costs (the profit), " +
 		"and how much is in cash, in the bank and in savings now. For sales alone use sales.",
 	Access: backofficeRead,
-	Routes: []string{"getFinance"},
+	Routes: []string{"getFinance", "listFinanceLines", "listFinanceMonths"},
 }, func(ctx context.Context, s *Session, in FinanceInput) (FinanceOutput, error) {
 	month, err := s.month(in.Month)
 	if err != nil {
@@ -90,8 +116,58 @@ var financeTool = define(Tool{
 		out.Pockets = append(out.Pockets, pocket)
 		out.TotalNow += p.Balance
 	}
+	if in.Lines {
+		if err := s.financeLines(ctx, in, month, f.Body.Places, &out); err != nil {
+			return FinanceOutput{}, err
+		}
+	}
+	if in.Year {
+		var y contract.FinanceMonthsOutput
+		if err := s.get(ctx, "/finance/months", url.Values{"month": {month}}, &y.Body); err != nil {
+			return FinanceOutput{}, err
+		}
+		for _, m := range y.Body.Months {
+			out.Months = append(out.Months, FinanceMonth{m.Month, m.In, m.OutTotal + m.NotRecorded, m.Left, m.Ours})
+		}
+	}
 	return out, nil
 })
+
+const maxFinanceLines = 60
+
+func (s *Session) financeLines(ctx context.Context, in FinanceInput, month string, places []contract.FinancePlace, out *FinanceOutput) error {
+	var all contract.FinanceLinesOutput
+	if err := s.get(ctx, "/finance/lines", url.Values{"month": {month}}, &all.Body); err != nil {
+		return err
+	}
+	pocket := map[string]string{}
+	for _, p := range places {
+		pocket[p.ID] = s.pocketName(p)
+	}
+	out.Lines = []FinanceLine{}
+	more := 0
+	for _, l := range all.Body.Lines {
+		if !in.Auto && (l.Kind == "day" || l.Kind == "payout") {
+			continue
+		}
+		line := FinanceLine{ID: l.ID, Kind: l.Kind, Date: l.Date, Amount: l.Amount, Pocket: pocket[l.RefID], To: pocket[l.ToID], Note: shortened(l.Note, 200)}
+		line.What = strings.Trim(cmp.Or(l.Title, l.Type)+", "+l.Label, ", ")
+		if in.Find != "" && !strings.Contains(folded(line.What+" "+s.moneyType(l.Type)+" "+l.Note), folded(in.Find)) {
+			continue
+		}
+		if len(out.Lines) == maxFinanceLines {
+			more++
+			continue
+		}
+		out.Lines = append(out.Lines, line)
+	}
+	if more > 0 {
+		out.LinesNote = fmt.Sprintf("%d older ones are not listed: use find for a word", more)
+	} else if len(out.Lines) == 0 {
+		out.LinesNote = "None in that month"
+	}
+	return nil
+}
 
 // month is a when that stays inside one month, as 2026-12; empty is this month.
 func (s *Session) month(when string) (string, error) {

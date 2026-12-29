@@ -18,6 +18,7 @@ import { createRoot } from "react-dom/client";
 
 import { AppContext } from "./AppContext";
 import { AppUpdateProvider } from "../frame/update/AppUpdate";
+import { ScreenFailed } from "../screens/ScreenFailed";
 import { refreshAll } from "../frame/refresh/refreshAll";
 import { whenIdle } from "../lib/idle";
 import { catchInstallOffer } from "../lib/install";
@@ -39,6 +40,7 @@ export function createAppRouter<TRouteTree extends AnyRoute>(routeTree: TRouteTr
         scrollRestoration: ({ location }) =>
             !/\/chats\/[^/]+(\/thread\/[^/]+)?$/.test(location.pathname),
         scrollToTopSelectors: ["#shell-scroll"],
+        defaultErrorComponent: ScreenFailed,
         // events.ts loads after the first screen, off the startup path.
         defaultOnCatch: (error) => void import("../lib/events").then((m) => m.reportError(error)),
     });

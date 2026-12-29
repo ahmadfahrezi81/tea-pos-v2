@@ -1,11 +1,11 @@
 import { useT } from "@tea-pos/i18n/react";
 import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
 import { useSlug } from "@tea-pos/shell/tenant";
-import { CupSoda } from "lucide-react";
+import { CupSoda, Store } from "lucide-react";
 
 import { AREAS } from "../areas";
 
-/** More's first card: the areas outside the footer, as on Home, and what we sell. */
+/** More's first card: the areas outside the footer, as on Home, then what is rarely changed: the stores and what we sell. */
 export function AreaRows() {
     const t = useT();
     const slug = useSlug();
@@ -19,6 +19,11 @@ export function AreaRows() {
                     label={t(labelKey)}
                 />
             ))}
+            <SettingsRow
+                to={`/${slug}/stores`}
+                icon={<Store {...rowIcon} />}
+                label={t("store.title")}
+            />
             <SettingsRow
                 to={`/${slug}/products`}
                 icon={<CupSoda {...rowIcon} />}

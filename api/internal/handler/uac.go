@@ -154,6 +154,9 @@ func registerUac(api huma.API, d Deps) {
 			if err != nil {
 				return nil, err
 			}
+			if idem.Trying(ctx) {
+				return nil, nil
+			}
 			// Through Sessions, not the write's q: it also forgets them in its memory.
 			if err := d.Sessions.DeleteAll(ctx, p.ID); err != nil {
 				return nil, err

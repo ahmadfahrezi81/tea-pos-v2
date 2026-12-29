@@ -2,7 +2,11 @@
     "$schema": "https://unpkg.com/knip@6/schema.json",
     "workspaces": {
         ".": {
-            "entry": ["docs/benchmark.js", "scripts/android-web.mjs"],
+            "entry": [
+                "docs/benchmark.js",
+                "scripts/android-web.mjs",
+                "scripts/update-test/run.mjs"
+            ],
             "ignoreDependencies": ["@twemoji/svg"]
         },
         "apps/*": {

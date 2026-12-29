@@ -108,6 +108,7 @@ type SettlePayoutInput struct {
 	Body   struct {
 		Status          string `json:"status" enum:"paid,skipped" doc:"skipped: nothing owed, no transfer"`
 		PaymentProofURL string `json:"paymentProofUrl,omitempty" maxLength:"1000" doc:"The transfer screenshot's address from POST /files (purpose payroll_proof); needed to pay"`
+		AssistantPhoto  string `json:"assistantPhoto,omitempty" maxLength:"300" doc:"In place of paymentProofUrl: the path of the caller's own photo to the Assistant, copied to where these are kept"`
 		Notes           string `json:"notes,omitempty" maxLength:"500" doc:"For the staff member, on their payslip"`
 		Sent            int64  `json:"sent,omitempty" minimum:"0" doc:"Paying: Rupiah really sent, often rounded up; left out: the total"`
 	}
@@ -120,6 +121,7 @@ type ChangePaymentInput struct {
 	Body   struct {
 		Sent            int64  `json:"sent" minimum:"1" doc:"Rupiah really sent"`
 		PaymentProofURL string `json:"paymentProofUrl,omitempty" maxLength:"1000" doc:"A new transfer screenshot from POST /files (purpose payroll_proof); left out: the one there"`
+		AssistantPhoto  string `json:"assistantPhoto,omitempty" maxLength:"300" doc:"In place of paymentProofUrl: the path of the caller's own photo to the Assistant, copied to where these are kept"`
 		Notes           string `json:"notes,omitempty" maxLength:"500" doc:"For the staff member; left out: none"`
 	}
 }

@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { useAppUpdate } from "../update/AppUpdate";
 import { refreshAll } from "./refreshAll";
 
 /** Away this long (the live socket closes after the same): coming back refetches. */
@@ -15,12 +14,8 @@ const ACTIVITY_EVENTS = ["pointerdown", "keydown"] as const;
 /** Keeps a screen left open or come back to fresh, under the header loader. Draws nothing. */
 export function ComeBackRefresh() {
     const queryClient = useQueryClient();
-    const { phase } = useAppUpdate();
-    const updating = phase === "ready";
 
     useEffect(() => {
-        // About to reload into a new build: nothing to refetch.
-        if (updating) return;
         let lastActive = Date.now();
         let hiddenAt = 0;
         const refresh = () => {
@@ -51,7 +46,7 @@ export function ComeBackRefresh() {
             ACTIVITY_EVENTS.forEach((e) => window.removeEventListener(e, markActive));
             document.removeEventListener("visibilitychange", onVisibility);
         };
-    }, [queryClient, updating]);
+    }, [queryClient]);
 
     return null;
 }

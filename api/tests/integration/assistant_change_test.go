@@ -1,0 +1,99 @@
+//go:build integration
+
+package integration
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
+)
+
+// TestAssistantChangeCards (task 162): a change's card in the chat, one put right, one tapped.
+func TestAssistantChangeCards(t *testing.T) {
+	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	cards := func() map[string]contract.AssistantMessage {
+		out := map[string]contract.AssistantMessage{}
+		for _, m := range k.list("").Items {
+			if m.Card != nil {
+				var now []string
+				for _, r := range m.Card.Rows {
+					now = append(now, r.Now)
+				}
+				out[strings.Join(now, "|")] = m
+			}
+		}
+		return out
+	}
+	find := func(words ...string) *contract.AssistantMessage {
+		t.Helper()
+		for text, m := range cards() {
+			ok := true
+			for _, w := range words {
+				ok = ok && strings.Contains(text, w)
+			}
+			if ok {
+				return &m
+			}
+		}
+		t.Fatalf("no card with %v: %v", words, cards())
+		return nil
+	}
+
+	// Two at once: two cards, both waiting.
+	k.turn(&script{steps: []func(int) (model.Answer, error){
+		use(`change_tasks {"action":"add","person":"Seller A","title":"Buy ice"}`, `change_tasks {"action":"add","person":"Seller A","title":"Call the plumber"}`), say("Two tasks.")}},
+		`{"text":"two tasks"}`)
+	if c := find("Buy ice").Card; c.Action != "change" || c.Title != "New task" || c.Result != "" || c.Delete {
+		t.Errorf("the card: %+v", c)
+	}
+	// One put right: only that one closes.
+	k.turn(&script{steps: []func(int) (model.Answer, error){
+		use(`change_tasks {"action":"add","person":"Seller A","title":"Buy ice","at":"09:00","replaces":"Buy ice"}`), say("At 9.")}}, `{"text":"the ice at 9"}`)
+	if n := count(t, k.pool, `SELECT count(*) FROM assistant_messages WHERE preview IS NOT NULL AND result = 'cancelled' AND content LIKE '%Buy ice%'`); n != 1 {
+		t.Errorf("%d cards replaced", n)
+	}
+	if c := find("Call the plumber"); c.Card.Result != "" {
+		t.Errorf("the other task's card closed too: %+v", c.Card)
+	}
+	ice := find("Buy ice", "09:00")
+	for range 2 {
+		if status, code := k.post("/cards/"+ice.ID+"/confirm", ""); status != http.StatusOK || code != "confirmed" {
+			t.Fatalf("the tap: %d %s", status, code)
+		}
+	}
+	if n := count(t, k.pool, `SELECT count(*) FROM tasks WHERE title = 'Buy ice' AND at = '09:00'`); n != 1 {
+		t.Errorf("%d tasks after two taps", n)
+	}
+	// Changed since the card was made: it says so and saves nothing.
+	k.turn(&script{steps: []func(int) (model.Answer, error){use(`change_stores {"action":"change","store":"A Central","opens":"09:00"}`), say("Tap Save.")}}, `{"text":"A Central opens at 9"}`)
+	store := find("A Central", "09:00")
+	if _, err := k.pool.Exec(t.Context(), `UPDATE stores SET name = 'A Middle' WHERE name = 'A Central'`); err != nil {
+		t.Fatal(err)
+	}
+	if status, code := k.post("/cards/"+store.ID+"/confirm", ""); status != http.StatusConflict || code != "preview_changed" {
+		t.Errorf("changed since: %d %s", status, code)
+	}
+}
+
+// TestAssistantChangeInVIP: a colleague without the Office sees that a card is there, not the money on it.
+func TestAssistantChangeInVIP(t *testing.T) {
+	k := newVip(t, testkit.Options{})
+	root := k.say(testkit.AdminA, "New menu", "")
+	got := k.asks(&script{steps: []func(int) (model.Answer, error){use(`change_products {"action":"add","product":"Lychee","price":13000}`), say("Tap Save.")}},
+		testkit.AdminA, "@Assistant new product Lychee 13rb", root.ID)
+	if c := got.Answer.Cards[0]; len(c.Rows) == 0 || c.Title == "" {
+		t.Errorf("for the admin: %+v", c)
+	}
+	seen := k.last(testkit.SellerA, root.ID).Answer
+	if c := seen.Cards[0]; len(c.Rows) != 0 || len(c.Warn) != 0 {
+		t.Errorf("for a seller: %+v", c)
+	}
+	if status, _ := k.tap(testkit.SellerA, seen.Cards[0].ID, "confirm"); status == http.StatusOK && count(t, k.pool, `SELECT count(*) FROM tenant_products WHERE name = 'Lychee'`) != 0 {
+		t.Error("a seller saved the admin's change")
+	}
+}

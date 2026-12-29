@@ -326,6 +326,9 @@ func registerSettle(api huma.API, d Deps) {
 		if pending > 0 {
 			return nil, errPayoutPendingReview
 		}
+		if err := keepPhoto(ctx, d, caller, "payroll_proof", in.Body.AssistantPhoto, &in.Body.PaymentProofURL); err != nil {
+			return nil, err
+		}
 		proof, err := payrollProof(caller, in.Body.PaymentProofURL)
 		if err != nil {
 			return nil, err
@@ -371,6 +374,9 @@ func registerChangePayment(api huma.API, d Deps) {
 		caller, _ := auth.CallerFrom(ctx)
 		id, err := uuid(in.ID, errPayoutNotFound)
 		if err != nil {
+			return nil, err
+		}
+		if err := keepPhoto(ctx, d, caller, "payroll_proof", in.Body.AssistantPhoto, &in.Body.PaymentProofURL); err != nil {
 			return nil, err
 		}
 		proof, err := payrollProof(caller, in.Body.PaymentProofURL)

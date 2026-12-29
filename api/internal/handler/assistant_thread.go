@@ -147,7 +147,7 @@ func fillAnswers(ctx context.Context, q *store.Queries, caller auth.Caller, slug
 }
 
 func hideMoney(c *contract.AssistantCard) {
-	c.Amount, c.Prices, c.PaidFrom, c.People = 0, 0, "", nil
+	c.Amount, c.Prices, c.PaidFrom, c.People, c.Rows, c.Warn = 0, 0, "", nil, nil, nil
 	for i := range c.Lines {
 		c.Lines[i].Price = 0
 	}

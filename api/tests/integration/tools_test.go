@@ -331,6 +331,7 @@ func TestToolsDeclareAccess(t *testing.T) {
 			}
 		}
 	}
+	used := map[string]bool{}
 	for _, tool := range tools.All() {
 		if !tool.Access.Tenant {
 			t.Errorf("%s: declares no access", tool.Name)
@@ -347,6 +348,17 @@ func TestToolsDeclareAccess(t *testing.T) {
 			needs[id] = auth.App("backoffice", auth.Guest)
 		}
 		delete(needs, "")
+		for name, action := range tool.Actions {
+			used[action.Op] = true
+			// Never offered to someone the route refuses.
+			r, ok := routes[action.Op]
+			if !ok || action.Access != withoutWrites(r) {
+				t.Errorf("%s %s calls %s as %+v, which is %+v", tool.Name, name, action.Op, action.Access, r)
+			}
+		}
+		for id := range needs {
+			used[id] = true
+		}
 		for id, has := range needs {
 			r, ok := routes[id]
 			if !ok {
@@ -364,4 +376,45 @@ func TestToolsDeclareAccess(t *testing.T) {
 			}
 		}
 	}
+	// What a person can do in the apps, the Assistant can do for them, or the reason is written here.
+	for id := range routes {
+		why := notForTools[id]
+		if used[id] == (why != "") {
+			t.Errorf("%s: a tool for it %v, a reason why not %q: exactly one", id, used[id], why)
+		}
+	}
+	for id := range notForTools {
+		if _, ok := routes[id]; !ok {
+			t.Errorf("%s: no such route any more", id)
+		}
+	}
+}
+
+// withoutWrites is who may call a route, without how it saves.
+func withoutWrites(a auth.Access) auth.Access {
+	a.SavedOnce, a.SafeToRepeat, a.RateLimited = false, false, false
+	return a
+}
+
+// notForTools are the routes the Assistant does not have, each with why (task 162). A new route needs a
+// tool (internal/tools) or a line here.
+var notForTools = reasons(map[string][]string{
+	"change_chat calls it, only for a chat admin's actions.":                                      {"listChatPeople"},
+	"The person's own phone and account: theirs to tap in the app.":                               {"startSignIn", "finishSignIn", "signOut", "logoutEverywhere", "getJoinCode", "patchMe", "getPushKey", "putPushSubscription", "pushOff"},
+	"Selling happens at the counter, in the seller app.":                                          {"getStoreGate", "openStore", "resumeStore", "takeOverStore", "createOrder", "createExpense", "closeStoreDay", "listProducts"},
+	"Photos go from the phone straight to Storage; a tool passes on one already in the question.": {"signUpload", "saveDayPhoto", "listChatMedia", "readSupplyReceipt", "getSupplyReceipt"},
+	"Bank details never reach the model.":                                                         {"listPayStaff"},
+	"Another tool answers the same: waiting, approve, day, find.":                                 {"countPayPending", "reviewDay", "getDaySessions", "getStoreSettings"},
+	"What the screens do by themselves.":                                                          {"getHealth", "getMe", "sendEvents", "chatTyping", "chatMessageSeen", "readChat", "previewChatLink"},
+	"The Assistant's own chat.":                                                                   {"askAssistant", "listAssistantMessages", "listAssistantStores", "readAssistant", "rateAssistant", "confirmAssistantCard", "cancelAssistantCard"},
+})
+
+func reasons(by map[string][]string) map[string]string {
+	out := map[string]string{}
+	for why, ids := range by {
+		for _, id := range ids {
+			out[id] = why
+		}
+	}
+	return out
 }
