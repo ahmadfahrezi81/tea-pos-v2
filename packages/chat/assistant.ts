@@ -49,7 +49,7 @@ export function useAssistantChat() {
         enabled: !!tenant,
         staleTime: STALE.HOT,
         // Supply: a saved card asks for a price until there is one.
-        meta: { live: ["assistant", "supply"] },
+        meta: { live: ["assistant", "assistant_step", "supply"] },
         refetchInterval: (q) =>
             isWorking(q.state.data?.items.at(-1)?.status) ? WORKING_MS : false,
         queryFn: async ({ signal }) => {

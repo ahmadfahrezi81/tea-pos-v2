@@ -104,6 +104,12 @@ func TestToolsDecide(t *testing.T) {
 	if got, err := run(admin, "approve", `{"decision":"reject","person":"Seller A","amount":1501}`); err == nil {
 		t.Errorf("no such amount: %s", got)
 	}
+	if got, err := run(admin, "approve", `{"decision":"reject","person":"Seller A","over":1499,"under":1501}`); err != nil || !strings.Contains(got, `"count":1,"amount":1500,`) {
+		t.Errorf("between two amounts: %v\n%s", err, got)
+	}
+	if got, err := run(admin, "approve", `{"decision":"reject","person":"Seller A","over":1499,"under":1500}`); err == nil {
+		t.Errorf("under 1500 is not 1500: %s", got)
+	}
 	// Bad input, and more than 50.
 	for _, in := range []string{`{"decision":"maybe","all":true}`, `{"decision":"approve"}`, `{"decision":"approve","all":true,"ids":["` + c1 + `"]}`,
 		`{"decision":"approve","ids":["00000000-0000-0000-0000-000000000000"]}`} {

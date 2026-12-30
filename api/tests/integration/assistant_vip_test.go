@@ -181,6 +181,23 @@ func TestVipTag(t *testing.T) {
 	}
 }
 
+// TestVipNoAnswer: the thread says why there is no answer, each cause in its own words.
+func TestVipNoAnswer(t *testing.T) {
+	k := newVip(t, testkit.Options{})
+	for _, c := range []struct {
+		kind model.Kind
+		want string
+	}{{model.Budget, "budget is used up"}, {model.Unavailable, "isn't answering"}, {model.Bug, "on our side"}} {
+		got := k.asks(&script{steps: []func(int) (model.Answer, error){fail(c.kind)}}, testkit.AdminA, "@Assistant hi", "")
+		if !strings.Contains(got.Body, c.want) {
+			t.Errorf("%s: %q", c.kind, got.Body)
+		}
+	}
+	if got := k.asks(&script{repeat: say("")}, testkit.AdminA, "@Assistant hi", ""); !strings.Contains(got.Body, "too much for one question") {
+		t.Errorf("cut off: %q", got.Body)
+	}
+}
+
 func TestVipFlagOff(t *testing.T) {
 	k := newVip(t, testkit.Options{Flags: testkit.Flags{handler.AssistantFlag: false}})
 	if m := k.say(testkit.AdminA, "@Assistant hi", ""); k.turnOf(m.ID) != "" {
@@ -217,7 +234,7 @@ func TestVipOrder(t *testing.T) {
 	}
 	// Two turns of 0.0005 are past the limit: the message is there, and so is why.
 	late := k.say(testkit.SellerA, "@Assistant four", root.ID)
-	if got := k.last(testkit.SellerA, root.ID); k.turnOf(late.ID) != "" || got.Answer == nil || !strings.Contains(got.Body, "besok") {
+	if got := k.last(testkit.SellerA, root.ID); k.turnOf(late.ID) != "" || got.Answer == nil || !strings.Contains(got.Body, "Besok") {
 		t.Errorf("past the limit: %+v", got)
 	}
 	// A model that is down says so, too.

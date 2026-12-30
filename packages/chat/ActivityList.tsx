@@ -18,6 +18,7 @@ import { eventText } from "./events";
 import { BotBadge, SystemFace, ViaAi } from "./SystemFace";
 import { channelName, KIND_ICON, listTime } from "./labels";
 import { linkLabel } from "./links";
+import { plainText } from "./marks";
 import { withEmoji } from "./emoji/Twemoji";
 
 type Activity = components["schemas"]["ChatActivity"];
@@ -159,7 +160,7 @@ function ActivityRow({ a }: { a: Activity }) {
         ? t("chat.deleted")
         : a.event
           ? eventText(a, t, locale)
-          : a.body ||
+          : plainText(a.body ?? "") ||
             (a.forward
                 ? t("chat.forwardedFrom")
                 : a.link

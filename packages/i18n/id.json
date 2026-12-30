@@ -272,7 +272,7 @@
         "preview_changed": "Beberapa sudah berubah sejak ditampilkan. Lihat lagi sebelum memutuskan.",
         "assistant_off": "Asisten sedang dimatikan.",
         "assistant_busy": "Asisten masih menjawab. Tunggu sebentar, lalu tanya lagi.",
-        "assistant_daily_limit": "Batas Asisten untuk hari ini sudah habis. Coba lagi besok.",
+        "assistant_daily_limit": "Batas Assistant hari ini sudah habis. Besok bisa lagi.",
         "assistant_not_found": "Itu tidak ditemukan. Mungkin sudah lebih dari 30 hari.",
         "preview_expired": "Kartu ini sudah berakhir. Tanya Asisten lagi.",
         "payout_settled": "Pembayaran ini sudah dibayar atau dilewati, jadi keputusannya tidak bisa diubah.",

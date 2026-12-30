@@ -4,7 +4,6 @@ import { useApiMutation } from "@tea-pos/shell/useApiMutation";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
 import { SheetMenu } from "@tea-pos/ui/Sheet";
-import { toast } from "@tea-pos/ui/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import {
     Forward,
@@ -22,6 +21,7 @@ import {
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 import type { Rating } from "./assistant";
+import { copyText } from "./messages";
 import { patchMessage, type ChatMessage } from "./queries";
 import { useQuickReactions } from "./emoji/QuickRow";
 
@@ -217,7 +217,8 @@ export function MessageMenu({
             },
         ]);
     if (onForward) tiles.push([Forward, t("chat.forward"), () => close(onForward)]);
-    if (text) tiles.push([Copy, t("chat.copy"), () => close(() => copy(text, t("chat.copied")))]);
+    if (text)
+        tiles.push([Copy, t("chat.copy"), () => close(() => copyText(text, t("chat.copied")))]);
     if (onSeen) tiles.push([CheckCheck, t("chat.seenByTitle"), () => close(onSeen)]);
     // Three tiles at most, as Slack's; the rest become rows.
     const rows: [LucideIcon, string, () => void, boolean?][] = tiles.splice(MAX_TILES);
@@ -229,7 +230,7 @@ export function MessageMenu({
             () => {
                 const where = root && root !== m.id ? `/thread/${root}` : "";
                 const url = `${location.origin}/${slug}/chats/${channelId}${where}?m=${m.id}`;
-                close(() => copy(url, t("chat.linkCopied")));
+                close(() => copyText(url, t("chat.linkCopied")));
             },
         ]);
     if (canEdit)
@@ -313,7 +314,9 @@ export function AssistantMenu({
 }) {
     const t = useT();
     const { open, close } = useClosing(onClose);
-    const tiles: Tile[] = [[Copy, t("chat.copy"), () => close(() => copy(text, t("chat.copied")))]];
+    const tiles: Tile[] = [
+        [Copy, t("chat.copy"), () => close(() => copyText(text, t("chat.copied")))],
+    ];
     if (onRate)
         tiles.push(
             [ThumbsUp, t("chat.goodAnswer"), () => close(() => onRate("good")), rating === "good"],
@@ -376,9 +379,3 @@ export function FailedMenu({
         </Drawer>
     );
 }
-
-const copy = (text: string, done: string) =>
-    void navigator.clipboard
-        ?.writeText(text)
-        .then(() => toast(done, { kind: "success" }))
-        .catch(() => {});

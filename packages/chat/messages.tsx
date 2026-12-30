@@ -1,7 +1,9 @@
 import { addDays, formatDate, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
-import { ArrowDown } from "lucide-react";
+import { toast } from "@tea-pos/ui/toast";
+import { ArrowDown, Copy } from "lucide-react";
 import {
+    Fragment,
     useEffect,
     useLayoutEffect,
     useRef,
@@ -11,7 +13,8 @@ import {
 } from "react";
 
 import { withEmoji } from "./emoji/Twemoji";
-import { splitLists } from "./lists";
+import { amountsIn, splitLists } from "./lists";
+import { marksIn } from "./marks";
 
 // What every message list is made of: a chat's, a thread's, the Assistant's.
 
@@ -25,24 +28,107 @@ export const TEXT = "text-[17px] leading-6 text-gray-900 whitespace-pre-wrap bre
 /** Rp stays on the same line as its number. */
 export const keepMoney = (text: string) => text.replace(/\bRp (?=\d)/g, "Rp\u00a0");
 
-/** What someone wrote, its lists drawn as lists. `draw` lights a line's mentions and emoji. */
+/** Copies, and says so. */
+export const copyText = (text: string, done: string) =>
+    void navigator.clipboard
+        ?.writeText(text)
+        .then(() => toast(done, { kind: "success" }))
+        .catch(() => {});
+
+type Draw = (line: string) => ReactNode;
+
+/** A line with its marks drawn; `draw` lights the mentions and emoji in the words between them. */
+function Line({ text, draw, links }: { text: string; draw: Draw; links: boolean }) {
+    const t = useT();
+    return marksIn(text).map((m, i) => {
+        if (m.kind === "bold")
+            return (
+                <strong key={i} className="font-semibold">
+                    {draw(m.text)}
+                </strong>
+            );
+        if (m.kind === "code")
+            return (
+                <button
+                    key={i}
+                    type="button"
+                    aria-label={`${t("chat.copy")}: ${m.text}`}
+                    onClick={() => copyText(m.text, t("chat.copied"))}
+                    className="inline rounded-md bg-slate-200 px-1.5 text-left font-mono text-[0.92em] break-all active:opacity-60"
+                >
+                    {m.text}
+                </button>
+            );
+        if (m.kind === "link" && links)
+            return (
+                <a
+                    key={i}
+                    href={m.text}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="break-all text-brand underline underline-offset-2"
+                >
+                    {m.text}
+                </a>
+            );
+        return <Fragment key={i}>{draw(m.text)}</Fragment>;
+    });
+}
+
+/** A message the Assistant wrote for them to use: copied as it is, marks and all, as WhatsApp reads them. */
+function Draft({ text, children }: { text: string; children: ReactNode }) {
+    const t = useT();
+    return (
+        <div className="rounded-xl border border-slate-200 bg-white px-3.5 pt-3 pb-1.5">
+            <p>{children}</p>
+            <button
+                type="button"
+                onClick={() => copyText(text, t("chat.copied"))}
+                className="-mr-2 ml-auto flex min-h-11 items-center gap-1.5 px-2 text-[15px] font-semibold text-brand active:opacity-60"
+            >
+                <Copy size={17} strokeWidth={2.5} />
+                {t("chat.copy")}
+            </button>
+        </div>
+    );
+}
+
+/** Each part of a new answer starts a little after the one above it; a long one doesn't keep anyone waiting. */
+export const riseAfter = (part: number) => ({ animationDelay: `${Math.min(part, 5) * 70}ms` });
+
+/**
+ * What someone wrote, its lists, quotes and marks drawn. `draw` lights a line's mentions and emoji.
+ * `answer`: the Assistant's own words, where a quote is a draft to copy, amounts line up and no link
+ * opens (what it read may have put it there).
+ */
 export function MessageText({
     text,
     draw = withEmoji,
     className = TEXT,
+    answer = false,
+    rising = false,
     children,
 }: {
     text: string;
-    draw?: (line: string) => ReactNode;
+    draw?: Draw;
     className?: string;
+    answer?: boolean;
+    /** It just arrived: its parts rise in, one after another. */
+    rising?: boolean;
     /** After the last word: "(edited)". */
     children?: ReactNode;
 }) {
-    const blocks = splitLists(text);
-    if (!blocks.some((b) => b.kind === "list"))
+    const blocks = splitLists(text).flatMap((b) =>
+        // An answer's paragraphs apart: a smaller gap than an empty line.
+        b.kind === "text" && answer
+            ? b.text.split("\n\n").map((s, i) => ({ ...b, text: s, gap: b.gap || i > 0 }))
+            : [b],
+    );
+    const line = (s: string) => <Line text={s} draw={draw} links={!answer} />;
+    if (!answer && blocks.every((b) => b.kind === "text"))
         return (
             <p className={className}>
-                {draw(text)}
+                {line(text)}
                 {children}
             </p>
         );
@@ -50,12 +136,53 @@ export function MessageText({
         <div className={className}>
             {blocks.map((b, i) => {
                 const tail = i === blocks.length - 1 && children;
+                const part = {
+                    className: `${b.gap ? "mt-2.5" : i > 0 && b.kind !== "text" ? "mt-1" : ""} ${rising ? "animate-rise-in" : ""}`,
+                    style: rising ? riseAfter(i) : undefined,
+                };
                 if (b.kind === "text")
                     return (
-                        <p key={i} className={b.gap ? "mt-2" : ""}>
-                            {draw(b.text)}
+                        <p key={i} {...part}>
+                            {line(b.text)}
                             {tail}
                         </p>
+                    );
+                if (b.kind === "quote")
+                    return (
+                        <div key={i} {...part}>
+                            {answer ? (
+                                <Draft text={b.text}>{line(b.text)}</Draft>
+                            ) : (
+                                <p className="border-l-4 border-slate-300 pl-3">{line(b.text)}</p>
+                            )}
+                            {tail}
+                        </div>
+                    );
+                const amounts = answer && amountsIn(b.items);
+                if (amounts)
+                    return (
+                        <ul key={i} {...part}>
+                            {amounts.map((r, j) => (
+                                <li
+                                    key={j}
+                                    className="border-b border-slate-200 py-1.5 last:border-0"
+                                    style={{ paddingLeft: `${r.depth * 0.875}rem` }}
+                                >
+                                    <span className="flex items-baseline justify-between gap-3">
+                                        <span className="min-w-0">{draw(r.name)}</span>
+                                        <span className="shrink-0 font-medium tabular-nums">
+                                            {r.amount}
+                                        </span>
+                                    </span>
+                                    {r.note && (
+                                        <span className="block text-[15px] leading-5 text-gray-700">
+                                            {draw(r.note)}
+                                        </span>
+                                    )}
+                                </li>
+                            ))}
+                            {tail}
+                        </ul>
                     );
                 // Each level as wide as its longest marker, so the words line up at 9 and at 10,
                 // and a list inside starts under its parent's words.
@@ -63,7 +190,11 @@ export function MessageText({
                 for (const x of b.items)
                     wide[x.depth] = Math.max(wide[x.depth]!, x.marker.length + 0.1, 1.75);
                 return (
-                    <ul key={i} className={`space-y-1 pl-2.5 ${b.gap ? "mt-2" : "mt-1"}`}>
+                    <ul
+                        key={i}
+                        style={part.style}
+                        className={`space-y-1 pl-2.5 ${part.className} ${i === 0 ? "mt-1" : ""}`}
+                    >
                         {b.items.map((x, j) => (
                             <li
                                 key={j}
@@ -79,7 +210,7 @@ export function MessageText({
                                     {x.marker}
                                 </span>
                                 <span className="min-w-0 flex-1">
-                                    {draw(x.text)}
+                                    {line(x.text)}
                                     {j === b.items.length - 1 && tail}
                                 </span>
                             </li>

@@ -107,9 +107,9 @@ const (
 	// Retry: a timeout, 429, 5xx (503: no host meets the rules now), an error mid-answer; tried once
 	// more, then the turn stops.
 	Retry Kind = "retry"
-	// Budget: a spending limit is reached (403 with OpenRouter's limit_source).
+	// Budget: a spending limit is reached (403 with OpenRouter's limit_source), or no credit is left (402).
 	Budget Kind = "budget"
-	// Unavailable: a wrong key, no credit, a guardrail (401, 402, 403, 404), or the breaker.
+	// Unavailable: a wrong key, a guardrail (401, 403, 404), or the breaker.
 	Unavailable Kind = "unavailable"
 	// Bug: we sent something wrong (400): logged with the request.
 	Bug Kind = "bug"
@@ -144,6 +144,8 @@ type Client struct {
 	mu        sync.Mutex
 	failures  int
 	openUntil time.Time
+	// why is what the breaker opened on: a used up budget is still that while it is open.
+	why Kind
 }
 
 const (
@@ -184,7 +186,7 @@ func (c *Client) closed() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if time.Now().Before(c.openUntil) {
-		return &Error{Kind: Unavailable, Message: "the model failed again and again: not called for a minute"}
+		return &Error{Kind: c.why, Message: "the model failed again and again: not called for a minute"}
 	}
 	return nil
 }
@@ -199,7 +201,10 @@ func (c *Client) count(err error) {
 	}
 	c.failures++
 	if c.failures >= breakerFailures {
-		c.failures, c.openUntil = 0, time.Now().Add(breakerOpen)
+		c.failures, c.openUntil, c.why = 0, time.Now().Add(breakerOpen), Unavailable
+		if e != nil && e.Kind == Budget {
+			c.why = Budget
+		}
 	}
 }
 
@@ -329,7 +334,9 @@ func kindOf(status int, limit string) Kind {
 		return Budget
 	case status == http.StatusPaymentRequired && limit == "openrouter_in_flight_budget":
 		return Retry
-	case status == http.StatusUnauthorized, status == http.StatusPaymentRequired, status == http.StatusForbidden, status == http.StatusNotFound:
+	case status == http.StatusPaymentRequired:
+		return Budget
+	case status == http.StatusUnauthorized, status == http.StatusForbidden, status == http.StatusNotFound:
 		return Unavailable
 	case status == http.StatusRequestTimeout, status == http.StatusTooManyRequests, status >= 500:
 		return Retry

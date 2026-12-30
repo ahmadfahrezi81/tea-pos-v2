@@ -415,6 +415,13 @@ components:
             - done
             - failed
           type: string
+        steps:
+          description: What the Assistant has looked at so far, in order
+          items:
+            $ref: "#/components/schemas/AssistantStep"
+          type:
+            - array
+            - "null"
         tagged:
           description: The people and stores picked in a question
           items:
@@ -493,6 +500,24 @@ components:
           type: integer
       required:
         - unread
+      type: object
+    AssistantStep:
+      additionalProperties: false
+      properties:
+        about:
+          description: The store, person, chat or thing it is about, as asked
+          type: string
+        done:
+          type: boolean
+        tool:
+          description: "The tool's name: sales, waiting, change_tasks"
+          type: string
+        when:
+          description: last_month, 2026-12, 2026-12-20 or 2026-12-01..2026-12-20
+          type: string
+      required:
+        - tool
+        - done
       type: object
     AssistantStoresOutputBody:
       additionalProperties: false

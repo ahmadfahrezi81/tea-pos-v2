@@ -15,6 +15,7 @@ import type { ReactNode } from "react";
 
 import { withEmoji } from "./emoji/Twemoji";
 import { listTime } from "./labels";
+import { plainText } from "./marks";
 import { backToMessage } from "./scroll";
 
 /**
@@ -86,7 +87,7 @@ export default function ChannelSearch({ channelId }: { channelId: string }) {
                             }
                             subtitle={
                                 <span className="line-clamp-2 text-[15px] text-gray-700">
-                                    {lit(m.body, q)}
+                                    {lit(plainText(m.body), q)}
                                 </span>
                             }
                             // Back to the chat, not a new one on top: one back then reaches the list.

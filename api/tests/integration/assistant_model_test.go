@@ -84,7 +84,7 @@ func TestModelClient(t *testing.T) {
 		{"key limit", []reply{{403, `{"error":{"code":403,"message":"limit","metadata":{"limit_source":"openrouter_key_limit"}}}`, ""}}, model.Budget, 1},
 		{"workspace budget", []reply{{403, `{"error":{"code":403,"message":"limit","metadata":{"limit_source":"openrouter_workspace_budget"}}}`, ""}}, model.Budget, 1},
 		{"guardrail", []reply{{403, `{"error":{"code":403,"message":"blocked"}}`, ""}}, model.Unavailable, 1},
-		{"no credit", []reply{{402, `{"error":{"code":402,"message":"credits"}}`, ""}}, model.Unavailable, 1},
+		{"no credit", []reply{{402, `{"error":{"code":402,"message":"credits"}}`, ""}}, model.Budget, 1},
 		{"in-flight budget", []reply{{402, `{"error":{"code":402,"message":"busy","metadata":{"limit_source":"openrouter_in_flight_budget"}}}`, "Retry-After: 0"}, {200, ok, ""}}, "none", 2},
 		{"wrong key", []reply{{401, `{"error":{"code":401,"message":"bad key"}}`, ""}}, model.Unavailable, 1},
 		{"bad request", []reply{{400, `{"error":{"code":400,"message":"bad"}}`, ""}}, model.Bug, 1},
@@ -105,5 +105,13 @@ func TestModelClient(t *testing.T) {
 	}
 	if _, err := client.Chat(ctx, "chat", nil, nil); kind(err) != model.Unavailable || hits.Load() != 5 {
 		t.Errorf("breaker: %v after %d calls", err, hits.Load())
+	}
+	// Opened by a used up budget, it still says that.
+	client, _, _ = serve(reply{402, `{"error":{"code":402,"message":"credits"}}`, ""})
+	for range 6 {
+		_, err = client.Chat(ctx, "chat", nil, nil)
+	}
+	if kind(err) != model.Budget {
+		t.Errorf("breaker on a used up budget: %v", err)
 	}
 }

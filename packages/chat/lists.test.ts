@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
 
-import { splitLists } from "./lists";
+import { amountsIn, splitLists } from "./lists";
 
 const lines = (text: string) =>
     splitLists(text).flatMap((b) =>
-        b.kind === "text" ? [b.text] : b.items.map((i) => `${i.depth} ${i.marker} ${i.text}`),
+        b.kind !== "list" ? [b.text] : b.items.map((i) => `${i.depth} ${i.marker} ${i.text}`),
     );
 
 test("bullets between two paragraphs", () => {
@@ -40,4 +40,40 @@ test("never deeper than three levels", () => {
 test("what only looks like a list stays text", () => {
     for (const text of ["-5 cups", "10.30 opening", "Rp 1.000 - ice", "-", "2026. ", "a\n\nb"])
         expect(splitLists(text)).toEqual([{ kind: "text", text, gap: false }]);
+});
+
+test("a quote is its lines together", () => {
+    expect(splitLists("Like this:\n> Hi all,\n> be on time.\n\nWhich chat?")).toEqual([
+        { kind: "text", text: "Like this:", gap: false },
+        { kind: "quote", text: "Hi all,\nbe on time.", gap: false },
+        { kind: "text", text: "Which chat?", gap: true },
+    ]);
+    for (const text of ["5 > 3", ">.<"]) expect(splitLists(text)[0]!.kind).toBe("text");
+});
+
+const amounts = (text: string) => {
+    const list = splitLists(text)[0]!;
+    return list.kind === "list"
+        ? amountsIn(list.items)?.map((r) => [r.name, r.amount, r.note])
+        : undefined;
+};
+
+test("a list of names and amounts lines them up", () => {
+    expect(
+        amounts("- Rent: *Rp 3.500.000*\n- Kedai A: 62 cups, not closed\n- Savings: -Rp 5.000"),
+    ).toEqual([
+        ["Rent", "Rp 3.500.000", undefined],
+        ["Kedai A", "62 cups", "not closed"],
+        ["Savings", "-Rp 5.000", undefined],
+    ]);
+});
+
+test("any other list stays a list", () => {
+    for (const text of [
+        "- Rent: Rp 5.000",
+        "- Rent: Rp 5.000\n- Pay: not sent yet",
+        "1. Rent: Rp 5.000\n2. Pay: Rp 6.000",
+        "- 3 Dec: 2 days open\n- 4 Dec: 1 day",
+    ])
+        expect(amounts(text)).toBeUndefined();
 });

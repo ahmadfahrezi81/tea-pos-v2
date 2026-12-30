@@ -13,7 +13,7 @@ import (
 // AssistantQueue is the Assistant's own queue, so a slow model never holds chat's pushes back.
 const AssistantQueue = "assistant"
 
-// assistantTimeout is one turn's limit: 6 model calls of a few seconds each, with room (item 29).
+// assistantTimeout is one turn's limit: 10 model calls of a few seconds each, with room (item 29).
 const assistantTimeout = 3 * time.Minute
 
 // AssistantTurnArgs answers one question (task 135). Queued with the question, run at once.

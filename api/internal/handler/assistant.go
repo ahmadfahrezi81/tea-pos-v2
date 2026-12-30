@@ -24,6 +24,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/idem"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/page"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/realtime"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
@@ -138,6 +139,12 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 				return nil, err
 			}
 			if in.Cursor == "" {
+				// At most one is being answered, and it is the newest.
+				if i := slices.IndexFunc(out.Body.Items, func(m contract.AssistantMessage) bool { return m.Role == "user" }); i >= 0 && out.Body.Items[i].Status == "running" {
+					if out.Body.Items[i].Steps, err = assistantSteps(ctx, d.Queries, rows[i].TurnID); err != nil {
+						return nil, err
+					}
+				}
 				if out.Body.Closed, err = assistantSpent(ctx, d, d.Queries, caller); err != nil {
 					return nil, err
 				}
@@ -486,6 +493,37 @@ func assistantMessage(r store.ListAssistantMessagesRow) contract.AssistantMessag
 		}
 	}
 	return m
+}
+
+// assistantSteps is what a turn still running has done so far. One that was refused is left out: it is
+// tried again another way, or the answer says it.
+func assistantSteps(ctx context.Context, q *store.Queries, turn pgtype.UUID) ([]contract.AssistantStep, error) {
+	rows, err := q.AssistantSteps(ctx, turn)
+	if err != nil {
+		return nil, err
+	}
+	var calls []model.ToolCall
+	refused, done := map[string]bool{}, map[string]bool{}
+	for _, r := range rows {
+		if r.ToolCallID != "" {
+			refused[r.ToolCallID], done[r.ToolCallID] = r.Refused, true
+			continue
+		}
+		var asked []model.ToolCall
+		if err := json.Unmarshal(r.ToolCalls, &asked); err != nil {
+			return nil, err
+		}
+		calls = append(calls, asked...)
+	}
+	var steps []contract.AssistantStep
+	for _, c := range calls {
+		if refused[c.ID] {
+			continue
+		}
+		about, when := tools.StepWords(c.Function.Arguments)
+		steps = append(steps, contract.AssistantStep{Tool: c.Function.Name, About: about, When: when, Done: done[c.ID]})
+	}
+	return steps, nil
 }
 
 // assistantCardOf is a card as the phone draws it, with how it ended.

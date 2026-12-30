@@ -1,5 +1,6 @@
 import { useMe } from "@tea-pos/api-client/me";
 import { formatTime, localDate } from "@tea-pos/format";
+import type { MessageKey } from "@tea-pos/i18n";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { FooterSlot } from "@tea-pos/shell/FooterSlotContext";
 import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
@@ -56,6 +57,7 @@ import {
     FloatingDay,
     MessageList,
     MessageText,
+    riseAfter,
     Row,
     SendButton,
     keepMoney,
@@ -65,14 +67,13 @@ import type { OutPhoto } from "./outbox";
 import { PhotoGrid, Photos } from "./photos";
 import { ScreenCard } from "./screens";
 import { takePlace, useChannelScroll, useEarlier, useLeaveAtTop } from "./scroll";
+import { Working } from "./steps";
 import { groupTurns, type Turn } from "./turns";
 
 const MAX_LENGTH = 2000;
 /** At most this many photos in one question, and people tagged (Go's own limits). */
 const MAX_PHOTOS = 3;
 const MAX_TAGGED = 10;
-/** After this long, Thinking says it is still at it. */
-const SLOW_MS = 10_000;
 
 /** The Assistant (task 137): one long chat only its person sees, each answer right under its question. */
 export default function AssistantScreen() {
@@ -83,6 +84,16 @@ export default function AssistantScreen() {
         </div>
     );
 }
+
+/** Why there is no answer, and the button for it: none where asking again would only fail again. */
+const FAILURES: Record<string, { why: MessageKey; again?: MessageKey }> = {
+    assistant_budget: { why: "chat.failedBudget" },
+    assistant_unavailable: { why: "chat.failedService", again: "chat.tryAgain" },
+    assistant_too_much: { why: "chat.failedTooMuch" },
+    assistant_cut_off: { why: "chat.failedTooMuch" },
+    assistant_signed_out: { why: "chat.failedSignedOut", again: "chat.askAgain" },
+};
+const OURS: (typeof FAILURES)[string] = { why: "chat.failedOurs", again: "chat.tryAgain" };
 
 /** Only someone with Office access asks about a person or a store: the rest have no list to pick from. */
 const useInOffice = () => !!useTenant()?.tenant.access.backoffice;
@@ -388,30 +399,28 @@ function Answer({
     const t = useT();
     const locale = useLocale();
     const { question: q, answer: a, cards } = turn;
+    // Watched while it worked: its answer comes in. One already there when the chat opened never moves.
+    const [rising] = useState(isWorking(q?.status));
+    const part = (i: number) =>
+        rising ? { className: "mt-2 animate-rise-in", style: riseAfter(i) } : { className: "mt-2" };
     const { handlers, pressing } = useHold(() => a && onHold(a));
-    const failed = q?.status === "failed";
+    const failed = q?.status === "failed" ? (FAILURES[q.error ?? ""] ?? OURS) : undefined;
     const askAgain = q && onAsk ? () => onAsk(askedBefore(q)) : undefined;
     const shownAt = a?.at ?? cards[0]?.at;
     let body: ReactNode;
-    if (isWorking(q?.status)) body = <Thinking since={q!.at} />;
+    if (isWorking(q?.status)) body = <Working since={q!.at} steps={q!.steps ?? []} />;
     else if (failed)
         body = (
             <>
-                <p className={TEXT}>
-                    {t(
-                        q.error === "assistant_budget"
-                            ? "chat.assistantLimit"
-                            : "chat.assistantFailed",
-                    )}
-                </p>
-                {newest && !closed && (
+                <p className={TEXT}>{t(failed.why)}</p>
+                {failed.again && newest && !closed && (
                     <button
                         type="button"
                         disabled={!askAgain}
                         onClick={askAgain}
                         className="mt-1.5 rounded-xl bg-brand/10 px-4 py-2.5 text-[15px] font-semibold text-brand active:opacity-70 disabled:opacity-50"
                     >
-                        {t("chat.tryAgain")}
+                        {t(failed.again)}
                     </button>
                 )}
             </>
@@ -419,17 +428,22 @@ function Answer({
     else
         body = (
             <>
-                {a?.text && <MessageText text={keepMoney(a.text)} />}
+                {a?.text && <MessageText answer rising={rising} text={keepMoney(a.text)} />}
                 {cards.map(
-                    (m) =>
+                    (m, i) =>
                         m.card && (
-                            <div key={m.id} className="mt-2">
-                                <DecisionCard id={m.id} card={m.card} onAskAgain={askAgain} />
+                            <div key={m.id} {...part(i + 1)}>
+                                <DecisionCard
+                                    id={m.id}
+                                    card={m.card}
+                                    onAskAgain={askAgain}
+                                    short={cards.length > 1}
+                                />
                             </div>
                         ),
                 )}
                 {a?.link && (
-                    <div className="mt-2">
+                    <div {...part(1)}>
                         <ScreenCard link={a.link} />
                     </div>
                 )}
@@ -454,25 +468,6 @@ function Answer({
         >
             {body}
         </Row>
-    );
-}
-
-/** Its icon turning, until the whole answer takes its place. */
-function Thinking({ since }: { since: string }) {
-    const t = useT();
-    const [slow, setSlow] = useState(false);
-    useEffect(() => {
-        const left = SLOW_MS - (Date.now() - Date.parse(since));
-        const timer = setTimeout(() => setSlow(true), Math.max(0, left));
-        return () => clearTimeout(timer);
-    }, [since]);
-    return (
-        <p role="status" className="flex items-center gap-2 py-0.5 text-[16px] text-gray-700">
-            <span className="animate-spin [animation-duration:2.4s]">
-                <AssistantFace size={18} bare />
-            </span>
-            {t(slow ? "chat.stillWorking" : "chat.thinking")}
-        </p>
     );
 }
 

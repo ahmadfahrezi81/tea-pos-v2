@@ -80,6 +80,52 @@ func TestAssistantChangeCards(t *testing.T) {
 	}
 }
 
+// TestAssistantPutRight: a corrected message closes the one before it and no other, several cards have
+// one line above them that counts nothing, and what was refused keeps the model's own words.
+func TestAssistantPutRight(t *testing.T) {
+	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	said := func(want string) {
+		t.Helper()
+		for _, m := range k.list("").Items {
+			if m.Role == "assistant" {
+				if m.Text != want {
+					t.Errorf("said %q, want %q", m.Text, want)
+				}
+				return
+			}
+		}
+		t.Error("no answer")
+	}
+	do := func(answer string, calls ...string) {
+		t.Helper()
+		k.turn(&script{steps: []func(int) (model.Answer, error){use(calls...), say(answer)}}, `{"text":"do this please"}`)
+	}
+	do("Three cards are ready.", `post {"channel":"VIP","message":"We close at 8pm"}`, `post {"channel":"VIP","message":"Bring the keys"}`)
+	said("Check each one, then tap its button.")
+	do("At nine.", `post {"channel":"VIP","message":"We close at 9pm","replaces":"close at 8pm"}`)
+	said("Tap Post if it's right.")
+	if n := count(t, k.pool, `SELECT count(*) FROM assistant_messages WHERE result = 'cancelled' AND content LIKE '%8pm%'`); n != 1 {
+		t.Errorf("the old message: %d closed", n)
+	}
+	if n := count(t, k.pool, `SELECT count(*) FROM assistant_messages WHERE preview IS NOT NULL AND result IS NULL`); n != 2 {
+		t.Errorf("%d still waiting, want the new one and the other", n)
+	}
+	// Put right within the same answer: the first one was never a card.
+	k.turn(&script{steps: []func(int) (model.Answer, error){
+		use(`post {"channel":"VIP","message":"Lights off at 7"}`),
+		use(`post {"channel":"VIP","message":"Lights off at 8","replaces":"Lights off at 7"}`), say("Ready.")}}, `{"text":"do this please"}`)
+	if n := count(t, k.pool, `SELECT count(*) FROM assistant_messages WHERE preview IS NOT NULL AND content LIKE '%Lights off%'`); n != 1 {
+		t.Errorf("%d cards for one message put right in the same answer", n)
+	}
+	do("The task is ready, the spending is not.", `change_tasks {"action":"add","person":"Seller A","title":"Buy ice"}`, `change_money {"action":"spend","amount":1000,"type":"utilities","from":"cash","date":"tomorrow"}`)
+	said("The task is ready, the spending is not.")
+	// Refused first, and never put right: still its own words.
+	k.turn(&script{steps: []func(int) (model.Answer, error){
+		use(`change_money {"action":"spend","amount":1000,"type":"utilities","from":"cash","date":"tomorrow"}`),
+		use(`change_tasks {"action":"add","person":"Seller A","title":"Buy ice"}`), say("Not the spending.")}}, `{"text":"do this please"}`)
+	said("Not the spending.")
+}
+
 // TestAssistantChangeInVIP: a colleague without the Office sees that a card is there, not the money on it.
 func TestAssistantChangeInVIP(t *testing.T) {
 	k := newVip(t, testkit.Options{})

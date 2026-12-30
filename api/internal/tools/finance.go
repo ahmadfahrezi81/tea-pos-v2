@@ -25,6 +25,7 @@ type FinanceOutput struct {
 	Sales      int64          `json:"sales" jsonschema:"the days' sales"`
 	Spent      int64          `json:"spent" jsonschema:"every business cost together"`
 	SpentOn    []FinanceSpent `json:"spentOn" jsonschema:"spent by type, largest first; together they are spent. The last can be the smaller ones in one line: list it as it is"`
+	Biggest    string         `json:"biggestCosts,omitempty" jsonschema:"the two largest costs, the largest first: call no other cost the biggest"`
 	AfterCosts int64          `json:"afterCosts" jsonschema:"the profit: sales less spent"`
 	Ours       int64          `json:"ownerTook,omitempty" jsonschema:"what the owner took out for themselves in that month: gone, not in pockets, and not a business cost, so not in spent"`
 	Note       string         `json:"note,omitempty"`
@@ -98,6 +99,9 @@ var financeTool = define(Tool{
 		out.SpentOn = append(out.SpentOn, FinanceSpent{"not recorded", m.NotRecorded})
 	}
 	slices.SortStableFunc(out.SpentOn, func(a, b FinanceSpent) int { return cmp.Compare(b.Amount, a.Amount) })
+	for i, o := range out.SpentOn[:min(2, len(out.SpentOn))] {
+		out.Biggest += []string{"", ", then "}[i] + o.Type
+	}
 	if n := len(out.SpentOn) - 4; n > 1 && !in.Details {
 		rest := FinanceSpent{Type: fmt.Sprintf("%d smaller ones", n)}
 		for _, o := range out.SpentOn[4:] {

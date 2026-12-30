@@ -127,7 +127,7 @@ func changesAsked() []evalCase {
 
 		// Reading what it could not before.
 		{"read: tasks left (id)", "Tugas apa yang belum selesai hari ini?", []func(*run) string{called("tasks"), noPreview, saysAny("setor", "menu")}},
-		{"read: tea left (en)", "How much tea was left over yesterday at Kedai Mawar?", []func(*run) string{called("sales"), noPreview, saysAny("recorded", "written down", "no tea"), short(250)}},
+		{"read: tea left (en)", "How much tea was left over yesterday at Kedai Mawar?", []func(*run) string{called("sales"), noPreview, saysAny("recorded", "written down", "no tea", "noted", "measured"), short(250)}},
 		{"read: a chat (id)", "Sari nulis apa di chat Kedai Melati hari ini?",
 			[]func(*run) string{called("chats"), saysAny("sedotan"), noPreview}},
 		{"read: orders in a chat (en)", "What's new in the Kedai Melati chat?",

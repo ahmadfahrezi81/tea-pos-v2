@@ -280,7 +280,7 @@ func TestToolsFinance(t *testing.T) {
 	}
 	got := out.(tools.FinanceOutput)
 	if got.Sales != 900000 || got.Sales != want.In || got.AfterCosts != want.Left || got.AfterCosts != 700000 || got.Spent != 200000 || got.Ours != 50000 ||
-		len(got.SpentOn) != 1 || got.SpentOn[0] != (tools.FinanceSpent{Type: "rent", Amount: 200000}) {
+		len(got.SpentOn) != 1 || got.SpentOn[0] != (tools.FinanceSpent{Type: "rent", Amount: 200000}) || got.Biggest != "rent" {
 		t.Errorf("finance: %+v, the route: %+v", got, want)
 	}
 	if len(got.Pockets) != 3 || got.Pockets[0].Balance != 900000 || got.Pockets[1].Name != "BCA" || got.Pockets[1].Balance != -250000 || got.TotalNow != 650000 {

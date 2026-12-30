@@ -43,8 +43,9 @@ WHERE t.id = $1 AND t.status IN ('queued', 'running')
 
 -- name: FinishAssistantTurn :exec
 -- The turn's end and its numbers, and its chat as used now, in one statement. A Supply card it made
--- closes the ones of its kind still waiting: the new one holds what still stands. A change (task 162) closes
--- only the one it says it replaces, by something that card shows.
+-- closes the ones of its kind still waiting: the new one holds what still stands. A change (task 162) or a
+-- post (task 163) closes only the one it says it replaces, by something that card shows. One the same
+-- answer replaced was never shown, so it is no card at all.
 WITH t AS (
     UPDATE assistant_turns u
     SET status = @status, error = @error, model = @model, host = @host, model_calls = @model_calls,
@@ -53,14 +54,17 @@ WITH t AS (
     WHERE u.id = @id
     RETURNING u.id, u.chat_id, u.status
 ), replaced AS (
-    UPDATE assistant_messages o SET result = 'cancelled', decided_at = now()
+    UPDATE assistant_messages o SET result = 'cancelled', decided_at = now(),
+        preview = CASE WHEN o.turn_id = t.id THEN NULL ELSE o.preview END
     FROM t
-    WHERE t.status = 'done' AND o.chat_id = t.chat_id AND o.turn_id <> t.id AND o.preview IS NOT NULL AND o.result IS NULL
-        AND o.created_at > now() - interval '1 hour' AND (o.tool_name IN ('buy', 'check', 'cost') OR starts_with(o.tool_name, 'change_'))
+    WHERE t.status = 'done' AND o.chat_id = t.chat_id AND o.preview IS NOT NULL AND o.result IS NULL
+        AND o.created_at > now() - interval '1 hour' AND (o.tool_name IN ('buy', 'check', 'cost', 'post') OR starts_with(o.tool_name, 'change_'))
         AND EXISTS (
             SELECT 1 FROM assistant_messages n
-            WHERE n.turn_id = t.id AND n.preview IS NOT NULL AND n.tool_name = o.tool_name
-                AND CASE WHEN starts_with(n.tool_name, 'change_') AND n.preview IS NOT NULL
+            WHERE n.turn_id = t.id AND n.preview IS NOT NULL AND n.tool_name = o.tool_name AND n.seq > o.seq
+                -- Two purchases asked for at once both stand.
+                AND (o.turn_id <> t.id OR n.tool_name NOT IN ('buy', 'check', 'cost'))
+                AND CASE WHEN (n.tool_name = 'post' OR starts_with(n.tool_name, 'change_')) AND n.preview IS NOT NULL
                     THEN strpos(o.content, nullif(n.content::jsonb ->> 'replaces', '')) > 0 ELSE true END
         )
 )
@@ -122,6 +126,15 @@ WHERE c.user_id = @user_id AND c.tenant_id = @tenant_id AND c.thread_id IS NULL
     AND (m.created_at, m.id) < (@cursor_at::timestamptz, @cursor_id::uuid)
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT @row_limit;
+
+-- name: AssistantSteps :many
+-- What the turn has asked the tools so far and what came back, in order, for the phone to show while
+-- it works.
+SELECT coalesce(tool_calls, 'null')::jsonb AS tool_calls, coalesce(tool_call_id, '')::text AS tool_call_id,
+    starts_with(content, 'error: ')::bool AS refused
+FROM assistant_messages
+WHERE turn_id = $1 AND (tool_calls IS NOT NULL OR role = 'tool')
+ORDER BY seq;
 
 -- name: CountAssistantUnread :one
 -- Answers since the person last read; stops at 100, as a channel's.

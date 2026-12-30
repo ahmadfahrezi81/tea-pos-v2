@@ -47,6 +47,7 @@ import { hasScreen, RainCard, ScreenCard } from "./screens";
 import { BotBadge, SentViaAssistant, SystemFace } from "./SystemFace";
 import { channelName, KIND_ICON, listTime } from "./labels";
 import { LinkCard } from "./links";
+import { plainText } from "./marks";
 import {
     dayLabel,
     DayLine,
@@ -850,7 +851,9 @@ function Message({
                             {q.author || t("chat.system")}
                         </span>
                         <span className={`line-clamp-2 text-gray-600 ${q.deleted ? "italic" : ""}`}>
-                            {q.deleted ? t("chat.deleted") : withEmoji(q.body || t("chat.photo"))}
+                            {q.deleted
+                                ? t("chat.deleted")
+                                : withEmoji(plainText(q.body ?? "") || t("chat.photo"))}
                         </span>
                     </span>
                 </button>
@@ -861,6 +864,7 @@ function Message({
                 m.body && (
                     <MessageText
                         text={m.answer ? keepMoney(m.body) : m.body}
+                        answer={!!m.answer}
                         draw={(line) => withMentions(line, names, false, myName)}
                     >
                         {m.editedAt && (
@@ -1196,7 +1200,7 @@ function Composer({
                                             {t("chat.editing")}
                                         </span>
                                         <span className="line-clamp-1 text-gray-600">
-                                            {withEmoji(editing.body)}
+                                            {withEmoji(plainText(editing.body))}
                                         </span>
                                     </span>
                                     <button

@@ -267,7 +267,7 @@ func (s *Session) moneyFrom(_ context.Context, in ChangeMoneyInput, was contract
 			return b, err
 		}
 		if day > now().Format("2006-01-02") {
-			return b, errors.New("date: money is written down once it moved, never before")
+			return b, errors.New("date: money is written down once it moved, never before. If they said no day for this money itself, call again without date: it is today")
 		}
 		b.Date = day
 	}
