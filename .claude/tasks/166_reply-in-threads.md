@@ -18,6 +18,8 @@ In a thread it is clear who and what a reply is about, and "message them in this
     - From anywhere, it can reply to one message (its id from `chats`, or the message's link)
     - The card says which thread
 
+4. **Vote from the hold menu** (the owner, the same day): holding the Assistant's answer in a thread shows Good answer and Bad answer as two big tiles under Reply, Forward and Copy, for whoever asked. The small thumbs under the answer stay
+
 ```
 hold a message > Reply                 after sending
 +-----------------------------+        +-----------------------------+

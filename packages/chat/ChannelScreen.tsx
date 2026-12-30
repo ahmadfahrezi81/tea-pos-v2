@@ -75,7 +75,7 @@ import { FailedMenu, MessageMenu, useHold } from "./menu";
 import { ForwardCard, LinkPreview, messageLinkIn } from "./forward";
 import ShareSheet from "./ShareSheet";
 import { withMentions } from "./mentions";
-import { ThreadThumbs } from "./Thumbs";
+import { ThreadThumbs, useThreadRating } from "./Thumbs";
 import { PhotoGrid, Photos } from "./photos";
 import { Reactions, toggleReaction } from "./reactions";
 import { draftKey, readDraft, saveDraft } from "./draft";
@@ -184,6 +184,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     const [heldId, setHeldId] = useState<string | null>(null);
     const [editing, setEditing] = useState<ChatMessage | null>(null);
     const [replying, setReplying] = useState<ChatMessage | null>(null);
+    const rate = useThreadRating();
     // Whether the held message could still be edited when its menu opened (15 minutes).
     const [editable, setEditable] = useState(false);
     const [sentHere, setSentHere] = useState(0);
@@ -431,6 +432,11 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         }
                         focusBox();
                     }}
+                    onRate={
+                        menuOf.answer?.turn && !menuOf.deleted
+                            ? (rating) => rate(menuOf, rating)
+                            : undefined
+                    }
                     onSeen={personal ? undefined : () => setSeenOf(menuOf)}
                     canLink={!personal && !menuOf.deleted}
                     onForward={menuOf.deleted || !hasChat ? undefined : () => setForwardOf(menuOf)}
