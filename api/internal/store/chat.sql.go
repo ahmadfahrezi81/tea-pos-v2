@@ -412,8 +412,11 @@ func (q *Queries) GetChatChannel(ctx context.Context, arg GetChatChannelParams) 
 
 const getChatMessage = `-- name: GetChatMessage :one
 SELECT m.id, m.channel_id, m.author_id, m.author_type, m.deleted_at, m.created_at, m.body, m.in_thread,
-    m.mentioned, m.mention_everyone, m.thread_root_id
+    m.mentioned, m.mention_everyone, m.thread_root_id,
+    coalesce(u.full_name, CASE WHEN m.author_type = 'assistant' THEN 'Assistant' END, '')::text AS author_name,
+    EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = m.id)::bool AS photo
 FROM chat_messages m
+LEFT JOIN users u ON u.id = m.author_id
 WHERE m.id = $1 AND m.channel_id = $2
 `
 
@@ -434,6 +437,8 @@ type GetChatMessageRow struct {
 	Mentioned       []pgtype.UUID
 	MentionEveryone bool
 	ThreadRootID    pgtype.UUID
+	AuthorName      string
+	Photo           bool
 }
 
 // One message of a channel: what a reply quotes, or what is deleted.
@@ -452,15 +457,17 @@ func (q *Queries) GetChatMessage(ctx context.Context, arg GetChatMessageParams) 
 		&i.Mentioned,
 		&i.MentionEveryone,
 		&i.ThreadRootID,
+		&i.AuthorName,
+		&i.Photo,
 	)
 	return i, err
 }
 
 const insertChatMessage = `-- name: InsertChatMessage :one
 INSERT INTO chat_messages (tenant_id, channel_id, author_type, author_id, body, client_key, thread_root_id, metadata, in_thread,
-    mentioned, mention_everyone)
+    quote_id, mentioned, mention_everyone)
 VALUES ($1, $2, 'user', $3, $4, $5, $6::uuid, $7, $8,
-    $9::uuid[], $10)
+    $9::uuid, $10::uuid[], $11)
 ON CONFLICT (author_id, client_key) WHERE client_key IS NOT NULL DO UPDATE SET client_key = excluded.client_key
 RETURNING id, created_at
 `
@@ -474,6 +481,7 @@ type InsertChatMessageParams struct {
 	ReplyTo         pgtype.UUID
 	Metadata        []byte
 	InThread        bool
+	QuoteID         pgtype.UUID
 	Mentioned       []pgtype.UUID
 	MentionEveryone bool
 }
@@ -484,7 +492,8 @@ type InsertChatMessageRow struct {
 }
 
 // A person's message; a repeat of the same client_key returns the first one, saved once.
-// thread_root_id is the message it replies to (shown quoted above it); metadata holds a shared screen.
+// thread_root_id is its thread's first message (an old reply in the chat: the message it quotes);
+// quote_id the one a thread's reply quotes; metadata holds a shared screen.
 func (q *Queries) InsertChatMessage(ctx context.Context, arg InsertChatMessageParams) (InsertChatMessageRow, error) {
 	row := q.db.QueryRow(ctx, insertChatMessage,
 		arg.TenantID,
@@ -495,6 +504,7 @@ func (q *Queries) InsertChatMessage(ctx context.Context, arg InsertChatMessagePa
 		arg.ReplyTo,
 		arg.Metadata,
 		arg.InThread,
+		arg.QuoteID,
 		arg.Mentioned,
 		arg.MentionEveryone,
 	)
@@ -1008,7 +1018,8 @@ const listChatMessages = `-- name: ListChatMessages :many
 SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
     m.edited_at, m.deleted_at, m.created_at, m.mentioned, m.mention_everyone,
-    (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
+    (CASE WHEN m.in_thread THEN m.quote_id ELSE m.thread_root_id END)::uuid AS reply_id,
+    coalesce(ru.full_name, CASE WHEN r.author_type = 'assistant' THEN 'Assistant' END, '')::text AS reply_author,
     coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
     EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
     -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
@@ -1021,7 +1032,7 @@ SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS auth
         LEFT JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
-LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread
+LEFT JOIN chat_messages r ON r.id = CASE WHEN m.in_thread THEN m.quote_id ELSE m.thread_root_id END
 LEFT JOIN users ru ON ru.id = r.author_id
 WHERE m.channel_id = $1 AND NOT m.in_thread AND (m.created_at, m.id) < ($2::timestamptz, $3::uuid)
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = $1), '-infinity')
@@ -1114,7 +1125,8 @@ const listChatMessagesSince = `-- name: ListChatMessagesSince :many
 SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
     m.edited_at, m.deleted_at, m.created_at, m.mentioned, m.mention_everyone,
-    (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
+    (CASE WHEN m.in_thread THEN m.quote_id ELSE m.thread_root_id END)::uuid AS reply_id,
+    coalesce(ru.full_name, CASE WHEN r.author_type = 'assistant' THEN 'Assistant' END, '')::text AS reply_author,
     coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
     EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
     -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
@@ -1127,7 +1139,7 @@ SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS auth
         LEFT JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
-LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread
+LEFT JOIN chat_messages r ON r.id = CASE WHEN m.in_thread THEN m.quote_id ELSE m.thread_root_id END
 LEFT JOIN users ru ON ru.id = r.author_id
 WHERE m.channel_id = $1 AND NOT m.in_thread AND (m.created_at > $2::timestamptz OR m.changed_at > $2::timestamptz)
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = $1), '-infinity')
@@ -1327,7 +1339,8 @@ const listChatThread = `-- name: ListChatThread :many
 SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
     m.edited_at, m.deleted_at, m.created_at, m.mentioned, m.mention_everyone,
-    (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
+    (CASE WHEN m.in_thread THEN m.quote_id ELSE m.thread_root_id END)::uuid AS reply_id,
+    coalesce(ru.full_name, CASE WHEN r.author_type = 'assistant' THEN 'Assistant' END, '')::text AS reply_author,
     coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
     EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
     -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
@@ -1340,7 +1353,7 @@ SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS auth
         LEFT JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
-LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread
+LEFT JOIN chat_messages r ON r.id = CASE WHEN m.in_thread THEN m.quote_id ELSE m.thread_root_id END
 LEFT JOIN users ru ON ru.id = r.author_id
 WHERE m.channel_id = $1 AND (m.id = $2 OR (m.thread_root_id = $2 AND m.in_thread))
 ORDER BY m.created_at, m.id

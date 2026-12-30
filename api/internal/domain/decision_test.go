@@ -96,6 +96,7 @@ func TestPostPreview(t *testing.T) {
 	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
 	p := NewPostPreview("00000000-0000-0000-0002-00000000000a", "tenant-a", now)
 	p.Channel, p.Body, p.CardKind, p.CardID = "00000000-0000-0000-0000-000000000009", "@Dewi Lestari tolong cek stok cups ya 🙏", "pay_period", "2026-12-15"
+	p.Thread, p.Quote = "00000000-0000-0000-0000-000000000010", "00000000-0000-0000-0000-000000000011"
 	token, err := p.Sign(key)
 	if err != nil {
 		t.Fatal(err)

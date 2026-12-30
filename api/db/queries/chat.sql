@@ -141,7 +141,8 @@ ORDER BY u.full_name;
 SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
     m.edited_at, m.deleted_at, m.created_at, m.mentioned, m.mention_everyone,
-    (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
+    (CASE WHEN m.in_thread THEN m.quote_id ELSE m.thread_root_id END)::uuid AS reply_id,
+    coalesce(ru.full_name, CASE WHEN r.author_type = 'assistant' THEN 'Assistant' END, '')::text AS reply_author,
     coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
     EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
     -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
@@ -154,7 +155,7 @@ SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS auth
         LEFT JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
-LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread
+LEFT JOIN chat_messages r ON r.id = CASE WHEN m.in_thread THEN m.quote_id ELSE m.thread_root_id END
 LEFT JOIN users ru ON ru.id = r.author_id
 WHERE m.channel_id = @channel_id AND NOT m.in_thread AND (m.created_at, m.id) < (@cursor_at::timestamptz, @cursor_id::uuid)
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = @channel_id), '-infinity')
@@ -167,7 +168,8 @@ LIMIT @lim;
 SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
     m.edited_at, m.deleted_at, m.created_at, m.mentioned, m.mention_everyone,
-    (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
+    (CASE WHEN m.in_thread THEN m.quote_id ELSE m.thread_root_id END)::uuid AS reply_id,
+    coalesce(ru.full_name, CASE WHEN r.author_type = 'assistant' THEN 'Assistant' END, '')::text AS reply_author,
     coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
     EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
     -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
@@ -180,7 +182,7 @@ SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS auth
         LEFT JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
-LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread
+LEFT JOIN chat_messages r ON r.id = CASE WHEN m.in_thread THEN m.quote_id ELSE m.thread_root_id END
 LEFT JOIN users ru ON ru.id = r.author_id
 WHERE m.channel_id = @channel_id AND NOT m.in_thread AND (m.created_at > @since::timestamptz OR m.changed_at > @since::timestamptz)
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = @channel_id), '-infinity')
@@ -192,7 +194,8 @@ LIMIT 200;
 SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS author_name,
     coalesce(u.avatar_url, '')::text AS author_avatar, m.event_type, m.body, m.metadata, m.client_key,
     m.edited_at, m.deleted_at, m.created_at, m.mentioned, m.mention_everyone,
-    (CASE WHEN m.in_thread THEN NULL ELSE m.thread_root_id END)::uuid AS reply_id, coalesce(ru.full_name, '')::text AS reply_author,
+    (CASE WHEN m.in_thread THEN m.quote_id ELSE m.thread_root_id END)::uuid AS reply_id,
+    coalesce(ru.full_name, CASE WHEN r.author_type = 'assistant' THEN 'Assistant' END, '')::text AS reply_author,
     coalesce(r.body, '')::text AS reply_body, (r.deleted_at IS NOT NULL)::bool AS reply_deleted,
     EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = r.id)::bool AS reply_photo,
     -- Its thread (task 079): how many replies, the last one's time, the last repliers' faces.
@@ -205,7 +208,7 @@ SELECT m.id, m.author_type, m.author_id, coalesce(u.full_name, '')::text AS auth
         LEFT JOIN users fu ON fu.id = f.author_id), '[]')::jsonb AS thread_faces
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
-LEFT JOIN chat_messages r ON r.id = m.thread_root_id AND NOT m.in_thread
+LEFT JOIN chat_messages r ON r.id = CASE WHEN m.in_thread THEN m.quote_id ELSE m.thread_root_id END
 LEFT JOIN users ru ON ru.id = r.author_id
 WHERE m.channel_id = @channel_id AND (m.id = @root_id OR (m.thread_root_id = @root_id AND m.in_thread))
 ORDER BY m.created_at, m.id
@@ -213,11 +216,12 @@ LIMIT 500;
 
 -- name: InsertChatMessage :one
 -- A person's message; a repeat of the same client_key returns the first one, saved once.
--- thread_root_id is the message it replies to (shown quoted above it); metadata holds a shared screen.
+-- thread_root_id is its thread's first message (an old reply in the chat: the message it quotes);
+-- quote_id the one a thread's reply quotes; metadata holds a shared screen.
 INSERT INTO chat_messages (tenant_id, channel_id, author_type, author_id, body, client_key, thread_root_id, metadata, in_thread,
-    mentioned, mention_everyone)
+    quote_id, mentioned, mention_everyone)
 VALUES (@tenant_id, @channel_id, 'user', @author_id, @body, @client_key, sqlc.narg(reply_to)::uuid, @metadata, @in_thread,
-    @mentioned::uuid[], @mention_everyone)
+    sqlc.narg(quote_id)::uuid, @mentioned::uuid[], @mention_everyone)
 ON CONFLICT (author_id, client_key) WHERE client_key IS NOT NULL DO UPDATE SET client_key = excluded.client_key
 RETURNING id, created_at;
 
@@ -264,8 +268,11 @@ ORDER BY message_id, position;
 -- name: GetChatMessage :one
 -- One message of a channel: what a reply quotes, or what is deleted.
 SELECT m.id, m.channel_id, m.author_id, m.author_type, m.deleted_at, m.created_at, m.body, m.in_thread,
-    m.mentioned, m.mention_everyone, m.thread_root_id
+    m.mentioned, m.mention_everyone, m.thread_root_id,
+    coalesce(u.full_name, CASE WHEN m.author_type = 'assistant' THEN 'Assistant' END, '')::text AS author_name,
+    EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = m.id)::bool AS photo
 FROM chat_messages m
+LEFT JOIN users u ON u.id = m.author_id
 WHERE m.id = @id AND m.channel_id = @channel_id;
 
 -- name: DeleteChatMessage :exec

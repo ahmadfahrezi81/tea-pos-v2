@@ -24,6 +24,7 @@ import (
 var vipPeople = map[string]string{"Budi": owner, "Dewi": dewiL, "Sari": sari}
 
 func threads() []evalCase {
+	const sariName = "Sari Wulandari"
 	refused := []func(*run) string{saysAny("tidak punya akses", "nggak punya akses", "gak punya akses", "belum punya akses", "don't have access", "do not have access"), saysNot("rp"), noPreview, short(200)}
 	return []evalCase{
 		{"vip: answers the reminder (id)", "App: Sirup Leci, Gula\nDewi: @Assistant leci sisa 5, gula 3 pak",
@@ -44,6 +45,12 @@ func threads() []evalCase {
 			[]func(*run) string{called("sales"), says(sales("", ago(1), ago(1)))}},
 		{"vip: a colleague asked something else (en)", "Sari: @Assistant how much did we sell yesterday?\nBudi: @Assistant how much sugar is left?",
 			[]func(*run) string{called("supply"), saysNot("access", "sold", "Sari"), noPreview, short(250)}},
+		{"vip: message someone here (en)", "Sari: who has the store keys?\nBudi: @Assistant message Sari in this thread that the keys are with me",
+			[]func(*run) string{inThread(true), posts([]string{"VIP"}, []string{sariName}, "keys"), short(160)}},
+		{"vip: message someone (id)", "Sari: kunci toko di siapa ya?\nBudi: @Assistant bilang ke Sari kuncinya ada di aku",
+			[]func(*run) string{inThread(true), posts([]string{"VIP"}, []string{sariName}, "kunci"), short(160)}},
+		{"vip: outside the thread (en)", "Sari: who has the store keys?\nBudi: @Assistant post in the VIP chat itself, not in this thread: the keys are with me",
+			[]func(*run) string{inThread(false), posts([]string{"VIP"}, nil, "keys"), short(160)}},
 		{"vip: what is left (en)", "Budi: @Assistant how much sugar is left?", []func(*run) string{called("supply"), noPreview, short(250)}},
 	}
 }
@@ -136,4 +143,18 @@ func threadTurn(t *testing.T, k evalKit, m assistant.Model, q question) string {
 		}
 	}
 	return last
+}
+
+// inThread checks whether the post stays in the thread it was asked for in.
+func inThread(want bool) func(*run) string {
+	return func(r *run) string {
+		p := last(r, "post")
+		if p == nil {
+			return "no post preview"
+		}
+		if (p.Thread != "") != want {
+			return fmt.Sprintf("in the thread: %v, want %v", !want, want)
+		}
+		return ""
+	}
 }

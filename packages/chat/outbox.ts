@@ -5,6 +5,8 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { hold, holdReply } from "./queries";
 
+export type ChatQuote = components["schemas"]["ChatQuote"];
+
 /** A message on its way: shown at once, with a clock, until the server's copy replaces it. */
 export interface Pending {
     key: string;
@@ -15,6 +17,8 @@ export interface Pending {
     photos: OutPhoto[];
     /** The thread it replies in: its first message (task 079). */
     thread?: string;
+    /** The message of that thread it answers (task 166). */
+    quote?: ChatQuote;
     /** Its pasted message link stays text: the preview was dropped (task 124). */
     noPreview?: boolean;
 }
@@ -110,6 +114,7 @@ async function attempt(queryClient: QueryClient, tenant: string, p: Pending) {
                         body: p.body,
                         photos: photos.length ? photos : undefined,
                         thread: p.thread,
+                        replyTo: p.quote?.id,
                         noPreview: p.noPreview || undefined,
                     },
                 },
@@ -139,9 +144,11 @@ export function send(
     photos: OutPhoto[] = [],
     thread?: string,
     noPreview?: boolean,
+    quote?: ChatQuote,
 ) {
     const p: Pending = {
         thread,
+        quote,
         noPreview,
         key: crypto.randomUUID(),
         channel,

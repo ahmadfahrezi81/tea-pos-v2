@@ -2349,6 +2349,8 @@ export interface components {
             screen?: string;
             tagged?: string[] | null;
             text?: string;
+            /** @description The message whose thread it goes in, in a few words */
+            thread?: string;
             /** @description What it does, in words: New task */
             title?: string;
             /** @description What else happens with it, to read before saving */
@@ -2689,6 +2691,8 @@ export interface components {
             screen?: string;
             tagged?: string[] | null;
             text?: string;
+            /** @description The message whose thread it goes in, in a few words */
+            thread?: string;
             /** @description What it does, in words: New task */
             title?: string;
             /** @description What else happens with it, to read before saving */
@@ -4296,12 +4300,12 @@ export interface components {
             photos?: components["schemas"]["ChatPhotoInput"][] | null;
             /**
              * Format: uuid
-             * @description Old phones' quoted reply in the chat; new ones reply in a thread
+             * @description With thread: the message of that thread it answers, quoted above it (task 166). Alone: old phones' quoted reply in the chat
              */
             replyTo?: string;
             /**
              * Format: uuid
-             * @description A reply in this message's thread: it stays there, not in the chat (task 079)
+             * @description A reply in this message's thread: it stays there, not in the chat (task 079).
              */
             thread?: string;
         };

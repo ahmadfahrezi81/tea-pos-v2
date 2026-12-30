@@ -263,6 +263,10 @@ func registerChat(api huma.API, d Deps) {
 			if err != nil {
 				return nil, err
 			}
+			// A reply's id is its thread's.
+			if root.InThread {
+				root.ID = root.ThreadRootID
+			}
 			rows, err := d.Queries.ListChatThread(ctx, store.ListChatThreadParams{ChannelID: ch.ID, RootID: root.ID})
 			if err != nil {
 				return nil, err
@@ -349,6 +353,7 @@ func registerChat(api huma.API, d Deps) {
 			}
 			// A reply in a thread (task 079): its first message is of this channel and not itself a reply.
 			var thread pgtype.UUID
+			var quoted store.GetChatMessageRow
 			if in.Body.Thread != "" {
 				root, err := chatMessageIn(ctx, q, ch.ID, in.Body.Thread)
 				if err != nil {
@@ -358,6 +363,15 @@ func registerChat(api huma.API, d Deps) {
 					return nil, errMessageNotFound
 				}
 				thread = root.ID
+				if in.Body.ReplyTo != "" {
+					// One deleted meanwhile stays quoted, as deleted: the reply is still sent.
+					if quoted, err = chatMessageIn(ctx, q, ch.ID, in.Body.ReplyTo); err != nil {
+						return nil, err
+					}
+					if quoted.ID != thread && (!quoted.InThread || quoted.ThreadRootID != thread) {
+						return nil, errMessageNotFound
+					}
+				}
 			}
 			// A reply answers a message of this same channel, never one elsewhere.
 			var replyTo pgtype.UUID
@@ -377,7 +391,7 @@ func registerChat(api huma.API, d Deps) {
 			row, err := q.InsertChatMessage(ctx, store.InsertChatMessageParams{
 				TenantID: caller.TenantID, ChannelID: ch.ID, AuthorID: caller.UserID, Body: body,
 				ClientKey: pgtype.Text{String: in.Key, Valid: in.Key != ""}, ReplyTo: replyOrThread(replyTo, thread), Metadata: meta,
-				InThread: thread.Valid, Mentioned: named, MentionEveryone: everyone,
+				InThread: thread.Valid, QuoteID: quoted.ID, Mentioned: named, MentionEveryone: everyone,
 			})
 			if err != nil {
 				return nil, err
@@ -454,6 +468,9 @@ func registerChat(api huma.API, d Deps) {
 				ID: row.ID.String(), AuthorID: caller.UserID.String(), Author: name, Avatar: avatar,
 				Body: body, ClientKey: in.Key, At: nano(row.CreatedAt), Mentions: mentionList(everyone, named), Via: middleware.Via(ctx),
 			}}
+			if quoted.ID.Valid {
+				out.Body.ReplyTo = quoteOf(quoted.ID, quoted.AuthorName, quoted.Body, quoted.Photo, quoted.DeletedAt.Valid)
+			}
 			if replyTo.Valid && !thread.Valid {
 				// The phone fetches the quote with the page; its own copy already shows it.
 				out.Body.ReplyTo = &contract.ChatQuote{ID: replyTo.String()}
@@ -987,10 +1004,7 @@ func chatMessage(r store.ListChatMessagesRow) contract.ChatMessage {
 		m.ClientKey = r.ClientKey.String
 	}
 	if r.ReplyID.Valid {
-		m.ReplyTo = &contract.ChatQuote{ID: r.ReplyID.String(), Author: r.ReplyAuthor, Body: r.ReplyBody, Photo: r.ReplyPhoto, Deleted: r.ReplyDeleted}
-		if r.ReplyDeleted {
-			m.ReplyTo.Body, m.ReplyTo.Photo = "", false
-		}
+		m.ReplyTo = quoteOf(r.ReplyID, r.ReplyAuthor, r.ReplyBody, r.ReplyPhoto, r.ReplyDeleted)
 	}
 	if r.DeletedAt.Valid {
 		m.Deleted, m.Body, m.ReplyTo, m.Link, m.Forward = true, "", nil, nil, nil
@@ -999,6 +1013,14 @@ func chatMessage(r store.ListChatMessagesRow) contract.ChatMessage {
 		}
 	}
 	return m
+}
+
+// quoteOf is a message as its quote shows it: a deleted one without its words.
+func quoteOf(id pgtype.UUID, author, body string, photo, deleted bool) *contract.ChatQuote {
+	if deleted {
+		return &contract.ChatQuote{ID: id.String(), Author: author, Deleted: true}
+	}
+	return &contract.ChatQuote{ID: id.String(), Author: author, Body: body, Photo: photo}
 }
 
 // attachExtras puts each message's photos and reactions on it.

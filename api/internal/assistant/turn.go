@@ -463,6 +463,7 @@ func (r *Runner) conversation(ctx context.Context, turn store.GetAssistantTurnRo
 		if err != nil {
 			return nil, 0, err
 		}
+		s.Thread = tools.Thread{Channel: turn.ChannelID.String(), Root: turn.ThreadID.String()}
 		if soFar != "" {
 			messages = append(messages, model.Message{Role: "user", Content: soFar})
 		}

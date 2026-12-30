@@ -26,7 +26,7 @@ import {
     Smile,
     X,
 } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { AiBadge, AssistantFace } from "./AssistantFace";
 import { ASSISTANT_TAGS, askedEmoji, askedName } from "./asking";
@@ -61,7 +61,16 @@ import {
     SendButton,
 } from "./messages";
 import { doneTyping, sayTyping, stoppedTyping, typingText, useTyping } from "./typing";
-import { forget, retry, send, snapshot, subscribe, type OutPhoto, type Pending } from "./outbox";
+import {
+    forget,
+    retry,
+    send,
+    snapshot,
+    subscribe,
+    type ChatQuote,
+    type OutPhoto,
+    type Pending,
+} from "./outbox";
 import { FailedMenu, MessageMenu, useHold } from "./menu";
 import { ForwardCard, LinkPreview, messageLinkIn } from "./forward";
 import ShareSheet from "./ShareSheet";
@@ -174,6 +183,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     // The message held down stays lit while its menu is open; one opened from a ⋮ does not (task 080).
     const [heldId, setHeldId] = useState<string | null>(null);
     const [editing, setEditing] = useState<ChatMessage | null>(null);
+    const [replying, setReplying] = useState<ChatMessage | null>(null);
     // Whether the held message could still be edited when its menu opened (15 minutes).
     const [editable, setEditable] = useState(false);
     const [sentHere, setSentHere] = useState(0);
@@ -367,9 +377,12 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 closed={root && items[0]?.deleted ? t("chat.threadClosed") : undefined}
                 editing={editing}
                 onCancelEdit={() => setEditing(null)}
+                replying={replying}
+                onCancelReply={() => setReplying(null)}
                 me={me}
                 onSent={() => {
                     setEditing(null);
+                    setReplying(null);
                     setSentHere((n) => n + 1);
                 }}
                 down={away ? { fresh, go: toBottom } : undefined}
@@ -390,6 +403,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         editable
                     }
                     onEdit={() => {
+                        setReplying(null);
                         setEditing(menuOf);
                         focusBox();
                     }}
@@ -407,8 +421,16 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                                       t("chat.notSentShort"),
                                   )
                     }
-                    // In a thread, Reply is its box; in the chat, it opens the message's thread.
-                    onReply={() => (root ? focusBox() : openThread(menuOf))}
+                    // In a thread, Reply answers that message; in the chat, it opens the message's thread.
+                    onReply={() => {
+                        if (!root) return openThread(menuOf);
+                        // The app's own message has nobody to tag, and is what its thread is about.
+                        if (!menuOf.event) {
+                            setEditing(null);
+                            setReplying(menuOf);
+                        }
+                        focusBox();
+                    }}
                     onSeen={personal ? undefined : () => setSeenOf(menuOf)}
                     canLink={!personal && !menuOf.deleted}
                     onForward={menuOf.deleted || !hasChat ? undefined : () => setForwardOf(menuOf)}
@@ -801,7 +823,6 @@ function Message({
         );
     }
     const screen = !m.deleted && !!m.link && hasScreen(m.link);
-    const q = m.replyTo;
     return (
         <Row
             id={m.id}
@@ -837,28 +858,7 @@ function Message({
             onTap={m.deleted ? undefined : onThread}
             big={root}
         >
-            {/* An older reply's quote (replies are threads now): kept for what was written. */}
-            {!m.deleted && q && (
-                <button
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onQuote(q.id);
-                    }}
-                    className="mt-0.5 mb-1 flex w-full overflow-hidden rounded-md bg-slate-100 text-left text-[14px] leading-5"
-                >
-                    <span className="w-1 shrink-0 bg-brand" />
-                    <span className="min-w-0 flex-1 px-2 py-1">
-                        <span className="block truncate font-semibold text-gray-900">
-                            {q.author || t("chat.system")}
-                        </span>
-                        <span className={`line-clamp-2 text-gray-600 ${q.deleted ? "italic" : ""}`}>
-                            {q.deleted
-                                ? t("chat.deleted")
-                                : withEmoji(plainText(q.body ?? "") || t("chat.photo"))}
-                        </span>
-                    </span>
-                </button>
-            )}
+            {!m.deleted && m.replyTo && <Quote q={m.replyTo} onTap={onQuote} />}
             {m.deleted ? (
                 <p className={`${TEXT} italic text-gray-600`}>{t("chat.deleted")}</p>
             ) : (
@@ -904,6 +904,57 @@ function Message({
             {!m.deleted && reactions}
             {!m.deleted && threadLine}
         </Row>
+    );
+}
+
+/** The message a reply answers, over its text (task 166; in a chat, only replies from before threads). */
+function Quote({ q, onTap }: { q: ChatQuote; onTap?: (id: string) => void }) {
+    const t = useT();
+    const words = withEmoji(plainText(q.body ?? "") || (q.photo ? t("chat.photo") : ""));
+    return (
+        <button
+            type="button"
+            disabled={!onTap}
+            onClick={(e) => {
+                e.stopPropagation();
+                onTap?.(q.id);
+            }}
+            className="mt-0.5 mb-1 flex w-full overflow-hidden rounded-md bg-slate-100 text-left text-[14px] leading-5"
+        >
+            <span className="w-1 shrink-0 bg-brand" />
+            <span className="min-w-0 flex-1 px-2 py-1">
+                <span className="block truncate font-semibold text-gray-900">
+                    {q.author === ASSISTANT ? t("chat.assistant") : q.author || t("chat.system")}
+                </span>
+                <span className={`line-clamp-2 text-gray-600 ${q.deleted ? "italic" : ""}`}>
+                    {q.deleted ? t("chat.deleted") : words}
+                </span>
+            </span>
+        </button>
+    );
+}
+
+/** What the box is doing, over it: editing a message, or answering one; ✕ stops. */
+function BoxBar({ title, body, onClose }: { title: string; body: ReactNode; onClose: () => void }) {
+    const t = useT();
+    return (
+        <div className="-mx-1 mb-1.5 flex items-stretch overflow-hidden rounded-lg bg-slate-100">
+            <span className="w-1 shrink-0 bg-brand" />
+            <span className="min-w-0 flex-1 px-2 py-1 text-[13px] leading-4">
+                <span className="block truncate font-semibold text-brand">{title}</span>
+                <span className="line-clamp-1 text-gray-600">{body}</span>
+            </span>
+            <button
+                // The keyboard stays open.
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={onClose}
+                aria-label={t("common.close")}
+                className="px-2.5 text-gray-600 active:opacity-60"
+            >
+                <X size={18} />
+            </button>
+        </div>
     );
 }
 
@@ -959,6 +1010,7 @@ function Outgoing({
         >
             <div onClick={() => failed && setMenu(true)} className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
+                    {p.quote && <Quote q={p.quote} />}
                     {p.body && (
                         <MessageText text={p.body} draw={(line) => withMentions(line, names)} />
                     )}
@@ -1014,6 +1066,8 @@ function Composer({
     closed,
     editing,
     onCancelEdit,
+    replying,
+    onCancelReply,
     me,
     onSent,
     down,
@@ -1030,6 +1084,9 @@ function Composer({
     /** My message being edited: its text in the box, "Editing" over it. */
     editing: ChatMessage | null;
     onCancelEdit: () => void;
+    /** In a thread: the message being answered, quoted over the box and tagged in it (task 166). */
+    replying: ChatMessage | null;
+    onCancelReply: () => void;
     me: string;
     onSent: () => void;
     /** Scrolled up: the arrow back to the newest, with how many came meanwhile. */
@@ -1039,6 +1096,12 @@ function Composer({
     const slug = useSlug();
     const queryClient = useQueryClient();
     const draft = draftKey(me, channelId, thread);
+    const assistantOn = !!useChatChannels(slug).data?.assistant && kind === "admin";
+    /** Whom an answer to a message tags: the Assistant too, so it answers; never me, nor someone who left. */
+    const tagOf = (m: ChatMessage) => {
+        if (m.answer) return assistantOn ? `@${ASSISTANT} ` : "";
+        return m.authorId !== me && members.some((x) => x.id === m.authorId) ? `@${m.author} ` : "";
+    };
     const typed = useTyped(() => readDraft(draft));
     const { text, setText, caret, box, insert, mention } = typed;
     // A pasted message link shows as "Name in Chat" in the text, as Slack's, its card above
@@ -1061,6 +1124,20 @@ function Composer({
         // Done editing: what was being typed before comes back.
         setText(editing?.body ?? readDraft(draft));
     }
+    // Answering a message starts with its author's tag; another one, or none, takes it back.
+    const [answering, setAnswering] = useState<{ id: string; tag: string } | null>(null);
+    if ((replying?.id ?? null) !== (answering?.id ?? null)) {
+        const tag = replying ? tagOf(replying) : "";
+        setAnswering(replying && { id: replying.id, tag });
+        const now = shownEdit ? readDraft(draft) : text;
+        const rest =
+            answering?.tag && now.startsWith(answering.tag) ? now.slice(answering.tag.length) : now;
+        if (!editing) setText(tag && !rest.includes(tag.trim()) ? tag + rest : rest);
+    }
+    useEffect(() => {
+        const at = box.current?.value.length ?? 0;
+        if (answering) box.current?.setSelectionRange(at, at);
+    }, [answering, box]);
     // Kept as typed, so leaving the chat or closing the app loses nothing; an edit is not a draft.
     useEffect(() => {
         if (!editing) saveDraft(draft, named ? text.replace(named.label, named.url) : text);
@@ -1070,7 +1147,6 @@ function Composer({
     const ready = editing
         ? body !== "" && body.length <= MAX_LENGTH
         : (body !== "" || photos.length > 0) && withLink(body).length <= MAX_LENGTH;
-    const assistantOn = !!useChatChannels(slug).data?.assistant && kind === "admin";
     const lit = [...members.map((x) => x.name), ...(kind === "admin" ? ASSISTANT_TAGS : [])];
     const asked = askedName(text.slice(0, caret), [...lit, "everyone"]);
     const suggestions: { name: string; avatar?: string; label?: string }[] =
@@ -1135,6 +1211,14 @@ function Composer({
             photos,
             thread,
             !!dropped && body.includes(dropped),
+            replying
+                ? {
+                      id: replying.id,
+                      author: replying.answer ? ASSISTANT : replying.author,
+                      body: replying.body,
+                      photo: !!replying.photos?.length,
+                  }
+                : undefined,
         );
         setDropped("");
         onSent();
@@ -1195,28 +1279,28 @@ function Composer({
                     ) : (
                         <>
                             {editing && (
-                                <div className="-mx-1 mb-1.5 flex items-stretch overflow-hidden rounded-lg bg-slate-100">
-                                    <span className="w-1 shrink-0 bg-brand" />
-                                    <span className="min-w-0 flex-1 px-2 py-1 text-[13px] leading-4">
-                                        <span className="block truncate font-semibold text-brand">
-                                            {t("chat.editing")}
-                                        </span>
-                                        <span className="line-clamp-1 text-gray-600">
-                                            {withEmoji(plainText(editing.body))}
-                                        </span>
-                                    </span>
-                                    <button
-                                        onPointerDown={(e) => e.preventDefault()}
-                                        onClick={() => {
-                                            onCancelEdit();
-                                            setText("");
-                                        }}
-                                        aria-label={t("common.close")}
-                                        className="px-2.5 text-gray-600 active:opacity-60"
-                                    >
-                                        <X size={18} />
-                                    </button>
-                                </div>
+                                <BoxBar
+                                    title={t("chat.editing")}
+                                    body={withEmoji(plainText(editing.body))}
+                                    onClose={() => {
+                                        onCancelEdit();
+                                        setText("");
+                                    }}
+                                />
+                            )}
+                            {replying && !editing && (
+                                <BoxBar
+                                    title={t("chat.replyingTo").replace("{name}", () =>
+                                        replying.answer
+                                            ? t("chat.assistant")
+                                            : (replying.author ?? ""),
+                                    )}
+                                    body={
+                                        withEmoji(plainText(replying.body)) ||
+                                        (replying.photos?.length ? t("chat.photo") : "")
+                                    }
+                                    onClose={onCancelReply}
+                                />
                             )}
                             {(named || (pasted && pasted !== dropped)) && (
                                 <LinkPreview

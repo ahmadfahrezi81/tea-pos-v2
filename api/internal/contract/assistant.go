@@ -92,6 +92,7 @@ type AssistantCard struct {
 	People []AssistantCardPerson `json:"people,omitempty"`
 	// Post.
 	Channel string   `json:"channel,omitempty"`
+	Thread  string   `json:"thread,omitempty" doc:"The message whose thread it goes in, in a few words"`
 	Text    string   `json:"text,omitempty"`
 	Tagged  []string `json:"tagged,omitempty"`
 	Screen  string   `json:"screen,omitempty" doc:"The screen shared with the message, in words"`

@@ -296,8 +296,8 @@ type PostChatMessageInput struct {
 	Body   struct {
 		Body    string            `json:"body" maxLength:"4000" doc:"May be empty with photos"`
 		Photos  []ChatPhotoInput  `json:"photos,omitempty" maxItems:"4"`
-		ReplyTo string            `json:"replyTo,omitempty" format:"uuid" doc:"Old phones' quoted reply in the chat; new ones reply in a thread"`
-		Thread  string            `json:"thread,omitempty" format:"uuid" doc:"A reply in this message's thread: it stays there, not in the chat (task 079)"`
+		ReplyTo string            `json:"replyTo,omitempty" format:"uuid" doc:"With thread: the message of that thread it answers, quoted above it (task 166). Alone: old phones' quoted reply in the chat"`
+		Thread  string            `json:"thread,omitempty" format:"uuid" doc:"A reply in this message's thread: it stays there, not in the chat (task 079)."`
 		Link    *ChatLinkInput    `json:"link,omitempty" doc:"A backoffice screen shared here; the text may then be empty"`
 		Forward *ChatForwardInput `json:"forward,omitempty" doc:"A message forwarded here, from a chat the sender reads; the text may then be empty (task 089)"`
 		// The sender dropped the pasted link's preview (task 124): the link stays text.

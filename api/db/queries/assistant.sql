@@ -212,6 +212,15 @@ WHERE m.deleted_at IS NULL AND m.id <> @message_id::uuid AND (m.id = @root_id::u
     LIMIT 20))
 ORDER BY m.created_at, m.id;
 
+-- name: AssistantQuoted :one
+-- The message a question answers, quoted above it in its thread.
+SELECT q.author_type, coalesce(u.full_name, '')::text AS author_name, coalesce(q.event_type, '')::text AS event_type,
+    q.body, q.metadata, q.created_at, EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = q.id)::bool AS photo
+FROM chat_messages m
+JOIN chat_messages q ON q.id = m.quote_id
+LEFT JOIN users u ON u.id = q.author_id
+WHERE m.id = @message_id AND q.deleted_at IS NULL;
+
 -- name: AssistantThreadPhotos :many
 -- The photos of the message that tags it or, with none, of the same person's last one in the thread
 -- that has any, a day back at most: a receipt sent first, or a card being corrected. One sent in the

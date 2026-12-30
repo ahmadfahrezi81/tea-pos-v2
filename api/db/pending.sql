@@ -987,3 +987,8 @@ ALTER TABLE public.supply_recipes
     DROP COLUMN IF EXISTS body,
     DROP COLUMN IF EXISTS status,
     DROP COLUMN IF EXISTS understood;
+
+-- 20261230090613_chat_reply_quote.sql
+-- The message a thread's reply answers, shown quoted above it (task 166). thread_root_id already
+-- holds the thread's first message there.
+ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS quote_id uuid REFERENCES public.chat_messages (id);

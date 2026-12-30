@@ -172,6 +172,41 @@ func (q *Queries) AssistantEarlierPreviews(ctx context.Context, arg AssistantEar
 	return items, nil
 }
 
+const assistantQuoted = `-- name: AssistantQuoted :one
+SELECT q.author_type, coalesce(u.full_name, '')::text AS author_name, coalesce(q.event_type, '')::text AS event_type,
+    q.body, q.metadata, q.created_at, EXISTS (SELECT 1 FROM chat_message_photos p WHERE p.message_id = q.id)::bool AS photo
+FROM chat_messages m
+JOIN chat_messages q ON q.id = m.quote_id
+LEFT JOIN users u ON u.id = q.author_id
+WHERE m.id = $1 AND q.deleted_at IS NULL
+`
+
+type AssistantQuotedRow struct {
+	AuthorType string
+	AuthorName string
+	EventType  string
+	Body       string
+	Metadata   []byte
+	CreatedAt  pgtype.Timestamptz
+	Photo      bool
+}
+
+// The message a question answers, quoted above it in its thread.
+func (q *Queries) AssistantQuoted(ctx context.Context, messageID pgtype.UUID) (AssistantQuotedRow, error) {
+	row := q.db.QueryRow(ctx, assistantQuoted, messageID)
+	var i AssistantQuotedRow
+	err := row.Scan(
+		&i.AuthorType,
+		&i.AuthorName,
+		&i.EventType,
+		&i.Body,
+		&i.Metadata,
+		&i.CreatedAt,
+		&i.Photo,
+	)
+	return i, err
+}
+
 const assistantSaid = `-- name: AssistantSaid :one
 SELECT content, link FROM assistant_messages
 WHERE turn_id = $1 AND role = 'assistant' AND tool_calls IS NULL

@@ -170,6 +170,7 @@ type ChatMessage struct {
 	InThread        bool
 	Mentioned       []pgtype.UUID
 	MentionEveryone bool
+	QuoteID         pgtype.UUID
 }
 
 type ChatMessagePhoto struct {

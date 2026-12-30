@@ -53,6 +53,10 @@ type PostPreview struct {
 	Body     string
 	CardKind string
 	CardID   string
+	// Thread is the first message of the thread it goes in, empty for the chat itself; Quote the
+	// message of that thread it answers, if one.
+	Thread string
+	Quote  string
 }
 
 // SupplyPreview saves Body, as its route takes it: a purchase (entries), a count (checks) or a price (costs).
@@ -108,6 +112,8 @@ func (p PostPreview) Sign(key []byte) (string, error) {
 	w.str8(p.CardKind)
 	w.str8(p.CardID)
 	w.str16(p.Body)
+	w.str8(p.Thread)
+	w.str8(p.Quote)
 	return w.seal(key)
 }
 
@@ -164,6 +170,10 @@ func ReadPostPreview(token string, key []byte, now time.Time) (PostPreview, erro
 		return p, err
 	}
 	p.Channel, p.CardKind, p.CardID, p.Body = r.uuid(), r.str8(), r.str8(), r.str16()
+	// A card made before task 166 has none.
+	if r.err == nil && r.r.Len() > 0 {
+		p.Thread, p.Quote = r.str8(), r.str8()
+	}
 	if r.err != nil || r.r.Len() != 0 {
 		return p, ErrPreviewBad
 	}
@@ -233,7 +243,7 @@ func readHead(token string, key []byte, kind byte, h *previewHead) (*unpacker, e
 
 // open checks the HMAC and returns what it signs.
 func open(token string, key []byte) ([]byte, error) {
-	raw, err := base64.RawURLEncoding.DecodeString(token)
+	raw, err := base64.RawURLEncoding.Strict().DecodeString(token)
 	if err != nil || len(raw) < 17 {
 		return nil, ErrPreviewBad
 	}
