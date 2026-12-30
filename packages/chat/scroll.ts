@@ -6,6 +6,8 @@ import { loadEarlier, threadKey, type Thread } from "./queries";
 const scroller = () => document.getElementById("shell-scroll");
 /** Further from the newest than this, the down arrow shows. */
 const AWAY_PX = 300;
+/** This near the newest counts as being there. */
+const NEAR_PX = 40;
 /** Older history starts loading this far before the top is reached. */
 const EARLIER_MARGIN = "600px";
 /** Room kept above a message jumped to: the sticky day and the New messages line. */
@@ -46,6 +48,8 @@ export function useChannelScroll({
     const [away, setAway] = useState(false);
     const [fresh, setFresh] = useState(0);
     const awayRef = useRef(false);
+    /** The reader is at the newest: what grows or comes in keeps them there. */
+    const following = useRef(true);
 
     useLayoutEffect(() => {
         const s = scroller();
@@ -61,6 +65,7 @@ export function useChannelScroll({
             if (back) {
                 s.scrollTop +=
                     back.getBoundingClientRect().top - s.getBoundingClientRect().top - place!.top;
+                following.current = below(s) < NEAR_PX;
                 repaint(s);
                 return;
             }
@@ -71,6 +76,7 @@ export function useChannelScroll({
                     el.getBoundingClientRect().top - s.getBoundingClientRect().top - ABOVE;
                 if (jumpTo) flash(el);
             } else toEnd(s);
+            following.current = below(s) < NEAR_PX;
             repaint(s);
             return;
         }
@@ -80,6 +86,7 @@ export function useChannelScroll({
             if (el) {
                 s.scrollTop +=
                     el.getBoundingClientRect().top - s.getBoundingClientRect().top - ABOVE;
+                following.current = below(s) < NEAR_PX;
                 return;
             }
         }
@@ -97,19 +104,21 @@ export function useChannelScroll({
     useEffect(() => {
         const s = scroller();
         if (!s) return;
-        let atBottom = true;
         let height = s.clientHeight;
+        let content = s.scrollHeight;
         const onScroll = () => {
             // Mid-resize (the keyboard sliding) says nothing about where the reader is.
             if (s.clientHeight !== height) return;
-            const gap = s.scrollHeight - s.scrollTop - s.clientHeight;
-            atBottom = gap < 40;
+            // An answer growing in just before this event is not the reader leaving the bottom.
+            if (following.current && content - s.scrollTop - s.clientHeight < NEAR_PX) return;
+            const gap = below(s);
+            following.current = gap < NEAR_PX;
             const far = gap > AWAY_PX;
             if (far !== awayRef.current) {
                 awayRef.current = far;
                 setAway(far);
             }
-            if (atBottom) setFresh(0);
+            if (following.current) setFresh(0);
         };
         // Where the reader is now: a channel opened at its first unread is not at the bottom.
         onScroll();
@@ -121,12 +130,14 @@ export function useChannelScroll({
             if (!observed) {
                 observed = true;
                 height = s.clientHeight;
+                content = s.scrollHeight;
                 return;
             }
             const own = s.clientHeight !== height;
             height = s.clientHeight;
+            content = s.scrollHeight;
             // Content growing before the chat is placed is its first load, not a reaction.
-            if (atBottom && (own || opened.current)) s.scrollTop = s.scrollHeight;
+            if (following.current && (own || opened.current)) s.scrollTop = s.scrollHeight;
         });
         s.addEventListener("scroll", onScroll, { passive: true });
         resized.observe(s);
@@ -203,9 +214,12 @@ function toEnd(s: HTMLElement, smooth = false) {
     }
     s.scrollTo({ top: s.scrollHeight, behavior: "smooth" });
     setTimeout(() => {
-        if (s.scrollHeight - s.scrollTop - s.clientHeight > 1) s.scrollTop = s.scrollHeight;
+        if (below(s) > 1) s.scrollTop = s.scrollHeight;
     }, 450);
 }
+
+/** How much is under what the reader sees. */
+const below = (s: HTMLElement) => s.scrollHeight - s.scrollTop - s.clientHeight;
 
 const messageEl = (id: string) =>
     document.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);

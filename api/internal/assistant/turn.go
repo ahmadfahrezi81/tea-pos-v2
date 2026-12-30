@@ -517,7 +517,7 @@ func (r *Runner) conversation(ctx context.Context, turn store.GetAssistantTurnRo
 		now += "\nTheir message is in Indonesian: the whole answer is too."
 	}
 	if turn.ThreadID.Valid {
-		now += "\n\n" + threadRules
+		now += "\n\nThe last message is from " + s.Name + ".\n" + threadRules
 	}
 	messages = append(messages, model.Message{Role: "system", Content: now})
 	mine = len(messages)

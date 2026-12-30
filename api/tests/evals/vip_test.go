@@ -42,6 +42,8 @@ func threads() []evalCase {
 		{"vip: no access (id)", "Dewi: @Assistant untung bulan ini berapa?", refused},
 		{"vip: sales, for the owner (id)", "Sari: rame banget kemarin\nBudi: @Assistant berapa penjualan kemarin?",
 			[]func(*run) string{called("sales"), says(sales("", ago(1), ago(1)))}},
+		{"vip: a colleague asked something else (en)", "Sari: @Assistant how much did we sell yesterday?\nBudi: @Assistant how much sugar is left?",
+			[]func(*run) string{called("supply"), saysNot("access", "sold", "Sari"), noPreview, short(250)}},
 		{"vip: what is left (en)", "Budi: @Assistant how much sugar is left?", []func(*run) string{called("supply"), noPreview, short(250)}},
 	}
 }

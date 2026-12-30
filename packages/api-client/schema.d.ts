@@ -465,7 +465,7 @@ export interface paths {
         delete: operations["deleteChatMessage"];
         options?: never;
         head?: never;
-        /** Edit one's own message within 15 minutes; never pushes */
+        /** Edit one's own message within 15 minutes; never pushes. Tagging the Assistant in it asks it, once */
         patch: operations["editChatMessage"];
         trace?: never;
     };
@@ -2627,9 +2627,19 @@ export interface components {
         };
         ChatAnswer: {
             cards?: components["schemas"]["ChatCard"][] | null;
+            /**
+             * @description What they thought of it
+             * @enum {string}
+             */
+            rating?: "good" | "bad";
             /** Format: uuid */
             to: string;
             toName: string;
+            /**
+             * Format: uuid
+             * @description What a thumb rates; only for whoever asked
+             */
+            turn?: string;
         };
         ChatCard: {
             /** @enum {string} */

@@ -285,7 +285,7 @@ func registerChat(api huma.API, d Deps) {
 			if err := resolveLinks(ctx, d.Files, d.Queries, caller, out.Body.Items); err != nil {
 				return nil, err
 			}
-			if err := fillAnswers(ctx, d.Queries, caller, in.Tenant, out.Body.Items); err != nil {
+			if err := fillAnswers(ctx, d.Queries, caller, in.Tenant, root.ID, out.Body.Items); err != nil {
 				return nil, err
 			}
 			return out, attachExtras(ctx, d, out.Body.Items, caller.UserID)
@@ -440,7 +440,11 @@ func registerChat(api huma.API, d Deps) {
 				if !root.Valid {
 					root = row.ID
 				}
-				if err := askInThread(ctx, d, q, caller, threadQuestion{
+				tx, ok := idem.Tx(ctx)
+				if !ok {
+					return nil, errors.New("a question in a thread is saved with its message")
+				}
+				if err := askInThread(ctx, d, tx, caller, threadQuestion{
 					slug: in.Tenant, channel: ch.ID, root: root, message: row.ID, name: name, text: body, tagged: named, members: members,
 				}); err != nil {
 					return nil, err
@@ -567,7 +571,7 @@ func registerChat(api huma.API, d Deps) {
 
 	route(api, huma.Operation{
 		OperationID: "editChatMessage", Method: http.MethodPatch, Path: "/tenants/{tenant}/chat/channels/{id}/messages/{message}",
-		Summary: "Edit one's own message within 15 minutes; never pushes", Tags: []string{"chat"},
+		Summary: "Edit one's own message within 15 minutes; never pushes. Tagging the Assistant in it asks it, once", Tags: []string{"chat"},
 	}, chatAccess.Repeatable(),
 		func(ctx context.Context, in *contract.EditChatMessageInput) (*contract.ChatMessageOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
@@ -602,12 +606,38 @@ func registerChat(api huma.API, d Deps) {
 					return nil, err
 				}
 				everyone, named = mentionsIn(body, members)
-				if err := d.Queries.EditChatMessage(ctx, store.EditChatMessageParams{
-					Body: body, ID: m.ID, Mentioned: named, MentionEveryone: everyone,
+				if err := pgx.BeginFunc(ctx, d.DB, func(tx pgx.Tx) error {
+					q := store.New(tx)
+					if err := q.EditChatMessage(ctx, store.EditChatMessageParams{
+						Body: body, ID: m.ID, Mentioned: named, MentionEveryone: everyone,
+					}); err != nil {
+						return err
+					}
+					if err := announceChat(ctx, q, chatChanged, ch.ID, memberIDs(members)); err != nil {
+						return err
+					}
+					if !asksAssistant(ctx, d, caller, ch.Kind, body, members) {
+						return nil
+					}
+					root := m.ID
+					if m.InThread {
+						root = m.ThreadRootID
+					}
+					// The edit above holds the message, so two edits at once ask once.
+					asked, err := q.AskedInThread(ctx, store.AskedInThreadParams{RootID: root, UserID: caller.UserID, MessageID: m.ID})
+					if err != nil || asked {
+						return err
+					}
+					var name string
+					for _, x := range members {
+						if x.ID == caller.UserID {
+							name = x.FullName
+						}
+					}
+					return askInThread(ctx, d, tx, caller, threadQuestion{
+						slug: in.Tenant, channel: ch.ID, root: root, message: m.ID, name: name, text: body, tagged: named, members: members,
+					})
 				}); err != nil {
-					return nil, err
-				}
-				if err := announceChat(ctx, d.Queries, chatChanged, ch.ID, memberIDs(members)); err != nil {
 					return nil, err
 				}
 			}

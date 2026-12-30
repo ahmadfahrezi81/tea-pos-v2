@@ -1,6 +1,9 @@
 package domain
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+)
 
 // A message's marks, as the phones draw them (packages/chat/marks.ts): *bold* or **bold**, `code`, "> " a quote.
 var (
@@ -24,3 +27,25 @@ func PlainMarks(s string) string {
 func OneStar(s string) string {
 	return rupiah.ReplaceAllString(double.ReplaceAllString(s, "*$1*"), "*Rp $1*")
 }
+
+// opens a list, a quote: marks that count only at the start of a line.
+var opens = regexp.MustCompile(`^(?:>|[-•] |\d{1,3}[.)] )`)
+
+// TagPerson starts an answer with the tag of whom it is for, in place of a name it already starts with.
+func TagPerson(body, name string) string {
+	first, _, _ := strings.Cut(name, " ")
+	for _, n := range []string{"@" + name, "@" + first, name, first} {
+		if rest, ok := strings.CutPrefix(body, n); ok {
+			if m := addressed.FindString(rest); m != "" || (n == "@"+name && strings.HasPrefix(rest, " ")) {
+				body = strings.TrimLeft(rest[len(m):], " ")
+				break
+			}
+		}
+	}
+	if opens.MatchString(body) {
+		return "@" + name + "\n" + body
+	}
+	return "@" + name + " " + body
+}
+
+var addressed = regexp.MustCompile(`^ ?[,:—–-] ?`)

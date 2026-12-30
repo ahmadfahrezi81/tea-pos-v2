@@ -816,10 +816,20 @@ components:
           type:
             - array
             - "null"
+        rating:
+          description: What they thought of it
+          enum:
+            - good
+            - bad
+          type: string
         to:
           format: uuid
           type: string
         toName:
+          type: string
+        turn:
+          description: What a thumb rates; only for whoever asked
+          format: uuid
           type: string
       required:
         - to
@@ -7587,7 +7597,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Error
-      summary: Edit one's own message within 15 minutes; never pushes
+      summary: Edit one's own message within 15 minutes; never pushes. Tagging the Assistant in it asks it, once
       tags:
         - chat
       x-access:

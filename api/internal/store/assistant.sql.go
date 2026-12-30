@@ -47,6 +47,27 @@ func (q *Queries) AddAssistantMessage(ctx context.Context, arg AddAssistantMessa
 	return err
 }
 
+const askedInThread = `-- name: AskedInThread :one
+SELECT EXISTS (
+    SELECT 1 FROM assistant_turns t
+    JOIN assistant_chats c ON c.id = t.chat_id
+    WHERE c.thread_id = $1::uuid AND c.user_id = $2 AND t.message_id = $3::uuid)::bool
+`
+
+type AskedInThreadParams struct {
+	RootID    pgtype.UUID
+	UserID    pgtype.UUID
+	MessageID pgtype.UUID
+}
+
+// Whether a message in the thread was the person's question already.
+func (q *Queries) AskedInThread(ctx context.Context, arg AskedInThreadParams) (bool, error) {
+	row := q.db.QueryRow(ctx, askedInThread, arg.RootID, arg.UserID, arg.MessageID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const assistantEarlier = `-- name: AssistantEarlier :many
 SELECT m.role, m.content, m.photos, m.tagged, m.created_at
 FROM assistant_messages m
@@ -262,7 +283,7 @@ LEFT JOIN users u ON u.id = m.author_id
 WHERE m.deleted_at IS NULL AND m.id <> $1::uuid AND (m.id = $2::uuid OR m.id IN (
     SELECT r.id FROM chat_messages r
     WHERE r.thread_root_id = $2::uuid AND r.in_thread AND r.deleted_at IS NULL AND r.id <> $1::uuid
-        AND (r.author_type = 'assistant' OR r.created_at <= (SELECT x.created_at FROM chat_messages x WHERE x.id = $1::uuid))
+        AND (r.author_type = 'assistant' OR r.created_at <= (SELECT coalesce(x.edited_at, x.created_at) FROM chat_messages x WHERE x.id = $1::uuid))
     ORDER BY r.created_at DESC, r.id DESC
     LIMIT 20))
 ORDER BY m.created_at, m.id
@@ -759,8 +780,8 @@ func (q *Queries) GetAssistantTurn(ctx context.Context, id pgtype.UUID) (GetAssi
 
 const insertAssistantAnswer = `-- name: InsertAssistantAnswer :one
 WITH line AS (
-    INSERT INTO chat_messages (tenant_id, channel_id, author_type, body, metadata, thread_root_id, in_thread, created_at)
-    VALUES ($1, $2, 'assistant', $3, $4, $5, true, clock_timestamp())
+    INSERT INTO chat_messages (tenant_id, channel_id, author_type, body, metadata, thread_root_id, in_thread, mentioned, created_at)
+    VALUES ($1, $2, 'assistant', $3, $4, $5, true, $6::uuid[], clock_timestamp())
     RETURNING id
 ), touched AS (
     UPDATE chat_messages SET changed_at = now() WHERE id = $5
@@ -774,6 +795,7 @@ type InsertAssistantAnswerParams struct {
 	Body      string
 	Metadata  []byte
 	RootID    pgtype.UUID
+	Mentioned []pgtype.UUID
 }
 
 // The Assistant's message in a thread; its first message changes too. Stamped by the clock, so it
@@ -785,6 +807,7 @@ func (q *Queries) InsertAssistantAnswer(ctx context.Context, arg InsertAssistant
 		arg.Body,
 		arg.Metadata,
 		arg.RootID,
+		arg.Mentioned,
 	)
 	var id pgtype.UUID
 	err := row.Scan(&id)
@@ -921,6 +944,26 @@ func (q *Queries) OldAssistantPhotos(ctx context.Context) ([][]byte, error) {
 	return items, nil
 }
 
+const othersInThread = `-- name: OthersInThread :one
+SELECT EXISTS (
+    SELECT 1 FROM chat_messages m
+    WHERE (m.id = $1::uuid OR (m.thread_root_id = $1::uuid AND m.in_thread))
+        AND m.author_type = 'user' AND m.author_id <> $2::uuid AND m.deleted_at IS NULL)::bool
+`
+
+type OthersInThreadParams struct {
+	RootID pgtype.UUID
+	UserID pgtype.UUID
+}
+
+// Whether someone besides this person wrote in the thread.
+func (q *Queries) OthersInThread(ctx context.Context, arg OthersInThreadParams) (bool, error) {
+	row := q.db.QueryRow(ctx, othersInThread, arg.RootID, arg.UserID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const ownChatPhoto = `-- name: OwnChatPhoto :one
 SELECT EXISTS (
     SELECT 1 FROM chat_message_photos p JOIN chat_messages m ON m.id = p.message_id
@@ -1045,6 +1088,48 @@ func (q *Queries) StartAssistantTurn(ctx context.Context, id pgtype.UUID) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const threadRatings = `-- name: ThreadRatings :many
+SELECT t.id, t.answer_id::uuid AS answer_id,
+    (CASE WHEN t.marked_good_at IS NOT NULL THEN 'good' WHEN t.marked_wrong_at IS NOT NULL THEN 'bad' ELSE '' END)::text AS rating
+FROM assistant_turns t
+JOIN assistant_chats c ON c.id = t.chat_id
+WHERE c.thread_id = $1::uuid AND c.user_id = $2 AND c.tenant_id = $3
+    AND t.status = 'done' AND t.answer_id IS NOT NULL
+`
+
+type ThreadRatingsParams struct {
+	RootID   pgtype.UUID
+	UserID   pgtype.UUID
+	TenantID pgtype.UUID
+}
+
+type ThreadRatingsRow struct {
+	ID       pgtype.UUID
+	AnswerID pgtype.UUID
+	Rating   string
+}
+
+// The answers a person got in a thread, to rate, and what they thought of each.
+func (q *Queries) ThreadRatings(ctx context.Context, arg ThreadRatingsParams) ([]ThreadRatingsRow, error) {
+	rows, err := q.db.Query(ctx, threadRatings, arg.RootID, arg.UserID, arg.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ThreadRatingsRow
+	for rows.Next() {
+		var i ThreadRatingsRow
+		if err := rows.Scan(&i.ID, &i.AnswerID, &i.Rating); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const touchAssistantChat = `-- name: TouchAssistantChat :exec
