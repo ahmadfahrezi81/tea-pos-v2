@@ -166,6 +166,11 @@ function useLineNotes(c: AssistantCard) {
         const notes: { text: string; warn?: boolean }[] = [];
         if (l.new) notes.push({ text: t("chat.lineNew") });
         if (l.date) notes.push({ text: formatDay(l.date, locale) });
+        if (l.said)
+            notes.push({
+                text: say("chat.lineSaid", l.amount).replace("{said}", () => l.said!),
+                warn: true,
+            });
         if (l.same) notes.push({ text: t("chat.lineSame"), warn: true });
         if (l.countedOn)
             notes.push({
@@ -572,7 +577,8 @@ function useOneLine(c: AssistantCard): string {
             .filter(Boolean)
             .join(" · ");
     const [line, more] = c.lines ?? [];
-    if (!isSupply(c) || !line || more || line.same || line.countedOn || line.new) return "";
+    if (!isSupply(c) || !line || more || line.said || line.same || line.countedOn || line.new)
+        return "";
     if (c.also?.length || c.leftOut?.length || c.noPriceHere || c.prices) return "";
     return [
         line.name,

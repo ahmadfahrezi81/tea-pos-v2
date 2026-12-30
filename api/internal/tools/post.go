@@ -92,6 +92,11 @@ var postTool = define(Tool{
 			tags = append(tags, tag)
 		}
 	}
+	// Answering someone's message tags them, as Reply in the app does.
+	if in.ReplyTo != "" && len(in.Tag) == 0 && answers.By != s.Name && slices.Contains(namesOf(members), answers.By) &&
+		!strings.Contains(text, "@"+answers.By) {
+		tags = append(tags, "@"+answers.By)
+	}
 	body := strings.TrimSpace(strings.Join(append(tags, text), " "))
 	if len(body) > 4000 {
 		return PostOutput{}, fmt.Errorf("the text is %d characters; at most 4000", len(body))

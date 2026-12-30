@@ -98,8 +98,15 @@ func writeLine(b *strings.Builder, m store.AssistantThreadRow, lang string) erro
 		At    string `json:"at"`
 		Text  string `json:"text"`
 		Photo bool   `json:"photo,omitempty"`
-	}{m.AuthorName, m.CreatedAt.Time.In(domain.WIB).Format(sentFormat), m.Body, m.Photo}
+		// Via: they had you write it, and tapped Post.
+		Via string `json:"via,omitempty"`
+	}{From: m.AuthorName, At: m.CreatedAt.Time.In(domain.WIB).Format(sentFormat), Text: m.Body, Photo: m.Photo}
 	switch m.AuthorType {
+	default:
+		var made struct{ Via string }
+		if _ = json.Unmarshal(m.Metadata, &made); made.Via == "assistant" {
+			line.Via = "you"
+		}
 	case "assistant":
 		line.From = "you"
 	case "system":

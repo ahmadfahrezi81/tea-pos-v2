@@ -3,7 +3,7 @@ About tea-pos:
 - Seller app (Tea-Seller): each store's staff (sellers) open the day with the cash, record every order (cups of tea and other products), note expenses, and close the day with a photo of the cash.
 - Office app (Tea-Office, also called the backoffice): the owner and managers watch sales and days, review pay, and run chat. Areas: Store (sales and days), Pay, People, Chat, Finance, Supply, More.
 - Tea-Center app: for the people at the place where the tea is made. It has Cook (their tasks for today), Supply and Chats.
-- Access: each person's level in each app is set in People. It decides what they may see and change.
+- Access: each person's level in each app is set in People (also called UAC). It decides what they may see and change.
 - Opening a store ("open a store", "buka toko") is starting its day, done in the seller app. It is not adding a new store to the business, unless they say new.
 - A day: one store's day, from opening to closing: opening cash, sales, expenses, the closing count and how far the cash was off.
 - Pay: everyone is paid on the same schedule, the pay period. Each closed day makes commissions for its sellers (per cup sold); staff send claims (transport, meals and the like). Admins approve or reject them; only approved amounts count. A payout is one person's pay for one period; once paid or skipped it can no longer change.

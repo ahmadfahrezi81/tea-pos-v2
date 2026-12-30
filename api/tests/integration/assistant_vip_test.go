@@ -13,7 +13,6 @@ import (
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
@@ -31,9 +30,6 @@ func newVip(t *testing.T, o testkit.Options) vipKit {
 	pool := testkit.DB(t)
 	giveChat(t, pool, testkit.AdminA, "admin")
 	giveChat(t, pool, testkit.SellerA, "vip")
-	if o.Flags == nil {
-		o.Flags = testkit.Flags{handler.AssistantFlag: true}
-	}
 	a := testkit.NewAPIWith(t, pool, o)
 	k := &assistantKit{t: t, pool: pool, a: a, cookie: testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice"))}
 	return vipKit{k, channelOf(t, a, testkit.AdminA, "backoffice", "admin", "")}
@@ -129,7 +125,7 @@ func sentText(m *script) string {
 }
 
 // TestVipTag: tagged in the chat, the answer starts that message's thread; in a thread it stays there.
-// It answers only its name, only in VIP, only with the flag, and one's own chat stays one's own.
+// It answers only its name, only in VIP, and one's own chat stays one's own.
 func TestVipTag(t *testing.T) {
 	k := newVip(t, testkit.Options{})
 	general := channelOf(t, k.a, testkit.AdminA, "backoffice", "general", "")
@@ -322,13 +318,6 @@ func TestVipRating(t *testing.T) {
 	rate(testkit.SellerA, "none")
 	if a := k.last(testkit.SellerA, root.ID).Answer; a.Rating != "" || a.Turn == "" {
 		t.Errorf("taken back: %+v", a)
-	}
-}
-
-func TestVipFlagOff(t *testing.T) {
-	k := newVip(t, testkit.Options{Flags: testkit.Flags{handler.AssistantFlag: false}})
-	if m := k.say(testkit.AdminA, "@Assistant hi", ""); k.turnOf(m.ID) != "" {
-		t.Error("asked with the flag off")
 	}
 }
 
@@ -586,7 +575,7 @@ func TestVipPost(t *testing.T) {
 	if m := posted(`post {"channel":"VIP","message":"Still with me"}`); m.Body != "Still with me" {
 		t.Errorf("the chat named, the thread meant: %+v", m)
 	}
-	if m := posted(`post {"message":"Look again","replyTo":"` + reply.ID + `"}`); m.Body != "Look again" || m.ReplyTo == nil || m.ReplyTo.ID != reply.ID || m.ReplyTo.Body != "I looked everywhere" {
+	if m := posted(`post {"message":"Look again","replyTo":"` + reply.ID + `"}`); m.Body != "@Seller A Look again" || len(m.Mentions) != 1 || m.ReplyTo == nil || m.ReplyTo.ID != reply.ID || m.ReplyTo.Body != "I looked everywhere" {
 		t.Errorf("answering one message: %+v", m)
 	}
 	if n := outside(); n != before {
@@ -615,5 +604,32 @@ func TestVipQuote(t *testing.T) {
 	_, named, found := strings.Cut(sentText(m), "answers this one of them")
 	if !found || !strings.Contains(named, "three packs") || strings.Contains(named, "two of syrup") {
 		t.Errorf("the quoted message is not named: %s", sentText(m))
+	}
+}
+
+// TestVipOwnPost: a message somebody had it write is marked so in the thread it reads, and in chats.
+func TestVipOwnPost(t *testing.T) {
+	k := newVip(t, testkit.Options{})
+	k.asks(&script{steps: []func(int) (model.Answer, error){use(`post {"channel":"VIP","message":"We close at 8pm"}`), say("Tap Post.")}}, testkit.AdminA, "@Assistant tell VIP we close at 8pm", "")
+	var card string
+	if err := k.pool.QueryRow(context.Background(), `SELECT id::text FROM assistant_messages WHERE preview IS NOT NULL`).Scan(&card); err != nil {
+		t.Fatal(err)
+	}
+	if status, code := k.tap(testkit.AdminA, card, "confirm"); status != http.StatusOK {
+		t.Fatalf("post: %d %s", status, code)
+	}
+	var root string
+	if err := k.pool.QueryRow(context.Background(), `SELECT coalesce(thread_root_id, id)::text FROM chat_messages WHERE body = 'We close at 8pm'`).Scan(&root); err != nil {
+		t.Fatal(err)
+	}
+	k.say(testkit.AdminA, "Typed by hand", root)
+	m := &script{steps: []func(int) (model.Answer, error){use(`chats {"chat":"VIP","message":"` + root + `"}`), say("I did.")}}
+	k.asks(m, testkit.AdminA, "@Assistant who sent that?", root)
+	if n := strings.Count(sentText(m), `\"via\":\"you\"`); n != 1 {
+		t.Errorf("%d messages marked as its own, want 1: %s", n, sentText(m))
+	}
+	raw, _ := json.Marshal(m.sent[1])
+	if !strings.Contains(string(raw), `\"via\":\"Assistant\"`) {
+		t.Error("chats does not say it wrote it")
 	}
 }

@@ -21,8 +21,8 @@ import (
 // Tagging the Assistant in VIP (task 152): it answers in the thread, as itself, with a card only
 // whoever tagged it can save.
 
-// asksAssistant: the message tags it, in VIP, with its flag on for the writer; never one it wrote for someone.
-func asksAssistant(ctx context.Context, d Deps, caller auth.Caller, kind, body string, members []store.ListChatMembersRow) bool {
+// asksAssistant: the message tags it, in VIP; never one it wrote for someone.
+func asksAssistant(ctx context.Context, kind, body string, members []store.ListChatMembersRow) bool {
 	if kind != "admin" || middleware.Via(ctx) != "" {
 		return false
 	}
@@ -30,7 +30,7 @@ func asksAssistant(ctx context.Context, d Deps, caller auth.Caller, kind, body s
 	for i, x := range members {
 		names[i] = x.FullName
 	}
-	return domain.TagsAssistant(body, names) && assistantOn(d, caller)
+	return domain.TagsAssistant(body, names)
 }
 
 // threadQuestion is a message that tags it.

@@ -31,11 +31,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/tools"
 )
 
-// AssistantFlag turns the Assistant on, by business and role (item 42): off, every route refuses.
-const AssistantFlag = "feature-assistant"
-
 var (
-	errAssistantOff        = httpx.New(http.StatusForbidden, "assistant_off", "The Assistant is off")
 	errAssistantBusy       = httpx.New(http.StatusConflict, "assistant_busy", "The Assistant is still answering: wait for it")
 	errAssistantDailyLimit = httpx.New(http.StatusTooManyRequests, "assistant_daily_limit", "The Assistant's limit for today is reached: try again tomorrow")
 	errAssistantNotFound   = httpx.New(http.StatusNotFound, "assistant_not_found", "That was not found")
@@ -53,10 +49,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 
 	route(api, op("askAssistant", http.MethodPost, "/messages", "Ask the Assistant: saved at once, answered in the background"), assistantAccess.Idempotent(),
 		func(ctx context.Context, in *contract.AssistantAskInput) (*contract.AssistantAskOutput, error) {
-			caller, err := assistantCaller(ctx, d)
-			if err != nil {
-				return nil, err
-			}
+			caller, _ := auth.CallerFrom(ctx)
 			text := strings.TrimSpace(in.Body.Text)
 			if text == "" && len(in.Body.Photos) == 0 {
 				return nil, errBlankMessage
@@ -106,10 +99,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 
 	route(api, op("listAssistantMessages", http.MethodGet, "/messages", "The caller's own chat with the Assistant, newest first, a page at a time"), assistantAccess,
 		func(ctx context.Context, in *contract.AssistantMessagesInput) (*contract.AssistantMessagesOutput, error) {
-			caller, err := assistantCaller(ctx, d)
-			if err != nil {
-				return nil, err
-			}
+			caller, _ := auth.CallerFrom(ctx)
 			cursor, err := page.Decode(in.Cursor)
 			if err != nil {
 				return nil, errBadCursor
@@ -158,10 +148,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 		DefaultStatus: http.StatusNoContent,
 	}, assistantAccess.Repeatable(),
 		func(ctx context.Context, in *contract.AssistantReadInput) (*struct{}, error) {
-			caller, err := assistantCaller(ctx, d)
-			if err != nil {
-				return nil, err
-			}
+			caller, _ := auth.CallerFrom(ctx)
 			at, err := time.Parse(time.RFC3339Nano, in.Body.At)
 			if err != nil {
 				return nil, errBadReadTime
@@ -225,10 +212,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 
 	route(api, op("listAssistantStores", http.MethodGet, "/stores", "The stores a question can pick, for someone with Office access"), assistantAccess,
 		func(ctx context.Context, in *contract.TenantInput) (*contract.AssistantStoresOutput, error) {
-			caller, err := assistantCaller(ctx, d)
-			if err != nil {
-				return nil, err
-			}
+			caller, _ := auth.CallerFrom(ctx)
 			if ok, err := inOffice(ctx, d.Queries, caller, in.Tenant); err != nil || !ok {
 				return nil, cmp.Or(err, error(errNotAllowed))
 			}
@@ -250,10 +234,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 		DefaultStatus: http.StatusNoContent,
 	}, assistantAccess.Repeatable(),
 		func(ctx context.Context, in *contract.RateAssistantInput) (*struct{}, error) {
-			caller, err := assistantCaller(ctx, d)
-			if err != nil {
-				return nil, err
-			}
+			caller, _ := auth.CallerFrom(ctx)
 			id, err := uuid(in.ID, errAssistantNotFound)
 			if err != nil {
 				return nil, err
@@ -274,11 +255,6 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 // confirmTimeout is how long a tap on a card may take to save.
 const confirmTimeout = 20 * time.Second
 
-// assistantOn: the Assistant's flag is on for the caller.
-func assistantOn(d Deps, caller auth.Caller) bool {
-	return d.Flags.Enabled(AssistantFlag, caller.UserID.String(), auth.FlagProps(caller))
-}
-
 // inOffice: the caller has a level in the Office, whatever app they are in.
 func inOffice(ctx context.Context, q *store.Queries, caller auth.Caller, slug string) (bool, error) {
 	if caller.App == "backoffice" || caller.Owner {
@@ -296,15 +272,6 @@ func officeLevel(ctx context.Context, q *store.Queries, caller auth.Caller, slug
 	return auth.LevelIn("backoffice", auth.Membership{
 		Status: m.Status, Owner: m.IsOwner, Access: m.Access, HasLevels: m.HasLevels, Role: caller.Role,
 	}), err
-}
-
-// assistantCaller is the caller, refused while the Assistant's flag is off for them.
-func assistantCaller(ctx context.Context, d Deps) (auth.Caller, error) {
-	caller, _ := auth.CallerFrom(ctx)
-	if !assistantOn(d, caller) {
-		return caller, errAssistantOff
-	}
-	return caller, nil
 }
 
 // assistantChat is the person's one long chat in the business, made on their first question.
@@ -413,10 +380,7 @@ func signAssistantPhotos(ctx context.Context, s *files.Storage, items []contract
 
 // assistantCard is one of the caller's own cards.
 func assistantCard(ctx context.Context, d Deps, id string) (auth.Caller, store.GetAssistantCardRow, error) {
-	caller, err := assistantCaller(ctx, d)
-	if err != nil {
-		return caller, store.GetAssistantCardRow{}, err
-	}
+	caller, _ := auth.CallerFrom(ctx)
 	uid, err := uuid(id, errAssistantNotFound)
 	if err != nil {
 		return caller, store.GetAssistantCardRow{}, err

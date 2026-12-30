@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -163,6 +164,61 @@ func changes[In changeInput](t Tool, actions map[string]changeAction[In]) Tool {
 		out.Ask = "Show the person every row and every warning, and ask. Call confirm with this preview only after they say yes; it ends at " + out.Expires + "."
 		return out, nil
 	})
+}
+
+// SameChange: the card now makes the same change to the same thing as the card was, made before it in
+// the same answer (put right, or made twice). Each is its answer and its preview.
+func SameChange(s *Session, wasContent, wasPreview, content, preview string) bool {
+	was, now := cardOnly(wasContent), cardOnly(content)
+	if len(was) == 0 || len(now) == 0 {
+		return false
+	}
+	if reflect.DeepEqual(was, now) {
+		return true
+	}
+	a, b := readChange(s, wasPreview), readChange(s, preview)
+	if a == nil || b == nil || a.App != b.App || a.Method != b.Method || a.Path != b.Path ||
+		// A POST makes one more, and a path without an id is about a whole list.
+		a.Method == "" || a.Method == http.MethodPost || !hasID.MatchString(a.Path) {
+		return false
+	}
+	var did, does struct{ Action string }
+	var before, after contract.AssistantChange
+	if errors.Join(json.Unmarshal(a.Input, &did), json.Unmarshal(b.Input, &does),
+		json.Unmarshal([]byte(wasContent), &before), json.Unmarshal([]byte(content), &after)) != nil || did != does {
+		return false
+	}
+	// Everything the first one set, the new one sets too: else both were asked for.
+	return !slices.ContainsFunc(before.Rows, func(r contract.AssistantCardRow) bool {
+		return !slices.ContainsFunc(after.Rows, func(n contract.AssistantCardRow) bool {
+			return n == r || r.Was != "" && n.Label == r.Label && n.Was == r.Was
+		})
+	})
+}
+
+var hasID = regexp.MustCompile(`[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}`)
+
+// cardOnly is a card's answer without what differs each time it is made.
+func cardOnly(content string) map[string]any {
+	var m map[string]any
+	_ = json.Unmarshal([]byte(content), &m)
+	for _, k := range []string{"preview", "expires", "replaces"} {
+		delete(m, k)
+	}
+	return m
+}
+
+// readChange is a change's preview; nil: another tool's.
+func readChange(s *Session, preview string) *changePreview {
+	p, err := domain.ReadChangePreview(preview, s.SigningKey, time.Now())
+	if err != nil {
+		return nil
+	}
+	var out changePreview
+	if json.Unmarshal([]byte(p.Body), &out) != nil {
+		return nil
+	}
+	return &out
 }
 
 // missing names the fields the model left out: it leaves out some the person did say.

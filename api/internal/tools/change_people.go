@@ -806,8 +806,8 @@ func (s *Session) product(ctx context.Context, in ChangeProductInput, was contra
 type ChangeStoreInput struct {
 	ChangeIn
 	Action  string `json:"action" jsonschema:"add, change or delete"`
-	Store   string `json:"store" jsonschema:"its name; add: the new one's"`
-	Name    string `json:"name,omitempty" jsonschema:"change: its new name"`
+	Store   string `json:"store" jsonschema:"its name; add: the new one's, at most 40 letters"`
+	Name    string `json:"name,omitempty" jsonschema:"change: its new name, at most 40 letters"`
 	Address string `json:"address,omitempty"`
 	Opens   string `json:"opens,omitempty" jsonschema:"a time like 08:00"`
 	Closes  string `json:"closes,omitempty" jsonschema:"a time like 22:00"`
@@ -821,7 +821,7 @@ var changeStoreTool = changes(Tool{
 	Name:        "change_stores",
 	Description: "Prepares a change to the business's stores: a new one, its name, address, hours or status, or one deleted. Starting a store's day is not here: sellers do that in their app.",
 	Access:      officeAdmin,
-	Routes:      []string{"listStoreSettings"},
+	Routes:      []string{"listStoreSettings", "getUac"},
 }, map[string]changeAction[ChangeStoreInput]{
 	"add": {Action{"createStore", officeAdmin}, func(ctx context.Context, s *Session, in ChangeStoreInput, c *change) error {
 		if strings.TrimSpace(in.Store) == "" || in.Opens == "" || in.Closes == "" {
@@ -837,7 +837,13 @@ var changeStoreTool = changes(Tool{
 		if err != nil {
 			return err
 		}
+		if err := s.notThem(ctx, st, c); err != nil {
+			return err
+		}
 		c.Title = s.say("Change a store", "Ubah toko")
+		if in.Address+in.Opens+in.Closes+in.Status == "" && len(in.Clear) == 0 {
+			c.Title = s.say("Rename a store", "Ganti nama toko")
+		}
 		return s.storeChange(in, st, c, http.MethodPut, "/store-settings/"+st.ID)
 	}},
 	"delete": {Action{"deleteStore", officeAdmin}, func(ctx context.Context, s *Session, in ChangeStoreInput, c *change) error {
@@ -848,6 +854,9 @@ var changeStoreTool = changes(Tool{
 		c.Title, c.Delete, c.untried = s.say("Delete a store", "Hapus toko"), true, true
 		c.name(s.say("Store", "Toko"), st.Name)
 		c.name("Status", s.storeStatus(st.Status))
+		if err := s.notThem(ctx, st, c); err != nil {
+			return err
+		}
 		c.warn(s.say("It is hidden everywhere, for everyone. Its days, orders and pay are kept, but nobody can bring it back in the app.",
 			"Hilang di mana-mana, untuk semua orang. Hari, pesanan dan gajinya tetap disimpan, tapi tidak bisa dikembalikan dari app."))
 		c.to(http.MethodDelete, "/store-settings/"+st.ID, nil)
@@ -869,11 +878,29 @@ func (s *Session) storeSettings(ctx context.Context, name string) (contract.Stor
 			return all.Body.Stores[i], nil
 		}
 	}
+	if p := s.tagged(name); p != nil {
+		return contract.StoreSettings{}, fmt.Errorf("%s was tagged as a person, not as a store: change_people is for them", p.Name)
+	}
 	return match(name, all.Body.Stores, func(x contract.StoreSettings) string { return x.Name }, "store")
 }
 
+// notThem warns when someone here has the store's name too, and the store was not picked from the list.
+func (s *Session) notThem(ctx context.Context, st contract.StoreSettings, c *change) error {
+	if s.picked(st.Name, TagStore) != nil {
+		return nil
+	}
+	var people contract.UacOutput
+	if err := s.get(ctx, "/uac", nil, &people.Body); err != nil {
+		return err
+	}
+	if slices.ContainsFunc(people.Body.People, func(p contract.UacPerson) bool { return folded(p.Name) == folded(st.Name) }) {
+		c.warn(s.say("Someone here has this name too. This is about the store, not them.", "Ada orang dengan nama ini juga. Ini tentang tokonya, bukan orangnya."))
+	}
+	return nil
+}
+
 func (s *Session) storeChange(in ChangeStoreInput, was contract.StoreSettings, c *change, method, path string) error {
-	b := contract.StoreChange{Name: kept(strings.TrimSpace(in.Name), was.Name), Address: kept(strings.TrimSpace(in.Address), was.Address),
+	b := contract.StoreChange{Name: kept(domain.OneLine(in.Name), was.Name), Address: kept(strings.TrimSpace(in.Address), was.Address),
 		Latitude: was.Latitude, Longitude: was.Longitude, Status: kept(in.Status, was.Status),
 		OpenTime: kept(in.Opens, was.OpenTime), CloseTime: kept(in.Closes, was.CloseTime)}
 	if in.cleared("address") {
@@ -906,7 +933,7 @@ type ChangePersonInput struct {
 	Chat    string   `json:"chat,omitempty" jsonschema:"access and let_in: member, vip, admin or none"`
 	Stores  []string `json:"addStores,omitempty" jsonschema:"access and let_in: stores they work at, by name, or every"`
 	NoStore []string `json:"removeStores,omitempty" jsonschema:"access: stores they no longer work at, or every"`
-	Name    string   `json:"name,omitempty" jsonschema:"details: their new full name"`
+	Name    string   `json:"name,omitempty" jsonschema:"details: their new full name, at most 40 letters"`
 	Phone   string   `json:"phone,omitempty" jsonschema:"details: their new number, as the person typed it"`
 	App     string   `json:"app,omitempty" jsonschema:"notifications: seller, office or center"`
 	On      string   `json:"on,omitempty" jsonschema:"notifications: yes or no"`
@@ -964,8 +991,11 @@ var changePersonTool = changes(Tool{
 		if err != nil {
 			return err
 		}
-		name, phone := kept(strings.TrimSpace(in.Name), p.Name), kept(strings.TrimSpace(in.Phone), p.Phone)
+		name, phone := kept(domain.OneLine(in.Name), p.Name), kept(strings.TrimSpace(in.Phone), p.Phone)
 		c.Title = s.say("Change someone's details", "Ubah data seseorang")
+		if phone == p.Phone {
+			c.Title = s.say("Rename a person", "Ganti nama orang")
+		}
 		c.keep(s.say("Name", "Nama"), p.Name, name)
 		// The number they had is never said: tools give no phones.
 		if phone != p.Phone {

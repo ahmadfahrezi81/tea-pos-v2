@@ -335,6 +335,7 @@
         "manyItems": "{n} items",
         "lineNew": "New on the list",
         "lineAfter": "After this: {days}",
+        "lineSaid": "“{said}” taken as {amount}",
         "lineSame": "The same is saved already for that day",
         "lineCounted": "Already in a count ({date}), so it adds nothing",
         "lineThought": "The app thought {amount}",

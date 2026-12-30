@@ -85,6 +85,12 @@ LIMIT 1;
 INSERT INTO assistant_messages (chat_id, turn_id, role, content, tool_calls, tool_call_id, tool_name, preview, link, photos, tagged)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
 
+-- name: ReplaceAssistantCard :exec
+-- A card a later one of the same answer put right: it was never shown, so it is no card at all. The very
+-- same made twice in a second has the same preview: the first of them.
+UPDATE assistant_messages SET preview = NULL, content = @content
+WHERE seq = (SELECT min(m.seq) FROM assistant_messages m WHERE m.turn_id = @turn_id AND m.preview = @preview);
+
 -- name: AssistantTurnMessages :many
 -- What this turn has said so far, in order: the question, then each saved step.
 SELECT role, content, tool_calls, tool_call_id, tool_name, photos, tagged

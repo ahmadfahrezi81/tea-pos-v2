@@ -84,6 +84,8 @@ type RouteError struct {
 	Status  int    `json:"status"`
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// Details say what is wrong with which field.
+	Details []string `json:"details,omitempty"`
 }
 
 func (e *RouteError) Error() string { return e.Code + ": " + e.Message }
@@ -174,6 +176,13 @@ func (s *Session) call(ctx context.Context, method, path string, body []byte, ke
 	if res.StatusCode >= 300 {
 		e := &RouteError{Status: res.StatusCode, Code: "error", Message: http.StatusText(res.StatusCode)}
 		_ = json.Unmarshal(raw, e)
+		// Which field, and its limit; not all of what was typed.
+		for i, d := range e.Details {
+			e.Details[i] = shortened(d, 100)
+		}
+		if len(e.Details) > 0 {
+			e.Message += ": " + strings.Join(e.Details, "; ")
+		}
 		return res, e
 	}
 	if out == nil || len(raw) == 0 {

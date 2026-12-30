@@ -18,7 +18,6 @@ import (
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
 )
@@ -75,7 +74,7 @@ func kinds(cs []contract.ChatChannel) []string {
 func TestChatWithoutALevel(t *testing.T) {
 	db := testkit.DB(t)
 	giveChat(t, db, testkit.AdminA, "admin")
-	a := testkit.NewAPIWith(t, db, testkit.Options{Flags: testkit.Flags{handler.AssistantFlag: true}})
+	a := testkit.NewAPIWith(t, db, testkit.Options{})
 	general := channelOf(t, a, testkit.AdminA, "backoffice", "general", "")
 	me := testkit.Session(a.SignIn(t, testkit.SellerA, "seller"))
 

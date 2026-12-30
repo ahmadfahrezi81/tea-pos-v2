@@ -16,6 +16,21 @@ func TestSupplyUnit(t *testing.T) {
 	}
 }
 
+func TestSupplyUnitMeant(t *testing.T) {
+	for _, c := range []struct {
+		said, own string
+		want      bool
+	}{
+		{"pcs", "pack", true}, {"buah", "bottle", true}, {"pak", "bottle", true}, {"botol", "pack", true},
+		{"pack", "pack", false}, {"box", "pack", false}, {"karung", "pack", false}, {"pcs", "pcs", false},
+		{"pack", "pcs", false}, {"kg", "pack", false}, {"", "pack", false},
+	} {
+		if got := SupplyUnitMeant(c.said, c.own); got != c.want {
+			t.Errorf("%q of what is counted by the %s: %v", c.said, c.own, got)
+		}
+	}
+}
+
 func TestSupplyDaysLeft(t *testing.T) {
 	for name, c := range map[string]struct {
 		left, perDay float64

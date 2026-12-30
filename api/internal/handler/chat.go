@@ -111,13 +111,11 @@ func registerChat(api huma.API, d Deps) {
 				}
 				out.Body.Channels[i] = c
 			}
-			if assistantOn(d, caller) {
-				n, err := d.Queries.CountAssistantUnread(ctx, store.CountAssistantUnreadParams{UserID: caller.UserID, TenantID: caller.TenantID})
-				if err != nil {
-					return nil, err
-				}
-				out.Body.Assistant = &contract.AssistantRow{Unread: int(n)}
+			n, err := d.Queries.CountAssistantUnread(ctx, store.CountAssistantUnreadParams{UserID: caller.UserID, TenantID: caller.TenantID})
+			if err != nil {
+				return nil, err
 			}
+			out.Body.Assistant = &contract.AssistantRow{Unread: int(n)}
 			return out, nil
 		})
 
@@ -387,7 +385,7 @@ func registerChat(api huma.API, d Deps) {
 				return nil, err
 			}
 			everyone, named := mentionsIn(body, members)
-			asks := asksAssistant(ctx, d, caller, ch.Kind, body, members)
+			asks := asksAssistant(ctx, ch.Kind, body, members)
 			row, err := q.InsertChatMessage(ctx, store.InsertChatMessageParams{
 				TenantID: caller.TenantID, ChannelID: ch.ID, AuthorID: caller.UserID, Body: body,
 				ClientKey: pgtype.Text{String: in.Key, Valid: in.Key != ""}, ReplyTo: replyOrThread(replyTo, thread), Metadata: meta,
@@ -633,7 +631,7 @@ func registerChat(api huma.API, d Deps) {
 					if err := announceChat(ctx, q, chatChanged, ch.ID, memberIDs(members)); err != nil {
 						return err
 					}
-					if !asksAssistant(ctx, d, caller, ch.Kind, body, members) {
+					if !asksAssistant(ctx, ch.Kind, body, members) {
 						return nil
 					}
 					root := m.ID

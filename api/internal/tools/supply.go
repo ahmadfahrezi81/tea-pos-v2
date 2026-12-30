@@ -345,7 +345,8 @@ var buyTool = define(Tool{
 		if l.Ask {
 			ask = append(ask, fmt.Sprintf("%s was counted on %s, the day it was bought: was this already there when it was counted? (inCount)", l.Name, l.CountedOn))
 		}
-		line := contract.AssistantCardLine{Name: l.Name, Amount: l.Amount, Unit: l.Unit, New: l.New, Price: l.Price, DaysLeft: l.DaysLeft, Same: l.Same}
+		line := contract.AssistantCardLine{Name: l.Name, Amount: l.Amount, Unit: l.Unit, New: l.New, Price: l.Price, DaysLeft: l.DaysLeft, Same: l.Same,
+			Said: saidAs(in.Lines[i].SupplyLineIn, l.Amount, body.Body.Lines[i].Unit)}
 		if l.Counted {
 			line.CountedOn = l.CountedOn
 		}
@@ -424,6 +425,7 @@ var checkTool = define(Tool{
 		}
 		out.Lines = append(out.Lines, contract.AssistantCardLine{
 			Name: l.Name, Amount: l.Counted, Unit: l.Unit, New: l.New, DaysLeft: l.DaysLeft, Expected: l.Expected,
+			Said: saidAs(in.Lines[i].SupplyLineIn, l.Counted, body.Body.Lines[i].Unit),
 		})
 	}
 	if len(ask) > 0 {
@@ -679,6 +681,9 @@ func supplyWhat(l SupplyLineIn, items []contract.SupplyItem) (contract.SupplyWha
 			return what, nil, err
 		}
 		what.ItemID = it.ID
+		if domain.SupplyUnitMeant(what.Unit, it.Unit) {
+			what.Unit = it.Unit
+		}
 		return what, nil, nil
 	}
 	if name == "" {
@@ -690,6 +695,14 @@ func supplyWhat(l SupplyLineIn, items []contract.SupplyItem) (contract.SupplyWha
 	}
 	what.New = &contract.SupplyItemFields{Name: name, Unit: unit}
 	return what, nil, nil
+}
+
+// saidAs is the amount in their own words, when its unit was taken as another one.
+func saidAs(l SupplyLineIn, amount int, taken string) string {
+	if said := strings.TrimSpace(l.Unit); said != taken {
+		return fmt.Sprintf("%d %s", amount, said)
+	}
+	return ""
 }
 
 func unclear(l SupplyLineIn, own string) string {

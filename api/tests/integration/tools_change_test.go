@@ -258,6 +258,17 @@ func TestToolsChanges(t *testing.T) {
 	const place = `SELECT %s FROM stores WHERE name LIKE 'A South%%'`
 	k.save("change_stores", `{"action":"add","store":"A South","opens":"08:00","closes":"20:00"}`, fmt.Sprintf(place, "status"), "active")
 	k.save("change_stores", `{"action":"change","store":"A South","name":"A South 2","status":"fake"}`, fmt.Sprintf(place, "name || status"), "A South 2fake", `"now":"Demo"`)
+	k.refused("change_stores", `{"action":"change","store":"A South 2","name":"`+strings.Repeat("z", 300)+`"}`, "expected length <= 40")
+	k.refused("change_money", `{"action":"spend","amount":1000000001,"type":"utilities","from":"cash"}`, "expected number <= 1e+09")
+	// A person with a store's name: the card says which one it is about, and a tagged person is never a store.
+	execT(t, pool, `UPDATE users SET full_name = 'A South 2' WHERE id = $1`, testkit.GuestA)
+	rename := `{"action":"change","store":"A South 2","name":"A South 3"}`
+	k.card("change_stores", rename, "Rename a store", "about the store, not them")
+	k.s.Tagged = []tools.Tag{{ID: testkit.GuestA, Name: "A South 2"}}
+	k.refused("change_stores", rename, "tagged as a person")
+	k.card("change_people", `{"action":"details","person":"A South 2","name":"Guest A"}`, "Rename a person")
+	k.s.Tagged = nil
+	execT(t, pool, `UPDATE users SET full_name = 'Guest A' WHERE id = $1`, testkit.GuestA)
 	k.save("change_stores", `{"action":"delete","store":"A South 2"}`, fmt.Sprintf(place, "status"), "inactive", "nobody can bring it back")
 
 	// --- people ---
@@ -449,4 +460,5 @@ func TestToolsChangeGuards(t *testing.T) {
 	k.s = turnSession(t, a, pool, testkit.AdminA, "backoffice")
 	k.refused("change_people", `{"action":"access","person":"Seller A","office":"admin"}`, "owner")
 	k.refused("change_people", `{"action":"turn_off","person":"Driver A"}`, "owner")
+	k.refused("change_people", `{"action":"details","person":"Driver A","name":"Boss"}`, "Only the owner can change their own name")
 }

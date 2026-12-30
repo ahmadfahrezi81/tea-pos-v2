@@ -315,6 +315,9 @@ components:
         price:
           format: int64
           type: integer
+        said:
+          description: The amount as they or the receipt said it (5 pcs), when its unit was taken as the item's own
+          type: string
         same:
           description: "buy: the same item, amount and day is saved already"
           type: boolean
@@ -665,6 +668,7 @@ components:
         sent:
           description: Rupiah really sent
           format: int64
+          maximum: 1000000000
           minimum: 1
           type: integer
       required:
@@ -1659,6 +1663,7 @@ components:
       properties:
         actualCash:
           format: int32
+          maximum: 1000000000
           minimum: 0
           type: integer
       required:
@@ -1766,6 +1771,7 @@ components:
       properties:
         amount:
           format: int32
+          maximum: 1000000000
           minimum: 1
           type: integer
         type:
@@ -2365,7 +2371,6 @@ components:
             - assistant_busy
             - assistant_daily_limit
             - assistant_not_found
-            - assistant_off
             - auto_needs_hours
             - bad_claim_code
             - bad_cursor
@@ -2591,6 +2596,7 @@ components:
         counted:
           description: Rupiah really there
           format: int64
+          maximum: 1000000000
           minimum: 0
           type: integer
         explained:
@@ -2613,6 +2619,7 @@ components:
         amount:
           description: Rupiah
           format: int64
+          maximum: 1000000000
           minimum: 1
           type: integer
         amountBefore:
@@ -2698,6 +2705,7 @@ components:
         amount:
           description: Rupiah
           format: int64
+          maximum: 1000000000
           minimum: 1
           type: integer
         assistantPhoto:
@@ -2752,6 +2760,7 @@ components:
       properties:
         amount:
           format: int64
+          maximum: 1000000000
           minimum: 1
           type: integer
         note:
@@ -3152,6 +3161,7 @@ components:
         unitPrice:
           description: "As the phone showed it: a changed price is refused, never charged silently"
           format: int32
+          maximum: 1000000000
           minimum: 0
           type: integer
       required:
@@ -3247,7 +3257,7 @@ components:
       additionalProperties: false
       properties:
         fullName:
-          maxLength: 200
+          maxLength: 40
           type: string
         language:
           enum:
@@ -3511,6 +3521,7 @@ components:
           type: object
         openingBalance:
           format: int64
+          maximum: 1000000000
           minimum: 0
           type: integer
         photoUrl:
@@ -4658,7 +4669,7 @@ components:
       additionalProperties: false
       properties:
         fullName:
-          maxLength: 200
+          maxLength: 40
           type: string
         phone:
           description: Empty clears it
@@ -4708,6 +4719,7 @@ components:
         sent:
           description: "Paying: Rupiah really sent, often rounded up; left out: the total"
           format: int64
+          maximum: 1000000000
           minimum: 0
           type: integer
         status:
@@ -4744,7 +4756,7 @@ components:
           minimum: -180
           type: number
         name:
-          maxLength: 100
+          maxLength: 40
           type: string
         openTime:
           examples:
@@ -5090,6 +5102,7 @@ components:
         price:
           description: "Rupiah: this line's own, when there is a cost"
           format: int64
+          maximum: 1000000000
           minimum: 0
           type: integer
         unit:
@@ -5177,6 +5190,7 @@ components:
         total:
           description: "Rupiah; none: the prices together"
           format: int64
+          maximum: 1000000000
           minimum: 0
           type: integer
       required:
@@ -5237,6 +5251,7 @@ components:
         total:
           description: "Rupiah; none: the prices together"
           format: int64
+          maximum: 1000000000
           minimum: 0
           type: integer
       required:
@@ -5683,6 +5698,7 @@ components:
         price:
           description: "Rupiah: this one's own"
           format: int64
+          maximum: 1000000000
           minimum: 0
           type: integer
       required:

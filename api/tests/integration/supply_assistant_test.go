@@ -12,7 +12,6 @@ import (
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/tools"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
@@ -73,6 +72,13 @@ func TestSupplyToolsBuy(t *testing.T) {
 	x.asks("buy", `{"lines":[{"item":"tea","amount":1}]}`, "Black tea", "Green tea")
 	x.asks("buy", `{"lines":[{"item":"Sugar","amount":2,"unit":"karung"}]}`, "counted by the pack, not by the karung")
 	x.asks("check", `{"lines":[{"item":"Sugar","counted":5,"unit":"kg"}]}`, "counted by the pack, not by the kg")
+	// A receipt says pcs of anything: taken as the item's own, and the card says so.
+	if c := x.make("buy", `{"lines":[{"item":"Sugar","amount":5,"unit":"pcs"},{"item":"Cups","amount":2,"unit":"pak"}]}`); c.Lines[0].Unit != "pack" || c.Lines[0].Said != "5 pcs" || c.Lines[1].Said != "" {
+		t.Errorf("pcs of sugar: %+v", c.Lines)
+	}
+	if c := x.make("check", `{"lines":[{"item":"Sugar","counted":3,"unit":"botol"}]}`); c.Lines[0].Unit != "pack" || c.Lines[0].Said != "3 botol" {
+		t.Errorf("a bottle of sugar: %+v", c.Lines)
+	}
 	x.asks("buy", `{"lines":[{"item":"Honey","amount":3,"unit":"kg","new":true}]}`, "Honey is new", "whole packs")
 	x.asks("buy", `{"lines":[{"item":"Syrup","amount":3,"new":true}]}`, "Syrup is new")
 	// The first price ever: from which pocket.
@@ -252,7 +258,7 @@ func TestSupplyCards(t *testing.T) {
 	photos := files.NewStorage(storage.URL, "test-secret-key")
 	pool := testkit.DB(t)
 	giveChat(t, pool, testkit.AdminA, "admin")
-	a := testkit.NewAPIWith(t, pool, testkit.Options{Flags: testkit.Flags{handler.AssistantFlag: true}, StorageURL: storage.URL})
+	a := testkit.NewAPIWith(t, pool, testkit.Options{StorageURL: storage.URL})
 	k := &assistantKit{t: t, pool: pool, a: a, cookie: testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice"))}
 	n := 0
 	sk := supplyKit{t: t, a: a, pool: pool, app: "backoffice", who: k.cookie, n: &n}
