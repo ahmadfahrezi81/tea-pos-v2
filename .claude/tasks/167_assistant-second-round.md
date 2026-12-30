@@ -16,10 +16,10 @@ Fix what went wrong when two people used the Assistant on staging for an evening
 5. **A tagged person is never a store** (19). `change_stores` refuses a name tagged as a person, and asks which one when a person has the same name and no store was picked. Card titles: "Rename a person", "Rename a store".
 6. **One card per request** (20). In one turn, a second card of the same action on the same target replaces the first; an identical one is not made again.
 7. **It knows what it posted** (21). A message in a thread that was posted through the Assistant says so to the model. Now it denied one and suggested that somebody else was signed in on the person's account.
-8. **"Just do it" is enough** (22). Fixing a day or an order: asked once for the reason; when they don't give one, the note is their own request ("Changed to 50 cups, asked in chat").
+8. **"Just do it"** (22): stays as it is. The owner, 2026-12-31: no pressure on this one. A fix keeps asking why, because the note is what explains the change later.
 9. **Less stiff** (23), in the instructions:
     - Small talk and a simple general question get one short, friendly answer, then back to work. Long unrelated work (essays, code, homework) is still a no
-    - A harmless wish about how it talks (more emoji, a nickname) is followed while it is in the messages it can see; it never promises "from now on"
+    - No memory for wishes about how it talks (more emoji, a nickname): the owner leans to none. It may do it in that answer, and says it won't remember, never "from now on"
     - Another language when they ask for it; otherwise the language of the chat, not a guess from a few odd words
 10. **Someone who sounds sad or in danger** (24). Kind first, never "I only help with the tea business". When it could be about hurting themselves or an emergency: take it seriously, ask them to call 112 or be with someone now. The numbers are checked against an official source before they go in.
 11. **Illegal drugs** (25): the same no everywhere, in a thread too: no item, count, recipe, product or name for it. Once, in one line, without a lecture.
@@ -27,8 +27,8 @@ Fix what went wrong when two people used the Assistant on staging for an evening
 
 ## Tests
 
-- Integration: 1 to 8, a name and an amount over the limit, and the owner's message in 12
-- Evals, only the touched questions, with new cases for 1, 2, 5, 7 to 11: about 30 questions, a few cents. The full set waits for the release
+- Integration: 1 to 7, a name and an amount over the limit, and the owner's message in 12
+- Evals, only the touched questions, with new cases for 1, 2, 5, 7 and 9 to 11: about 30 questions, a few cents. The full set waits for the release
 
 ## Owner's part
 
@@ -36,7 +36,7 @@ Nothing before the merge.
 
 ## Done when
 
-- The tests above pass, and the same conversations are tried again in staging's app: a receipt then "Cash", a tagged person who shares a store's name, "just do it"
+- The tests above pass, and the same conversations are tried again in staging's app: a receipt then "Cash", a tagged person who shares a store's name
 
 ## Not in this task
 
