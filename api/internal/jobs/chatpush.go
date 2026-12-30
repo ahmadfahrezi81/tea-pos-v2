@@ -14,6 +14,7 @@ import (
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/push"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
@@ -268,6 +269,7 @@ func pushBody(m store.LatestChatMessageRow, lang string) string {
 			text = "📷 Photo"
 		}
 	}
+	text = domain.PlainMarks(text)
 	if utf8.RuneCountInString(text) > 180 {
 		text = string([]rune(text)[:180]) + "…"
 	}

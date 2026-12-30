@@ -283,6 +283,7 @@
             "cost": "Menyiapkan harga",
             "change": "Menyiapkan perubahan",
             "other": "Mencari",
+            "times": "{n} kali",
             "today": "hari ini",
             "yesterday": "kemarin",
             "tomorrow": "besok",

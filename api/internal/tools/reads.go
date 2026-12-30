@@ -42,7 +42,7 @@ type SalesInput struct {
 	ByDay    bool   `json:"byDay,omitempty" jsonschema:"also each day's totals (all stores together, or the one store)"`
 	Products bool   `json:"products,omitempty" jsonschema:"also what sold, most first (top 20)"`
 	Sellers  bool   `json:"sellers,omitempty" jsonschema:"also each person's cups in the range, most first (all stores together, or the one store)"`
-	Hours    bool   `json:"hours,omitempty" jsonschema:"also each hour's cups and sales, for one day only"`
+	Hours    bool   `json:"hours,omitempty" jsonschema:"also each hour's cups and sales, for one day only: hour 10 is everything from 10:00 to 11:00"`
 	TeaLeft  bool   `json:"teaLeft,omitempty" jsonschema:"also the litres of tea left over at closing, each day it was measured"`
 }
 

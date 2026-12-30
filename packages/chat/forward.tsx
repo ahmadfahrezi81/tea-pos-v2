@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 
 import { eventText } from "./events";
 import { channelName, KIND_ICON } from "./labels";
+import { plainText } from "./marks";
 import { hasScreen, ScreenCard } from "./screens";
 import { SystemFace } from "./SystemFace";
 import { withEmoji } from "./emoji/Twemoji";
@@ -28,7 +29,7 @@ export function ForwardCard({ fw }: { fw: ChatForward }) {
     const [photo, setPhoto] = useState(false);
     const Icon = KIND_ICON[fw.channelKind];
     const where = channelName({ kind: fw.channelKind, name: fw.channelName }, t);
-    const text = fw.event ? eventText(fw, t, locale) : fw.body;
+    const text = fw.event ? eventText(fw, t, locale) : plainText(fw.body);
     const open = () =>
         void navigate({
             to: fw.root

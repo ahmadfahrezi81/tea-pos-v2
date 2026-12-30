@@ -11,9 +11,11 @@ func TestLanguage(t *testing.T) {
 		"@Assistant 5 left":                              "en",
 		"We bought 10 kg of sugar for 180rb":             "en",
 		"Post in General: we are closed for the holiday": "en",
-		"cash":   "",
-		"Gula 5": "id",
-		"":       "",
+		"kasnya, sejak kapan?":                           "id",
+		"gajinya Rudi":                                   "id",
+		"cash":                                           "",
+		"Gula 5":                                         "id",
+		"":                                               "",
 	} {
 		if got := Language(text); got != want {
 			t.Errorf("Language(%q) = %q, want %q", text, got, want)

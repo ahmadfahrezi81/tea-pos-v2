@@ -283,6 +283,7 @@
             "cost": "Preparing a price",
             "change": "Preparing a change",
             "other": "Looking",
+            "times": "{n} times",
             "today": "today",
             "yesterday": "yesterday",
             "tomorrow": "tomorrow",

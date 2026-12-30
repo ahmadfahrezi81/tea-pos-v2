@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { whenWords } from "./steps";
+import { together, whenWords } from "./steps";
 
 const words = (when: string) => whenWords(when, (key) => key, "en");
 
@@ -15,4 +15,14 @@ test("a step's time as people say it", () => {
 test("anything else is left out", () => {
     for (const when of ["current", "someday", "2025-13-45", "2025-10-01..soon"])
         expect(words(when)).toBe("");
+});
+
+test("the same look-up about the same thing is one line", () => {
+    const day = (about: string) => ({ tool: "day", about, done: true });
+    expect(
+        together([day("Laladon"), day("Pagelaran"), day("Laladon")]).map((s) => [s.about, s.times]),
+    ).toEqual([
+        ["Laladon", 2],
+        ["Pagelaran", 1],
+    ]);
 });

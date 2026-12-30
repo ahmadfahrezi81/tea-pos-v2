@@ -66,6 +66,18 @@ export function whenWords(when: string, t: (key: MessageKey) => string, locale: 
     return `${formatDate(from!, locale)} – ${formatDate(to!, locale)}`;
 }
 
+/** The same look-up about the same thing is one line, however many days it took. */
+export function together(steps: Step[]): (Step & { times: number })[] {
+    const out = new Map<string, Step & { times: number }>();
+    for (const s of steps) {
+        const key = `${s.tool} ${s.about ?? ""}`;
+        const first = out.get(key);
+        if (first) first.times++;
+        else out.set(key, { ...s, times: 1 });
+    }
+    return [...out.values()];
+}
+
 /** What it does, one line under another as it goes, until the answer takes their place. */
 export function Working({ since, steps }: { since: string; steps: Step[] }) {
     const t = useT();
@@ -76,38 +88,42 @@ export function Working({ since, steps }: { since: string; steps: Step[] }) {
         const timer = setTimeout(() => setSlow(true), Math.max(0, left));
         return () => clearTimeout(timer);
     }, [since]);
-    const line = (s: Step) =>
+    const line = (s: Step, times = 1) =>
         [
             t(
                 TOOLS[s.tool] ??
                     (s.tool.startsWith("change_") ? "chat.steps.change" : "chat.steps.other"),
             ),
             s.about,
-            s.when && whenWords(s.when, t, locale),
+            times > 1
+                ? t("chat.steps.times").replace("{n}", String(times))
+                : s.when && whenWords(s.when, t, locale),
         ]
             .filter(Boolean)
             .join(" · ");
     const now = steps.find((s) => !s.done);
     return (
         <div role="status" className="space-y-1 py-0.5 text-[16px] text-gray-700">
-            {steps
-                .filter((s) => s.done)
+            {together(steps.filter((s) => s.done))
                 .slice(-SHOWN)
-                .map((s, i) => (
-                    <p key={i} className="flex items-start gap-2">
+                .map((s) => (
+                    <p
+                        key={`${s.tool} ${s.about ?? ""}`}
+                        className="flex animate-fade-in items-start gap-2"
+                    >
                         <Check
                             size={18}
                             strokeWidth={3}
                             className="mt-0.5 shrink-0 text-green-700"
                         />
-                        <span className="min-w-0 wrap-anywhere">{line(s)}</span>
+                        <span className="min-w-0 wrap-anywhere">{line(s, s.times)}</span>
                     </p>
                 ))}
             <p className="flex items-start gap-2">
                 <span className="mt-0.5 shrink-0 animate-spin [animation-duration:2.4s]">
                     <AssistantFace size={18} bare />
                 </span>
-                <span className="min-w-0 wrap-anywhere">
+                <span key={now ? line(now) : ""} className="min-w-0 animate-fade-in wrap-anywhere">
                     {now ? `${line(now)}…` : t(slow ? "chat.stillWorking" : "chat.thinking")}
                 </span>
             </p>

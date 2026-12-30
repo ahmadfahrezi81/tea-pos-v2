@@ -325,7 +325,7 @@ func (r *Runner) answer(s *tools.Session, reply *model.Message, turn []model.Mes
 		}
 	}
 	text, link := tools.TakeCard(reply.Content, results)
-	reply.Content = strings.TrimSpace(sentAt.ReplaceAllString(text, ""))
+	reply.Content = domain.OneStar(strings.TrimSpace(sentAt.ReplaceAllString(text, "")))
 	button := repeatedCard(turn)
 	// A list is what they asked besides; under several cards it is the cards again.
 	list := strings.Contains(reply.Content, "\n- ") && (button != severalCards || lookedUp(turn))
@@ -489,7 +489,11 @@ func (r *Runner) conversation(ctx context.Context, turn store.GetAssistantTurnRo
 			messages = append(messages, model.Message{Role: past[i].Role, Content: content})
 		}
 	}
+	question := ""
 	for _, m := range steps {
+		if m.Role == "user" {
+			question = m.Content
+		}
 		if s.Tagged, err = taggedIn(m.Tagged, s.Tagged); err != nil {
 			return nil, 0, err
 		}
@@ -503,7 +507,15 @@ func (r *Runner) conversation(ctx context.Context, turn store.GetAssistantTurnRo
 	if err != nil {
 		return nil, 0, err
 	}
-	now := whoAndWhen(s, time.Now()) + cardsMade(cards, time.Now())
+	// When the last question was asked: a card from before it is not what their next words are about.
+	var last time.Time
+	if i := slices.IndexFunc(past, func(m store.AssistantEarlierRow) bool { return m.Role == "user" }); i >= 0 {
+		last = past[i].CreatedAt.Time
+	}
+	now := whoAndWhen(s, time.Now()) + cardsMade(cards, last, time.Now())
+	if domain.Language(question) == "id" {
+		now += "\nTheir message is in Indonesian: the whole answer is too."
+	}
 	if turn.ThreadID.Valid {
 		now += "\n\n" + threadRules
 	}
@@ -580,8 +592,9 @@ func (r *Runner) read(ctx context.Context, paths []string) ([]string, error) {
 }
 
 // cardsMade is the chat's last cards and how each ended: past turns carry no tool steps, so without
-// it the model would deny making them, or guess whether one was saved.
-func cardsMade(cards []store.AssistantEarlierPreviewsRow, now time.Time) string {
+// it the model would deny making them, or guess whether one was saved. One from before the last
+// question is marked: a card still waiting once took every "make it shorter" to itself.
+func cardsMade(cards []store.AssistantEarlierPreviewsRow, last, now time.Time) string {
 	if len(cards) == 0 {
 		return ""
 	}
@@ -597,6 +610,9 @@ func cardsMade(cards []store.AssistantEarlierPreviewsRow, now time.Time) string 
 			end = "it ended without a tap: nothing was saved"
 		} else if end == "" {
 			end = "still waiting for their tap: nothing is saved yet"
+		}
+		if c.CreatedAt.Time.Before(last) {
+			end = "from before your last answer, so only what they name can be about it; " + end
 		}
 		fmt.Fprintf(&b, "\n- %s, made %s, %s: %s", c.ToolName.String, c.CreatedAt.Time.In(domain.WIB).Format(sentFormat), end, c.Content)
 	}

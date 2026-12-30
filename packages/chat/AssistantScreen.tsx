@@ -57,6 +57,7 @@ import {
     FloatingDay,
     MessageList,
     MessageText,
+    riseAfter,
     Row,
     SendButton,
     keepMoney,
@@ -398,6 +399,10 @@ function Answer({
     const t = useT();
     const locale = useLocale();
     const { question: q, answer: a, cards } = turn;
+    // Watched while it worked: its answer comes in. One already there when the chat opened never moves.
+    const [rising] = useState(isWorking(q?.status));
+    const part = (i: number) =>
+        rising ? { className: "mt-2 animate-rise-in", style: riseAfter(i) } : { className: "mt-2" };
     const { handlers, pressing } = useHold(() => a && onHold(a));
     const failed = q?.status === "failed" ? (FAILURES[q.error ?? ""] ?? OURS) : undefined;
     const askAgain = q && onAsk ? () => onAsk(askedBefore(q)) : undefined;
@@ -423,11 +428,11 @@ function Answer({
     else
         body = (
             <>
-                {a?.text && <MessageText text={keepMoney(a.text)} />}
+                {a?.text && <MessageText answer rising={rising} text={keepMoney(a.text)} />}
                 {cards.map(
-                    (m) =>
+                    (m, i) =>
                         m.card && (
-                            <div key={m.id} className="mt-2">
+                            <div key={m.id} {...part(i + 1)}>
                                 <DecisionCard
                                     id={m.id}
                                     card={m.card}
@@ -438,7 +443,7 @@ function Answer({
                         ),
                 )}
                 {a?.link && (
-                    <div className="mt-2">
+                    <div {...part(1)}>
                         <ScreenCard link={a.link} />
                     </div>
                 )}
