@@ -4,7 +4,7 @@
 
 ## The goal
 
-One release with everything since 2026.12.17: the Assistant, Office levels, Supply, the Inbox, the new chat look. The Assistant starts switched off, is tried by the owner in production, then goes on for everyone.
+One release with everything since 2026.12.17: the Assistant, Office levels, Supply, the Inbox, the new chat look. There is no flag any more (task 167): the Assistant is on for everyone the moment this release is live, so everything below is in place **before** the release PR merges. Without the key, questions would be saved and never answered.
 
 ## The plan
 
@@ -14,21 +14,20 @@ One release with everything since 2026.12.17: the Assistant, Office levels, Supp
 4. **Migrations,** checked on a copy of staging: every one from tasks 135 to 153, in order, and the levels of task 147 twice. On that copy the version before is also started once, on a VIP chat that already has the Assistant's messages, since going back means that
 5. **What's new and the Help guide** (task 146), both languages; `about.md` and `instructions.md` read once more against what is really there
 6. **Cleaning up:** the `move_developer` job goes in the release after this one
-7. **The release** with the `release` skill, the flag `feature-assistant` off
-8. **After it:** the owner sets the levels in UAC, types the first Supply list, and gets the flag alone; 5 questions and one card in production; then everyone
+7. **The release** with the `release` skill
+8. **After it:** the owner sets the levels in UAC, types the first Supply list, and asks 5 questions and saves one card in production
 9. **The first week:** cost a day, failed turns and thumbs down, read from PostHog and told to the owner on days 1, 3 and 7
 
 ## Owner's part, all before the release PR merges
 
 - **OpenRouter:** the owner tops up the credit (2026-12-24: good testing matters more than what it costs). The workspace's budget of $5 a month is a setting of its own and has to go up too, to at least $10, or it stops the Assistant whatever the credit is
 - **Infisical, `prod`, folder `/app`:** `OPENROUTER_API_KEY` is there. Add what is missing of `ASSISTANT_SIGNING_KEY` (`openssl rand -hex 32`, a new one, not staging's), `ASSISTANT_MODELS`, `ASSISTANT_HOSTS` and `ASSISTANT_DAILY_CAP_USD`
-- **PostHog, production:** the flag `feature-assistant` does not exist there yet (looked up 2026-12-24). Claude makes it, switched off, after telling the owner
 - **The Approve** of the migrations, and the merge
 - **Afterwards in UAC:** the one other Office admin becomes a member
 
 ## If it goes wrong
 
-- **The Assistant:** the flag off, at once; everything else keeps working
+- **The Assistant:** `ASSISTANT_DAILY_CAP_USD` at `0.0001` in Infisical `prod`: every question is told that today's limit is reached, and nothing is spent; everything else keeps working
 - **Supply's messages:** both jobs stop when no item is watched or due
 - **Anything else:** `docs/runbook.md`, roll back. The version before keeps working on the new tables, but it can't save the levels of someone who is an Office member: they keep what they have (task 147, step 5)
 
