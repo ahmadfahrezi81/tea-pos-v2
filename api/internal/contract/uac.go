@@ -101,7 +101,7 @@ type SetUacDetailsInput struct {
 	Tenant string `path:"tenant"`
 	UserID string `path:"userId" format:"uuid"`
 	Body   struct {
-		FullName string `json:"fullName" maxLength:"200"`
+		FullName string `json:"fullName" maxLength:"40"`
 		Phone    string `json:"phone" maxLength:"30" doc:"Empty clears it"`
 	}
 }

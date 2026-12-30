@@ -58,7 +58,7 @@ type MeStore struct {
 type MePatchInput struct {
 	Body struct {
 		Language string  `json:"language,omitempty" required:"false" enum:"en,id"`
-		FullName *string `json:"fullName,omitempty" required:"false" maxLength:"200"`
+		FullName *string `json:"fullName,omitempty" required:"false" maxLength:"40"`
 		Phone    *string `json:"phone,omitempty" required:"false" maxLength:"30" doc:"Empty clears it"`
 	}
 }

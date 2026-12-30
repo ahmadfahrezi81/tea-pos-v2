@@ -27,6 +27,7 @@
         "./icon": "./lib/icon.ts",
         "./closeOnBack": "./lib/closeOnBack.ts",
         "./lazySheet": "./lib/lazySheet.tsx",
+        "./limits": "./lib/limits.ts",
         "./ListRow": "./layout/ListRow.tsx",
         "./LoadMore": "./feedback/LoadMore.tsx",
         "./ImagePreview": "./feedback/ImagePreview.tsx",

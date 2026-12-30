@@ -1,6 +1,7 @@
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { ICON } from "../lib/icon";
+import { NUMBER_MAX } from "../lib/limits";
 
 const show = (v: number | null, raw: boolean) =>
     v === null ? "" : raw ? String(v) : v.toLocaleString("id-ID");
@@ -47,7 +48,9 @@ export function NumberInput({
         setText(show(value, raw));
     }
     const change = (input: string) => {
-        const digits = input.replace(/\D/g, "");
+        const typed = input.replace(/\D/g, "");
+        // A digit too many is not taken, as with a text's maxLength.
+        const digits = Number(typed) > NUMBER_MAX ? text.replace(/\D/g, "") : typed;
         const num = digits === "" ? null : Number(digits);
         setText(num === null || raw ? digits : num.toLocaleString("id-ID"));
         setLast(num);

@@ -14,7 +14,7 @@ type StoreSettings struct {
 
 // StoreChange is a store's fields, set at once: a new store or an edit.
 type StoreChange struct {
-	Name      string   `json:"name" maxLength:"100"`
+	Name      string   `json:"name" maxLength:"40"`
 	Address   string   `json:"address" maxLength:"300" doc:"Empty clears it"`
 	Latitude  *float64 `json:"latitude,omitempty" minimum:"-90" maximum:"90" doc:"Leave out for none"`
 	Longitude *float64 `json:"longitude,omitempty" minimum:"-180" maximum:"180" doc:"Leave out for none"`
