@@ -1,6 +1,6 @@
 # Task 167 — The Assistant: fixes from two people using it
 
-**Status: planned 2026-12-31, waiting on the owner's review.**
+**Status: planned 2026-12-31. The owner is still collecting feedback: not built until they say go.**
 
 ## The goal
 
