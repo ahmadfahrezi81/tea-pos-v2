@@ -207,7 +207,7 @@ LEFT JOIN users u ON u.id = m.author_id
 WHERE m.deleted_at IS NULL AND m.id <> @message_id::uuid AND (m.id = @root_id::uuid OR m.id IN (
     SELECT r.id FROM chat_messages r
     WHERE r.thread_root_id = @root_id::uuid AND r.in_thread AND r.deleted_at IS NULL AND r.id <> @message_id::uuid
-        AND (r.author_type = 'assistant' OR r.created_at <= (SELECT x.created_at FROM chat_messages x WHERE x.id = @message_id::uuid))
+        AND (r.author_type = 'assistant' OR r.created_at <= (SELECT coalesce(x.edited_at, x.created_at) FROM chat_messages x WHERE x.id = @message_id::uuid))
     ORDER BY r.created_at DESC, r.id DESC
     LIMIT 20))
 ORDER BY m.created_at, m.id;
@@ -252,13 +252,36 @@ ORDER BY seq;
 -- The Assistant's message in a thread; its first message changes too. Stamped by the clock, so it
 -- stands after a question saved in the same transaction.
 WITH line AS (
-    INSERT INTO chat_messages (tenant_id, channel_id, author_type, body, metadata, thread_root_id, in_thread, created_at)
-    VALUES (@tenant_id, @channel_id, 'assistant', @body, @metadata, @root_id, true, clock_timestamp())
+    INSERT INTO chat_messages (tenant_id, channel_id, author_type, body, metadata, thread_root_id, in_thread, mentioned, created_at)
+    VALUES (@tenant_id, @channel_id, 'assistant', @body, @metadata, @root_id, true, @mentioned::uuid[], clock_timestamp())
     RETURNING id
 ), touched AS (
     UPDATE chat_messages SET changed_at = now() WHERE id = @root_id
 )
 SELECT id FROM line;
+
+-- name: OthersInThread :one
+-- Whether someone besides this person wrote in the thread.
+SELECT EXISTS (
+    SELECT 1 FROM chat_messages m
+    WHERE (m.id = @root_id::uuid OR (m.thread_root_id = @root_id::uuid AND m.in_thread))
+        AND m.author_type = 'user' AND m.author_id <> @user_id::uuid AND m.deleted_at IS NULL)::bool;
+
+-- name: AskedInThread :one
+-- Whether a message in the thread was the person's question already.
+SELECT EXISTS (
+    SELECT 1 FROM assistant_turns t
+    JOIN assistant_chats c ON c.id = t.chat_id
+    WHERE c.thread_id = @root_id::uuid AND c.user_id = @user_id AND t.message_id = @message_id::uuid)::bool;
+
+-- name: ThreadRatings :many
+-- The answers a person got in a thread, to rate, and what they thought of each.
+SELECT t.id, t.answer_id::uuid AS answer_id,
+    (CASE WHEN t.marked_good_at IS NOT NULL THEN 'good' WHEN t.marked_wrong_at IS NOT NULL THEN 'bad' ELSE '' END)::text AS rating
+FROM assistant_turns t
+JOIN assistant_chats c ON c.id = t.chat_id
+WHERE c.thread_id = @root_id::uuid AND c.user_id = @user_id AND c.tenant_id = @tenant_id
+    AND t.status = 'done' AND t.answer_id IS NOT NULL;
 
 -- name: SetAssistantAnswer :exec
 UPDATE assistant_turns SET answer_id = @answer_id WHERE id = @id;

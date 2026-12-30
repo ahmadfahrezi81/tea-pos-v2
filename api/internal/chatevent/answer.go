@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/realtime"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
@@ -40,13 +41,20 @@ func PostAnswer(ctx context.Context, tx pgx.Tx, queue ThreadQueue, a Answer) (pg
 	if err != nil {
 		return pgtype.UUID{}, err
 	}
+	q := store.New(tx)
+	// Alone in a thread, nobody else could be meant.
+	mentioned := []pgtype.UUID{}
+	if others, err := q.OthersInThread(ctx, store.OthersInThreadParams{RootID: a.Root, UserID: a.To}); err != nil {
+		return pgtype.UUID{}, err
+	} else if others {
+		a.Body, mentioned = domain.TagPerson(a.Body, a.ToName), append(mentioned, a.To)
+	}
 	// A chat message's own limit.
 	if r := []rune(a.Body); len(r) > 4000 {
 		a.Body = string(r[:3999]) + "…"
 	}
-	q := store.New(tx)
 	id, err := q.InsertAssistantAnswer(ctx, store.InsertAssistantAnswerParams{
-		TenantID: a.Tenant, ChannelID: a.Channel, Body: a.Body, Metadata: raw, RootID: a.Root,
+		TenantID: a.Tenant, ChannelID: a.Channel, Body: a.Body, Metadata: raw, RootID: a.Root, Mentioned: mentioned,
 	})
 	if err != nil {
 		return id, err

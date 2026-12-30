@@ -125,6 +125,8 @@ type ChatAnswer struct {
 	To     string     `json:"to" format:"uuid"`
 	ToName string     `json:"toName"`
 	Cards  []ChatCard `json:"cards,omitempty"`
+	Turn   string     `json:"turn,omitempty" format:"uuid" doc:"What a thumb rates; only for whoever asked"`
+	Rating string     `json:"rating,omitempty" enum:"good,bad" doc:"What they thought of it"`
 }
 
 // ChatCard is one of its cards; what it cost and anyone's pay are left out for someone without the Office.

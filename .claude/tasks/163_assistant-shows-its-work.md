@@ -1,6 +1,6 @@
 # Task 163 — The Assistant shows its work
 
-**Status: built 2026-12-30, waiting on the PR. Integration, end to end: pass. Evals: 211 of 214 (the 3 misses are wording only). Tried on a local copy of staging. After the deploy: the same questions on staging's phone screens.**
+**Status: done 2026-12-30, [PR 306](https://github.com/ahmadfahrezi81/tea-pos-v2/pull/306), on staging. Integration, end to end: pass. Evals: 211 of 214 (the 3 misses are wording only). Checked on staging's iPhone simulator: the new error message, an answer in about 10 seconds. Production waits for the release (task 154).**
 
 ## The goal
 

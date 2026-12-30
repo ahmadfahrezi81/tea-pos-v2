@@ -66,6 +66,7 @@ import { FailedMenu, MessageMenu, useHold } from "./menu";
 import { ForwardCard, LinkPreview, messageLinkIn } from "./forward";
 import ShareSheet from "./ShareSheet";
 import { withMentions } from "./mentions";
+import { ThreadThumbs } from "./Thumbs";
 import { PhotoGrid, Photos } from "./photos";
 import { Reactions, toggleReaction } from "./reactions";
 import { draftKey, readDraft, saveDraft } from "./draft";
@@ -641,8 +642,8 @@ const JOIN_MS = 5 * 60_000;
 
 /** Whether a message names me (or everyone), as the server saved it (task 102): its row is tinted, as Slack's. */
 function mentions(m: ChatMessage, me: string) {
-    // System's @everyone cards are not tinted: yellow is for a person naming you.
-    return !!m.authorId && !!m.mentions?.some((x) => x === me || x === "everyone");
+    // System's @everyone cards are not tinted: yellow is for a person, or the Assistant, naming you.
+    return (!!m.authorId || !!m.answer) && !!m.mentions?.some((x) => x === me || x === "everyone");
 }
 
 /** A message with a card (System's, the Assistant's, a shared screen): its name and photo always show (task 080). */
@@ -886,6 +887,7 @@ function Message({
                         />
                     </div>
                 ))}
+            {!m.deleted && m.answer?.turn && <ThreadThumbs m={m} />}
             {!m.deleted && !!m.photos?.length && (
                 <div className="mt-1.5">
                     <Photos photos={m.photos} />

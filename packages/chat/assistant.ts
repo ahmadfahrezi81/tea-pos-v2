@@ -176,29 +176,39 @@ export function useAsk(onAsked: (text: string) => void, onFailed: (asked: Asked)
 }
 
 /** What a tap on a thumb means: the same one again takes it back. */
-const tapped = (m: AssistantMessage, rating: Rating) => (m.rating === rating ? undefined : rating);
+export const tapped = (now: Rating | undefined, tap: Rating) => (now === tap ? undefined : tap);
 
-/** Thumbs up or down on an answer, saved in the order they were tapped. */
-export function useRate() {
+/** Thumbs up or down on an answer, shown at once and saved in the order they were tapped. */
+export function useSaveRating(
+    show: (id: string, rating: Rating | undefined) => void,
+    refetch: () => void,
+) {
     const t = useT();
     const tenant = useSlug();
-    const { patch, refetch } = usePatch();
     return useApiMutation(
-        async ({ m, rating }: { m: AssistantMessage; rating: Rating }) => {
+        async ({ turn, rating }: { id: string; turn: string; rating: Rating | undefined }) => {
             const { error } = await api.PUT("/tenants/{tenant}/assistant/turns/{id}/rating", {
-                params: { path: { tenant, id: m.turn } },
-                body: { rating: tapped(m, rating) ?? "none" },
+                params: { path: { tenant, id: turn } },
+                body: { rating: rating ?? "none" },
             });
             if (error) throw error;
         },
         {
             scope: { id: "assistant-rating" },
-            onMutate: ({ m, rating }) => patch(m.id, (x) => ({ ...x, rating: tapped(m, rating) })),
+            onMutate: ({ id, rating }) => show(id, rating),
             onError: (error) => {
                 showFailure(t, error);
-                void refetch();
+                refetch();
             },
         },
+    );
+}
+
+export function useRate() {
+    const { patch, refetch } = usePatch();
+    return useSaveRating(
+        (id, rating) => patch(id, (m) => ({ ...m, rating })),
+        () => void refetch(),
     );
 }
 

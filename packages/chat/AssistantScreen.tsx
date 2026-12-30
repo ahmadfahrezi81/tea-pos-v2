@@ -9,7 +9,7 @@ import { Avatar } from "@tea-pos/ui/Avatar";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
-import { Asterisk, Clock, Lock, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Asterisk, Clock, Lock } from "lucide-react";
 import {
     Fragment,
     useEffect,
@@ -30,6 +30,7 @@ import {
     useAssistantChat,
     useEveryone,
     useReadAnswers,
+    tapped,
     useRate,
     type Asked,
     type AssistantMessage,
@@ -50,6 +51,7 @@ import { DecisionCard } from "./cards";
 import { draftKey, readDraft, saveDraft } from "./draft";
 import { withMentions } from "./mentions";
 import { AssistantMenu, useHold } from "./menu";
+import { Thumbs } from "./Thumbs";
 import {
     ChatTitle,
     DayLine,
@@ -110,6 +112,8 @@ function AssistantChat() {
     const [sent, setSent] = useState(0);
     const [held, setHeld] = useState<AssistantMessage | null>(null);
     const rate = useRate();
+    const rateAnswer = (m: AssistantMessage, tap: Rating) =>
+        rate.mutate({ id: m.id, turn: m.turn, rating: tapped(m.rating, tap) });
     const ask = useAsk(
         (asked) => {
             if (readDraft(draft) === asked) saveDraft(draft, "");
@@ -215,7 +219,7 @@ function AssistantChat() {
                             active={!!turn.answer && held?.id === turn.answer.id}
                             onHold={setHeld}
                             onAsk={again}
-                            onRate={(m, rating) => rate.mutate({ m, rating })}
+                            onRate={rateAnswer}
                         />
                     </Fragment>
                 );
@@ -260,41 +264,11 @@ function AssistantChat() {
                 <AssistantMenu
                     text={held.text ?? ""}
                     rating={held.rating}
-                    onRate={
-                        held.role === "user"
-                            ? undefined
-                            : (rating) => rate.mutate({ m: held, rating })
-                    }
+                    onRate={held.role === "user" ? undefined : (rating) => rateAnswer(held, rating)}
                     onClose={() => setHeld(null)}
                 />
             )}
         </MessageList>
-    );
-}
-
-const THUMBS = [
-    ["good", ThumbsUp, "chat.goodAnswer"],
-    ["bad", ThumbsDown, "chat.badAnswer"],
-] as const;
-
-/** Good or bad, under the newest answer: one tap, and the same tap takes it back. */
-function Thumbs({ rating, onRate }: { rating?: Rating; onRate: (rating: Rating) => void }) {
-    const t = useT();
-    return (
-        <div className="-ml-2.5 flex">
-            {THUMBS.map(([value, Icon, label]) => (
-                <button
-                    key={value}
-                    type="button"
-                    aria-label={t(label)}
-                    aria-pressed={rating === value}
-                    onClick={() => onRate(value)}
-                    className={`flex size-10 items-center justify-center active:opacity-60 ${rating === value ? "text-violet-600" : "text-gray-600"}`}
-                >
-                    <Icon size={20} fill={rating === value ? "currentColor" : "none"} />
-                </button>
-            ))}
-        </div>
     );
 }
 

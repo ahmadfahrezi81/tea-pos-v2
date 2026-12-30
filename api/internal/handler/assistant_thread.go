@@ -1,17 +1,18 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
+	"slices"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/idem"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/middleware"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
@@ -44,11 +45,8 @@ type threadQuestion struct {
 
 // askInThread saves the question with its message and queues the turn that answers it. Past the
 // day's limit it says so instead: the message itself is always posted.
-func askInThread(ctx context.Context, d Deps, q *store.Queries, caller auth.Caller, t threadQuestion) error {
-	tx, ok := idem.Tx(ctx)
-	if !ok {
-		return errors.New("a question in a thread is saved with its message")
-	}
+func askInThread(ctx context.Context, d Deps, tx pgx.Tx, caller auth.Caller, t threadQuestion) error {
+	q := store.New(tx)
 	spent, err := assistantSpent(ctx, d, q, caller)
 	if err != nil {
 		return err
@@ -60,7 +58,7 @@ func askInThread(ctx context.Context, d Deps, q *store.Queries, caller auth.Call
 		}
 		_, err = chatevent.PostAnswer(ctx, tx, jobs.ChatThreadPushQueue(d.Jobs), chatevent.Answer{
 			Tenant: caller.TenantID, Channel: t.channel, Root: t.root, To: caller.UserID, ToName: t.name,
-			Body: chatevent.NoAnswer(chatevent.AnswerLimit, u.PreferredLanguage),
+			Body: chatevent.NoAnswer(chatevent.AnswerLimit, cmp.Or(domain.Language(t.text), u.PreferredLanguage)),
 		})
 		return err
 	}
@@ -116,7 +114,23 @@ func answerOf(raw []byte) *contract.ChatAnswer {
 
 // fillAnswers leaves on the Assistant's cards only what this reader may see: prices and pay are the
 // Office's, and the question about a price is for whoever saved the card.
-func fillAnswers(ctx context.Context, q *store.Queries, caller auth.Caller, slug string, items []contract.ChatMessage) error {
+// Its thumbs too are theirs alone.
+func fillAnswers(ctx context.Context, q *store.Queries, caller auth.Caller, slug string, root pgtype.UUID, items []contract.ChatMessage) error {
+	if slices.ContainsFunc(items, func(m contract.ChatMessage) bool { return m.Answer != nil }) {
+		rows, err := q.ThreadRatings(ctx, store.ThreadRatingsParams{RootID: root, UserID: caller.UserID, TenantID: caller.TenantID})
+		if err != nil {
+			return err
+		}
+		mine := map[string]store.ThreadRatingsRow{}
+		for _, r := range rows {
+			mine[r.AnswerID.String()] = r
+		}
+		for _, m := range items {
+			if r, ok := mine[m.ID]; ok && m.Answer != nil && !m.Deleted {
+				m.Answer.Turn, m.Answer.Rating = r.ID.String(), r.Rating
+			}
+		}
+	}
 	var mine, others []*contract.AssistantCard
 	for _, m := range items {
 		if m.Answer == nil {

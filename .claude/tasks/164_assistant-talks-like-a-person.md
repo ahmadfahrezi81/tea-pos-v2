@@ -1,6 +1,6 @@
 # Task 164 — The Assistant talks like a person, and chat shows formatting
 
-**Status: built 2026-12-30, approved by the owner in chat, on the same branch as 163, waiting on the PR. Integration, end to end, unit: pass. The affected evals pass; two failed once each and passed on repeat ("one number" sometimes adds the stores under it). The 10 conversations again: 3.7 before, 4.7 after (our own scoring), as fast and as cheap.**
+**Status: done 2026-12-30, [PR 306](https://github.com/ahmadfahrezi81/tea-pos-v2/pull/306), on staging. Integration, end to end, unit: pass. The affected evals pass; two failed once each and passed on repeat. The 10 conversations again: 3.7 before, 4.7 after (our own scoring), as fast and as cheap. Checked on staging's iPhone simulator: bold, the draft box, "make it shorter" on the last answer. Seen once there: an answer came in below the screen and the chat did not follow it. Production waits for the release (task 154).**
 
 ## The goal
 
@@ -35,5 +35,5 @@ Ten ordinary conversations in the app (summaries, vague questions, thinking toge
 ## Later
 
 - A What's new line for bold, quotes and web links in chat, with the release's notes (this version's entries are full)
-- After the deploy to staging: check it there, then give the Assistant to one more person (the PostHog flag), and remind the owner
+- Done 2026-12-30: a second Office admin has the Assistant on staging (the PostHog flag). Ask what they tried and what went wrong
 - Words appearing as they are written (streaming): only if the light version is not enough on a real old phone

@@ -1,6 +1,7 @@
 package assistant
 
 import (
+	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -138,7 +139,15 @@ func (r *Runner) finishThread(ctx context.Context, turn store.GetAssistantTurnRo
 		}
 		a := chatevent.Answer{Tenant: turn.TenantID, Channel: turn.ChannelID, Root: turn.ThreadID, To: turn.UserID, ToName: turn.FullName}
 		if code != "" {
-			a.Body = chatevent.NoAnswer(noAnswer(code), turn.Language)
+			steps, err := q.AssistantTurnMessages(ctx, turn.ID)
+			if err != nil {
+				return err
+			}
+			lang := turn.Language
+			if len(steps) > 0 {
+				lang = cmp.Or(domain.Language(steps[0].Content), lang)
+			}
+			a.Body = chatevent.NoAnswer(noAnswer(code), lang)
 		} else if err := said(ctx, q, turn.ID, &a); err != nil {
 			return err
 		}
