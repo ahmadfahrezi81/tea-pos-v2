@@ -47,6 +47,16 @@ type AssistantMessage struct {
 	Rating string         `json:"rating,omitempty" enum:"good,bad" doc:"What the person thought of this answer; empty: not rated"`
 	Link   *ChatLink      `json:"link,omitempty" doc:"The screen the answer talks about"`
 	Card   *AssistantCard `json:"card,omitempty"`
+	// Steps: only on a question being answered now.
+	Steps []AssistantStep `json:"steps,omitempty" doc:"What the Assistant has looked at so far, in order"`
+}
+
+// AssistantStep is one thing the Assistant looks up or prepares; the phone words it.
+type AssistantStep struct {
+	Tool  string `json:"tool" doc:"The tool's name: sales, waiting, change_tasks"`
+	About string `json:"about,omitempty" doc:"The store, person, chat or thing it is about, as asked"`
+	When  string `json:"when,omitempty" doc:"last_month, 2026-12, 2026-12-20 or 2026-12-01..2026-12-20"`
+	Done  bool   `json:"done"`
 }
 
 // AssistantPhoto is a question's photo: its addresses, and where it is kept, to ask with it again.

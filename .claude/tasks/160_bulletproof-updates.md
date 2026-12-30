@@ -1,6 +1,6 @@
 # Task 160 — Updates that never break the app
 
-**Status: built 2026-12-29, waiting on the PR and on real phones. `pnpm update-test`: 14 of 25 on the app before, 26 of 26 on this one; the Android emulator 25 of 25 (one case is new since); the iPhone simulator opened every time and ended on the newest build.**
+**Status: done 2026-12-29 (PR 304), on staging. `pnpm update-test`: 14 of 25 on the app before, 26 of 26 on this one; the Android emulator 25 of 25 (one case is new since); the iPhone simulator opened every time and ended on the newest build. Real phones: the owner's, at the next staging update.**
 
 ## The goal
 

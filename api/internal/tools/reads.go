@@ -443,7 +443,8 @@ type PayOutput struct {
 	PayDay         string      `json:"payDay"`
 	Note           string      `json:"note,omitempty"`
 	Owed           int64       `json:"owed" jsonschema:"approved and not yet paid or skipped, everyone"`
-	PeopleToReview int         `json:"peopleToReview" jsonschema:"how many people have commissions or claims still to review"`
+	PeopleToReview int         `json:"peopleToReview" jsonschema:"how many people have commissions or claims still to review in this period"`
+	WaitingEver    int         `json:"waitingEver,omitempty" jsonschema:"commissions and claims still to approve in every period, older ones too: their people are not paid for them yet, and waiting says who and how much"`
 	People         []PersonPay `json:"people"`
 	Payslip        *PaySlip    `json:"payslip,omitempty"`
 	Card           string      `json:"card,omitempty" jsonschema:"asked for everyone: the card that opens this pay period"`
@@ -468,7 +469,7 @@ var payTool = define(Tool{
 		"current moves to the period before while someone there is still to be paid (the note says so). " +
 		"No bank details. The items still to approve themselves: waiting.",
 	Access: backofficeRead,
-	Routes: []string{"getPayPeriodAt", "getPayslip"},
+	Routes: []string{"getPayPeriodAt", "getPayslip", "listPayWaiting"},
 }, func(ctx context.Context, s *Session, in PayInput) (PayOutput, error) {
 	b, err := s.payPeriod(ctx, in.Period)
 	if err != nil {
@@ -484,6 +485,11 @@ var payTool = define(Tool{
 			return out, errors.New("rows is for one person: say whose")
 		}
 		out.Card = cardRef(chatevent.LinkPayPeriod, b.Start)
+		var w contract.PayWaitingOutput
+		if err := s.get(ctx, "/pay/waiting", url.Values{"limit": {"1"}}, &w.Body); err != nil {
+			return out, err
+		}
+		out.WaitingEver = w.Body.Total
 	} else {
 		one, err := matchPerson(s, in.Person, people, payoutName, payoutUser, "person in this period")
 		if err != nil {

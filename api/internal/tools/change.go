@@ -58,7 +58,7 @@ type ChangeOutput struct {
 
 // ChangeIn is in every change tool's input.
 type ChangeIn struct {
-	Replaces string `json:"replaces,omitempty" jsonschema:"only to put right an untapped card you made earlier, which this closes: one value on that card and on no other, exactly as written, like the task's title"`
+	Replaces string `json:"replaces,omitempty" jsonschema:"only to put right an untapped card you made earlier, which this closes: one value on that card and on no other, exactly as written, like the task's title or a few words of the message"`
 }
 
 func (c ChangeIn) replaces() string { return strings.TrimSpace(c.Replaces) }

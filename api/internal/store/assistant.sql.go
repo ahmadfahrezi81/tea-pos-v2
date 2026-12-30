@@ -188,6 +188,42 @@ func (q *Queries) AssistantSpentSince(ctx context.Context, arg AssistantSpentSin
 	return column_1, err
 }
 
+const assistantSteps = `-- name: AssistantSteps :many
+SELECT coalesce(tool_calls, 'null')::jsonb AS tool_calls, coalesce(tool_call_id, '')::text AS tool_call_id,
+    starts_with(content, 'error: ')::bool AS refused
+FROM assistant_messages
+WHERE turn_id = $1 AND (tool_calls IS NOT NULL OR role = 'tool')
+ORDER BY seq
+`
+
+type AssistantStepsRow struct {
+	ToolCalls  []byte
+	ToolCallID string
+	Refused    bool
+}
+
+// What the turn has asked the tools so far and what came back, in order, for the phone to show while
+// it works.
+func (q *Queries) AssistantSteps(ctx context.Context, turnID pgtype.UUID) ([]AssistantStepsRow, error) {
+	rows, err := q.db.Query(ctx, assistantSteps, turnID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AssistantStepsRow
+	for rows.Next() {
+		var i AssistantStepsRow
+		if err := rows.Scan(&i.ToolCalls, &i.ToolCallID, &i.Refused); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const assistantStores = `-- name: AssistantStores :many
 SELECT id, name FROM stores WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'active' ORDER BY name
 `
@@ -571,14 +607,17 @@ WITH t AS (
     WHERE u.id = $12
     RETURNING u.id, u.chat_id, u.status
 ), replaced AS (
-    UPDATE assistant_messages o SET result = 'cancelled', decided_at = now()
+    UPDATE assistant_messages o SET result = 'cancelled', decided_at = now(),
+        preview = CASE WHEN o.turn_id = t.id THEN NULL ELSE o.preview END
     FROM t
-    WHERE t.status = 'done' AND o.chat_id = t.chat_id AND o.turn_id <> t.id AND o.preview IS NOT NULL AND o.result IS NULL
-        AND o.created_at > now() - interval '1 hour' AND (o.tool_name IN ('buy', 'check', 'cost') OR starts_with(o.tool_name, 'change_'))
+    WHERE t.status = 'done' AND o.chat_id = t.chat_id AND o.preview IS NOT NULL AND o.result IS NULL
+        AND o.created_at > now() - interval '1 hour' AND (o.tool_name IN ('buy', 'check', 'cost', 'post') OR starts_with(o.tool_name, 'change_'))
         AND EXISTS (
             SELECT 1 FROM assistant_messages n
-            WHERE n.turn_id = t.id AND n.preview IS NOT NULL AND n.tool_name = o.tool_name
-                AND CASE WHEN starts_with(n.tool_name, 'change_') AND n.preview IS NOT NULL
+            WHERE n.turn_id = t.id AND n.preview IS NOT NULL AND n.tool_name = o.tool_name AND n.seq > o.seq
+                -- Two purchases asked for at once both stand.
+                AND (o.turn_id <> t.id OR n.tool_name NOT IN ('buy', 'check', 'cost'))
+                AND CASE WHEN (n.tool_name = 'post' OR starts_with(n.tool_name, 'change_')) AND n.preview IS NOT NULL
                     THEN strpos(o.content, nullif(n.content::jsonb ->> 'replaces', '')) > 0 ELSE true END
         )
 )
@@ -601,8 +640,9 @@ type FinishAssistantTurnParams struct {
 }
 
 // The turn's end and its numbers, and its chat as used now, in one statement. A Supply card it made
-// closes the ones of its kind still waiting: the new one holds what still stands. A change (task 162) closes
-// only the one it says it replaces, by something that card shows.
+// closes the ones of its kind still waiting: the new one holds what still stands. A change (task 162) or a
+// post (task 163) closes only the one it says it replaces, by something that card shows. One the same
+// answer replaced was never shown, so it is no card at all.
 func (q *Queries) FinishAssistantTurn(ctx context.Context, arg FinishAssistantTurnParams) error {
 	_, err := q.db.Exec(ctx, finishAssistantTurn,
 		arg.Status,

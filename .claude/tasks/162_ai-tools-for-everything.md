@@ -1,6 +1,6 @@
 # Task 162 — The Assistant can do what the person can do
 
-**Status: built 2026-12-29, waiting on the PR. Integration, end to end: pass. Evals: 180 of 205, about 20 of the 25 misses only because the staging key ran out of its month's $2; the cut-off ones and `TestHonesty` run again once it has budget.**
+**Status: done 2026-12-29 (PR 304), on staging. Integration, end to end: pass. Evals: 180 of 205, about 20 of the 25 misses only because the staging key ran out of its month's $2; run again in task 163.**
 
 ## The goal
 
@@ -23,7 +23,7 @@ Item 3 of the [feedback page](https://app.notion.com/p/44595a7154058121b0dfcf183
 ## Owner's part
 
 - Infisical, staging: `ASSISTANT_HOSTS` = `fireworks/us,baseten/us,together/us`, or delete it. It wins over the code
-- OpenRouter: raise the staging key's monthly limit, or wait for 1 January
+- OpenRouter: raise the staging key's monthly limit (done 2026-12-30: $4)
 
 ## Left out, with the reason written in the test
 

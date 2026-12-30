@@ -34,20 +34,22 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/tools"
 )
 
-// The limits of one turn (item 33): past any, it stops and says so.
+// The limits of one turn (item 33): past any, it answers with what it has (task 163).
 const (
-	MaxModelCalls = 6
-	MaxToolCalls  = 10
+	MaxModelCalls = 10
+	MaxToolCalls  = 25
 	// sameRefusals: a tool that said no this often in the same words is not asked again.
 	sameRefusals = 3
 	// MaxTokensIn caps what a turn may send in all its calls together.
-	MaxTokensIn = 200_000
+	MaxTokensIn = 300_000
 	// earlier is how many of the chat's past questions and answers go with each call (item 16).
 	earlier = 10
 	// earlierCards is how many of its last cards the model is told the end of.
 	earlierCards = 5
 	// callTimeout is one model call's limit.
 	callTimeout = 60 * time.Second
+	// stepEvery is how often at most the phone hears of new steps: each time it reads the chat again.
+	stepEvery = time.Second
 )
 
 // Why a turn failed: the phone shows words for each (in the chat task).
@@ -199,11 +201,13 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 			st.toolCalls++
 		}
 	}
-	nudged := false
+	nudged, spent := false, false
 	refused := map[string]int{}
+	var told time.Time
 	for {
-		if st.calls >= MaxModelCalls || st.in > MaxTokensIn {
-			return ErrTooMuch, nil
+		if !spent && (st.calls >= MaxModelCalls || st.toolCalls >= MaxToolCalls || st.in > MaxTokensIn) {
+			spent, defs = true, nil
+			messages = append(messages, model.Message{Role: "system", Content: "There is no more room for lookups in this question. Answer now without tools, in their language, only from the tools' answers above: what you found, then in one last line what you did not get to. Never guess that part."})
 		}
 		callCtx, cancel := context.WithTimeout(ctx, callTimeout)
 		a, err := r.Model.Chat(callCtx, turn.ChatID.String(), messages, defs)
@@ -222,6 +226,9 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 		reply := a.Message
 		reply.Role = "assistant"
 		reply.Content = strings.TrimSpace(reply.Content)
+		if len(defs) == 0 {
+			reply.ToolCalls = nil
+		}
 		hasTools := len(reply.ToolCalls) > 0
 		var link []byte
 		if !hasTools {
@@ -231,7 +238,9 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 		}
 		if !hasTools && (reply.Content == "" || a.Finish == "length") {
 			// Cut off or empty: once more with a nudge, then stop (the Errors table).
-			if nudged {
+			if nudged && spent {
+				return ErrTooMuch, nil
+			} else if nudged {
 				return ErrCutOff, nil
 			}
 			nudged = true
@@ -253,17 +262,19 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 		if !hasTools {
 			return "", nil
 		}
+		r.tellSteps(ctx, turn, &told)
 
 		stuck := false
 		// One after another, never together: the API has 4 database connections (item 33).
 		for _, c := range reply.ToolCalls {
-			if st.toolCalls >= MaxToolCalls {
-				return ErrTooMuch, nil
-			}
-			st.toolCalls++
-			content, preview, fatal := r.call(ctx, s, c)
-			if fatal != "" {
-				return fatal, nil
+			// The model must get an answer to each call it made, also past the limit.
+			content, preview := "error: not looked up, there was no more room in this question", ""
+			if st.toolCalls < MaxToolCalls {
+				st.toolCalls++
+				var fatal string
+				if content, preview, fatal = r.call(ctx, s, c); fatal != "" {
+					return fatal, nil
+				}
 			}
 			if err := r.Queries.AddAssistantMessage(ctx, store.AddAssistantMessageParams{
 				ChatID: turn.ChatID, TurnID: turn.ID, Role: "tool", Content: content,
@@ -278,11 +289,29 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 					stuck = true
 				}
 			}
+			if time.Since(told) > stepEvery {
+				r.tellSteps(ctx, turn, &told)
+			}
 		}
+		r.tellSteps(ctx, turn, &told)
 		if stuck {
 			defs = nil
 			messages = append(messages, model.Message{Role: "system", Content: "That can't be prepared like this. Answer now without tools, in their language: ask the person what is missing, in one short question. Nothing was prepared, so name no button."})
 		}
+	}
+}
+
+// tellSteps tells the person's phones to read what it is doing: saved already, so a lost one is not missed for long.
+func (r *Runner) tellSteps(ctx context.Context, turn store.GetAssistantTurnRow, told *time.Time) {
+	// In a thread everyone sees that it is typing.
+	if turn.ThreadID.Valid {
+		return
+	}
+	*told = time.Now()
+	if err := realtime.Announce(ctx, r.Queries, realtime.Event{
+		Topic: realtime.UserTopic(turn.UserID.String()), Kind: realtime.KindAssistantStep,
+	}); err != nil {
+		slog.ErrorContext(ctx, "assistant announce", "err", err)
 	}
 }
 
@@ -297,7 +326,10 @@ func (r *Runner) answer(s *tools.Session, reply *model.Message, turn []model.Mes
 	}
 	text, link := tools.TakeCard(reply.Content, results)
 	reply.Content = strings.TrimSpace(sentAt.ReplaceAllString(text, ""))
-	if button := repeatedCard(turn); button != "" && !strings.Contains(reply.Content, "?") && !strings.Contains(reply.Content, "\n- ") {
+	button := repeatedCard(turn)
+	// A list is what they asked besides; under several cards it is the cards again.
+	list := strings.Contains(reply.Content, "\n- ") && (button != severalCards || lookedUp(turn))
+	if button != "" && !list && !strings.Contains(reply.Content, "?") {
 		reply.Content = tapLine(s, button, turn, reply.Content)
 	}
 	if link == nil {
@@ -309,13 +341,35 @@ func (r *Runner) answer(s *tools.Session, reply *model.Message, turn []model.Mes
 // lookups are what a change is prepared from. An answer that lists something keeps its words.
 var lookups = map[string]bool{"find": true, "supply": true, "tasks": true, "chats": true}
 
+// lookedUp: something they may have asked, not only who is meant.
+func lookedUp(turn []model.Message) bool {
+	return slices.ContainsFunc(turn, func(m model.Message) bool { return m.Role == "tool" && m.Name != "find" && lookups[m.Name] })
+}
+
+// severalCards is repeatedCard's button when there is more than one.
+const severalCards = "several"
+
 // repeatedCard is the button ("post", "save") of a card that shows every word of what it saves, when
-// the turn looked up nothing they may have asked besides.
+// the turn looked up nothing they may have asked besides, and nothing stayed refused: only the
+// model's words say that.
 func repeatedCard(turn []model.Message) (button string) {
+	// When each tool was last refused, until a later try of it went through.
+	refused, step := map[string]int{}, 0
 	for _, m := range turn {
-		if m.Role != "tool" || lookups[m.Name] || strings.HasPrefix(m.Content, "error: ") {
+		if m.Role == "assistant" {
+			step++
+		}
+		if m.Role != "tool" || lookups[m.Name] {
 			continue
 		}
+		if strings.HasPrefix(m.Content, "error: ") {
+			refused[m.Name] = step
+			continue
+		}
+		if refused[m.Name] < step {
+			delete(refused, m.Name)
+		}
+		several := button != ""
 		if strings.Contains(m.Content, `"note":`) || !strings.Contains(m.Content, `"preview":`) {
 			return ""
 		}
@@ -333,6 +387,12 @@ func repeatedCard(turn []model.Message) (button string) {
 				button = "delete"
 			}
 		}
+		if several {
+			button = severalCards
+		}
+	}
+	if len(refused) > 0 {
+		return ""
 	}
 	return button
 }
@@ -350,7 +410,13 @@ func tapLine(s *tools.Session, button string, turn []model.Message, answer strin
 	if s.Language == "id" {
 		word = tools.Buttons[button][1]
 	}
-	if cmp.Or(domain.Language(question), domain.Language(answer), s.Language) == "id" {
+	id := cmp.Or(domain.Language(question), domain.Language(answer), s.Language) == "id"
+	if button == severalCards && id {
+		return "Cek satu per satu, lalu tap tombolnya."
+	} else if button == severalCards {
+		return "Check each one, then tap its button."
+	}
+	if id {
 		return "Tap " + word + " kalau sudah benar."
 	}
 	return "Tap " + word + " if it's right."

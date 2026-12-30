@@ -9,7 +9,8 @@ import { ActionButton } from "@tea-pos/ui/ActionButton";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { Check, ClipboardCheck, X } from "lucide-react";
+import { Check, ChevronDown, ClipboardCheck, X } from "lucide-react";
+import { useState } from "react";
 
 import { useCard, useCardMessage, type AssistantCard, type CardEnd } from "./assistant";
 import { peopleCount } from "./events";
@@ -337,14 +338,22 @@ function Total({ amount }: { amount: number }) {
 const BIG = "w-full rounded-xl px-3 py-3 text-[16px] font-semibold active:opacity-80";
 
 /** The button that saves: it says what it does. */
-function SaveButton({ card: c, onSave }: { card: AssistantCard; onSave: () => Promise<unknown> }) {
+function SaveButton({
+    card: c,
+    onSave,
+    className = BIG,
+}: {
+    card: AssistantCard;
+    onSave: () => Promise<unknown>;
+    className?: string;
+}) {
     const t = useT();
     return (
         <ActionButton
             action={onSave}
             // Shown by the save itself.
             onError={() => {}}
-            className={`${BIG} text-white ${c.action === "reject" || c.delete ? "bg-red-600" : "bg-brand"}`}
+            className={`${className} text-white ${c.action === "reject" || c.delete ? "bg-red-600" : "bg-brand"}`}
         >
             {t(c.delete ? "chat.delete" : BUTTON[c.action])}
         </ActionButton>
@@ -533,11 +542,48 @@ export function SharedCard({
     );
 }
 
+/** Longer than this and a short card would hide part of what it saves, so it shows whole. */
+const SHORT_MAX = 80;
+
+/**
+ * A card on one line, for one of several: everything it saves, or nothing. One that warns, deletes or
+ * decides about pay is always read whole.
+ */
+function useOneLine(c: AssistantCard): string {
+    const t = useT();
+    const amount = useAmount();
+    if (c.action === "change") {
+        if (c.delete || c.warn?.length) return "";
+        return (c.rows ?? []).map((r) => (r.was ? `${r.was} → ${r.now}` : r.now)).join(" · ");
+    }
+    if (c.action === "post")
+        return [
+            c.text,
+            !!c.tagged?.length &&
+                t("chat.cardTagged").replace("{names}", () => c.tagged!.join(", ")),
+            c.screen && t("chat.cardScreen").replace("{name}", () => c.screen!),
+        ]
+            .filter(Boolean)
+            .join(" · ");
+    const [line, more] = c.lines ?? [];
+    if (!isSupply(c) || !line || more || line.same || line.countedOn || line.new) return "";
+    if (c.also?.length || c.leftOut?.length || c.noPriceHere || c.prices) return "";
+    return [
+        line.name,
+        amount(line.amount, line.unit),
+        c.amount && formatMoney(c.amount),
+        c.paidFrom,
+    ]
+        .filter(Boolean)
+        .join(" · ");
+}
+
 export function DecisionCard({
     id,
     card: c,
     onAskAgain,
     all,
+    short,
 }: {
     id: string;
     card: AssistantCard;
@@ -545,12 +591,40 @@ export function DecisionCard({
     onAskAgain?: () => void;
     /** Everyone and every line on the card itself. */
     all?: boolean;
+    /** One of several: one line, and a tap opens it. */
+    short?: boolean;
 }) {
     const t = useT();
     const { end, decide } = useCard(id, c);
     const title = useTitle(c);
     const seeAll = useSeeAll(id);
+    const line = useOneLine(c);
+    const [open, setOpen] = useState(false);
     if (end) return <Ended card={c} end={end} onAskAgain={onAskAgain} />;
+    if (short && line && line.length <= SHORT_MAX && !open)
+        return (
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 pl-3">
+                <button
+                    type="button"
+                    aria-expanded={false}
+                    onClick={() => setOpen(true)}
+                    className="min-w-0 flex-1 py-1 text-left active:opacity-70"
+                >
+                    <span className="flex items-center gap-1 text-[14px] text-gray-700">
+                        <span className="min-w-0 wrap-anywhere">{title}</span>
+                        <ChevronDown size={16} strokeWidth={2.5} className="shrink-0" />
+                    </span>
+                    <span className="block text-[16px] font-semibold wrap-anywhere text-gray-900">
+                        {line}
+                    </span>
+                </button>
+                <SaveButton
+                    card={c}
+                    onSave={() => decide.mutateAsync({ save: true })}
+                    className="min-w-20 shrink-0 rounded-xl px-3 py-3 text-[16px] font-semibold active:opacity-80"
+                />
+            </div>
+        );
     const many = !all && (c.people?.length ?? 0) > FEW;
     return (
         <div className={CARD}>

@@ -274,7 +274,9 @@ func (s *Session) repeats(repeat string, bits int) string {
 func (s *Session) taskRows(c *change, was contract.TaskChange, wasWho string, t contract.TaskChange, who string) {
 	c.keep(s.say("Task", "Tugas"), was.Title, t.Title)
 	c.keep(s.say("For", "Untuk"), wasWho, who)
-	c.set(s.say("Repeats", "Berulang"), s.repeats(was.Repeat, was.Weekdays), s.repeats(t.Repeat, t.Weekdays))
+	if was.Repeat != "" || t.Repeat != "none" {
+		c.set(s.say("Repeats", "Berulang"), s.repeats(was.Repeat, was.Weekdays), s.repeats(t.Repeat, t.Weekdays))
+	}
 	c.set(s.say("Starts", "Mulai"), s.day(was.StartsOn), s.day(t.StartsOn))
 	c.set(s.say("Time", "Jam"), was.At, t.At)
 	c.set(s.say("Details", "Keterangan"), was.Details, t.Details)

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -575,8 +576,10 @@ func TestAssistantFailures(t *testing.T) {
 		{"budget", &script{steps: []func(int) (model.Answer, error){fail(model.Budget)}}, "failed", assistant.ErrBudget, 0, 0},
 		{"our bug", &script{steps: []func(int) (model.Answer, error){fail(model.Bug)}}, "failed", assistant.ErrFailed, 0, 0},
 		{"after a tool", &script{steps: []func(int) (model.Answer, error){use(`help {"question":"close a day"}`), fail(model.Unavailable)}}, "failed", assistant.ErrUnavailable, 1, 1},
-		{"loops", always(use(`help {"question":"pay"}`)), "failed", assistant.ErrTooMuch, assistant.MaxModelCalls, assistant.MaxModelCalls},
-		{"too many tools at once", &script{steps: []func(int) (model.Answer, error){use(manyHelps(11)...)}}, "failed", assistant.ErrTooMuch, 1, assistant.MaxToolCalls},
+		// Past a limit it answers with what it has, without tools; only when that fails too is it too much.
+		{"never answers", always(use(`help {"question":"pay"}`)), "failed", assistant.ErrTooMuch, assistant.MaxModelCalls + 2, assistant.MaxModelCalls},
+		{"loops", &script{steps: slices.Repeat([]func(int) (model.Answer, error){use(`help {"question":"pay"}`)}, assistant.MaxModelCalls)}, "done", "", assistant.MaxModelCalls + 1, assistant.MaxModelCalls},
+		{"too many tools at once", &script{steps: []func(int) (model.Answer, error){use(manyHelps(assistant.MaxToolCalls + 2)...)}}, "done", "", 2, assistant.MaxToolCalls},
 		// Refused the same way three times: the last call has no tools, so it asks.
 		{"stuck", &script{steps: []func(int) (model.Answer, error){use(`change_tasks {"action":"add","person":"Seller A"}`), use(`change_tasks {"action":"add","person":"Seller A"}`),
 			use(`change_tasks {"action":"add","person":"Seller A"}`), say("What is the task?")}}, "done", "", 4, 3},
@@ -593,6 +596,12 @@ func TestAssistantFailures(t *testing.T) {
 			}
 			if c.name == "stuck" && (len(c.model.tools[2]) == 0 || len(c.model.tools[3]) != 0) {
 				t.Errorf("tools on its last calls: %d, then %d", len(c.model.tools[2]), len(c.model.tools[3]))
+			}
+			if last := len(c.model.sent) - 1; c.name == "loops" || c.name == "too many tools at once" {
+				said := c.model.sent[last][len(c.model.sent[last])-1]
+				if len(c.model.tools[last]) != 0 || !strings.Contains(said.Content, "what you did not get to") {
+					t.Errorf("its last call: %d tools, told %q", len(c.model.tools[last]), said.Content)
+				}
 			}
 			if c.name == "unknown tool" || c.name == "broken input" || c.name == "refused input" {
 				if back := c.model.sent[1][len(c.model.sent[1])-1]; !strings.HasPrefix(back.Content, "error: ") {
@@ -625,6 +634,59 @@ func TestAssistantFailures(t *testing.T) {
 	}
 	if status, out := k.ask(`{"text":"hello"}`); status != http.StatusTooManyRequests || out.Body.Turn != "assistant_daily_limit" {
 		t.Errorf("daily cap: %d %s", status, out.Body.Turn)
+	}
+}
+
+// TestAssistantSteps: while a question is being answered its phone is told of each step and lists them;
+// what was refused is left out, and an answered question has none.
+func TestAssistantSteps(t *testing.T) {
+	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	conn, err := k.pool.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(t.Context(), "LISTEN changes"); err != nil {
+		t.Fatal(err)
+	}
+	status, out := k.ask(`{"text":"sales, and what is waiting"}`)
+	if status != http.StatusOK {
+		t.Fatal(status)
+	}
+	if got := k.list("").Items; got[0].Steps != nil {
+		t.Errorf("queued: %+v", got[0].Steps)
+	}
+	var during []contract.AssistantStep
+	m := &script{steps: []func(int) (model.Answer, error){
+		use(`sales {"store":"A Central","when":"last_month"}`, `sales {"when":"someday"}`, `waiting {}`),
+		func(n int) (model.Answer, error) { during = k.list("").Items[0].Steps; return say("Here.")(n) },
+	}}
+	if err := k.runner(m).Run(t.Context(), uuid(t, out.Body.Turn)); err != nil {
+		t.Fatal(err)
+	}
+	want := []contract.AssistantStep{{Tool: "sales", About: "A Central", When: "last_month", Done: true}, {Tool: "waiting", Done: true}}
+	if !slices.Equal(during, want) {
+		t.Errorf("while it works: %+v", during)
+	}
+	for _, m := range k.list("").Items {
+		if m.Steps != nil {
+			t.Errorf("answered: %+v", m.Steps)
+		}
+	}
+	steps := 0
+	for {
+		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+		n, err := conn.Conn().WaitForNotification(ctx)
+		cancel()
+		if err != nil {
+			break
+		}
+		if strings.Contains(n.Payload, `"kind":"assistant_step"`) && strings.Contains(n.Payload, "user:"+testkit.AdminA) {
+			steps++
+		}
+	}
+	if steps != 2 {
+		t.Errorf("told of steps %d times, want when it starts them and when they are done", steps)
 	}
 }
 

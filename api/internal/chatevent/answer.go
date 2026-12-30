@@ -95,19 +95,23 @@ func SayTyping(ctx context.Context, q *store.Queries, people []pgtype.UUID, plac
 
 // Why the Assistant could not answer in a thread, in words: nobody there sees its own screen.
 const (
-	AnswerLimit     = "limit"
-	AnswerSignedOut = "signed_out"
-	AnswerTooMuch   = "too_much"
-	AnswerFailed    = "failed"
+	AnswerLimit       = "limit"
+	AnswerBudget      = "budget"
+	AnswerUnavailable = "unavailable"
+	AnswerSignedOut   = "signed_out"
+	AnswerTooMuch     = "too_much"
+	AnswerFailed      = "failed"
 )
 
-// NoAnswer is what it says then, in the language of who asked.
+// NoAnswer is what it says then, in the language of who asked: the chat's own words (areas/chat), for a thread.
 func NoAnswer(why, lang string) string {
 	words := map[string][2]string{
-		AnswerLimit:     {"That's all for today, back tomorrow.", "Untuk hari ini sudah cukup, besok bisa lagi."},
-		AnswerSignedOut: {"You were signed out before I could answer. Sign in and tag me again.", "Kamu keluar sebelum aku sempat menjawab. Masuk lagi, lalu tag aku lagi."},
-		AnswerTooMuch:   {"That was too much for one question. Tag me again with a smaller part of it.", "Itu terlalu banyak untuk satu pertanyaan. Tag aku lagi dengan bagian yang lebih kecil."},
-		AnswerFailed:    {"I can't answer just now. Tag me again in a moment.", "Aku belum bisa menjawab sekarang. Tag aku lagi sebentar lagi."},
+		AnswerLimit:       {"I have reached today's limit. I'm back tomorrow.", "Batas hari ini sudah habis. Besok aku bisa lagi."},
+		AnswerBudget:      {"My budget is used up. The owner can add more.", "Anggaranku sudah habis. Pemilik bisa menambahnya."},
+		AnswerUnavailable: {"The AI service isn't answering. Tag me again in a minute.", "Layanan AI sedang tidak menjawab. Tag aku lagi sebentar lagi."},
+		AnswerSignedOut:   {"You were signed out before I could answer. Sign in and tag me again.", "Kamu keluar sebelum aku sempat menjawab. Masuk lagi, lalu tag aku lagi."},
+		AnswerTooMuch:     {"That was too much for one question. Tag me again with a smaller part of it.", "Itu terlalu banyak untuk satu pertanyaan. Tag aku lagi dengan bagian yang lebih kecil."},
+		AnswerFailed:      {"Something went wrong on our side. It has been reported. Tag me again in a moment.", "Ada yang salah di sistem kami, sudah dilaporkan. Tag aku lagi sebentar lagi."},
 	}[why]
 	if lang == "en" {
 		return words[0]

@@ -1,6 +1,6 @@
 # Task 161 — Staging feedback, the small ones
 
-**Status: built 2026-12-29, waiting on the PR.**
+**Status: done 2026-12-29 (PR 304), on staging.**
 
 ## The goal
 

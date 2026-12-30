@@ -115,6 +115,10 @@ func noAnswer(code string) string {
 		return chatevent.AnswerSignedOut
 	case ErrTooMuch, ErrCutOff:
 		return chatevent.AnswerTooMuch
+	case ErrBudget:
+		return chatevent.AnswerBudget
+	case ErrUnavailable:
+		return chatevent.AnswerUnavailable
 	default:
 		return chatevent.AnswerFailed
 	}

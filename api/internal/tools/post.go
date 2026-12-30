@@ -19,6 +19,7 @@ type PostInput struct {
 	Message string    `json:"message,omitempty" jsonschema:"the text, as the person would write it, in their language; at most 4000 characters"`
 	Tag     []string  `json:"tag,omitempty" jsonschema:"people to tag, by name; each must be in that chat. Never everyone"`
 	Card    *PostCard `json:"card,omitempty" jsonschema:"a card that opens a day, a pay period or a payout"`
+	ChangeIn
 }
 
 type PostCard struct {
@@ -36,7 +37,9 @@ type PostOutput struct {
 	Tagged  []string `json:"tagged" jsonschema:"who gets tagged and a push"`
 	Card    string   `json:"card,omitempty"`
 	Note    string   `json:"note,omitempty"`
-	Ask     string   `json:"ask"`
+	// Replaces: as in ChangeOutput.
+	Replaces string `json:"replaces,omitempty"`
+	Ask      string `json:"ask"`
 }
 
 var postTool = define(Tool{
@@ -93,7 +96,7 @@ var postTool = define(Tool{
 	if everyone || len(idx) > 3 && len(idx) >= len(members)-1 {
 		return PostOutput{}, errors.New("never tag everyone: post it without tags and say so, or tag only people they named")
 	}
-	out := PostOutput{Channel: name, Text: body, Tagged: []string{}}
+	out := PostOutput{Channel: name, Text: body, Tagged: []string{}, Replaces: in.replaces()}
 	for _, i := range idx {
 		out.Tagged = append(out.Tagged, members[i].Name)
 	}

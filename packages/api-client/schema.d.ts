@@ -2435,6 +2435,8 @@ export interface components {
             role: "user" | "assistant" | "card";
             /** @enum {string} */
             status: "queued" | "running" | "done" | "failed";
+            /** @description What the Assistant has looked at so far, in order */
+            steps?: components["schemas"]["AssistantStep"][] | null;
             /** @description The people and stores picked in a question */
             tagged?: components["schemas"]["AssistantTag"][] | null;
             /** @description The question or the answer */
@@ -2470,6 +2472,15 @@ export interface components {
              * @description Answers since the caller last read; stops at 100
              */
             unread: number;
+        };
+        AssistantStep: {
+            /** @description The store, person, chat or thing it is about, as asked */
+            about?: string;
+            done: boolean;
+            /** @description The tool's name: sales, waiting, change_tasks */
+            tool: string;
+            /** @description last_month, 2026-12, 2026-12-20 or 2026-12-01..2026-12-20 */
+            when?: string;
         };
         AssistantStoresOutputBody: {
             stores: components["schemas"]["AssistantTag"][] | null;

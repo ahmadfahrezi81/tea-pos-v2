@@ -272,7 +272,7 @@
         "preview_changed": "Some of these changed since they were shown. Look at them again before deciding.",
         "assistant_off": "The Assistant is off.",
         "assistant_busy": "The Assistant is still answering. Wait for it, then ask again.",
-        "assistant_daily_limit": "The Assistant's limit for today is reached. Try again tomorrow.",
+        "assistant_daily_limit": "The Assistant has reached today's limit. It's back tomorrow.",
         "assistant_not_found": "That was not found. It may be more than 30 days old.",
         "preview_expired": "This card has ended. Ask the Assistant again.",
         "payout_settled": "This payout is already paid or skipped, so its decisions can no longer change.",
