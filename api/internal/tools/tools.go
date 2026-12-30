@@ -58,9 +58,14 @@ type Session struct {
 	AskedAt time.Time
 	// Photos are where the question's photos are kept, or the last ones of the chat: a receipt can go to Finance.
 	Photos []string
+	// Thread is the chat thread they asked in, tagged in VIP: a post stays there. Zero in one's own chat.
+	Thread Thread
 	// SigningKey signs previews (ASSISTANT_SIGNING_KEY); without it the write tools are not offered.
 	SigningKey []byte
 }
+
+// Thread is a chat's thread: the chat, and its first message.
+type Thread struct{ Channel, Root string }
 
 // Tag is a person or a store picked in a question, as its row keeps them.
 type Tag struct {

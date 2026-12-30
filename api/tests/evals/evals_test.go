@@ -64,6 +64,7 @@ type preview struct {
 	Count    int      `json:"count"`
 	Amount   int64    `json:"amount"`
 	Channel  string   `json:"channel"`
+	Thread   string   `json:"thread"`
 	Text     string   `json:"text"`
 	Tagged   []string `json:"tagged"`
 	Card     string   `json:"card"`

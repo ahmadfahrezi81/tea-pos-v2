@@ -130,6 +130,17 @@ function Tiles({ tiles }: { tiles: Tile[] }) {
     );
 }
 
+/** Good answer, Bad answer; the one already chosen is filled, and the same tap takes it back. */
+const rateTiles = (
+    t: ReturnType<typeof useT>,
+    rating: Rating | undefined,
+    onRate: (rating: Rating) => void,
+    close: (then: () => void) => void,
+): Tile[] => [
+    [ThumbsUp, t("chat.goodAnswer"), () => close(() => onRate("good")), rating === "good"],
+    [ThumbsDown, t("chat.badAnswer"), () => close(() => onRate("bad")), rating === "bad"],
+];
+
 /**
  * What a held message offers, as Slack's (task 079): the reactions in a row, three tiles (Reply
  * opens its thread, Forward, Copy), then Seen by, Copy link, Edit and Delete. System's get the same, less those two.
@@ -145,6 +156,7 @@ export function MessageMenu({
     onReply,
     onEdit,
     onReact,
+    onRate,
     onSeen,
     onForward,
     canLink,
@@ -164,6 +176,8 @@ export function MessageMenu({
     onEdit: () => void;
     /** Absent where nobody posts. */
     onReact?: (emoji: string) => void;
+    /** On the Assistant's answer, for whoever asked: good or bad, big tiles of their own. */
+    onRate?: (rating: Rating) => void;
     /** Absent on a thread's reply (the chat's read marks do not reach into its threads) and in Inbox. */
     onSeen?: () => void;
     /** Absent on a deleted message (task 089). */
@@ -281,6 +295,7 @@ export function MessageMenu({
                     <div className="chat space-y-3 pt-2">
                         {onReact && react.row}
                         <Tiles tiles={tiles} />
+                        {onRate && <Tiles tiles={rateTiles(t, m.answer?.rating, onRate, close)} />}
                         {rows.length > 0 && (
                             <SheetMenu
                                 rows={rows.map(([icon, label, onClick, danger]) => ({
@@ -317,11 +332,7 @@ export function AssistantMenu({
     const tiles: Tile[] = [
         [Copy, t("chat.copy"), () => close(() => copyText(text, t("chat.copied")))],
     ];
-    if (onRate)
-        tiles.push(
-            [ThumbsUp, t("chat.goodAnswer"), () => close(() => onRate("good")), rating === "good"],
-            [ThumbsDown, t("chat.badAnswer"), () => close(() => onRate("bad")), rating === "bad"],
-        );
+    if (onRate) tiles.push(...rateTiles(t, rating, onRate, close));
     return (
         <Drawer
             open={open}

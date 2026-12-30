@@ -554,3 +554,66 @@ func TestVipPhotoBefore(t *testing.T) {
 		t.Errorf("an old photo: %d", n)
 	}
 }
+
+// TestVipPost: a post asked for in a thread goes in that thread; outside only when asked, and one
+// that answers a message quotes it (task 166).
+func TestVipPost(t *testing.T) {
+	k := newVip(t, testkit.Options{})
+	root := k.say(testkit.SellerA, "who has the keys?", "")
+	reply := k.say(testkit.SellerA, "I looked everywhere", root.ID)
+	outside := func() int {
+		t.Helper()
+		return count(t, k.pool, `SELECT count(*) FROM chat_messages WHERE NOT in_thread AND channel_id = '`+k.vip+`'`)
+	}
+	posted := func(call string) contract.ChatMessage {
+		t.Helper()
+		got := k.asks(&script{steps: []func(int) (model.Answer, error){use(call), say("Ready.")}}, testkit.AdminA, "@Assistant tell them", root.ID)
+		if got.Answer == nil || len(got.Answer.Cards) != 1 {
+			t.Fatalf("no card: %+v", got)
+		}
+		card := got.Answer.Cards[0]
+		if status, code := k.tap(testkit.AdminA, card.ID, "confirm"); status != http.StatusOK || code != "confirmed" {
+			t.Fatalf("post: %d %s", status, code)
+		}
+		m := k.last(testkit.AdminA, root.ID)
+		m.Event = card.Thread
+		return m
+	}
+	before := outside()
+	if m := posted(`post {"message":"With me","tag":["Seller A"]}`); m.Body != "@Seller A With me" || m.ReplyTo != nil || m.Event != "Seller A: who has the keys?" {
+		t.Errorf("in the thread: %+v", m)
+	}
+	if m := posted(`post {"channel":"VIP","message":"Still with me"}`); m.Body != "Still with me" {
+		t.Errorf("the chat named, the thread meant: %+v", m)
+	}
+	if m := posted(`post {"message":"Look again","replyTo":"` + reply.ID + `"}`); m.Body != "Look again" || m.ReplyTo == nil || m.ReplyTo.ID != reply.ID || m.ReplyTo.Body != "I looked everywhere" {
+		t.Errorf("answering one message: %+v", m)
+	}
+	if n := outside(); n != before {
+		t.Errorf("%d landed outside the thread", n-before)
+	}
+	posted(`post {"channel":"VIP","message":"Keys found","outside":true}`)
+	if n := outside(); n != before+1 {
+		t.Errorf("asked for the chat itself: %d there", n-before)
+	}
+}
+
+// TestVipQuote: the message a question answers is named to the model.
+func TestVipQuote(t *testing.T) {
+	k := newVip(t, testkit.Options{})
+	root := k.say(testkit.SellerA, "sugar?", "")
+	first := k.say(testkit.SellerA, "three packs", root.ID)
+	k.say(testkit.SellerA, "and two of syrup", root.ID)
+	sent, code := replyQuoting(t, k.a, testkit.AdminA, "backoffice", k.vip, root.ID, first.ID, "@Assistant write this down")
+	if code != http.StatusOK {
+		t.Fatalf("status %d", code)
+	}
+	m := &script{steps: []func(int) (model.Answer, error){say("Done.")}}
+	if err := k.run(m, k.turnOf(sent.ID)); err != nil {
+		t.Fatal(err)
+	}
+	_, named, found := strings.Cut(sentText(m), "answers this one of them")
+	if !found || !strings.Contains(named, "three packs") || strings.Contains(named, "two of syrup") {
+		t.Errorf("the quoted message is not named: %s", sentText(m))
+	}
+}

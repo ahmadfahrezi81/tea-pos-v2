@@ -452,6 +452,11 @@ function CardBody({ id, card: c, all }: { id: string; card: AssistantCard; all?:
     if (c.action === "post")
         return (
             <>
+                {c.thread && (
+                    <p className="text-[14px] wrap-anywhere text-gray-700">
+                        {t("chat.cardThread").replace("{text}", () => c.thread!)}
+                    </p>
+                )}
                 <MessageText
                     text={c.text ?? ""}
                     className="border-l-4 border-slate-200 pl-3 text-[16px] leading-6 wrap-anywhere whitespace-pre-wrap text-gray-900"
@@ -559,6 +564,7 @@ function useOneLine(c: AssistantCard): string {
     if (c.action === "post")
         return [
             c.text,
+            c.thread && t("chat.cardThread").replace("{text}", () => c.thread!),
             !!c.tagged?.length &&
                 t("chat.cardTagged").replace("{names}", () => c.tagged!.join(", ")),
             c.screen && t("chat.cardScreen").replace("{name}", () => c.screen!),

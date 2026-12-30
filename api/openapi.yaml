@@ -255,6 +255,9 @@ components:
             - "null"
         text:
           type: string
+        thread:
+          description: The message whose thread it goes in, in a few words
+          type: string
         title:
           description: "What it does, in words: New task"
           type: string
@@ -938,6 +941,9 @@ components:
             - array
             - "null"
         text:
+          type: string
+        thread:
+          description: The message whose thread it goes in, in a few words
           type: string
         title:
           description: "What it does, in words: New task"
@@ -4274,11 +4280,11 @@ components:
             - array
             - "null"
         replyTo:
-          description: Old phones' quoted reply in the chat; new ones reply in a thread
+          description: "With thread: the message of that thread it answers, quoted above it (task 166). Alone: old phones' quoted reply in the chat"
           format: uuid
           type: string
         thread:
-          description: "A reply in this message's thread: it stays there, not in the chat (task 079)"
+          description: "A reply in this message's thread: it stays there, not in the chat (task 079)."
           format: uuid
           type: string
       required:

@@ -32,8 +32,8 @@ export function Thumbs({ rating, onRate }: { rating?: Rating; onRate: (rating: R
     );
 }
 
-/** Under an answer in a thread, for whoever asked. */
-export function ThreadThumbs({ m }: { m: ChatMessage }) {
+/** Rates an answer in a thread, for whoever asked. */
+export function useThreadRating() {
     const slug = useSlug();
     const queryClient = useQueryClient();
     const save = useSaveRating(
@@ -44,11 +44,12 @@ export function ThreadThumbs({ m }: { m: ChatMessage }) {
             })),
         () => void queryClient.invalidateQueries({ queryKey: ["chat-messages", slug] }),
     );
-    const { turn, rating } = m.answer!;
-    return (
-        <Thumbs
-            rating={rating}
-            onRate={(r) => save.mutate({ id: m.id, turn: turn!, rating: tapped(rating, r) })}
-        />
-    );
+    return (m: ChatMessage, tap: Rating) =>
+        save.mutate({ id: m.id, turn: m.answer!.turn!, rating: tapped(m.answer!.rating, tap) });
+}
+
+/** Under an answer in a thread, for whoever asked. */
+export function ThreadThumbs({ m }: { m: ChatMessage }) {
+    const rate = useThreadRating();
+    return <Thumbs rating={m.answer!.rating} onRate={(r) => rate(m, r)} />;
 }

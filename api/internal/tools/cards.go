@@ -48,7 +48,7 @@ func CardOf(tool, content string, made time.Time) *contract.AssistantCard {
 	case "post":
 		var p PostOutput
 		_ = json.Unmarshal([]byte(content), &p)
-		c.Channel, c.Text, c.Tagged, c.Screen = p.Channel, p.Text, p.Tagged, p.Card
+		c.Channel, c.Thread, c.Text, c.Tagged, c.Screen = p.Channel, p.Thread, p.Text, p.Tagged, p.Card
 		return c
 	}
 	if strings.HasPrefix(tool, "change_") {

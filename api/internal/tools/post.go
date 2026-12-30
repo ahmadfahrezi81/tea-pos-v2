@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -15,7 +16,9 @@ import (
 )
 
 type PostInput struct {
-	Channel string    `json:"channel" jsonschema:"the chat's name: General, VIP, a store's name or a group's name"`
+	Channel string    `json:"channel,omitempty" jsonschema:"the chat's name: General, VIP, a store's name or a group's name. Empty when tagged in a thread: that thread"`
+	ReplyTo string    `json:"replyTo,omitempty" jsonschema:"to answer one message in its thread, with it quoted: its id from chats, or its link when they pasted one"`
+	Outside bool      `json:"outside,omitempty" jsonschema:"only when tagged in a thread and they ask for the chat itself, outside the thread"`
 	Message string    `json:"message,omitempty" jsonschema:"the text, as the person would write it, in their language; at most 4000 characters"`
 	Tag     []string  `json:"tag,omitempty" jsonschema:"people to tag, by name; each must be in that chat. Never everyone"`
 	Card    *PostCard `json:"card,omitempty" jsonschema:"a card that opens a day, a pay period or a payout"`
@@ -33,6 +36,7 @@ type PostOutput struct {
 	Preview string   `json:"preview" jsonschema:"pass to confirm, unchanged, only after the person says yes"`
 	Expires string   `json:"expires"`
 	Channel string   `json:"channel"`
+	Thread  string   `json:"thread,omitempty" jsonschema:"it goes in the thread of this message, not in the chat itself"`
 	Text    string   `json:"text" jsonschema:"exactly what will be posted, under the person's own name"`
 	Tagged  []string `json:"tagged" jsonschema:"who gets tagged and a push"`
 	Card    string   `json:"card,omitempty"`
@@ -46,10 +50,11 @@ var postTool = define(Tool{
 	Name: "post",
 	Description: "Prepares a chat message from the person, under their own name, marked via Assistant: the chat by name, " +
 		"the text, people to tag (each must be in that chat) and optionally a card for a day, a pay period or a payout. " +
+		"It can answer one message in its thread (replyTo); when you were tagged in a thread, it goes in that thread by itself. " +
 		"Saves nothing: it returns a preview (the chat, the exact text, who is tagged) to show the person; " +
 		"only after they say yes, call confirm with the preview.",
 	Access: auth.App("chat", auth.Member),
-	Routes: []string{"listChatChannels", "getChatChannel"},
+	Routes: []string{"listChatChannels", "getChatChannel", "listChatThread"},
 	// A card's.
 	OfficeRoutes: []string{"listDays", "getPayPeriodAt"},
 	Saves:        "postChatMessage",
@@ -61,7 +66,7 @@ var postTool = define(Tool{
 	if in.Card != nil && !s.Office() {
 		return PostOutput{}, errors.New("they have no access to that screen, so it can't be posted: post the words alone")
 	}
-	ch, err := s.postable(ctx, in.Channel)
+	ch, root, answers, err := s.postPlace(ctx, in)
 	if err != nil {
 		return PostOutput{}, err
 	}
@@ -104,7 +109,13 @@ var postTool = define(Tool{
 		out.Note = "Two people in this chat share a name: both are tagged."
 	}
 	p := domain.NewPostPreview(s.UserID, s.Tenant, time.Now())
-	p.Channel, p.Body = ch.ID, body
+	p.Channel, p.Body, p.Thread = ch.ID, body, root
+	if root != "" {
+		if answers.ID != root {
+			p.Quote = answers.ID
+		}
+		out.Thread = shortened(answers.By+": "+strings.Join(strings.Fields(domain.PlainMarks(answers.Text)), " "), 80)
+	}
 	if in.Card != nil {
 		if p.CardKind, p.CardID, out.Card, err = s.card(ctx, *in.Card); err != nil {
 			return PostOutput{}, err
@@ -128,6 +139,12 @@ func confirmPost(ctx context.Context, s *Session, token, key string) (ConfirmOut
 		return ConfirmOutput{}, errSomeoneElses
 	}
 	body := map[string]any{"body": p.Body}
+	if p.Thread != "" {
+		body["thread"] = p.Thread
+	}
+	if p.Quote != "" {
+		body["replyTo"] = p.Quote
+	}
 	if p.CardKind != "" {
 		body["link"] = map[string]string{"kind": p.CardKind, "id": p.CardID}
 	}
@@ -142,6 +159,58 @@ func confirmPost(ctx context.Context, s *Session, token, key string) (ConfirmOut
 		posted = s.channelName(ch.Body.ChatChannel)
 	}
 	return ConfirmOutput{Saved: !replayed, AlreadySaved: replayed, Posted: posted, Tagged: len(msg.Mentions)}, nil
+}
+
+// messageLink is a message's address in the apps, as Copy link writes it: its chat and its id.
+var messageLink = regexp.MustCompile(`/chats/([0-9a-f-]{36})(?:/thread/[0-9a-f-]{36})?\?m=([0-9a-f-]{36})`)
+
+// postPlace is where a post goes: the chat and, in a thread, its first message and the one it answers.
+func (s *Session) postPlace(ctx context.Context, in PostInput) (ch contract.ChatChannel, root string, answers ChatMessage, err error) {
+	msg, inChat := in.ReplyTo, ""
+	if m := messageLink.FindStringSubmatch(in.ReplyTo); m != nil {
+		inChat, msg = m[1], m[2]
+	}
+	switch {
+	case inChat != "":
+		ch, err = s.channelByID(ctx, inChat)
+	case in.Channel != "":
+		ch, err = s.channel(ctx, in.Channel)
+	case s.Thread.Root != "":
+		ch, err = s.channelByID(ctx, s.Thread.Channel)
+	default:
+		err = errors.New("say which chat")
+	}
+	if err != nil {
+		return ch, "", answers, err
+	}
+	if ch.ReadOnly {
+		return ch, "", answers, fmt.Errorf("%s is read only: nobody posts there", s.channelName(ch))
+	}
+	if msg == "" {
+		if s.Thread.Root == "" || in.Outside || ch.ID != s.Thread.Channel {
+			return ch, "", answers, nil
+		}
+		msg = s.Thread.Root
+	}
+	if msg, err = id(msg, "chats, or the message's link"); err != nil {
+		return ch, "", answers, err
+	}
+	var t contract.ChatThreadOutput
+	if err := s.get(ctx, "/chat/channels/"+ch.ID+"/threads/"+msg, nil, &t.Body); err != nil {
+		return ch, "", answers, err
+	}
+	i := slices.IndexFunc(t.Body.Items, func(m contract.ChatMessage) bool { return m.ID == msg })
+	if i < 0 || t.Body.Items[i].Deleted || t.Body.Items[0].Deleted {
+		return ch, "", answers, errors.New("that message was deleted: nobody can answer it")
+	}
+	return ch, t.Body.Items[0].ID, s.chatMessageOut(t.Body.Items[i]), nil
+}
+
+// channelByID is a chat of theirs by its id.
+func (s *Session) channelByID(ctx context.Context, id string) (contract.ChatChannel, error) {
+	var one contract.ChatChannelOutput
+	err := s.get(ctx, "/chat/channels/"+url.PathEscape(id), nil, &one.Body)
+	return one.Body.ChatChannel, err
 }
 
 // channelNames are the names a chat answers to: its own, or its kind's in both languages.
@@ -207,15 +276,6 @@ func (s *Session) channel(ctx context.Context, name string) (contract.ChatChanne
 		return contract.ChatChannel{}, fmt.Errorf("%q matches more than one chat: %s. Ask which one", name, strings.Join(names, ", "))
 	}
 	return chats[0], nil
-}
-
-// postable is channel, for one that takes messages.
-func (s *Session) postable(ctx context.Context, name string) (contract.ChatChannel, error) {
-	ch, err := s.channel(ctx, name)
-	if err == nil && ch.ReadOnly {
-		err = fmt.Errorf("%s is read only: nobody posts there", s.channelName(ch))
-	}
-	return ch, err
 }
 
 // memberCalled is the member a name means; two with the very same full name are one tag (both get it).

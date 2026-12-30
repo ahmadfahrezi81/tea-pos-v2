@@ -1,6 +1,6 @@
 # Task 165 — The Assistant in a thread: thumbs, edits, and tagging who it answers
 
-**Status: built 2026-12-30, checked on the local copy, going to staging. The owner's feedback from trying it in VIP on staging with a second person.**
+**Status: done 2026-12-30, on staging (PR 307); being tried there by two people. The owner's feedback from trying it in VIP on staging with a second person.**
 
 ## The goal
 
