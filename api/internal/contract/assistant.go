@@ -144,6 +144,7 @@ type AssistantCardLine struct {
 	Price     int64  `json:"price,omitempty"`
 	Date      string `json:"date,omitempty" format:"date" doc:"cost: the day it was bought"`
 	DaysLeft  *int   `json:"daysLeft,omitempty" doc:"After this"`
+	Said      string `json:"said,omitempty" doc:"The amount as they or the receipt said it (5 pcs), when its unit was taken as the item's own"`
 	Same      bool   `json:"same,omitempty" doc:"buy: the same item, amount and day is saved already"`
 	CountedOn string `json:"countedOn,omitempty" format:"date" doc:"buy: the count that already saw it, so it does not add"`
 	Expected  *int   `json:"expected,omitempty" doc:"check: what the app thought"`

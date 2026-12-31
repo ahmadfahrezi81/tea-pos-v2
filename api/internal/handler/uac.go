@@ -26,7 +26,7 @@ var (
 
 	errPersonNotFound = httpx.NotFound("person_not_found", "No such person in this tenant")
 	errBadLevel       = httpx.New(http.StatusBadRequest, "bad_level", "That app does not offer that level")
-	errOwnerKept      = httpx.New(http.StatusUnprocessableEntity, "owner_kept", "The owner keeps full access: it cannot be lowered or turned off")
+	errOwnerKept      = httpx.New(http.StatusUnprocessableEntity, "owner_kept", "Only the owner can change their own name, phone, notifications and sign-ins, and they always keep full access")
 	errAdminKept      = httpx.New(http.StatusUnprocessableEntity, "admin_kept", "Only the owner can make someone an admin, or change one")
 	errNotYourself    = httpx.New(http.StatusUnprocessableEntity, "not_yourself", "You cannot turn yourself off")
 	errSessionGone    = httpx.NotFound("session_not_found", "That session has already ended")
@@ -102,7 +102,7 @@ func registerUac(api huma.API, d Deps) {
 			if err != nil {
 				return nil, err
 			}
-			name := strings.TrimSpace(in.Body.FullName)
+			name := domain.OneLine(in.Body.FullName)
 			if name == "" {
 				return nil, errBlankName
 			}

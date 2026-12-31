@@ -14,7 +14,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/tools"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
 )
@@ -119,7 +118,7 @@ func TestAssistantInTheSellerApp(t *testing.T) {
 	giveChat(t, pool, testkit.GuestA, "member")
 	setLevel(t, pool, testkit.GuestA, "seller", "member")
 	setLevel(t, pool, testkit.GuestA, "backoffice", "guest")
-	a := testkit.NewAPIWith(t, pool, testkit.Options{Flags: testkit.Flags{handler.AssistantFlag: true}})
+	a := testkit.NewAPIWith(t, pool, testkit.Options{})
 	_, store := seedDay(t, pool)
 	day := `{"store":"` + store + `"}`
 

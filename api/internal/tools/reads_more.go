@@ -319,6 +319,7 @@ type ChatMessage struct {
 	Chat      string   `json:"chat,omitempty"`
 	At        string   `json:"at"`
 	By        string   `json:"by" jsonschema:"tea-pos: the app itself"`
+	Via       string   `json:"via,omitempty" jsonschema:"Assistant: you wrote it for them, and they tapped Post"`
 	Text      string   `json:"text"`
 	Photos    int      `json:"photos,omitempty" jsonschema:"how many; what is on them can't be read here"`
 	Replies   int      `json:"replies,omitempty" jsonschema:"in its thread: ask with message for them"`
@@ -337,6 +338,9 @@ func (s *Session) chatMessageOut(m contract.ChatMessage) ChatMessage {
 	out := ChatMessage{ID: m.ID, At: wib(m.At), By: cmp.Or(m.Author, "tea-pos"), Text: s.chatText(m.Body, m.Event, m.Data), Photos: len(m.Photos)}
 	if m.Answer != nil {
 		out.By = "Assistant"
+	}
+	if m.Via != "" {
+		out.Via = "Assistant"
 	}
 	if m.Deleted {
 		out.Text = "(deleted)"

@@ -187,6 +187,7 @@ export function CommissionTypeAdd() {
                         value={name}
                         onChange={setName}
                         placeholder={t("pay.commissionNameHint")}
+                        maxLength={100}
                     />
                 </Field>
                 <Field label={t("pay.slugAuto")} required>
@@ -254,7 +255,11 @@ export function CommissionTypeEdit({ id }: { id: string }) {
                     />
                 </div>
                 <Field label={t("pay.name")} required>
-                    <TextInput value={form.name} onChange={(name) => setForm({ ...form, name })} />
+                    <TextInput
+                        value={form.name}
+                        onChange={(name) => setForm({ ...form, name })}
+                        maxLength={100}
+                    />
                 </Field>
                 <SlugField slug={type.slug} />
                 <Field label={t("pay.ratePerCup")}>
@@ -376,6 +381,7 @@ export function ClaimTypeAdd() {
                         value={name}
                         onChange={setName}
                         placeholder={t("pay.claimNameHint")}
+                        maxLength={100}
                     />
                 </Field>
                 <Field label={t("pay.slugAuto")} required>
@@ -493,7 +499,11 @@ export function ClaimTypeEdit({ id }: { id: string }) {
                     />
                 </div>
                 <Field label={t("pay.name")} required>
-                    <TextInput value={form.name} onChange={(name) => setForm({ ...form, name })} />
+                    <TextInput
+                        value={form.name}
+                        onChange={(name) => setForm({ ...form, name })}
+                        maxLength={100}
+                    />
                 </Field>
                 <SlugField slug={type.slug} />
                 <Field label={t("pay.amount")}>

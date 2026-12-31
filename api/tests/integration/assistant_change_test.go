@@ -8,14 +8,13 @@ import (
 	"testing"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
 )
 
 // TestAssistantChangeCards (task 162): a change's card in the chat, one put right, one tapped.
 func TestAssistantChangeCards(t *testing.T) {
-	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	k := newAssistantKit(t)
 	cards := func() map[string]contract.AssistantMessage {
 		out := map[string]contract.AssistantMessage{}
 		for _, m := range k.list("").Items {
@@ -83,7 +82,7 @@ func TestAssistantChangeCards(t *testing.T) {
 // TestAssistantPutRight: a corrected message closes the one before it and no other, several cards have
 // one line above them that counts nothing, and what was refused keeps the model's own words.
 func TestAssistantPutRight(t *testing.T) {
-	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	k := newAssistantKit(t)
 	said := func(want string) {
 		t.Helper()
 		for _, m := range k.list("").Items {
@@ -116,6 +115,24 @@ func TestAssistantPutRight(t *testing.T) {
 		use(`post {"channel":"VIP","message":"Lights off at 8","replaces":"Lights off at 7"}`), say("Ready.")}}, `{"text":"do this please"}`)
 	if n := count(t, k.pool, `SELECT count(*) FROM assistant_messages WHERE preview IS NOT NULL AND content LIKE '%Lights off%'`); n != 1 {
 		t.Errorf("%d cards for one message put right in the same answer", n)
+	}
+	// Without a word about it too, when both change the same thing of the same store; two things both stand.
+	waiting := func(what string) int {
+		t.Helper()
+		return count(t, k.pool, `SELECT count(*) FROM assistant_messages WHERE preview IS NOT NULL AND result IS NULL AND content LIKE '%`+what+`%'`)
+	}
+	do("Ready.", `change_stores {"action":"change","store":"A Central","name":"First"}`, `change_stores {"action":"change","store":"A Central","name":"Second"}`)
+	said("Tap Save if it's right.")
+	if a, b := waiting(`"now":"First"`), waiting(`"now":"Second"`); a != 0 || b != 1 {
+		t.Errorf("one rename put right: %d and %d cards", a, b)
+	}
+	do("Ready.", `change_stores {"action":"change","store":"A North","opens":"09:00"}`, `change_stores {"action":"change","store":"A North","closes":"21:00"}`)
+	if a, b := waiting(`"now":"09:00"`), waiting(`"now":"21:00"`); a != 1 || b != 1 {
+		t.Errorf("two things of one store: %d and %d cards", a, b)
+	}
+	do("Ready.", `change_tasks {"action":"add","person":"Seller A","title":"Clean up"}`, `change_tasks {"action":"add","person":"Seller A","title":"Clean up"}`)
+	if n := waiting("Clean up"); n != 1 {
+		t.Errorf("the very same twice: %d cards", n)
 	}
 	do("The task is ready, the spending is not.", `change_tasks {"action":"add","person":"Seller A","title":"Buy ice"}`, `change_money {"action":"spend","amount":1000,"type":"utilities","from":"cash","date":"tomorrow"}`)
 	said("The task is ready, the spending is not.")

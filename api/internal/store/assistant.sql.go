@@ -1067,6 +1067,24 @@ func (q *Queries) ReadAssistant(ctx context.Context, arg ReadAssistantParams) (i
 	return result.RowsAffected(), nil
 }
 
+const replaceAssistantCard = `-- name: ReplaceAssistantCard :exec
+UPDATE assistant_messages SET preview = NULL, content = $1
+WHERE seq = (SELECT min(m.seq) FROM assistant_messages m WHERE m.turn_id = $2 AND m.preview = $3)
+`
+
+type ReplaceAssistantCardParams struct {
+	Content string
+	TurnID  pgtype.UUID
+	Preview pgtype.Text
+}
+
+// A card a later one of the same answer put right: it was never shown, so it is no card at all. The very
+// same made twice in a second has the same preview: the first of them.
+func (q *Queries) ReplaceAssistantCard(ctx context.Context, arg ReplaceAssistantCardParams) error {
+	_, err := q.db.Exec(ctx, replaceAssistantCard, arg.Content, arg.TurnID, arg.Preview)
+	return err
+}
+
 const setAssistantAnswer = `-- name: SetAssistantAnswer :exec
 UPDATE assistant_turns SET answer_id = $1 WHERE id = $2
 `

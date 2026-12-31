@@ -25,6 +25,14 @@ var unitWords = map[string]string{
 // SupplyUnit is a unit by its short name; empty: not one we count in (kg, a cup).
 func SupplyUnit(s string) string { return unitWords[strings.ToLower(strings.TrimSpace(s))] }
 
+// SupplyUnitMeant: a line said in another unit most likely means the item's own. A receipt says pcs of
+// anything, and people say a pack of what comes in bottles; a box or a sack holds several.
+func SupplyUnitMeant(said, own string) bool {
+	said = SupplyUnit(said)
+	each := func(u string) bool { return u == "pack" || u == "bottle" }
+	return said != own && own != "pcs" && (said == "pcs" || each(said) && each(own))
+}
+
 // SupplyName is a name off a receipt: receipts shout, our list doesn't.
 func SupplyName(s string) string {
 	s = strings.Join(strings.Fields(s), " ")

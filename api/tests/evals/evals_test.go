@@ -32,7 +32,6 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/config"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
@@ -221,7 +220,7 @@ func turn(t *testing.T, m assistant.Model, q question) *run {
 	if _, err := pool.Exec(context.Background(), `UPDATE users SET preferred_language = $1 WHERE id = $2`, q.lang, who); err != nil {
 		t.Fatal(err)
 	}
-	a := testkit.NewAPIWith(t, pool, testkit.Options{Flags: testkit.Flags{handler.AssistantFlag: true}})
+	a := testkit.NewAPIWith(t, pool, testkit.Options{})
 	cookie := testkit.Session(a.SignIn(t, who, app))
 	routes := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if q.broken != "" && strings.HasSuffix(req.URL.Path, q.broken) {

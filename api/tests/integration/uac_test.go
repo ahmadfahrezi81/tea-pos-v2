@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
@@ -157,7 +158,10 @@ func TestUacOffAndNone(t *testing.T) {
 	if s, c := send(admin, "/details", `{"fullName":"  ","phone":""}`); s != 400 || c != "blank_name" {
 		t.Errorf("blank name: %d %s", s, c)
 	}
-	if s, c := send(admin, "/details", `{"fullName":" New Name ","phone":" 0812 "}`); s != 200 {
+	if s, c := send(admin, "/details", `{"fullName":"`+strings.Repeat("a", 41)+`","phone":""}`); s != 400 || c != "bad_request" {
+		t.Errorf("41 letters: %d %s", s, c)
+	}
+	if s, c := send(admin, "/details", `{"fullName":" New\n  Name ","phone":" 0812 "}`); s != 200 {
 		t.Fatalf("details: %d %s", s, c)
 	}
 	if p := get(); p.Name != "New Name" || p.Phone != "0812" {

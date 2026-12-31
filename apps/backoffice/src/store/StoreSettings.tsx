@@ -15,6 +15,7 @@ import { ChoiceList } from "@tea-pos/ui/ChoiceList";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { Field } from "@tea-pos/ui/form/Field";
 import { TextInput } from "@tea-pos/ui/form/TextInput";
+import { NAME_MAX } from "@tea-pos/ui/limits";
 import { TimeInput } from "@tea-pos/ui/form/TimeInput";
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
 import { Panel } from "@tea-pos/ui/Panel";
@@ -218,10 +219,10 @@ function Fields({
         // A panel, as UAC's: the status list inside turns grey instead of a white card on white.
         <Panel>
             <Field label={t("storeSettings.name")} required>
-                <TextInput value={form.name} onChange={field("name")} />
+                <TextInput value={form.name} onChange={field("name")} maxLength={NAME_MAX} />
             </Field>
             <Field label={t("storeSettings.address")}>
-                <TextInput value={form.address} onChange={field("address")} />
+                <TextInput value={form.address} onChange={field("address")} maxLength={300} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
                 <Field label={t("storeSettings.latitude")}>

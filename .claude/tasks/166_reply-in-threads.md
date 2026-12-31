@@ -1,6 +1,6 @@
 # Task 166 — Reply to one message in a thread, and the Assistant posts in threads
 
-**Status: built 2026-12-30, tried on the local copy; not on staging yet. The owner's second round of feedback from trying VIP on staging.**
+**Status: done on staging 2026-12-30 ([PR 308](https://github.com/ahmadfahrezi81/tea-pos-v2/pull/308)): deploy and end-to-end tests passed. Not tried on a real phone by us; the owner tries it there. From the second round of feedback on VIP.**
 
 ## The goal
 

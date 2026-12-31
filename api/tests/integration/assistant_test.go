@@ -20,7 +20,6 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/assistant"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/model"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
@@ -90,10 +89,10 @@ type assistantKit struct {
 	cookie *http.Cookie
 }
 
-func newAssistantKit(t *testing.T, f testkit.Flags) *assistantKit {
+func newAssistantKit(t *testing.T) *assistantKit {
 	pool := testkit.DB(t)
 	giveChat(t, pool, testkit.AdminA, "admin")
-	a := testkit.NewAPIWith(t, pool, testkit.Options{Flags: f})
+	a := testkit.NewAPIWith(t, pool, testkit.Options{})
 	return &assistantKit{t: t, pool: pool, a: a, cookie: testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice"))}
 }
 
@@ -212,16 +211,7 @@ func randomKey() string {
 // TestAssistantTurn: a question is saved and queued at once; the turn reads with the tools as the
 // person, saves each step, and the phone sees only the question and the answer.
 func TestAssistantTurn(t *testing.T) {
-	off := newAssistantKit(t, testkit.Flags{})
-	if status, out := off.ask(`{"text":"hi"}`); status != http.StatusForbidden || out.Body.Turn != "assistant_off" {
-		t.Fatalf("flag off: %d %s", status, out.Body.Turn)
-	}
-
-	if status, code := off.post("/read", `{"at":"2026-12-23T10:00:00Z"}`); status != http.StatusForbidden || code != "assistant_off" || off.unread() != -1 {
-		t.Errorf("flag off: read %d %s, on the list %d", status, code, off.unread())
-	}
-
-	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	k := newAssistantKit(t)
 	status, first := k.ask(`{"text":"What is waiting?"}`)
 	if status != http.StatusOK {
 		t.Fatalf("ask: %d %s", status, first.Body.Turn)
@@ -292,7 +282,7 @@ func TestAssistantTurn(t *testing.T) {
 // TestAssistantLongChat: one chat that never starts over. The 12th question still has all its model
 // calls (the chat's earlier answers never count as this turn's), and the list pages.
 func TestAssistantLongChat(t *testing.T) {
-	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	k := newAssistantKit(t)
 	for i := range 12 {
 		m := &script{steps: []func(int) (model.Answer, error){use(`help {"question":"pay"}`), use(`help {"question":"close a day"}`), say(fmt.Sprintf("answer %d", i))}}
 		if _, r := k.turn(m, fmt.Sprintf(`{"text":"question %d"}`, i)); r.Status != "done" || r.Calls != 3 || r.Tools != 2 {
@@ -320,7 +310,7 @@ func TestAssistantLongChat(t *testing.T) {
 
 // TestAssistantUnread: an answer counts on the Chats list until it is read, never past now.
 func TestAssistantUnread(t *testing.T) {
-	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	k := newAssistantKit(t)
 	if n := k.unread(); n != 0 {
 		t.Errorf("no chat yet: %d", n)
 	}
@@ -371,7 +361,7 @@ func seedDay(t *testing.T, pool *pgxpool.Pool) (id, store string) {
 // TestAssistantLink: the card the model picks opens the screen a tool of its own turn named; one
 // from anywhere else is dropped, and its line never shows.
 func TestAssistantLink(t *testing.T) {
-	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	k := newAssistantKit(t)
 	day, name := seedDay(t, k.pool)
 	k.turn(&script{steps: []func(int) (model.Answer, error){
 		use(fmt.Sprintf(`day {"store":%q}`, name)), say("It sold well.\n\ncard: day:" + day),
@@ -389,7 +379,7 @@ func TestAssistantLink(t *testing.T) {
 // TestAssistantPreview: a write stops at a preview; its signed id is kept for the Confirm card and
 // never reaches the model.
 func TestAssistantPreview(t *testing.T) {
-	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	k := newAssistantKit(t)
 	giveChat(t, k.pool, testkit.SellerA, "member")
 	makeGroup(t, k.a, "Office", testkit.SellerA)
 	m := &script{steps: []func(int) (model.Answer, error){
@@ -479,7 +469,7 @@ func TestAssistantPreview(t *testing.T) {
 
 // TestAssistantCards: a card cancelled, ended or changed saves nothing, and says which.
 func TestAssistantCards(t *testing.T) {
-	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	k := newAssistantKit(t)
 	start, end, _ := domain.PayWindow(time.Now().In(domain.WIB), "bi_weekly")
 	execT(t, k.pool, `WITH p AS (INSERT INTO payroll_payouts (tenant_id, user_id, status, start_date, end_date) VALUES ($1, $2, 'pending', $3, $4) RETURNING id)
 		INSERT INTO payroll_claims (tenant_id, user_id, amount, date, payout_id) SELECT $1, $2, 20000, (now() AT TIME ZONE 'Asia/Jakarta')::date, id FROM p`,
@@ -564,7 +554,7 @@ func TestAssistantCards(t *testing.T) {
 // TestAssistantFailures: every row of the Errors table a turn can meet ends it with its code,
 // and every limit holds (item 33).
 func TestAssistantFailures(t *testing.T) {
-	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	k := newAssistantKit(t)
 	always := func(f func(int) (model.Answer, error)) *script { return &script{repeat: f} }
 	for _, c := range []struct {
 		name         string
@@ -640,7 +630,7 @@ func TestAssistantFailures(t *testing.T) {
 // TestAssistantSteps: while a question is being answered its phone is told of each step and lists them;
 // what was refused is left out, and an answered question has none.
 func TestAssistantSteps(t *testing.T) {
-	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	k := newAssistantKit(t)
 	conn, err := k.pool.Acquire(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -701,7 +691,7 @@ func manyHelps(n int) []string {
 // TestAssistantCarriesOn: a turn cut mid-way (a deploy) carries on from its last saved step on
 // the retry: no tool runs twice and no model call is paid twice (item 65).
 func TestAssistantCarriesOn(t *testing.T) {
-	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	k := newAssistantKit(t)
 	status, out := k.ask(`{"text":"How do I close a day?"}`)
 	if status != http.StatusOK {
 		t.Fatal(status)
@@ -742,7 +732,7 @@ func TestAssistantCarriesOn(t *testing.T) {
 // TestAssistantCleanup: messages go 30 days after they were written, though the chat is still in
 // use; a chat left with none goes too.
 func TestAssistantCleanup(t *testing.T) {
-	k := newAssistantKit(t, testkit.Flags{handler.AssistantFlag: true})
+	k := newAssistantKit(t)
 	old, _ := k.turn(&script{}, `{"text":"old"}`)
 	k.turn(&script{}, `{"text":"recent"}`)
 	ctx := context.Background()

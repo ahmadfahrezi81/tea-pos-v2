@@ -9,7 +9,7 @@ import { Avatar } from "@tea-pos/ui/Avatar";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
-import { Asterisk, Clock, Lock } from "lucide-react";
+import { Asterisk, Clock } from "lucide-react";
 import {
     Fragment,
     useEffect,
@@ -151,14 +151,6 @@ function AssistantChat() {
         !!chat.data?.next,
     );
 
-    const code = (chat.error as { code?: string } | null)?.code;
-    if (code === "assistant_off" || code === "not_allowed")
-        return (
-            <>
-                <Header />
-                <EmptyState title={t("errors.assistant_off")} icon={Lock} className="py-16" />
-            </>
-        );
     const mine = { name: me?.fullName ?? "", avatar: me?.avatarUrl };
     return (
         <MessageList>

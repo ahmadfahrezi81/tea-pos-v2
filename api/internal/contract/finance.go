@@ -91,7 +91,7 @@ type FinancePlacesOutput struct {
 // FinanceEntryChange is spending (from, a type), a move (from and to, no type) or money in (to, owner or other).
 type FinanceEntryChange struct {
 	Date           string `json:"date" format:"date"`
-	Amount         int64  `json:"amount" minimum:"1" doc:"Rupiah"`
+	Amount         int64  `json:"amount" minimum:"1" maximum:"1000000000" doc:"Rupiah"`
 	From           string `json:"from,omitempty" format:"uuid" doc:"The place it left; none: money in from outside"`
 	To             string `json:"to,omitempty" format:"uuid" doc:"A move or money in: the place it went to"`
 	Type           string `json:"type,omitempty" enum:"supply,rent,utilities,equipment,transport,owner,other" doc:"Spending's type (owner: for ourselves, not a cost); money in: where from (owner or other)"`
@@ -151,13 +151,13 @@ type FinanceCheckInput struct {
 
 type FinanceCount struct {
 	PlaceID   string               `json:"placeId" format:"uuid"`
-	Counted   int64                `json:"counted" minimum:"0" doc:"Rupiah really there"`
+	Counted   int64                `json:"counted" minimum:"0" maximum:"1000000000" doc:"Rupiah really there"`
 	Explained []FinanceExplanation `json:"explained,omitempty" doc:"Spending nobody typed, saved as spending from this place; the rest is Not recorded"`
 }
 
 type FinanceExplanation struct {
 	Type   string `json:"type" enum:"supply,rent,utilities,equipment,transport,owner,other"`
-	Amount int64  `json:"amount" minimum:"1"`
+	Amount int64  `json:"amount" minimum:"1" maximum:"1000000000"`
 	Note   string `json:"note,omitempty" maxLength:"500"`
 }
 

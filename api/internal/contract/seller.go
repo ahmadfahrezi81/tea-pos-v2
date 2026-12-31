@@ -52,7 +52,7 @@ type OpenStoreInput struct {
 	Tenant  string `path:"tenant"`
 	StoreID string `path:"storeId" format:"uuid"`
 	Body    struct {
-		OpeningBalance int64            `json:"openingBalance" minimum:"0"`
+		OpeningBalance int64            `json:"openingBalance" minimum:"0" maximum:"1000000000"`
 		CashBreakdown  map[string]int64 `json:"cashBreakdown,omitempty" required:"false" doc:"How many of each note"`
 		PhotoURL       string           `json:"photoUrl,omitempty" required:"false" maxLength:"1000" doc:"The opening photo's address from POST /files (purpose daily_photo)"`
 	}
@@ -73,7 +73,7 @@ type CreateOrderInput struct {
 		Items []struct {
 			ProductID string `json:"productId" format:"uuid"`
 			Quantity  int32  `json:"quantity" minimum:"1" maximum:"999"`
-			UnitPrice int32  `json:"unitPrice" minimum:"0" doc:"As the phone showed it: a changed price is refused, never charged silently"`
+			UnitPrice int32  `json:"unitPrice" minimum:"0" maximum:"1000000000" doc:"As the phone showed it: a changed price is refused, never charged silently"`
 		} `json:"items" minItems:"1" maxItems:"100" nullable:"false"`
 	}
 }
@@ -91,7 +91,7 @@ type CreateExpenseInput struct {
 	DayID   string `path:"dayId" format:"uuid"`
 	Body    struct {
 		Type   string `json:"type" minLength:"1" maxLength:"100"`
-		Amount int32  `json:"amount" minimum:"1"`
+		Amount int32  `json:"amount" minimum:"1" maximum:"1000000000"`
 	}
 }
 
@@ -111,6 +111,6 @@ type CloseDayInput struct {
 	StoreID string `path:"storeId" format:"uuid"`
 	DayID   string `path:"dayId" format:"uuid"`
 	Body    struct {
-		ActualCash int32 `json:"actualCash" minimum:"0"`
+		ActualCash int32 `json:"actualCash" minimum:"0" maximum:"1000000000"`
 	}
 }

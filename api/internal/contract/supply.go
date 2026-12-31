@@ -194,7 +194,7 @@ type SupplyWhat struct {
 
 // SupplyCost is what purchases cost: one total, or a price on each, from a pocket.
 type SupplyCost struct {
-	Total int64  `json:"total,omitempty" minimum:"0" doc:"Rupiah; none: the prices together"`
+	Total int64  `json:"total,omitempty" minimum:"0" maximum:"1000000000" doc:"Rupiah; none: the prices together"`
 	From  string `json:"from" format:"uuid" doc:"The pocket it was paid from"`
 	Photo string `json:"photo,omitempty" doc:"The receipt's address, from POST /files (purpose reimbursement)"`
 	// AssistantPhoto is a photo the caller sent the Assistant, where those go after 30 days, or in a chat.
@@ -207,7 +207,7 @@ type SupplyBuyLine struct {
 	SupplyWhat
 	Amount  int   `json:"amount" minimum:"1" maximum:"9999999"`
 	InCount *bool `json:"inCount,omitempty" doc:"Whether the item's last count already saw it; none: by the date"`
-	Price   int64 `json:"price,omitempty" minimum:"0" doc:"Rupiah: this line's own, when there is a cost"`
+	Price   int64 `json:"price,omitempty" minimum:"0" maximum:"1000000000" doc:"Rupiah: this line's own, when there is a cost"`
 }
 
 type SupplyBuyInput struct {
@@ -276,7 +276,7 @@ type SupplyCostInput struct {
 
 type SupplyPrice struct {
 	ID    string `json:"id" format:"uuid"`
-	Price int64  `json:"price,omitempty" minimum:"0" doc:"Rupiah: this one's own"`
+	Price int64  `json:"price,omitempty" minimum:"0" maximum:"1000000000" doc:"Rupiah: this one's own"`
 }
 
 type SupplyCostOutput struct {

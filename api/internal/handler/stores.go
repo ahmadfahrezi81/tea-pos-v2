@@ -12,6 +12,7 @@ import (
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/idem"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/realtime"
@@ -140,7 +141,7 @@ func registerStores(api huma.API, d Deps) {
 
 // checkStore trims and checks what the contract cannot: a name, and opening before closing.
 func checkStore(c contract.StoreChange) (contract.StoreChange, error) {
-	c.Name, c.Address = strings.TrimSpace(c.Name), strings.TrimSpace(c.Address)
+	c.Name, c.Address = domain.OneLine(c.Name), strings.TrimSpace(c.Address)
 	if c.Name == "" {
 		return c, errBlankName
 	}

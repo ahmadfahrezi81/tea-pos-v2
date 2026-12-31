@@ -6,6 +6,7 @@ import { CopyButton } from "@tea-pos/ui/CopyButton";
 import { DetailList, DetailRow as Row } from "@tea-pos/ui/DetailList";
 import { Field } from "@tea-pos/ui/form/Field";
 import { TextInput } from "@tea-pos/ui/form/TextInput";
+import { NAME_MAX } from "@tea-pos/ui/limits";
 import { Panel } from "@tea-pos/ui/Panel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
@@ -67,6 +68,9 @@ function DetailsForm({ user, onDone }: { user: Me["user"]; onDone: () => void })
     const [first, setFirst] = useState(firstSaved);
     const [last, setLast] = useState(rest.join(" "));
     const [phone, setPhone] = useState(user.phone ?? "");
+    // First and last are one name, with a space between.
+    const left = (other: string) =>
+        Math.max(0, NAME_MAX - (other.trim() ? other.trim().length + 1 : 0));
     const fullName = `${first.trim()} ${last.trim()}`.trim();
     const save = useApiMutation<unknown, { fullName: string; phone: string }>(
         async (body) => {
@@ -80,10 +84,10 @@ function DetailsForm({ user, onDone }: { user: Me["user"]; onDone: () => void })
         <>
             <Panel>
                 <Field label={t("account.firstName")} required>
-                    <TextInput value={first} onChange={setFirst} />
+                    <TextInput value={first} onChange={setFirst} maxLength={left(last)} />
                 </Field>
                 <Field label={t("account.lastName")}>
-                    <TextInput value={last} onChange={setLast} />
+                    <TextInput value={last} onChange={setLast} maxLength={left(first)} />
                 </Field>
                 <Field label={t("account.phoneNumber")}>
                     <TextInput value={phone} onChange={setPhone} inputMode="tel" />

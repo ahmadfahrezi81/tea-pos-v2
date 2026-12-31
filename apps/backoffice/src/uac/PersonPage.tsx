@@ -8,6 +8,7 @@ import { Field } from "@tea-pos/ui/form/Field";
 import { PickOptionButton } from "@tea-pos/ui/form/PickInput";
 import { Switch } from "@tea-pos/ui/form/Switch";
 import { TextInput } from "@tea-pos/ui/form/TextInput";
+import { NAME_MAX } from "@tea-pos/ui/limits";
 import { Panel, PanelLabel } from "@tea-pos/ui/Panel";
 import { InfoList, InfoRow } from "@tea-pos/ui/DetailList";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
@@ -418,7 +419,7 @@ function DetailsForm({ person: p, canWrite }: FormProps) {
         <>
             <Panel>
                 <Field label={t("pay.name")} required>
-                    <TextInput value={fullName} onChange={setName} />
+                    <TextInput value={fullName} onChange={setName} maxLength={NAME_MAX} />
                 </Field>
                 <Field label={t("account.phoneNumber")}>
                     <TextInput value={phone} onChange={setPhone} inputMode="tel" />

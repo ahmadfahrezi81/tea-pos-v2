@@ -13,6 +13,7 @@ import (
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
@@ -139,7 +140,7 @@ func registerMePatch(api huma.API, d Deps) {
 		caller, _ := auth.CallerFrom(ctx)
 		p := store.SetUserProfileParams{ID: caller.UserID, Language: pgtype.Text{String: in.Body.Language, Valid: in.Body.Language != ""}}
 		if in.Body.FullName != nil {
-			name := strings.TrimSpace(*in.Body.FullName)
+			name := domain.OneLine(*in.Body.FullName)
 			if name == "" {
 				return nil, errBlankName
 			}

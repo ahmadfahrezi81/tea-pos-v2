@@ -201,6 +201,7 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 			st.toolCalls++
 		}
 	}
+	var made []madeCard
 	nudged, spent := false, false
 	refused := map[string]int{}
 	var told time.Time
@@ -283,6 +284,11 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 				return "", err
 			}
 			messages = append(messages, model.Message{Role: "tool", Content: content, ToolCallID: c.ID, Name: c.Function.Name})
+			if preview != "" {
+				if err := r.oneCard(ctx, turn, s, messages, &made, madeCard{c.Function.Name, preview, len(messages) - 1}); err != nil {
+					return "", err
+				}
+			}
 			// Refused the same way again and again: only words are left, so it asks the person.
 			if strings.HasPrefix(content, "error: ") {
 				if refused[c.Function.Name+content]++; refused[c.Function.Name+content] == sameRefusals {
@@ -299,6 +305,36 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 			messages = append(messages, model.Message{Role: "system", Content: "That can't be prepared like this. Answer now without tools, in their language: ask the person what is missing, in one short question. Nothing was prepared, so name no button."})
 		}
 	}
+}
+
+// madeCard is a card of this turn, and where its tool's answer is in the messages.
+type madeCard struct {
+	tool, preview string
+	at            int
+}
+
+// replacedCard is what the model reads instead of a card a later one of the same answer put right.
+const replacedCard = "not shown: the card after it is the same change, put right"
+
+// oneCard keeps one card for one thing asked: the new one takes the place of those before it in this
+// turn that make the same change to the same thing. They were never on the phone.
+func (r *Runner) oneCard(ctx context.Context, turn store.GetAssistantTurnRow, s *tools.Session, messages []model.Message, made *[]madeCard, now madeCard) error {
+	stand := []madeCard{now}
+	for _, was := range *made {
+		m := &messages[was.at]
+		if was.tool != now.tool || !tools.SameChange(s, m.Content, was.preview, messages[now.at].Content, now.preview) {
+			stand = append(stand, was)
+			continue
+		}
+		if err := r.Queries.ReplaceAssistantCard(ctx, store.ReplaceAssistantCardParams{
+			TurnID: turn.ID, Preview: text(was.preview), Content: replacedCard,
+		}); err != nil {
+			return err
+		}
+		m.Content = replacedCard
+	}
+	*made = stand
+	return nil
 }
 
 // tellSteps tells the person's phones to read what it is doing: saved already, so a lost one is not missed for long.
@@ -359,7 +395,7 @@ func repeatedCard(turn []model.Message) (button string) {
 		if m.Role == "assistant" {
 			step++
 		}
-		if m.Role != "tool" || lookups[m.Name] {
+		if m.Role != "tool" || lookups[m.Name] || m.Content == replacedCard {
 			continue
 		}
 		if strings.HasPrefix(m.Content, "error: ") {
@@ -468,12 +504,25 @@ func (r *Runner) conversation(ctx context.Context, turn store.GetAssistantTurnRo
 			messages = append(messages, model.Message{Role: "user", Content: soFar})
 		}
 	}
+	// The last photo goes along with the questions after it: "Cash" after a receipt is about that receipt.
+	shown := -1
+	if !turn.ThreadID.Valid && !slices.ContainsFunc(steps, func(m store.AssistantTurnMessagesRow) bool { return len(m.Photos) > 0 }) {
+		shown = slices.IndexFunc(past, func(m store.AssistantEarlierRow) bool { return len(m.Photos) > 0 })
+	}
 	for i := len(past) - 1; i >= 0; i-- {
 		content := past[i].Content
+		var still []string
 		// Its question's time is an answer's too; on the answers the model would copy it into its own.
 		if past[i].Role == "user" {
 			content = "[" + past[i].CreatedAt.Time.In(domain.WIB).Format(sentFormat) + "] " + content
-			if len(past[i].Photos) > 0 {
+			if i == shown && time.Since(past[i].CreatedAt.Time) < photosCarry {
+				if still, err = r.images(ctx, past[i].Photos); ctx.Err() != nil {
+					return nil, 0, ctx.Err()
+				} else if err != nil {
+					slog.WarnContext(ctx, "assistant earlier photo", "err", err)
+				}
+			}
+			if len(past[i].Photos) > 0 && len(still) == 0 {
 				content += "\n(with a photo you can no longer see)"
 			}
 			if s.Tagged, err = taggedIn(past[i].Tagged, s.Tagged); err != nil {
@@ -487,7 +536,7 @@ func (r *Runner) conversation(ctx context.Context, turn store.GetAssistantTurnRo
 		}
 		// In a thread its own messages hold them.
 		if !turn.ThreadID.Valid {
-			messages = append(messages, model.Message{Role: past[i].Role, Content: content})
+			messages = append(messages, model.Message{Role: past[i].Role, Content: content, Images: still})
 		}
 	}
 	question := ""
@@ -515,7 +564,7 @@ func (r *Runner) conversation(ctx context.Context, turn store.GetAssistantTurnRo
 	}
 	now := whoAndWhen(s, time.Now()) + cardsMade(cards, last, time.Now())
 	if domain.Language(question) == "id" {
-		now += "\nTheir message is in Indonesian: the whole answer is too."
+		now += "\nTheir message is in Indonesian: the whole answer is too, unless they ask for another language."
 	}
 	if turn.ThreadID.Valid {
 		now += "\n\nThe last message is from " + s.Name + ".\n" + threadRules

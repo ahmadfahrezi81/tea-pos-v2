@@ -335,6 +335,7 @@
         "manyItems": "{n} barang",
         "lineNew": "Baru di daftar",
         "lineAfter": "Setelah ini: {days}",
+        "lineSaid": "“{said}” dianggap {amount}",
         "lineSame": "Yang sama sudah tersimpan untuk hari itu",
         "lineCounted": "Sudah ikut terhitung ({date}), jadi tidak menambah",
         "lineThought": "Perkiraan aplikasi {amount}",
