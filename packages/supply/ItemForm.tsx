@@ -18,7 +18,10 @@ import { fieldsOf, useSaveItem, useSupply, type SupplyItemFields } from "./suppl
 export function ItemFormScreen({ id }: { id?: string }) {
     const t = useT();
     const { data, error } = useSupply();
-    if (!id) return <ItemForm initial={{ name: "", unit: "pack" }} lowDays={data?.lowDays} />;
+    if (!id)
+        return (
+            <ItemForm initial={{ name: "", unit: "pack", watched: true }} lowDays={data?.lowDays} />
+        );
     if (error && !data) return <LoadFailed error={error} />;
     if (!data) return <Skeleton className="h-96 rounded-2xl" />;
     const item = data.items.find((i) => i.id === id);

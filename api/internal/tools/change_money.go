@@ -375,7 +375,7 @@ type ChangeStockInput struct {
 	Item   string   `json:"item,omitempty" jsonschema:"the item's name on their list; add_item: the new one's"`
 	Name   string   `json:"name,omitempty" jsonschema:"change_item: its new name"`
 	Unit   string   `json:"unit,omitempty" jsonschema:"add_item and change_item: pack, bottle, box, sack or pcs; it can't change once the item has purchases or counts"`
-	Tell   string   `json:"tellVip,omitempty" jsonschema:"yes or no: tell VIP when it runs low"`
+	Tell   string   `json:"tellVip,omitempty" jsonschema:"yes or no: tell VIP when it runs low. A new item has it on: pass no only when they said so"`
 	In     []string `json:"goesIn,omitempty" jsonschema:"products to add to the ones it goes in, by name, or every"`
 	NotIn  []string `json:"notIn,omitempty" jsonschema:"products it no longer goes in, by name, or every"`
 	ID     string   `json:"id,omitempty" jsonschema:"change_purchase, delete_purchase and delete_count: its id from supply with history"`
@@ -551,8 +551,12 @@ func (s *Session) purchase(ctx context.Context, raw string) (contract.SupplyEntr
 }
 
 func (s *Session) stockItem(in ChangeStockInput, was contract.SupplyItemFields, products []contract.SupplyProduct, c *change, method, path string) error {
-	it := was
+	it, told := was, s.yes(was.Watched)
 	it.Name = kept(strings.TrimSpace(in.Name), was.Name)
+	// A new one.
+	if was.Name == "" {
+		it.Watched, told = true, ""
+	}
 	if in.Unit != "" {
 		if it.Unit = domain.SupplyUnit(in.Unit); it.Unit == "" {
 			return errors.New("unit: pack, bottle, box, sack or pcs")
@@ -569,9 +573,7 @@ func (s *Session) stockItem(in ChangeStockInput, was contract.SupplyItemFields, 
 	unit := func(u string) string { return s.say(unitWords[u][0], unitWords[u][1]) }
 	c.keep(s.say("Item", "Barang"), was.Name, it.Name)
 	c.set(s.say("Counted in", "Dihitung per"), unit(was.Unit), unit(it.Unit))
-	if was.Name != "" || it.Watched {
-		c.set(s.say("Tell VIP when it's low", "Kabari VIP kalau hampir habis"), s.yes(was.Watched), s.yes(it.Watched))
-	}
+	c.set(s.say("Tell VIP when it's low", "Kabari VIP kalau hampir habis"), told, s.yes(it.Watched))
 	c.set(s.say("Used in", "Dipakai di"), namesIn(was.Products, products, name, pid), namesIn(goesIn, products, name, pid))
 	it.Products = goesIn
 	c.to(method, path, it)

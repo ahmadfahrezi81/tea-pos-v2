@@ -266,7 +266,7 @@ var buyTool = define(Tool{
 	Name: "buy",
 	Description: "Prepares what was bought for the stock (Supply): the whole shopping trip in one call, every line together, with the price if they said it. " +
 		"Saves nothing: it returns a preview to show the person; only after they say yes, call confirm with the preview. " +
-		"A price is never needed. It says so when something must be asked first.",
+		"A price is never needed. It says so when something must be asked first. Adding an item with how many there are, without a word of buying, a price or a shop, is check.",
 	Access: supplyWrite,
 	Routes: []string{"getSupply", "previewBuySupply"},
 	// Where it was paid from.
@@ -381,7 +381,7 @@ type CheckInput struct {
 var checkTool = define(Tool{
 	Name: "check",
 	Description: "Prepares a count of the stock (Supply): how many are really there now, several items at once. It replaces what the app thinks is left, higher or lower, and never adds a purchase, " +
-		"so use buy for something bought and check only for what is there. Also the first count of an item, new ones too. " +
+		"so use buy for something bought and check only for what is there. Also the first count of an item, new ones too: \"add 300 lids\" for an item nobody counted yet. " +
 		"Saves nothing: it returns a preview to show the person; only after they say yes, call confirm with the preview.",
 	Access: supplyWrite,
 	Routes: []string{"getSupply", "previewCheckSupply"},
@@ -737,7 +737,7 @@ func supplyWhat(l SupplyLineIn, items []contract.SupplyItem) (contract.SupplyWha
 	if unit == "" {
 		return what, []string{name + " is new, and stock is counted in whole packs, bottles, boxes, sacks or pieces: which one, and how many?"}, nil
 	}
-	what.New = &contract.SupplyItemFields{Name: name, Unit: unit}
+	what.New = &contract.SupplyItemFields{Name: name, Unit: unit, Watched: true}
 	return what, nil, nil
 }
 
