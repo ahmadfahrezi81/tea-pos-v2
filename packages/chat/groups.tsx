@@ -3,6 +3,7 @@ import { useMe } from "@tea-pos/api-client/me";
 import { STALE } from "@tea-pos/api-client/query";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { FormFooter } from "@tea-pos/shell/FormFooter";
+import { useSearchParam } from "@tea-pos/shell/searchParam";
 import { useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
 import { Avatar } from "@tea-pos/ui/Avatar";
@@ -10,10 +11,13 @@ import { TextInput } from "@tea-pos/ui/form/TextInput";
 import { SearchBox } from "@tea-pos/ui/SearchBox";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
+import { TickMark } from "@tea-pos/ui/TickMark";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Check } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
+
+import { ChannelFace } from "./ChannelFace";
 
 // Groups and Follow (task 070): made and run by chat admins.
 
@@ -155,20 +159,34 @@ export function PeoplePicker({
                             <span className="min-w-0 flex-1 truncate text-[16px] text-gray-900">
                                 {p.name}
                             </span>
-                            <span
-                                className={`flex size-6 shrink-0 items-center justify-center rounded-md border-2 ${
-                                    on
-                                        ? "border-brand bg-brand text-white"
-                                        : "border-gray-300 bg-white"
-                                }`}
-                            >
-                                {on && <Check size={16} strokeWidth={4} />}
-                            </span>
+                            <TickMark on={on} />
                         </button>
                     );
                 })}
             </div>
         </div>
+    );
+}
+
+/** Opens the New group page, in the Office's Settings; `person` starts ticked. */
+export function NewGroupButton({ person }: { person?: string }) {
+    const t = useT();
+    const slug = useSlug();
+    const navigate = useNavigate();
+    return (
+        <button
+            type="button"
+            onClick={() =>
+                void navigate({
+                    to: `/${slug}/settings/channels/new-group`,
+                    search: (person ? { person } : {}) as never,
+                })
+            }
+            className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-left active:opacity-70"
+        >
+            <ChannelFace kind="group" size={44} icon={Plus} />
+            <span className="text-[16px] font-medium text-gray-900">{t("chat.newGroup")}</span>
+        </button>
     );
 }
 
@@ -180,7 +198,8 @@ export function NewGroupScreen() {
     const me = useMe().data?.user?.id ?? "";
     const create = useCreateGroup();
     const [name, setName] = useState("");
-    const [picked, setPicked] = useState<string[]>(me ? [me] : []);
+    const [person] = useSearchParam("person");
+    const [picked, setPicked] = useState([...new Set([me, person])].filter(Boolean));
     return (
         <div className="chat space-y-4 pb-6">
             <TextInput

@@ -14,6 +14,7 @@ import { useState } from "react";
 
 import { channelName } from "./labels";
 import { LINK_ICON, linkLabel } from "./links";
+import { plainText } from "./marks";
 import type { Thread } from "./queries";
 import type { ShareForward, ShareLink } from "./ShareSheet";
 import { withEmoji } from "./emoji/Twemoji";
@@ -85,7 +86,7 @@ export function ShareScreen({ channelId, search }: { channelId: string; search: 
                     </span>
                     {original?.body && (
                         <span className="line-clamp-2 block text-[15px] text-gray-700">
-                            {withEmoji(original.body)}
+                            {withEmoji(plainText(original.body))}
                         </span>
                     )}
                 </span>

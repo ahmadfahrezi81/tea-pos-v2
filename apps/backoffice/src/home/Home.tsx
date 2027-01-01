@@ -12,7 +12,7 @@ export function Home() {
     const t = useT();
     const slug = useSlug();
     // Only those who approve see what waits for them.
-    const admin = useAccess().level === "admin";
+    const { admin } = useAccess();
     const pending = usePayPending(admin).data?.count ?? 0;
     return (
         <div className="space-y-3">

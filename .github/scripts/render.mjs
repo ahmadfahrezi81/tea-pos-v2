@@ -171,6 +171,7 @@ export function e2eSummary(log) {
 export const CHECKS = [
     ["checks", "Format, lint, types, unit tests, build"],
     ["integration", "Integration and E2E tests"],
+    ["updates", "Phones update safely"],
     ["docker", "Docker images"],
     ["deploy-check", "Deploy check"],
     ["dependency-review", "No risky packages"],

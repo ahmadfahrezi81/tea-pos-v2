@@ -7,7 +7,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
-import { channelName, KIND_ICON } from "./labels";
+import { ChannelFace } from "./ChannelFace";
+import { channelName } from "./labels";
 
 export type ShareLink = { kind: "day" | "pay_period" | "payout"; id: string };
 export type ShareForward = { channel: string; message: string };
@@ -51,33 +52,28 @@ export default function ShareSheet({
                     clearLabel={t("common.close")}
                 />
                 <div className="max-h-[55vh] overflow-y-auto rounded-xl bg-white">
-                    {shown.map((c) => {
-                        const Icon = KIND_ICON[c.kind];
-                        return (
-                            <button
-                                key={c.id}
-                                type="button"
-                                onClick={() => {
-                                    onClose();
-                                    void navigate({
-                                        to: `/${slug}/chats/${c.id}/share`,
-                                        search: link
-                                            ? { kind: link.kind, id: link.id }
-                                            : { from: forward?.channel, message: forward?.message },
-                                    });
-                                }}
-                                className="flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left active:bg-gray-100"
-                            >
-                                <span className="flex size-9 items-center justify-center rounded-full bg-gray-100 text-gray-700">
-                                    <Icon size={18} />
-                                </span>
-                                <span className="min-w-0 flex-1 truncate text-[16px] font-medium text-gray-900">
-                                    {channelName(c, t)}
-                                </span>
-                                <ChevronRight size={20} className="text-gray-600" />
-                            </button>
-                        );
-                    })}
+                    {shown.map((c) => (
+                        <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => {
+                                onClose();
+                                void navigate({
+                                    to: `/${slug}/chats/${c.id}/share`,
+                                    search: link
+                                        ? { kind: link.kind, id: link.id }
+                                        : { from: forward?.channel, message: forward?.message },
+                                });
+                            }}
+                            className="flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left active:bg-gray-100"
+                        >
+                            <ChannelFace kind={c.kind} size={36} />
+                            <span className="min-w-0 flex-1 truncate text-[16px] font-medium text-gray-900">
+                                {channelName(c, t)}
+                            </span>
+                            <ChevronRight size={20} className="text-gray-600" />
+                        </button>
+                    ))}
                 </div>
             </div>
         </Sheet>

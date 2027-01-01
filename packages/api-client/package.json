@@ -11,6 +11,7 @@
         "./status": "./status.ts",
         "./live": "./live.ts",
         "./files": "./files.ts",
+        "./leave": "./leave.ts",
         "./list": "./list.ts",
         "./connection": "./connection.ts",
         "./failures": "./failures.ts"

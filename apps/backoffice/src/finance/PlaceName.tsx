@@ -2,10 +2,11 @@ import { useT } from "@tea-pos/i18n/react";
 import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
 import { NameForm } from "@tea-pos/shell/NameForm";
+import { PLACE_WORD, useFinance, type FinancePlace } from "@tea-pos/shell/pockets";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useRouter } from "@tanstack/react-router";
 
-import { PLACE_WORD, useFinance, useRenamePlace, type FinancePlace } from "./finance";
+import { useRenamePlace } from "./finance";
 
 /** The cash's or the bank's own name, like BCA; empty goes back to the app's word. */
 export function PlaceName({ kind }: { kind: FinancePlace["kind"] }) {

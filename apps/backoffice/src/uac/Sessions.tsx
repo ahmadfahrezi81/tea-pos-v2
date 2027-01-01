@@ -4,7 +4,7 @@ import { useMe } from "@tea-pos/api-client/me";
 import { ConfirmSheet } from "@tea-pos/shell/FormFooter";
 import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { SettingsGroup } from "@tea-pos/shell/Settings";
-import { useAccess, useSlug } from "@tea-pos/shell/tenant";
+import { useSlug } from "@tea-pos/shell/tenant";
 import { Badge } from "@tea-pos/ui/Badge";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
@@ -14,6 +14,7 @@ import { ChevronRight, Laptop, LogOut, Smartphone } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import {
+    useCanEdit,
     useEndSession,
     useLogoutPerson,
     useUacPerson,
@@ -22,16 +23,10 @@ import {
     type Session,
 } from "./uac";
 
-/** Who may end a person's sessions: admins, and only the owner the owner's. */
-function useCanEnd(p: Person) {
-    const { canWrite, owner } = useAccess();
-    return canWrite && (!p.owner || owner);
-}
-
 const LOOPBACK = new Set(["::1", "127.0.0.1"]);
 
 // "Today" and "Yesterday" mid-sentence; a date stays as it is.
-const day = (d: string) => (/\d/.test(d) ? d : d.toLowerCase());
+export const midSentence = (d: string) => (/\d/.test(d) ? d : d.toLowerCase());
 
 /** One session: the device and app, when it was last used and from where. */
 function SessionRow({ session: s, right }: { session: Session; right?: ReactNode }) {
@@ -41,7 +36,7 @@ function SessionRow({ session: s, right }: { session: Session; right?: ReactNode
     const Icon = phone ? Smartphone : Laptop;
     const seller = s.app === "seller";
     const details = [
-        t("uac.activeOn").replace("{day}", day(formatDay(s.lastSeenAt, locale))),
+        t("uac.activeOn").replace("{day}", midSentence(formatDay(s.lastSeenAt, locale))),
         // A session made on a laptop against staging has no outside address: nothing to show.
         s.ip && !LOOPBACK.has(s.ip) ? s.ip : "",
     ].filter(Boolean);
@@ -75,7 +70,7 @@ function SessionRow({ session: s, right }: { session: Session; right?: ReactNode
 export function SessionsCard({ person: p }: { person: Person }) {
     const t = useT();
     const slug = useSlug();
-    const canEnd = useCanEnd(p);
+    const canEnd = useCanEdit(p);
     const { data, isError } = useUacSessions(p.id);
     return (
         <section className="space-y-2">
@@ -132,7 +127,7 @@ export function SessionsPage({ userId }: { userId: string }) {
 function EndRow({ person: p, session: s }: { person: Person; session: Session }) {
     const t = useT();
     const end = useEndSession(p.id);
-    const canEnd = useCanEnd(p);
+    const canEnd = useCanEdit(p);
     const [asking, setAsking] = useState(false);
     const device = s.device || t("uac.unknownDevice");
     const app = t(s.app === "seller" ? "uac.seller" : "uac.office");
@@ -180,7 +175,7 @@ function EndRow({ person: p, session: s }: { person: Person; session: Session })
 function Everywhere({ person: p }: { person: Person }) {
     const t = useT();
     const logout = useLogoutPerson(p.id);
-    const canEnd = useCanEnd(p);
+    const canEnd = useCanEdit(p);
     const [asking, setAsking] = useState(false);
     if (!canEnd) return null;
     return (

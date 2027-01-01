@@ -8,12 +8,14 @@ import {
     Banknote,
     CalendarDays,
     ChevronRight,
+    ClipboardCheck,
+    Package,
     Sparkles,
     Wallet,
     type LucideIcon,
 } from "lucide-react";
 
-import { period } from "./events";
+import { peopleCount, period } from "./events";
 import type { ChatMessage } from "./queries";
 
 // Links between the apps (Step 75): a message points at a screen by {kind, id}; Go fills the
@@ -26,6 +28,8 @@ const KINDS: Record<ChatLink["kind"], { icon: LucideIcon; label: MessageKey }> =
     pay_period: { icon: Wallet, label: "chat.linkPayPeriod" },
     payout: { icon: Banknote, label: "chat.linkPayout" },
     whats_new: { icon: Sparkles, label: "chat.linkWhatsNew" },
+    waiting: { icon: ClipboardCheck, label: "chat.linkWaiting" },
+    supply: { icon: Package, label: "chat.linkSupply" },
 };
 
 /** A link's kind as an icon. */
@@ -36,8 +40,13 @@ export const LINK_ICON = Object.fromEntries(
 /** A link's kind in words: "Payout". */
 export const linkLabel = (kind: ChatLink["kind"]): MessageKey => (KINDS[kind] ?? KINDS.day).label;
 
-/** Where a link opens, under the tenant; only the backoffice has these screens for now. */
-export function linkTo(l: ChatLink, slug: string): string | null {
+/** Where a link opens, under the tenant; the seller app has only one's own payslip and What's new. */
+export function linkTo(l: ChatLink, slug: string, app: string): string | null {
+    if (!l.open) return null;
+    if (l.kind === "whats_new") return `/${slug}/whats-new`;
+    if (l.kind === "supply") return `/${slug}/supply${l.id === "check" ? "/check" : ""}`;
+    if (app !== "backoffice")
+        return app === "seller" && l.kind === "payout" ? `/${slug}/more/earnings/${l.id}` : null;
     switch (l.kind) {
         case "day":
             return l.storeId ? `/${slug}/store/${l.storeId}/analytics/days/${l.id}` : null;
@@ -45,8 +54,8 @@ export function linkTo(l: ChatLink, slug: string): string | null {
             return `/${slug}/pay/${l.id}`;
         case "payout":
             return l.start && l.userId ? `/${slug}/pay/${l.start}/${l.userId}` : null;
-        case "whats_new":
-            return `/${slug}/whats-new`;
+        case "waiting":
+            return `/${slug}/pay`;
     }
 }
 
@@ -67,10 +76,7 @@ export function LinkCard({
     const navigate = useNavigate();
     const { id: app } = useApp();
     const { icon: Icon, label } = KINDS[link.kind] ?? KINDS.day;
-    const where =
-        link.open && (app === "backoffice" || link.kind === "whats_new")
-            ? linkTo(link, slug)
-            : null;
+    const where = linkTo(link, slug, app);
 
     let title = t(label);
     let line = link.open ? "" : t(app === "backoffice" ? "chat.linkGone" : "chat.linkInBackoffice");
@@ -87,10 +93,7 @@ export function LinkCard({
                 break;
             case "pay_period":
                 title = `${t(label)} ${period(link.start ?? "", link.end ?? "", locale)}`;
-                line = [
-                    formatMoney(link.total ?? 0),
-                    t("chat.people").replace("{n}", formatCount(link.people ?? 0)),
-                ]
+                line = [formatMoney(link.total ?? 0), peopleCount(link.people ?? 0, t)]
                     .filter(Boolean)
                     .join(" · ");
                 break;
@@ -102,6 +105,9 @@ export function LinkCard({
                 ]
                     .filter(Boolean)
                     .join(" · ");
+                break;
+            case "waiting":
+                line = formatMoney(link.waiting?.amount ?? 0);
                 break;
             case "whats_new":
                 line = link.id;

@@ -23,6 +23,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/idem"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/middleware"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/page"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/realtime"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
@@ -54,6 +55,9 @@ var typingLimit = auth.NewLimiter(30, time.Minute)
 // chatAccess: anyone with a chat level, from either app (RFC: Chat (v2)).
 var chatAccess = auth.App(auth.Chat, auth.Member)
 
+// inboxAccess: anyone in the business, who without a chat level finds only their own Inbox (task 148).
+var inboxAccess = auth.SignedIn.InTenant()
+
 // likeEscaper makes typed words literal in an ILIKE pattern.
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
@@ -68,18 +72,18 @@ func registerChat(api huma.API, d Deps) {
 		return huma.Operation{OperationID: id, Method: method, Path: "/tenants/{tenant}/chat" + path, Summary: summary, Tags: []string{"chat"}}
 	}
 
-	route(api, op("listChatChannels", http.MethodGet, "/channels", "The caller's channels, made first if missing"), chatAccess,
+	route(api, op("listChatChannels", http.MethodGet, "/channels", "The caller's channels, made first if missing"), inboxAccess,
 		func(ctx context.Context, _ *contract.TenantInput) (*contract.ChatChannelsOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
-			vip, admin := caller.ChatLevel.AtLeast(auth.VIP), caller.ChatLevel == auth.Admin
+			has, vip, admin := caller.ChatLevel != auth.None, caller.ChatLevel.AtLeast(auth.VIP), caller.ChatLevel == auth.Admin
 			// Made on demand, never seeded: nothing to keep in step with v1's stores and people.
 			if err := d.Queries.EnsureChatChannels(ctx, store.EnsureChatChannelsParams{
-				UserID: caller.UserID, ChatVip: vip, TenantID: caller.TenantID, ChatAdmin: admin,
+				UserID: caller.UserID, HasChat: has, ChatVip: vip, TenantID: caller.TenantID, ChatAdmin: admin,
 			}); err != nil {
 				return nil, err
 			}
 			rows, err := d.Queries.ListChatChannels(ctx, store.ListChatChannelsParams{
-				UserID: caller.UserID, TenantID: caller.TenantID, ChatVip: vip, ChatAdmin: admin,
+				UserID: caller.UserID, TenantID: caller.TenantID, HasChat: has, ChatVip: vip, ChatAdmin: admin,
 			})
 			if err != nil {
 				return nil, err
@@ -88,11 +92,10 @@ func registerChat(api huma.API, d Deps) {
 			out.Body.Channels = make([]contract.ChatChannel, len(rows))
 			for i, r := range rows {
 				c := contract.ChatChannel{
-					ID: r.ID.String(), Kind: r.Kind, Name: r.Name, Unread: int(r.Unread), Members: int(r.Members),
+					ID: r.ID.String(), Kind: r.Kind, Name: r.Name, Unread: int(r.Unread),
 					ReadOnly: readOnly(r.Kind, r.StoreStatus, r.Archived),
 					Mine:     r.Member || r.Following, Following: r.Following && !r.Member, Archived: r.Archived,
 				}
-				_ = json.Unmarshal(r.Faces, &c.Faces)
 				if r.LastMessageAt.Valid {
 					c.LastAt = nano(r.LastMessageAt)
 					c.Last = &contract.ChatPreview{
@@ -108,10 +111,15 @@ func registerChat(api huma.API, d Deps) {
 				}
 				out.Body.Channels[i] = c
 			}
+			n, err := d.Queries.CountAssistantUnread(ctx, store.CountAssistantUnreadParams{UserID: caller.UserID, TenantID: caller.TenantID})
+			if err != nil {
+				return nil, err
+			}
+			out.Body.Assistant = &contract.AssistantRow{Unread: int(n)}
 			return out, nil
 		})
 
-	route(api, op("getChatChannel", http.MethodGet, "/channels/{id}", "One channel and its members, with how far each has read"), chatAccess,
+	route(api, op("getChatChannel", http.MethodGet, "/channels/{id}", "One channel and its members, with how far each has read"), inboxAccess,
 		func(ctx context.Context, in *contract.ChatChannelInput) (*contract.ChatChannelOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			ch, err := chatChannel(ctx, d.Queries, caller, in.ID)
@@ -142,7 +150,7 @@ func registerChat(api huma.API, d Deps) {
 			}
 			return out, nil
 		})
-	route(api, op("listChatMessages", http.MethodGet, "/channels/{id}/messages", "A page of messages, newest first; with since, only what came after"), chatAccess,
+	route(api, op("listChatMessages", http.MethodGet, "/channels/{id}/messages", "A page of messages, newest first; with since, only what came after"), inboxAccess,
 		func(ctx context.Context, in *contract.ChatMessagesInput) (*contract.ChatMessagesOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			ch, err := chatChannel(ctx, d.Queries, caller, in.ID)
@@ -199,7 +207,7 @@ func registerChat(api huma.API, d Deps) {
 				return nil, err
 			}
 			c.Linked = true
-			meta, err := messageMetadata(nil, c)
+			meta, err := messageMetadata(nil, c, "")
 			if err != nil {
 				return nil, err
 			}
@@ -253,6 +261,10 @@ func registerChat(api huma.API, d Deps) {
 			if err != nil {
 				return nil, err
 			}
+			// A reply's id is its thread's.
+			if root.InThread {
+				root.ID = root.ThreadRootID
+			}
 			rows, err := d.Queries.ListChatThread(ctx, store.ListChatThreadParams{ChannelID: ch.ID, RootID: root.ID})
 			if err != nil {
 				return nil, err
@@ -273,6 +285,9 @@ func registerChat(api huma.API, d Deps) {
 				out.Body.Items[i] = chatMessage(store.ListChatMessagesRow(r))
 			}
 			if err := resolveLinks(ctx, d.Files, d.Queries, caller, out.Body.Items); err != nil {
+				return nil, err
+			}
+			if err := fillAnswers(ctx, d.Queries, caller, in.Tenant, root.ID, out.Body.Items); err != nil {
 				return nil, err
 			}
 			return out, attachExtras(ctx, d, out.Body.Items, caller.UserID)
@@ -330,12 +345,13 @@ func registerChat(api huma.API, d Deps) {
 					return nil, err
 				}
 			}
-			meta, err := messageMetadata(link, fw)
+			meta, err := messageMetadata(link, fw, middleware.Via(ctx))
 			if err != nil {
 				return nil, err
 			}
 			// A reply in a thread (task 079): its first message is of this channel and not itself a reply.
 			var thread pgtype.UUID
+			var quoted store.GetChatMessageRow
 			if in.Body.Thread != "" {
 				root, err := chatMessageIn(ctx, q, ch.ID, in.Body.Thread)
 				if err != nil {
@@ -345,6 +361,15 @@ func registerChat(api huma.API, d Deps) {
 					return nil, errMessageNotFound
 				}
 				thread = root.ID
+				if in.Body.ReplyTo != "" {
+					// One deleted meanwhile stays quoted, as deleted: the reply is still sent.
+					if quoted, err = chatMessageIn(ctx, q, ch.ID, in.Body.ReplyTo); err != nil {
+						return nil, err
+					}
+					if quoted.ID != thread && (!quoted.InThread || quoted.ThreadRootID != thread) {
+						return nil, errMessageNotFound
+					}
+				}
 			}
 			// A reply answers a message of this same channel, never one elsewhere.
 			var replyTo pgtype.UUID
@@ -360,10 +385,11 @@ func registerChat(api huma.API, d Deps) {
 				return nil, err
 			}
 			everyone, named := mentionsIn(body, members)
+			asks := asksAssistant(ctx, ch.Kind, body, members)
 			row, err := q.InsertChatMessage(ctx, store.InsertChatMessageParams{
 				TenantID: caller.TenantID, ChannelID: ch.ID, AuthorID: caller.UserID, Body: body,
 				ClientKey: pgtype.Text{String: in.Key, Valid: in.Key != ""}, ReplyTo: replyOrThread(replyTo, thread), Metadata: meta,
-				InThread: thread.Valid, Mentioned: named, MentionEveryone: everyone,
+				InThread: thread.Valid, QuoteID: quoted.ID, Mentioned: named, MentionEveryone: everyone,
 			})
 			if err != nil {
 				return nil, err
@@ -421,10 +447,28 @@ func registerChat(api huma.API, d Deps) {
 					return nil, err
 				}
 			}
+			if asks {
+				root := thread
+				if !root.Valid {
+					root = row.ID
+				}
+				tx, ok := idem.Tx(ctx)
+				if !ok {
+					return nil, errors.New("a question in a thread is saved with its message")
+				}
+				if err := askInThread(ctx, d, tx, caller, threadQuestion{
+					slug: in.Tenant, channel: ch.ID, root: root, message: row.ID, name: name, text: body, tagged: named, members: members,
+				}); err != nil {
+					return nil, err
+				}
+			}
 			out := &contract.ChatMessageOutput{Body: contract.ChatMessage{
 				ID: row.ID.String(), AuthorID: caller.UserID.String(), Author: name, Avatar: avatar,
-				Body: body, ClientKey: in.Key, At: nano(row.CreatedAt), Mentions: mentionList(everyone, named),
+				Body: body, ClientKey: in.Key, At: nano(row.CreatedAt), Mentions: mentionList(everyone, named), Via: middleware.Via(ctx),
 			}}
+			if quoted.ID.Valid {
+				out.Body.ReplyTo = quoteOf(quoted.ID, quoted.AuthorName, quoted.Body, quoted.Photo, quoted.DeletedAt.Valid)
+			}
 			if replyTo.Valid && !thread.Valid {
 				// The phone fetches the quote with the page; its own copy already shows it.
 				out.Body.ReplyTo = &contract.ChatQuote{ID: replyTo.String()}
@@ -522,6 +566,11 @@ func registerChat(api huma.API, d Deps) {
 			}
 			for i := range out.Body.Items {
 				out.Body.Items[i].Photos = msgs[i].Photos
+				// A card is only in its thread.
+				if a := out.Body.Items[i].Answer; a != nil {
+					out.Body.Items[i].Body = chatevent.About(out.Body.Items[i].Body, a)
+					a.Cards = nil
+				}
 			}
 			if in.Cursor == "" {
 				n, err := d.Queries.CountChatActivityUnread(ctx, store.CountChatActivityUnreadParams{
@@ -537,7 +586,7 @@ func registerChat(api huma.API, d Deps) {
 
 	route(api, huma.Operation{
 		OperationID: "editChatMessage", Method: http.MethodPatch, Path: "/tenants/{tenant}/chat/channels/{id}/messages/{message}",
-		Summary: "Edit one's own message within 15 minutes; never pushes", Tags: []string{"chat"},
+		Summary: "Edit one's own message within 15 minutes; never pushes. Tagging the Assistant in it asks it, once", Tags: []string{"chat"},
 	}, chatAccess.Repeatable(),
 		func(ctx context.Context, in *contract.EditChatMessageInput) (*contract.ChatMessageOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
@@ -572,12 +621,38 @@ func registerChat(api huma.API, d Deps) {
 					return nil, err
 				}
 				everyone, named = mentionsIn(body, members)
-				if err := d.Queries.EditChatMessage(ctx, store.EditChatMessageParams{
-					Body: body, ID: m.ID, Mentioned: named, MentionEveryone: everyone,
+				if err := pgx.BeginFunc(ctx, d.DB, func(tx pgx.Tx) error {
+					q := store.New(tx)
+					if err := q.EditChatMessage(ctx, store.EditChatMessageParams{
+						Body: body, ID: m.ID, Mentioned: named, MentionEveryone: everyone,
+					}); err != nil {
+						return err
+					}
+					if err := announceChat(ctx, q, chatChanged, ch.ID, memberIDs(members)); err != nil {
+						return err
+					}
+					if !asksAssistant(ctx, ch.Kind, body, members) {
+						return nil
+					}
+					root := m.ID
+					if m.InThread {
+						root = m.ThreadRootID
+					}
+					// The edit above holds the message, so two edits at once ask once.
+					asked, err := q.AskedInThread(ctx, store.AskedInThreadParams{RootID: root, UserID: caller.UserID, MessageID: m.ID})
+					if err != nil || asked {
+						return err
+					}
+					var name string
+					for _, x := range members {
+						if x.ID == caller.UserID {
+							name = x.FullName
+						}
+					}
+					return askInThread(ctx, d, tx, caller, threadQuestion{
+						slug: in.Tenant, channel: ch.ID, root: root, message: m.ID, name: name, text: body, tagged: named, members: members,
+					})
 				}); err != nil {
-					return nil, err
-				}
-				if err := announceChat(ctx, d.Queries, chatChanged, ch.ID, memberIDs(members)); err != nil {
 					return nil, err
 				}
 			}
@@ -634,7 +709,7 @@ func registerChat(api huma.API, d Deps) {
 		OperationID: "readChat", Method: http.MethodPost, Path: "/tenants/{tenant}/chat/channels/{id}/read",
 		Summary: "Everything up to a time is read; only ever moves forward", Tags: []string{"chat"},
 		DefaultStatus: http.StatusNoContent,
-	}, chatAccess.Repeatable(),
+	}, inboxAccess.Repeatable(),
 		func(ctx context.Context, in *contract.ReadChatInput) (*struct{}, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			ch, err := chatChannel(ctx, d.Queries, caller, in.ID)
@@ -758,7 +833,7 @@ func registerChatTyping(api huma.API, d Deps) {
 				if m.ID == caller.UserID {
 					continue
 				}
-				e := realtime.Event{Topic: realtime.UserTopic(m.ID.String()), Kind: chatTyping, ID: ch.ID.String(), By: caller.UserID.String()}
+				e := realtime.Event{Topic: realtime.UserTopic(m.ID.String()), Kind: chatevent.Typing, ID: ch.ID.String(), By: caller.UserID.String()}
 				if err := realtime.Announce(ctx, d.Queries, e); err != nil {
 					return nil, err
 				}
@@ -767,14 +842,14 @@ func registerChatTyping(api huma.API, d Deps) {
 		})
 }
 
-// chatChannel is one channel, only if the caller is in it or a chat admin (not someone's Notifications).
+// chatChannel is one channel, only if the caller is in it or a chat admin (not someone's Inbox).
 func chatChannel(ctx context.Context, q *store.Queries, caller auth.Caller, id string) (store.GetChatChannelRow, error) {
 	cid, err := uuid(id, errChannelNotFound)
 	if err != nil {
 		return store.GetChatChannelRow{}, err
 	}
 	ch, err := q.GetChatChannel(ctx, store.GetChatChannelParams{
-		ID: cid, TenantID: caller.TenantID, ChatVip: caller.ChatLevel.AtLeast(auth.VIP), UserID: caller.UserID,
+		ID: cid, TenantID: caller.TenantID, HasChat: caller.ChatLevel != auth.None, ChatVip: caller.ChatLevel.AtLeast(auth.VIP), UserID: caller.UserID,
 		ChatAdmin: caller.ChatLevel == auth.Admin,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -796,9 +871,9 @@ func chatMessageIn(ctx context.Context, q *store.Queries, channel pgtype.UUID, i
 	return m, err
 }
 
-// readOnly: the system's inboxes (Notifications, Developer), a store no longer open, or an archived group; its history stays readable.
+// readOnly: someone's Inbox, a store no longer open, or an archived group; its history stays readable.
 func readOnly(kind, storeStatus string, archived bool) bool {
-	return kind == "personal" || kind == "owner" || (kind == "store" && storeStatus == "inactive") || archived
+	return kind == "personal" || (kind == "store" && storeStatus == "inactive") || archived
 }
 
 func data(raw []byte) map[string]any {
@@ -844,8 +919,6 @@ func nano(t pgtype.Timestamptz) string {
 const (
 	chatChanged = "chat"
 	chatRead    = "chat_read"
-	// Shown for a few seconds, never refetched.
-	chatTyping = "chat_typing"
 )
 
 // announceMembers tells everyone in a channel it changed.
@@ -911,8 +984,13 @@ func chatMessage(r store.ListChatMessagesRow) contract.ChatMessage {
 	if r.AuthorID.Valid {
 		m.AuthorID, m.Author, m.Avatar = r.AuthorID.String(), r.AuthorName, r.AuthorAvatar
 	}
-	if r.AuthorType == "system" {
+	switch r.AuthorType {
+	case "system":
 		m.Event, m.Data = r.EventType.String, data(r.Metadata)
+	case "assistant":
+		m.Author, m.Answer = chatevent.Assistant, answerOf(r.Metadata)
+	default:
+		m.Via = viaOf(r.Metadata)
 	}
 	m.Link = linkOf(r.Metadata)
 	m.Forward = forwardOf(r.Metadata)
@@ -924,15 +1002,23 @@ func chatMessage(r store.ListChatMessagesRow) contract.ChatMessage {
 		m.ClientKey = r.ClientKey.String
 	}
 	if r.ReplyID.Valid {
-		m.ReplyTo = &contract.ChatQuote{ID: r.ReplyID.String(), Author: r.ReplyAuthor, Body: r.ReplyBody, Photo: r.ReplyPhoto, Deleted: r.ReplyDeleted}
-		if r.ReplyDeleted {
-			m.ReplyTo.Body, m.ReplyTo.Photo = "", false
-		}
+		m.ReplyTo = quoteOf(r.ReplyID, r.ReplyAuthor, r.ReplyBody, r.ReplyPhoto, r.ReplyDeleted)
 	}
 	if r.DeletedAt.Valid {
 		m.Deleted, m.Body, m.ReplyTo, m.Link, m.Forward = true, "", nil, nil, nil
+		if m.Answer != nil {
+			m.Answer.Cards = nil
+		}
 	}
 	return m
+}
+
+// quoteOf is a message as its quote shows it: a deleted one without its words.
+func quoteOf(id pgtype.UUID, author, body string, photo, deleted bool) *contract.ChatQuote {
+	if deleted {
+		return &contract.ChatQuote{ID: id.String(), Author: author, Deleted: true}
+	}
+	return &contract.ChatQuote{ID: id.String(), Author: author, Body: body, Photo: photo}
 }
 
 // attachExtras puts each message's photos and reactions on it.

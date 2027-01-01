@@ -3,15 +3,21 @@
 import { APP_TAG, onAppTooOld } from "@tea-pos/api-client/status";
 import { useT } from "@tea-pos/i18n/react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { registerSW } from "virtual:pwa-register";
 
+import { busy, watchHands } from "./hold";
 import { whenIdle } from "../../lib/idle";
 import { useApp } from "../../session/AppContext";
 
 /** Taps can fire in bursts; one check a minute is plenty for a deploy. */
 const CHECK_THROTTLE_MS = 60_000;
-/** How long a download may run before it is left for the next open. */
-const DOWNLOAD_LIMIT_MS = 60_000;
+/** A download with no file more in this long is left for later. */
+const STALLED_MS = 60_000;
+/** The phone's worker gives up at the first file that fails: asked to go on this often. */
+const RESUME_MS = 4_000;
+/** A finished download goes in as soon as nothing is lost by it, asked this often. */
+const FREE_MS = 300;
 /**
  * All files saved, but the phone never says a worker is waiting (seen on iPhone): how long to give it
  * before calling the download done anyway.
@@ -45,15 +51,20 @@ async function servedBuild(): Promise<string | null | undefined> {
 
 const ATTEMPT_KEY = "tea-pos:update-attempt";
 
-/** How many times this phone has tried to reach `build`; survives the reload that follows. */
+/** Tries this old count no more: whatever was wrong may be right by now. */
+const REST_MS = 10 * 60_000;
+
+/** How many times this phone has just tried to reach `build`; survives the reload that follows. */
 function attempts(build: string | null): number {
     if (!build) return 0;
     try {
         const saved = JSON.parse(localStorage.getItem(ATTEMPT_KEY) ?? "{}") as {
             build?: string;
             count?: number;
+            at?: number;
         };
-        return saved.build === build ? (saved.count ?? 0) : 0;
+        const recent = Date.now() - (saved.at ?? 0) < REST_MS;
+        return saved.build === build && recent ? (saved.count ?? 0) : 0;
     } catch {
         return 0;
     }
@@ -62,13 +73,16 @@ function attempts(build: string | null): number {
 function markAttempt(build: string | null) {
     if (!build) return;
     try {
-        localStorage.setItem(ATTEMPT_KEY, JSON.stringify({ build, count: attempts(build) + 1 }));
+        localStorage.setItem(
+            ATTEMPT_KEY,
+            JSON.stringify({ build, count: attempts(build) + 1, at: Date.now() }),
+        );
     } catch {
         // Not remembered: one reload more, and the file count still limits nothing worse.
     }
 }
 
-/** Tried this many times and still behind: stop asking until the next build; More has Update app. */
+/** Tried this many times and still behind: rest a while; More has Update app. */
 const MAX_ATTEMPTS = 2;
 
 /** `backoffice@2026.10.8+a1b2c3d` as `2026.10.8`. */
@@ -82,6 +96,19 @@ async function currentRegistration(
     } catch {
         return known;
     }
+}
+
+/** Which build a worker is; undefined from one older than the question (before task 160). */
+function workerBuild(worker: ServiceWorker): Promise<string | undefined> {
+    return new Promise((resolve) => {
+        const { port1, port2 } = new MessageChannel();
+        const timer = setTimeout(() => resolve(undefined), 500);
+        port1.onmessage = (e) => {
+            clearTimeout(timer);
+            resolve(e.data as string);
+        };
+        worker.postMessage({ type: "BUILD" }, [port2]);
+    });
 }
 
 /** Tells the waiting worker to take over and waits until it has, or `ms` has passed. */
@@ -113,8 +140,11 @@ async function clearCaches(): Promise<void> {
 async function forceUpdate(): Promise<boolean> {
     if (!(await servedBuild())) return false;
     try {
-        const entry = (await newWorkerFiles()).find((f) => /\/assets\/index-.*\.js/.test(f));
-        if (entry && !(await fetch(entry, { cache: "no-store" })).ok) return false;
+        const entry = (await newWorker()).files.find((f) => /\/assets\/index-.*\.js/.test(f));
+        if (entry) {
+            const file = await fetch(entry, { cache: "no-store" });
+            if (!file.ok || file.headers.get("Content-Type")?.includes("html")) return false;
+        }
     } catch {
         return false;
     }
@@ -159,21 +189,23 @@ async function savedFiles(): Promise<Set<string>> {
     return saved;
 }
 
-/** What the new worker will save: its own list, read from its script. */
-async function newWorkerFiles(): Promise<string[]> {
+/** The worker the server has: its build (undefined before task 160), and what it will save, read from its script. */
+async function newWorker(): Promise<{ build: string | undefined; files: string[] }> {
     const text = await (await fetch("/sw.js", { cache: "no-store" })).text();
+    const build = new RegExp(`${APP_TAG.split("@")[0]}@[\\w.-]+\\+\\w+`).exec(text)?.[0];
     // Each entry is {url, revision} in either order, keys quoted (sw.ts's injected list) or not.
-    return [...text.matchAll(/\{([^{}]*?\burl"?:"[^"]+"[^{}]*?)\}/g)].map(([, entry]) => {
+    const files = [...text.matchAll(/\{([^{}]*?\burl"?:"[^"]+"[^{}]*?)\}/g)].map(([, entry]) => {
         const url = /\burl"?:"([^"]+)"/.exec(entry ?? "")?.[1] ?? "";
         const rev = /\brevision"?:"([^"]+)"/.exec(entry ?? "")?.[1];
         const path = `/${url.replace(/^\//, "")}`;
         return rev ? `${path}?__WB_REVISION__=${rev}` : path;
     });
+    return { build, files };
 }
 
 /**
- * How the update is going. `downloading` runs behind the app, `ready` counts down to the reload;
- * `blocking` is the full page.
+ * How the update is going. `downloading` runs behind the app, `ready` goes in as soon as nothing is
+ * lost by it (`hold.ts`); `blocking` is the full page.
  */
 type Phase = "idle" | "downloading" | "ready";
 
@@ -191,6 +223,8 @@ interface AppUpdate {
     served: string | null | undefined;
     /** Asks which build the server has, without starting anything. */
     peek: () => void;
+    /** A screen could not open: fetches the new build if there is one, else says there is none. */
+    repair: () => Promise<boolean>;
 }
 
 const AppUpdateContext = createContext<AppUpdate | null>(null);
@@ -199,13 +233,16 @@ const AppUpdateContext = createContext<AppUpdate | null>(null);
  * An update is a download: the app lives on the phone, and a reload alone is answered by the old
  * worker with the old files. A tiny version file is the question, asked on opening, on coming back
  * (a page woken from memory too, as iPhones do) and on a tap, at most once a minute. A new build
- * always downloads behind the header of a tab's root, which then counts down and reloads, on every
- * phone. Only after a 426, when this build is too old to be safe, a full page with no way out.
+ * always downloads behind the app and goes in by itself, on every screen, once nothing is lost by it
+ * (`hold.ts`); a tab's root shows how it goes. Only after a 426, when this build is too old to be
+ * safe, a full page with no way out. `pnpm update-test` tries every way this can go wrong (task 160).
  * Intended: an iPhone opened afresh shows no download, only Update ready. iOS fetches the new build
  * itself on launch, and registerSW waits behind it (task 058).
  */
 export function AppUpdateProvider({ children }: { children: ReactNode }) {
+    const queryClient = useQueryClient();
     const [phase, setPhase] = useState<Phase>("idle");
+    const [leaving, setLeaving] = useState(false);
     const [percent, setPercent] = useState<number | null>(null);
     const [blocking, setBlocking] = useState(false);
     const forced = useRef(false);
@@ -221,8 +258,6 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
     const registration = useRef<ServiceWorkerRegistration>(undefined);
     const blockingRef = useRef(false);
     const stopWatching = useRef<() => void>(() => {});
-    // Said no, or got out, this session: asked again on the next open.
-    const quiet = useRef(false);
     const applying = useRef(false);
     const target = useRef<string | null>(null);
     const phaseRef = useRef<Phase>("idle");
@@ -238,6 +273,7 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
     const apply = async () => {
         if (applying.current) return;
         applying.current = true;
+        setLeaving(true);
         // The second try gets past whatever kept the first on the old build.
         const again = attempts(target.current) > 0;
         markAttempt(target.current);
@@ -248,22 +284,22 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
             location.reload();
             return;
         }
+        // Another open page let it in already: this one is only behind.
+        const active = reg?.active && (await workerBuild(reg.active));
+        if (active && active !== APP_TAG) return location.reload();
         // No worker to hand over to: only leaving the old one behind reaches the new build.
         if (!(await forceUpdate())) location.reload();
     };
 
-    // The limit passed. The first time wait for the next open; the second clears and reloads.
+    // No file more in a minute: left for the next check, in this visit too.
     const giveUp = async () => {
-        const tries = attempts(target.current);
-        markAttempt(target.current);
         if (forced.current) {
+            const tries = attempts(target.current);
+            markAttempt(target.current);
             if (tries >= MAX_ATTEMPTS || !(await forceUpdate())) download();
             return;
         }
-        block(false);
-        quiet.current = true;
         setPhase("idle");
-        if (tries > 0) await forceUpdate();
     };
 
     // Follows the new worker until it waits to take over, or the limit passes.
@@ -271,69 +307,110 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
         stopWatching.current();
         setPhase("downloading");
         setPercent(null);
-        let started = 0;
+        let movedAt = 0;
+        let resumedAt = 0;
         let lastTick = 0;
         let pending: string[] | null = null;
-        let total = 0;
+        let left = Infinity;
         let stopped = false;
         let savedAt = 0;
+        const stop = () => {
+            stopped = true;
+        };
         const finish = () => {
+            stop();
             setPercent(100);
             setPhase("ready");
-            if (blockingRef.current) void apply();
         };
         const tick = async () => {
             if (stopped) return;
             // Asked afresh each time: a phone may not update the object it handed out.
             const reg = await currentRegistration(registration.current);
             registration.current = reg;
+            if (stopped) return;
             if (reg?.waiting) return finish();
             if (savedAt && Date.now() - savedAt > SETTLE_MS) return finish();
             // Time behind a locked screen is not the download's.
             const now = Date.now();
-            if (!started) started = lastTick = now;
-            if (now - lastTick > PAUSED_MS) started += now - lastTick;
+            movedAt ||= now;
+            resumedAt ||= now;
+            lastTick ||= now;
+            if (now - lastTick > PAUSED_MS) movedAt += now - lastTick;
             lastTick = now;
-            if (now - started > DOWNLOAD_LIMIT_MS) return void giveUp();
+            if (now - movedAt > STALLED_MS) {
+                stop();
+                return void giveUp();
+            }
+            if (!reg?.installing && now - resumedAt > RESUME_MS) {
+                resumedAt = now;
+                const active = reg?.active && (await workerBuild(reg.active));
+                if (active && active !== APP_TAG) return finish();
+                reg?.update().catch(() => {});
+            }
             try {
+                const saved = await savedFiles();
                 if (!pending) {
-                    const saved = await savedFiles();
-                    pending = (await newWorkerFiles()).filter((f) => !saved.has(f));
-                    total = pending.length;
-                    if (total === 0) savedAt = Date.now();
-                } else if (total > 0) {
-                    const saved = await savedFiles();
-                    const left = pending.filter((f) => !saved.has(f)).length;
-                    // Only ever forward: the worker may move files between caches as it goes.
-                    const done = Math.round(((total - left) / total) * 100);
-                    setPercent((was) => Math.max(was ?? 0, done));
-                    if (left === 0 && !savedAt) savedAt = Date.now();
+                    const next = await newWorker();
+                    // Half out: the server says a new build and still serves this one's files.
+                    if (next.build === APP_TAG) {
+                        stop();
+                        return setPhase("idle");
+                    }
+                    pending = next.files.filter((f) => !saved.has(f));
                 }
+                const total = pending.length;
+                const now = pending.filter((f) => !saved.has(f)).length;
+                if (now < left) movedAt = Date.now();
+                left = now;
+                // Only ever forward: the worker may move files between caches as it goes.
+                if (total > 0)
+                    setPercent((was) =>
+                        Math.max(was ?? 0, Math.round(((total - now) / total) * 100)),
+                    );
+                if (now === 0) savedAt ||= Date.now();
             } catch {
                 // Progress unknown: the bar just keeps moving.
             }
             setTimeout(() => void tick(), PROGRESS_MS);
         };
-        stopWatching.current = () => {
-            stopped = true;
-        };
+        stopWatching.current = stop;
         registration.current?.update().catch(() => {});
         void tick();
+    };
+
+    // Finished: in, the moment nothing is lost by it. Too old to be safe, at once.
+    useEffect(() => {
+        if (phase !== "ready") return;
+        const timer = setInterval(() => {
+            if (blockingRef.current || !busy(queryClient)) void apply();
+        }, FREE_MS);
+        return () => clearInterval(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [phase]);
+
+    const start = (build: string) => {
+        target.current = build;
+        setVersion(buildLabel(build));
+        if (phaseRef.current === "idle") download();
+    };
+
+    const repair = async () => {
+        const build = await ask();
+        if (!build || build === APP_TAG || attempts(build) >= MAX_ATTEMPTS) return false;
+        start(build);
+        return true;
     };
 
     useEffect(() => {
         let lastCheckedAt = 0;
         const check = async () => {
-            if (document.visibilityState !== "visible" || quiet.current) return;
+            if (document.visibilityState !== "visible") return;
             if (phaseRef.current !== "idle" || !registration.current) return;
             if (Date.now() - lastCheckedAt < CHECK_THROTTLE_MS) return;
             lastCheckedAt = Date.now();
             const build = await ask();
             if (!build || build === APP_TAG) return;
-            if (attempts(build) >= MAX_ATTEMPTS) return;
-            target.current = build;
-            setVersion(buildLabel(build));
-            download();
+            if (attempts(build) < MAX_ATTEMPTS) start(build);
         };
         const stop = whenIdle(() => {
             updateSW.current = registerSW({
@@ -342,16 +419,16 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
                 onNeedReload: () => {},
                 // A worker already waiting, or found by the browser itself.
                 onNeedRefresh: () => {
-                    void ask().then((build) => {
-                        // This page already runs that build: nothing to offer, just let the worker in.
+                    void ask().then(async (build) => {
+                        // This page already runs that build: nothing to offer, just let the worker in;
+                        // unless it is one the server took back.
                         if (build === APP_TAG) {
-                            void updateSW.current(false);
+                            const waiting = registration.current?.waiting;
+                            const its = waiting && (await workerBuild(waiting));
+                            if (!its || its === APP_TAG) void updateSW.current(false);
                             return;
                         }
-                        if (quiet.current || attempts(build ?? null) >= MAX_ATTEMPTS) return;
-                        target.current = build ?? null;
-                        if (build) setVersion(buildLabel(build));
-                        download();
+                        if (build && attempts(build) < MAX_ATTEMPTS) start(build);
                     });
                 },
                 onRegisteredSW(_url, sw) {
@@ -360,16 +437,23 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
                 },
             });
         });
-        // A screen's code from the build this page started on is gone: only a new page can open it.
+        // A screen's code from the build this page started on is gone: only the new build can open it.
+        // The screen itself says so (ScreenFailed); this fetches it.
         const onChunkGone = (e: Event) => {
+            // Prevented, or the router reloads the same page by itself.
             e.preventDefault();
-            void servedBuild().then((build) => {
-                if (build && build !== APP_TAG && attempts(build) < MAX_ATTEMPTS) {
-                    markAttempt(build);
-                    location.reload();
-                }
+            const { message } = (e as Event & { payload: Error }).payload;
+            globalThis.__events?.push({
+                type: "error",
+                name: "ScreenFileGone",
+                message,
+                stack: "",
+                path: location.pathname,
+                at: new Date().toISOString(),
             });
+            void repair();
         };
+        const offHands = watchHands();
         window.addEventListener("vite:preloadError", onChunkGone);
         const onVisible = () => void check();
         // An iPhone often wakes the old page from memory instead of opening it: pageshow says so.
@@ -380,6 +464,7 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
         document.addEventListener("pointerdown", onTap, { passive: true });
         return () => {
             stop();
+            offHands();
             stopWatching.current();
             document.removeEventListener("visibilitychange", onVisible);
             window.removeEventListener("pageshow", onShow);
@@ -411,14 +496,13 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
         apply,
         next: version,
         served,
+        repair,
         peek: () => void ask(),
         checkNow: async () => {
             const build = await ask();
             if (!build) return "offline";
             if (build === APP_TAG) return "latest";
-            target.current = build;
-            setVersion(buildLabel(build));
-            if (phaseRef.current === "idle") download();
+            start(build);
             return "started";
         },
     };
@@ -426,6 +510,7 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
         <AppUpdateContext value={value}>
             {children}
             {blocking && <UpdateScreen version={version} phase={phase} percent={percent} />}
+            {leaving && !blocking && <Leaving />}
         </AppUpdateContext>
     );
 }
@@ -434,6 +519,25 @@ export function useAppUpdate(): AppUpdate {
     const update = useContext(AppUpdateContext);
     if (!update) throw new Error("AppUpdateProvider is missing");
     return update;
+}
+
+/** The splash's own look while the new build takes over, so the restart reads as one. */
+function Leaving() {
+    const app = useApp();
+    return (
+        <div className="boot" style={{ zIndex: 100 }}>
+            <img
+                className="boot-logo"
+                src={app.signIn.logo ?? "/icons/icon-192x192.png"}
+                alt=""
+                width={70}
+                height={70}
+            />
+            <div className="boot-track">
+                <div className="boot-bar" />
+            </div>
+        </div>
+    );
 }
 
 /** A bar for the download: filled to `percent`, or sweeping while that is unknown. */

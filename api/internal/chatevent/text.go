@@ -29,7 +29,7 @@ func Text(event string, d map[string]any, lang string) string {
 		cups := num(d["cups"])
 		s := pick("Day recap", "Rekap hari")
 		if day, err := time.Parse(time.DateOnly, str(d["date"])); err == nil {
-			s += ", " + dayName(day, lang)
+			s += ", " + Day(day, lang)
 		}
 		s += ": " + count(cups) + " cups · " + Money(num(d["sales"]))
 		if prev, ok := d["prevCups"]; ok && prev != nil {
@@ -65,7 +65,7 @@ func Text(event string, d map[string]any, lang string) string {
 		if err != nil {
 			return pick("Weather today", "Cuaca hari ini")
 		}
-		return pick("Weather today, ", "Cuaca hari ini, ") + dayName(day, lang)
+		return pick("Weather today, ", "Cuaca hari ini, ") + Day(day, lang)
 	case WeatherLine:
 		return weatherLine(d, pick)
 	case PayoutPaid:
@@ -80,7 +80,11 @@ func Text(event string, d map[string]any, lang string) string {
 			str(d["payer"]), str(d["name"]), Period(str(d["start"]), str(d["end"]), lang), Money(num(d["before"])), Money(num(d["total"])))
 	case PayTotal:
 		period := Period(str(d["start"]), str(d["end"]), lang)
-		return fmt.Sprintf(pick("Pay for %s: %s for %s people", "Gaji %s: %s untuk %s orang"), period, Money(num(d["total"])), count(num(d["people"])))
+		who := count(num(d["people"])) + pick(" people", " orang")
+		if num(d["people"]) == 1 {
+			who = pick("1 person", "1 orang")
+		}
+		return fmt.Sprintf(pick("Pay for %s: %s for %s", "Gaji %s: %s untuk %s"), period, Money(num(d["total"])), who)
 	case PayAllPaid:
 		period := Period(str(d["start"]), str(d["end"]), lang)
 		return fmt.Sprintf(pick("Everyone is paid for %s: %s 🎉\nThank you all for this week, see you next week!",
@@ -89,6 +93,13 @@ func Text(event string, d map[string]any, lang string) string {
 		return pick("What's new in ", "Yang baru di ") + str(d["version"])
 	case DayFixed:
 		return dayFixed(d, lang)
+	case SupplyLow:
+		return supplyLow(d, lang)
+	case SupplyCheck:
+		if d["again"] == true {
+			return pick("The stock check is not done yet. How many are left?", "Cek stok belum dilakukan. Sisa berapa?")
+		}
+		return pick("Stock check today: how many are left?", "Hari ini cek stok: sisa berapa?")
 	case DevJoin:
 		return pick("New person waiting to join: ", "Orang baru menunggu masuk: ") + str(d["name"]) + " (" + str(d["email"]) + ")"
 	case DevBackup:
@@ -220,8 +231,8 @@ func str(v any) string {
 	return s
 }
 
-// dayName is "Sun 7 Dec", or "Min 7 Des".
-func dayName(day time.Time, lang string) string {
+// Day is "Sun 7 Dec", or "Min 7 Des".
+func Day(day time.Time, lang string) string {
 	names := [...]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
 	month := day.Format("Jan")
 	if lang != "en" {
@@ -254,7 +265,7 @@ func dayFixed(d map[string]any, lang string) string {
 	}
 	s := pick("Day fixed", "Hari diperbaiki")
 	if day, err := time.Parse(time.DateOnly, str(d["date"])); err == nil {
-		s += ", " + dayName(day, lang)
+		s += ", " + Day(day, lang)
 	}
 	s += " · " + str(d["by"]) + ": " + what
 	if n := str(d["note"]); n != "" {

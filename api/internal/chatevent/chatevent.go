@@ -34,6 +34,9 @@ const (
 	WeatherLine = "weather_line"
 	// A fix to a store's day from the backoffice (task 106), in the store's chat.
 	DayFixed = "day_fixed"
+	// Supply in VIP (task 151): what to buy in the morning, what to check in the evening.
+	SupplyLow   = "supply_low"
+	SupplyCheck = "supply_check"
 )
 
 // What a weather line says (its data's "kind").
@@ -56,13 +59,10 @@ type Where struct {
 	Store, User pgtype.UUID
 }
 
-func General() Where                    { return Where{Kind: "general"} }
-func VIP() Where                        { return Where{Kind: "admin"} }
-func Store(id pgtype.UUID) Where        { return Where{Kind: "store", Store: id} }
-func Notifications(u pgtype.UUID) Where { return Where{Kind: "personal", User: u} }
-
-// Developer: the tenant's owner only (task 123).
-func Developer() Where { return Where{Kind: "owner"} }
+func General() Where             { return Where{Kind: "general"} }
+func VIP() Where                 { return Where{Kind: "admin"} }
+func Store(id pgtype.UUID) Where { return Where{Kind: "store", Store: id} }
+func Inbox(u pgtype.UUID) Where  { return Where{Kind: "personal", User: u} }
 
 // Event is one message of the app's own.
 type Event struct {
@@ -80,12 +80,15 @@ type Event struct {
 const changed = "chat"
 
 // Post writes e inside tx and tells the channel's people, then queues its push; false when
-// its key was posted already.
+// its key was posted already, or its store is a demo one: those have no channel.
 func Post(ctx context.Context, tx pgx.Tx, queue Queue, e Event) (bool, error) {
 	q := store.New(tx)
 	ch, err := q.EnsureChatChannel(ctx, store.EnsureChatChannelParams{
 		TenantID: e.Tenant, Kind: e.Where.Kind, StoreID: e.Where.Store, UserID: e.Where.User,
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}

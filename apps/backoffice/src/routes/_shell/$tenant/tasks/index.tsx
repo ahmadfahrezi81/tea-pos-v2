@@ -5,6 +5,6 @@ import { TasksTab } from "../../../../tasks/Today";
 
 export const Route = createFileRoute("/_shell/$tenant/tasks/")({
     loader: () => loadArea("tasks"),
-    staticData: { shell: { titleKey: "nav.tasks", parent: null, refreshable: true } },
+    staticData: { shell: { titleKey: "nav.tasks", parent: "lastRootTab", refreshable: true } },
     component: TasksTab,
 });

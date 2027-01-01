@@ -1,0 +1,308 @@
+[
+    {
+        "id": "store",
+        "title": "Toko",
+        "topics": [
+            {
+                "id": "range",
+                "title": "Memilih tanggal",
+                "points": [
+                    "Satu rentang untuk semua layar Toko.",
+                    "Pilih preset atau hari sendiri; bawaannya hari ini.",
+                    "Hari selalu mengikuti zona waktu toko."
+                ]
+            },
+            {
+                "id": "home",
+                "title": "Total di tab Toko",
+                "points": [
+                    "Total hanya menghitung toko asli: toko demo dan tutup permanen tidak dihitung.",
+                    "Satu hari: saldo awal + penjualan − pengeluaran menjadi total di kanan atas; saat masih buka itu perkiraannya.",
+                    "Beberapa hari: penjualan di kanan atas, dengan cup, pengeluaran, dan selisih kas.",
+                    "Label di bawah nama menunjukkan bagaimana hari itu berjalan; merah perlu dilihat."
+                ]
+            },
+            {
+                "id": "store",
+                "title": "Angka satu toko",
+                "points": [
+                    "Angka yang sama untuk toko itu, dengan pesanan terbarunya.",
+                    "Lihat semua membuka setiap pesanan di rentang itu.",
+                    "Analitik membuka kas dan pengeluaran tiap hari; kalau satu hari dipilih, Detail membuka hari itu."
+                ]
+            },
+            {
+                "id": "fix-day",
+                "title": "Memperbaiki hari atau pesanan",
+                "points": [
+                    "Di tokonya, buka harinya (Analitik, atau Detail kalau satu hari dipilih), ketuk ⋯ di atas, lalu Ubah hari.",
+                    "Di sana kamu bisa mengubah Saldo awal, Kas dihitung (saat closing), atau pengeluaran: tulis apa yang terjadi, lalu Simpan perbaikan.",
+                    "Pesanan salah: ketuk ⋮ pada pesanannya di daftar pesanan, lalu Ubah pesanan atau Hapus pesanan.",
+                    "Member dan admin yang bisa, untuk hari dalam 3 bulan terakhir; Kas dihitung setelah hari ditutup."
+                ],
+                "if": "Kalau kas hari yang sudah ditutup kurang karena salah hitung atau salah ketik: perbaiki Kas dihitung di sana."
+            },
+            {
+                "id": "fresh",
+                "title": "Seberapa baru angkanya",
+                "points": [
+                    "Angka di-refresh setiap menit, atau saat ditarik ke bawah.",
+                    "Cup per hari berasal dari hari yang sudah ditutup, jadi hari yang masih buka bisa terbaca rendah."
+                ]
+            },
+            {
+                "id": "products",
+                "title": "Yang kita jual",
+                "points": [
+                    "Lainnya, lalu Produk: semua minuman dengan harga dan isinya.",
+                    "Admin menambah dengan tombol +, atau mengubah nama, harga atau foto lewat Ubah.",
+                    "Harga baru langsung sampai ke HP penjual. Pesanan lama tetap dengan harganya.",
+                    "Isinya apa saja menunjukkan barang Supply yang dipakai, supaya Supply tahu apa yang berkurang dari cup terjual. Tekan Ubah di sampingnya, centang, lalu Simpan."
+                ],
+                "if": "Kalau minumannya tidak dijual lagi: Ubah, lalu matikan Dijual di toko. Pesanan lamanya tetap ada."
+            }
+        ]
+    },
+    {
+        "id": "pay",
+        "title": "Gaji",
+        "topics": [
+            {
+                "id": "period",
+                "title": "Periode gaji",
+                "points": [
+                    "Semua orang dibayar dengan jadwal yang sama.",
+                    "Panah untuk berpindah periode.",
+                    "Tanggal gajian adalah sehari setelah periode berakhir."
+                ]
+            },
+            {
+                "id": "review",
+                "title": "Meninjau komisi dan klaim",
+                "points": [
+                    "Setiap hari yang ditutup menghasilkan komisi; staf mengirim klaim.",
+                    "Setiap orang menampilkan apa yang masih menunggu.",
+                    "Hanya jumlah yang disetujui yang masuk total."
+                ]
+            },
+            {
+                "id": "paying",
+                "title": "Membayar seseorang",
+                "points": [
+                    "Buka seseorang untuk melihat rinciannya, lalu bayar atau lewati.",
+                    "Bayar: menyimpan bukti transfer dan menutup periodenya.",
+                    "Lewati: menutupnya tanpa transfer.",
+                    "Periode yang sudah dibayar atau dilewati tidak bisa diubah lagi."
+                ]
+            },
+            {
+                "id": "setup",
+                "title": "Mengatur gaji",
+                "points": [
+                    "Jenis komisi dan klaim: di Settings Gaji.",
+                    "Komisi dan bank seseorang: di halamannya di Orang.",
+                    "Jadwal gaji: di Lainnya, Lanjutan."
+                ]
+            }
+        ]
+    },
+    {
+        "id": "supply",
+        "title": "Supply",
+        "topics": [
+            {
+                "id": "supply",
+                "title": "Yang tersisa",
+                "points": [
+                    "Yang paling cepat habis ada di atas. Merah artinya menipis, lingkaran penuh artinya dua minggu atau lebih.",
+                    "Cup yang terjual mengurangi barang dengan sendirinya, sesuai minuman yang memakainya: di halamannya, tekan Ubah di samping Dipakai di. Catat hanya yang dibeli.",
+                    "Tekan Lihat semua barang untuk sisanya, atau cari. Barang baru: tombol ⋮ di samping pencarian, lalu Barang baru.",
+                    "Barang yang belum pernah dihitung tertulis Hitung: tekan, lalu isi sisanya berapa."
+                ]
+            },
+            {
+                "id": "supply-low",
+                "title": "Stok menipis",
+                "points": [
+                    "Merah artinya menipis: cukup untuk kurang dari 3 hari. Admin bisa mengubah angkanya: Supply, tombol ⋮ di samping pencarian, lalu Stok menipis. Angkanya sama untuk semua barang.",
+                    "Mau VIP dikabari di pagi hari? Tekan barangnya, ⋯ di atas, Ubah barang, lalu nyalakan Kabari VIP kalau hampir habis.",
+                    "VIP juga dikabari kalau sebelum hari libur sisanya kurang dari seminggu, dan kalau harganya naik."
+                ],
+                "if": "Kalau tertulis Hanya kalau harganya naik: tidak ada minuman yang memakainya, atau belum pernah dihitung, jadi aplikasi tidak tahu cukup untuk berapa lama."
+            },
+            {
+                "id": "supply-stock-check",
+                "title": "Cek stok, setiap Senin",
+                "points": [
+                    "Tekan Waktunya cek stok di paling atas Supply. Tulisannya tetap ada sampai cek stok week ini disimpan.",
+                    "Semua barang sudah diisi dengan perkiraan kami. Ubah yang salah saja, dengan −, + atau diketik, lalu Simpan cek stok.",
+                    "Setiap cek stok membuat perkiraan week berikutnya lebih tepat."
+                ],
+                "if": "Kalau mau cek stok di hari lain: tombol +, lalu Cek stok."
+            },
+            {
+                "id": "supply-bought",
+                "title": "Ada yang dibeli",
+                "points": [
+                    "Tekan tombol +, lalu Tambah pembelian. Tekan yang kamu beli, isi berapa, lalu Simpan.",
+                    "Ada struknya? Tekan Isi dari foto struk. Daftarnya terisi sendiri, dan semuanya masih bisa diubah sebelum disimpan.",
+                    "Belum ada di daftar? Tekan Barang baru, di akhir daftar. Jumlahnya salah? Tekan pembeliannya di Riwayat untuk mengubah atau menghapus."
+                ],
+                "if": "Kalau muncul Sebelum disimpan: jawab apakah barangnya sudah ada waktu hitungan terakhir, supaya tidak terhitung dua kali."
+            },
+            {
+                "id": "supply-check",
+                "title": "Angkanya salah",
+                "points": [
+                    "Tekan barangnya, lalu Sesuaikan. Ketik angka yang benar, atau pakai − dan +, lalu Simpan. Ini tidak disimpan sebagai pembelian.",
+                    "Salah isi? Ubah saja lagi. Atau tekan Penyesuaian terbarunya di Riwayat, lalu Batalkan hitungan ini."
+                ]
+            },
+            {
+                "id": "supply-price",
+                "title": "Berapa harganya",
+                "points": [
+                    "Isi Total dibayar waktu menyimpan pembelian, atau nanti: tekan pembeliannya di Riwayat.",
+                    "Jadinya satu pengeluaran di Finance, dari kantong yang kamu pilih.",
+                    "Tea-Center tidak pernah melihat harga."
+                ]
+            },
+            {
+                "id": "supply-recipe",
+                "title": "Resep",
+                "points": [
+                    "Supply, tombol ⋮ di samping pencarian, lalu Resep. Tambah satu baris untuk tiap isi satu cup, dengan kata-kata sendiri: Gula, 40 g, satu pak isi 1 kg.",
+                    "Centang barangnya, satu atau beberapa. Lalu baris itu menunjukkan satu pak kira-kira cukup untuk berapa cups.",
+                    "\"Secukupnya\" atau catatan juga boleh. Baris dikelompokkan, dan nama kelompoknya bebas.",
+                    "Supply mulai dari resep; lalu cek stok yang membetulkannya. Tea-Center tidak pernah melihatnya."
+                ]
+            }
+        ]
+    },
+    {
+        "id": "access",
+        "title": "Orang",
+        "topics": [
+            {
+                "id": "oneaccount",
+                "title": "Satu akun, satu level per aplikasi",
+                "points": [
+                    "Setiap orang masuk dengan akun Google sendiri.",
+                    "Tiap aplikasi memberi level sendiri.",
+                    "Ada di aplikasi penjual tidak berarti ada di office."
+                ]
+            },
+            {
+                "id": "seller",
+                "title": "Level aplikasi penjual",
+                "points": [
+                    "Member: memakai aplikasi penjual (POS, pesanan) di tokonya.",
+                    "Tidak ada: tidak bisa membukanya."
+                ]
+            },
+            {
+                "id": "office",
+                "title": "Level backoffice",
+                "points": [
+                    "Admin: melihat dan mengubah semuanya, menyetujui dan membayar gaji, mengubah toko, dan memberi akses ke orang lain.",
+                    "Member: melihat semuanya, dan mengerjakan kerja harian: Finance, Tugas, serta memperbaiki hari atau pesanan.",
+                    "Tamu: melihat semuanya, tidak mengubah apa pun.",
+                    "Tidak ada: tidak bisa membukanya."
+                ]
+            },
+            {
+                "id": "owner",
+                "title": "Pemilik",
+                "points": [
+                    "Selalu admin di setiap aplikasi.",
+                    "Tidak ada yang bisa menonaktifkan pemilik atau menurunkan levelnya.",
+                    "Hanya pemilik yang bisa menjadikan seseorang admin di Office atau di chat, atau mengubah admin."
+                ]
+            },
+            {
+                "id": "stores",
+                "title": "Toko yang dilihat seseorang",
+                "points": [
+                    "Toko mana yang dilihat seseorang di aplikasi penjual.",
+                    "Diatur per orang, terpisah dari levelnya."
+                ]
+            },
+            {
+                "id": "inactive",
+                "title": "Menonaktifkan seseorang",
+                "points": [
+                    "Logout dari semua aplikasi di bisnis ini sejak ketukan berikutnya.",
+                    "Aplikasi dan tokonya dicabut; penjualan dan gajinya tetap ada.",
+                    "Disembunyikan dari daftar kecuali orang nonaktif ditampilkan.",
+                    "Saat diaktifkan lagi, aplikasi dan tokonya perlu dipilih lagi."
+                ]
+            },
+            {
+                "id": "add-person",
+                "title": "Menambah orang",
+                "points": [
+                    "Mereka pasang aplikasi dan masuk dengan Google: muncul kode 6 angka.",
+                    "Di UAC, ketuk ⋯ di atas, lalu Tambah orang, dan ketik kodenya.",
+                    "Pilih aplikasi dan toko mereka, lalu ketuk Izinkan masuk: HP mereka membuka aplikasi sendiri."
+                ]
+            }
+        ]
+    },
+    {
+        "id": "chat",
+        "title": "Chat",
+        "topics": [
+            {
+                "id": "threads",
+                "title": "Thread",
+                "points": [
+                    "Balas: ketuk pesan, atau tahan lalu pilih Balas; jawabannya masuk ke thread pesan itu, bukan ke chat.",
+                    "Baris di bawah pesan menunjukkan berapa balasan dan dari siapa; ketuk untuk membuka thread.",
+                    "Kamu diberi tahu tentang thread yang kamu tulisi, atau yang menyebut namamu."
+                ]
+            },
+            {
+                "id": "reactions",
+                "title": "Reaksi",
+                "points": [
+                    "Tahan pesan lalu ketuk emoji; ketuk lagi untuk membatalkan.",
+                    "Ketuk reaksi di bawah pesan untuk melihat siapa yang bereaksi.",
+                    "Tombol + di samping reaksi menambah reaksi lain."
+                ]
+            },
+            {
+                "id": "mentions",
+                "title": "Sebut nama",
+                "points": [
+                    "Ketik @ lalu pilih nama: orang itu dapat notifikasi, dan pesannya ditandai untuknya.",
+                    "@everyone memberi tahu semua orang di chat."
+                ]
+            },
+            {
+                "id": "forward",
+                "title": "Teruskan",
+                "points": [
+                    "Tahan pesan lalu pilih Teruskan, pilih chat, dan tambahkan catatan kalau mau.",
+                    "Pesan sampai sebagai kartu, seperti saat diteruskan; mengubah atau menghapus aslinya tidak mengubahnya.",
+                    "Kartu itu membuka pesan aslinya hanya untuk orang yang ada di chat tersebut."
+                ]
+            },
+            {
+                "id": "photos",
+                "title": "Foto",
+                "points": [
+                    "Sampai 4 foto per pesan, diperkecil di HP sebelum dikirim.",
+                    "Ketuk foto untuk melihatnya utuh."
+                ]
+            },
+            {
+                "id": "system",
+                "title": "Sistem",
+                "points": [
+                    "Sistem mengirim hal yang dilihat aplikasi sendiri: cuaca tiap toko hari itu, gaji, dan yang baru.",
+                    "Kartunya selalu diperbarui sendiri; perubahannya masuk ke thread-nya, dan itu memberi tahu chat."
+                ]
+            }
+        ]
+    }
+]

@@ -1,13 +1,14 @@
-import { formatDay, formatMoney, formatMonth, localDate } from "@tea-pos/format";
+import { formatDay, formatMoney } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
 import { FilterSheet } from "@tea-pos/shell/FilterSheet";
+import { MonthBar, useMonth } from "@tea-pos/shell/MonthBar";
 import { rowIcon } from "@tea-pos/shell/Settings";
+import { POCKET_ICON, useFinance, usePlaceName, type FinancePlace } from "@tea-pos/shell/pockets";
 import { useSearchParam, useSearchText, useSetSearch } from "@tea-pos/shell/searchParam";
-import { useAccess, useFirstMonth, useSlug } from "@tea-pos/shell/tenant";
+import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { FilterButton } from "@tea-pos/ui/FilterButton";
-import { MonthStepper } from "@tea-pos/ui/MonthStepper";
 import { SearchBox } from "@tea-pos/ui/SearchBox";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
@@ -27,18 +28,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import {
-    SOURCES,
-    touches,
-    TYPE_WORD,
-    useFinance,
-    useFinanceLines,
-    useMonth,
-    usePlaceName,
-    type FinanceLine,
-    type FinancePlace,
-} from "./finance";
-import { POCKET_ICON } from "./Pockets";
+import { SOURCES, touches, TYPE_WORD, useFinanceLines, type FinanceLine } from "./finance";
 
 // The filter's groups (task 108): in, out, moved and checks, not seven kinds; `value` is the address's.
 const GROUPS: { value: string; flow: Flow; icon: LucideIcon }[] = [
@@ -195,7 +185,7 @@ export function HistoryPage() {
                     onClick={() => setFiltering(true)}
                 />
             </div>
-            <Stepper month={month} onChange={setMonth} />
+            <MonthBar month={month} onChange={setMonth} />
             {shown && shown.length === 0 && filtered ? (
                 <EmptyState title={t("common.noMatch")} />
             ) : (
@@ -271,30 +261,6 @@ function HistoryFilter({
     );
 }
 
-export function Stepper({
-    month,
-    onChange,
-    first,
-}: {
-    month: string;
-    onChange: (m: string) => void;
-    /** A later first month than the books' own. */
-    first?: string;
-}) {
-    const t = useT();
-    const locale = useLocale();
-    const books = useFirstMonth();
-    return (
-        <MonthStepper
-            month={month}
-            first={first && first > books ? first : books}
-            label={formatMonth(`${month}-01`, locale)}
-            onChange={onChange}
-            pick={{ title: t("store.pickMonth"), today: localDate(), locale }}
-        />
-    );
-}
-
 /** Lines grouped by day, newest first. */
 function History({ lines, places }: { lines: FinanceLine[] | undefined; places: FinancePlace[] }) {
     const t = useT();
@@ -347,7 +313,7 @@ function LineRow({
 }) {
     const slug = useSlug();
     const navigate = useNavigate();
-    const { canWrite } = useAccess("finance");
+    const { canWrite } = useAccess();
     const to =
         l.kind === "day" && l.refId
             ? `/${slug}/store/${l.refId}/analytics/days/${l.id}`

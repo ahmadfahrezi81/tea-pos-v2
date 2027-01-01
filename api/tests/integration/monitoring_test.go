@@ -17,12 +17,6 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
 )
 
-// flags is PostHog's flags as a test sets them.
-type flags map[string]bool
-
-func (f flags) Enabled(key, _ string, _ map[string]any) bool { return f[key] }
-func (f flags) All(string, map[string]any) map[string]bool   { return f }
-
 func TestAppTooOld(t *testing.T) {
 	a := testkit.NewAPIWith(t, testkit.DB(t), testkit.Options{
 		MinAppVersions: map[string]version.Release{"seller": {2026, 10, 4}},
@@ -90,7 +84,7 @@ func TestServerTiming(t *testing.T) {
 }
 
 func TestMaintenance(t *testing.T) {
-	a := testkit.NewAPIWith(t, testkit.DB(t), testkit.Options{Flags: flags{"ops-maintenance": true}})
+	a := testkit.NewAPIWith(t, testkit.DB(t), testkit.Options{Flags: testkit.Flags{"ops-maintenance": true}})
 
 	resp := a.Request(t, http.MethodGet, "/me", "seller", testkit.Session(a.SignIn(t, testkit.SellerA, "seller")))
 	if resp.StatusCode != http.StatusServiceUnavailable || code(t, resp) != "maintenance" {
@@ -119,7 +113,7 @@ func (f storeFlags) All(_ string, props map[string]any) map[string]bool {
 }
 
 func TestMeFlags(t *testing.T) {
-	a := testkit.NewAPIWith(t, testkit.DB(t), testkit.Options{Flags: flags{"feature-qris": true}})
+	a := testkit.NewAPIWith(t, testkit.DB(t), testkit.Options{Flags: testkit.Flags{"feature-qris": true}})
 	if me := getMe(t, a, testkit.SellerA, "seller"); !me.Flags["feature-qris"] || len(me.Flags) != 1 {
 		t.Fatalf("flags %v", me.Flags)
 	}

@@ -85,7 +85,7 @@ WITH made AS (
         WHERE c.tenant_id = $1 AND c.kind = $2
             AND c.store_id IS NOT DISTINCT FROM $3::uuid
             AND c.user_id IS NOT DISTINCT FROM $4::uuid
-    )
+    ) AND NOT EXISTS (SELECT 1 FROM stores s WHERE s.id = $3::uuid AND s.status = 'fake')
     ON CONFLICT DO NOTHING
     RETURNING id
 )
@@ -95,6 +95,7 @@ SELECT c.id FROM chat_channels c
 WHERE c.tenant_id = $1 AND c.kind = $2
     AND c.store_id IS NOT DISTINCT FROM $3::uuid
     AND c.user_id IS NOT DISTINCT FROM $4::uuid
+    AND NOT EXISTS (SELECT 1 FROM stores s WHERE s.id = c.store_id AND s.status = 'fake')
 LIMIT 1
 `
 
@@ -105,7 +106,7 @@ type EnsureChatChannelParams struct {
 	UserID   pgtype.UUID
 }
 
-// One channel of a tenant (General, VIP, a store's, someone's Notifications), made if missing.
+// One channel of a tenant (General, VIP, a store's, someone's Inbox), made if missing. No row for a demo store: it has none.
 func (q *Queries) EnsureChatChannel(ctx context.Context, arg EnsureChatChannelParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, ensureChatChannel,
 		arg.TenantID,

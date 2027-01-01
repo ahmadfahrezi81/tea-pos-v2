@@ -27,6 +27,7 @@ jobs:
             code: ${{ steps.changes.outputs.code }}
             apps: ${{ steps.changes.outputs.apps }}
             migrations: ${{ steps.changes.outputs.migrations }}
+            updates: ${{ steps.changes.outputs.updates }}
         steps:
             - uses: actions/checkout@v7
             - id: changes
@@ -42,6 +43,7 @@ jobs:
                       echo "code=$code"
                       echo "apps=$(has '^(apps/|packages/|api/openapi\.yaml$|pnpm-lock\.yaml$|\.github/workflows/pages\.yml$)')"
                       echo "migrations=$(has '^supabase/migrations/')"
+                      echo "updates=$(has '^(packages/config/|packages/shell/(frame/update/|session/app\.tsx$|screens/(ScreenFailed|LoadFailed)\.tsx$)|scripts/update-test/|pnpm-lock\.yaml$)')"
                   } | tee -a "$GITHUB_OUTPUT"
             - if: github.event.pull_request.user.login != 'dependabot[bot]'
               uses: ./.github/actions/report
@@ -88,8 +90,9 @@ jobs:
             - run: pnpm --filter @tea-pos/api-client generate:check
             # A broken workflow file otherwise only shows up after the push; shellcheck reads its scripts.
             - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/*.yml
-            # Fails only on vulnerabilities our code actually calls.
-            - run: cd api && go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+            # Fails only on vulnerabilities our code actually calls; staging's build (all of production's
+            # code, plus the test sign-in and /mcp) so the MCP SDK is checked too.
+            - run: cd api && go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 -tags testlogin ./...
 
     integration:
         needs: start
@@ -120,6 +123,41 @@ jobs:
             # same suite runs on staging after the merge, against the real Railway and Cloudflare.
             - run: cd api && bash scripts/e2e-here.sh
 
+    # Phones updating the app, in every way it can go wrong (task 160): on a PR that touches how, and
+    # on every release, there also from the version phones have now.
+    updates:
+        needs: start
+        if: github.base_ref == 'main' || needs.start.outputs.updates == 'true'
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        services:
+            postgres:
+                image: postgres:17
+                env:
+                    POSTGRES_PASSWORD: postgres
+                ports: ["5432:5432"]
+                options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+        env:
+            TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+            CHROME_PATH: /usr/bin/google-chrome
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+            - uses: pnpm/action-setup@v6
+            - uses: actions/setup-node@v7
+              with:
+                  node-version-file: .nvmrc
+                  cache: pnpm
+            - uses: actions/setup-go@v7
+              with:
+                  go-version-file: api/go.mod
+                  cache-dependency-path: api/go.sum
+            - run: pnpm install --frozen-lockfile
+            - run: pnpm update-test
+            - if: github.base_ref == 'main'
+              run: pnpm update-test --from origin/main --only "goes in on Home|third version|two versions"
+
     docker:
         needs: start
         # A release already passed these on each PR into staging. A skipped job counts as passed, so
@@ -130,10 +168,11 @@ jobs:
         steps:
             - uses: actions/checkout@v7
             - run: docker build --build-arg RAILWAY_GIT_COMMIT_SHA=${{ github.sha }} -t tea-pos-api .
-            # Production's image is built without tags: the test sign-in must not be in it.
+            # Production's image is built without tags: the test sign-in and /mcp must not be in it.
             - run: |
                   id=$(docker create tea-pos-api) && docker cp "$id:/app/api" /tmp/api && docker rm "$id" >/dev/null
                   if LC_ALL=C grep -a -q "/auth/test" /tmp/api; then echo "the production image contains the test sign-in"; exit 1; fi
+                  if LC_ALL=C grep -a -q -e "modelcontextprotocol" -e "/mcp/" /tmp/api; then echo "the production image contains /mcp"; exit 1; fi
             - run: docker build -t tea-pos-backup ops/backup
             - run: cd ops/backup && shellcheck --external-sources ./*.sh
 
@@ -325,6 +364,7 @@ jobs:
                 start,
                 checks,
                 integration,
+                updates,
                 docker,
                 deploy-check,
                 dependency-review,

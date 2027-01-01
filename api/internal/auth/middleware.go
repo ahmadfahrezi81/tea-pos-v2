@@ -20,8 +20,10 @@ import (
 // Caller is who is calling a signed-in route; handlers read it with CallerFrom.
 type Caller struct {
 	UserID pgtype.UUID
-	Role   string
-	App    string
+	// SessionID: the session the caller is signed in with (the Assistant's turn calls the tools with it).
+	SessionID pgtype.UUID
+	Role      string
+	App       string
 	// TenantID is set on tenant routes, already checked against the caller, and Level is the
 	// caller's level in this app there.
 	TenantID pgtype.UUID
@@ -30,8 +32,6 @@ type Caller struct {
 	Owner bool
 	// ChatLevel is the caller's chat level there (tenant routes), whatever the app around it.
 	ChatLevel Level
-	// Areas: the caller's level in each backoffice area there (tasks, finance).
-	Areas map[string]Level
 	// ShutOut: signed in, but this app is not theirs (in no tenant here, turned off, no level):
 	// only routes marked EvenShutOut reach them, to show why and offer a way out.
 	ShutOut bool
@@ -93,12 +93,24 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 			return
 		}
 
-		cookie, err := huma.ReadCookie(ctx, CookieName)
-		if err != nil || cookie.Value == "" {
+		var token string
+		if cookie, err := huma.ReadCookie(ctx, CookieName); err == nil {
+			token = cookie.Value
+		}
+		id, byID := ctx.Context().Value(sessionIDKey{}).(pgtype.UUID)
+		byID = byID && token == ""
+		if token == "" && !byID {
 			write(ctx, errNotSignedIn)
 			return
 		}
-		session, renewed, err := sessions.Lookup(ctx.Context(), cookie.Value)
+		var session Session
+		var renewed bool
+		var err error
+		if byID {
+			session, err = sessions.LookupID(ctx.Context(), id)
+		} else {
+			session, renewed, err = sessions.Lookup(ctx.Context(), token)
+		}
 		if errors.Is(err, ErrNoSession) {
 			write(ctx, errNotSignedIn)
 			return
@@ -113,28 +125,31 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 				"user", session.UserID.String(), "app", session.App, "path", ctx.URL().Path)
 			// Ended with the cookie on the same answer: any build of the app, old ones too, then
 			// gets a 401 and goes to sign in, instead of asking again for ever.
-			if err := sessions.Delete(ctx.Context(), cookie.Value); err != nil {
-				logLookup(ctx.Context(), "end session", err)
+			if !byID {
+				if err := sessions.Delete(ctx.Context(), token); err != nil {
+					logLookup(ctx.Context(), "end session", err)
+				}
+				c := Cookie("", 0, secure(ctx))
+				ctx.AppendHeader("Set-Cookie", c.String())
 			}
-			c := Cookie("", 0, secure(ctx))
-			ctx.AppendHeader("Set-Cookie", c.String())
 			write(ctx, errTooMany)
 			return
 		}
 
 		app := middleware.App(ctx.Context())
-		if session.App != app {
+		// The Assistant's calls, from inside Go, may speak as another app; its own level is checked below.
+		if session.App != app && !byID {
 			write(ctx, errNotAllowed)
 			return
 		}
 		// Not this app's, or no longer: the session stays (the app shows why, task 111), but only
 		// what that page needs answers.
 		shut := !Allowed(app, session.Role, session.Status, session.Apps)
-		if shut && access.ShutOutToo {
+		if shut && access.ShutOutToo && !byID {
 			// Shut out as cached: read it again, so being let in shows on their next ask, and the
 			// fresh copy serves the rest of the app at once.
-			sessions.Forget(cookie.Value)
-			if session, _, err = sessions.Lookup(ctx.Context(), cookie.Value); errors.Is(err, ErrNoSession) {
+			sessions.Forget(token)
+			if session, _, err = sessions.Lookup(ctx.Context(), token); errors.Is(err, ErrNoSession) {
 				write(ctx, errNotSignedIn)
 				return
 			} else if err != nil {
@@ -148,7 +163,7 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 			return
 		}
 
-		caller := Caller{UserID: session.UserID, Role: session.Role, App: app, ShutOut: shut, token: cookie.Value}
+		caller := Caller{UserID: session.UserID, SessionID: session.ID, Role: session.Role, App: app, ShutOut: shut, token: token}
 		info := middleware.InfoFrom(ctx.Context())
 		info.SetCaller(caller.UserID.String(), "")
 		if access.Tenant {
@@ -174,24 +189,19 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 			level := LevelIn(app, Membership{Status: m.Status, Owner: m.IsOwner, Access: m.Access, HasLevels: m.HasLevels, Role: session.Role})
 			// Seller also needs an active account, read fresh so someone just let in gets in at once.
 			chat := GrantedLevel(m.Status, m.IsOwner, m.ChatAccess)
-			areas := map[string]Level{
-				"tasks":   GrantedLevel(m.Status, m.IsOwner, m.TasksAccess),
-				"finance": GrantedLevel(m.Status, m.IsOwner, m.FinanceAccess),
-			}
 			ok := level != None && (app != "seller" || m.UserStatus == "active")
 			switch {
-			case access.Area != "":
-				ok = ok && access.App == app && areas[access.Area].AtLeast(access.Level)
 			case access.App == Chat:
 				ok = ok && chat.AtLeast(access.Level)
 			case access.App != "":
-				ok = ok && access.App == app && level.AtLeast(access.Level)
+				need, here := access.LevelFor(app)
+				ok = ok && here && level.AtLeast(need)
 			}
 			if !ok {
 				write(ctx, errNotAllowed)
 				return
 			}
-			caller.TenantID, caller.Level, caller.Owner, caller.ChatLevel, caller.Areas = m.ID, level, m.IsOwner, chat, areas
+			caller.TenantID, caller.Level, caller.Owner, caller.ChatLevel = m.ID, level, m.IsOwner, chat
 			info.SetCaller(caller.UserID.String(), m.ID.String())
 		}
 		// After the tenant, so a rule can name one; routes outside a tenant match on role and app only.
@@ -201,7 +211,7 @@ func Middleware(sessions *Sessions, q *store.Queries, limiter, perSession *Limit
 		}
 
 		if renewed {
-			c := Cookie(cookie.Value, Lifetime, secure(ctx))
+			c := Cookie(token, Lifetime, secure(ctx))
 			ctx.AppendHeader("Set-Cookie", c.String())
 		}
 		next(huma.WithValue(ctx, callerKey{}, caller))

@@ -28,6 +28,8 @@ const (
 	EdgeSecret = "test-edge-secret-test-edge-secret-0"
 	// TestLoginKey switches on /auth/test when the tests are built with -tags testlogin.
 	TestLoginKey = "test-login-key-test-login-key-test-00"
+	// AssistantKey signs the tools' previews in tests.
+	AssistantKey = "test-assistant-key-test-assistant-key-00"
 )
 
 // Fixture user ids (tests/fixtures/base.sql).
@@ -44,7 +46,9 @@ const (
 
 // API is the real API, middleware chain included, on a test server.
 type API struct {
-	URL      string
+	URL string
+	// Mux is the bare router, without the outer chain: what the tools call in memory.
+	Mux      http.Handler
 	Huma     huma.API
 	Sessions *auth.Sessions
 }
@@ -55,6 +59,12 @@ func NewAPI(t *testing.T, pool *pgxpool.Pool, supabaseURL string) *API {
 	return NewAPIWith(t, pool, Options{SupabaseURL: supabaseURL})
 }
 
+// Flags is PostHog's flags as a test sets them: the keys named are on.
+type Flags map[string]bool
+
+func (f Flags) Enabled(key, _ string, _ map[string]any) bool { return f[key] }
+func (f Flags) All(string, map[string]any) map[string]bool   { return f }
+
 type Options struct {
 	SupabaseURL    string
 	MinAppVersions map[string]version.Release
@@ -64,6 +74,8 @@ type Options struct {
 	StorageURL string
 	// SessionLimiter replaces the per-session cap (600 a minute).
 	SessionLimiter *auth.Limiter
+	// AssistantDailyCap is a business's daily Assistant spend in dollars; 0 is 1.
+	AssistantDailyCap float64
 }
 
 func NewAPIWith(t *testing.T, pool *pgxpool.Pool, o Options) *API {
@@ -71,21 +83,26 @@ func NewAPIWith(t *testing.T, pool *pgxpool.Pool, o Options) *API {
 	q := store.New(pool)
 	sessions := auth.NewSessions(q)
 	mux := http.NewServeMux()
+	if o.AssistantDailyCap == 0 {
+		o.AssistantDailyCap = 1
+	}
 	api := handler.NewAPI(mux, handler.Deps{
-		DB:             pool,
-		Queries:        q,
-		Sessions:       sessions,
-		Supabase:       auth.NewSupabase(o.SupabaseURL, "test-publishable-key"),
-		Limiter:        auth.NewLimiter(10, time.Minute),
-		SessionLimiter: o.SessionLimiter,
-		TestLoginKey:   TestLoginKey,
-		Flags:          o.Flags,
-		Files:          files.NewStorage(o.StorageURL, "test-secret-key"),
-		Jobs:           inserter(t, pool),
+		DB:                pool,
+		Queries:           q,
+		Sessions:          sessions,
+		Supabase:          auth.NewSupabase(o.SupabaseURL, "test-publishable-key"),
+		Limiter:           auth.NewLimiter(10, time.Minute),
+		SessionLimiter:    o.SessionLimiter,
+		TestLoginKey:      TestLoginKey,
+		AssistantKey:      AssistantKey,
+		AssistantDailyCap: o.AssistantDailyCap,
+		Flags:             o.Flags,
+		Files:             files.NewStorage(o.StorageURL, "test-secret-key"),
+		Jobs:              inserter(t, pool),
 	})
 	srv := httptest.NewServer(middleware.Standard(mux, middleware.Options{RequestTimeout: 5 * time.Second, EdgeSecret: EdgeSecret, MinAppVersions: o.MinAppVersions}))
 	t.Cleanup(srv.Close)
-	return &API{URL: srv.URL, Huma: api, Sessions: sessions}
+	return &API{URL: srv.URL, Mux: mux, Huma: api, Sessions: sessions}
 }
 
 // SignIn makes a session for a fixture user in app, as the callback would, and returns its token.

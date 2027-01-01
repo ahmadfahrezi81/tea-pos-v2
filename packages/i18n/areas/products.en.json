@@ -1,0 +1,30 @@
+{
+    "products": {
+        "sold": "Sold now",
+        "notSold": "No longer sold",
+        "none": "No products yet",
+        "new": "New product",
+        "edit": "Edit product",
+        "goesIn": "What goes in it",
+        "change": "Change",
+        "goesInTitle": "What goes in {name}",
+        "inIt": "In it",
+        "goesInNone": "Nothing picked yet",
+        "name": "Name",
+        "namePlaceholder": "For example Leci",
+        "price": "Price",
+        "photo": "Photo",
+        "takePhoto": "Take a photo",
+        "fromGallery": "Pick from the gallery",
+        "photoFailed": "The photo didn't upload. Tap to try again.",
+        "inStores": "Sold in the stores",
+        "saving": "Saving…",
+        "confirmPrice": "Sellers will charge {price} from now on",
+        "confirmPriceBody": "It was {before}. Old orders keep their price.",
+        "confirmNew": "Start selling {name} for {price}?",
+        "confirmNewBody": "It shows in the seller app right away.",
+        "confirmStop": "Stop selling {name}?",
+        "confirmStopBody": "It leaves the seller app right away. Old orders and reports keep it.",
+        "confirmAgain": "Sell {name} again for {price}?"
+    }
+}

@@ -605,3 +605,390 @@ UPDATE public.store_daily_summaries d
 SET total_orders = c.orders, total_cups = c.cups, total_sales = c.sales
 FROM counted c
 WHERE c.id = d.id AND (d.total_orders, d.total_cups, d.total_sales) IS DISTINCT FROM (c.orders, c.cups, c.sales);
+
+-- 20261220153350_assistant.sql
+-- The Assistant's chats (task 135, RFC: Assistant and MCP items 12, 54, 55). Logs, not business
+-- data: each person's own, out of chat's lists and search, removed after 30 days by the worker's
+-- cleanup (turns, then messages, then chats). What the Assistant saved stays in its own tables.
+CREATE TABLE IF NOT EXISTS public.assistant_chats (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES public.tenants (id),
+    user_id uuid NOT NULL REFERENCES public.users (id),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    last_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS assistant_chats_user ON public.assistant_chats (user_id, tenant_id, last_at DESC);
+
+-- One question and its answer. session_id is the person's session the turn calls the tools with:
+-- signing out ends it, and the turn with it. Every cost and count is written when it ends.
+CREATE TABLE IF NOT EXISTS public.assistant_turns (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    chat_id uuid NOT NULL REFERENCES public.assistant_chats (id),
+    tenant_id uuid NOT NULL REFERENCES public.tenants (id),
+    user_id uuid NOT NULL REFERENCES public.users (id),
+    session_id uuid NOT NULL,
+    status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'running', 'done', 'failed')),
+    -- Why it failed: one of the Assistant's error codes.
+    error text,
+    model text NOT NULL DEFAULT '',
+    host text NOT NULL DEFAULT '',
+    model_calls int NOT NULL DEFAULT 0,
+    tool_calls int NOT NULL DEFAULT 0,
+    tokens_in int NOT NULL DEFAULT 0,
+    tokens_cached int NOT NULL DEFAULT 0,
+    tokens_out int NOT NULL DEFAULT 0,
+    -- What OpenRouter charged, in US dollars.
+    cost numeric(12, 8) NOT NULL DEFAULT 0,
+    ms int NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    finished_at timestamptz
+);
+-- One turn at a time per chat.
+CREATE UNIQUE INDEX IF NOT EXISTS assistant_turns_one_running ON public.assistant_turns (chat_id)
+    WHERE status IN ('queued', 'running');
+-- The daily cap adds up a business's day.
+CREATE INDEX IF NOT EXISTS assistant_turns_tenant ON public.assistant_turns (tenant_id, created_at);
+
+-- What was said, in the model's own shape, so a turn carries on from its last saved step after a
+-- retry or a deploy. preview is a write's signed id: kept for the Confirm card, never sent to the model.
+CREATE TABLE IF NOT EXISTS public.assistant_messages (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    seq bigint GENERATED ALWAYS AS IDENTITY,
+    chat_id uuid NOT NULL REFERENCES public.assistant_chats (id),
+    turn_id uuid NOT NULL REFERENCES public.assistant_turns (id),
+    role text NOT NULL CHECK (role IN ('user', 'assistant', 'tool')),
+    content text NOT NULL DEFAULT '' CHECK (char_length(content) <= 100000),
+    tool_calls jsonb,
+    tool_call_id text,
+    tool_name text,
+    preview text,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS assistant_messages_chat ON public.assistant_messages (chat_id, seq);
+CREATE INDEX IF NOT EXISTS assistant_messages_turn ON public.assistant_messages (turn_id);
+
+-- Go is the only way in.
+ALTER TABLE public.assistant_chats ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.assistant_turns ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.assistant_messages ENABLE ROW LEVEL SECURITY;
+
+-- 20261220162822_assistant_turns_by_chat.sql
+-- A chat's turns are read whenever the chat opens, and checked when a chat is removed (task 135).
+CREATE INDEX IF NOT EXISTS assistant_turns_chat ON public.assistant_turns (chat_id, created_at);
+
+-- 20261223131945_assistant_in_chat.sql
+-- The Assistant in chat (task 137): a card remembers how it ended, an answer can carry one card
+-- that opens a screen, an answer can be marked wrong, and how far the person has read.
+ALTER TABLE public.assistant_messages
+    ADD COLUMN IF NOT EXISTS decided_at timestamptz,
+    ADD COLUMN IF NOT EXISTS result text CHECK (result IN ('confirmed', 'cancelled', 'changed')),
+    ADD COLUMN IF NOT EXISTS link jsonb;
+
+ALTER TABLE public.assistant_turns
+    ADD COLUMN IF NOT EXISTS marked_wrong_at timestamptz;
+
+-- Chats from before this count as read.
+ALTER TABLE public.assistant_chats
+    ADD COLUMN IF NOT EXISTS read_at timestamptz NOT NULL DEFAULT now();
+
+-- The chat is read newest first, on every change of it.
+CREATE INDEX IF NOT EXISTS assistant_messages_chat_created_idx
+    ON public.assistant_messages (chat_id, created_at DESC, id DESC);
+
+-- 20261223134320_push_subscription_session.sql
+-- A phone's notifications end with its session (task 139): signed out, by itself or by an admin,
+-- its subscription goes too. A link, not business data. Filled in as each phone starts the app.
+ALTER TABLE public.push_subscriptions ADD COLUMN IF NOT EXISTS session_id uuid
+    REFERENCES public.sessions (id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS push_subscriptions_session ON public.push_subscriptions (session_id);
+
+-- 20261223174938_assistant_rating.sql
+-- Thumbs up and down on the Assistant's answers (task 142): down stays marked_wrong_at, up is new.
+-- One answer has one of the two, or neither once it is taken back.
+ALTER TABLE public.assistant_turns
+    ADD COLUMN IF NOT EXISTS marked_good_at timestamptz;
+
+-- 20261223185454_push_off.sql
+-- Notifications an admin turned off for someone in one app (task 144). No row: on. A setting, so
+-- turning them on again removes the row.
+CREATE TABLE IF NOT EXISTS public.push_off (
+    tenant_id uuid NOT NULL REFERENCES public.tenants (id) ON DELETE CASCADE,
+    user_id uuid NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
+    app text NOT NULL CHECK (app IN ('seller', 'backoffice', 'center')),
+    off_by uuid REFERENCES public.users (id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, user_id, app)
+);
+ALTER TABLE public.push_off ENABLE ROW LEVEL SECURITY;
+
+-- 20261224041800_assistant_photos_tags.sql
+-- A question to the Assistant can carry photos and tagged people (task 143). photos: [{path,
+-- previewPath, width, height}], in Storage under the person's own folder; tagged: [{id, name}].
+ALTER TABLE public.assistant_messages
+    ADD COLUMN IF NOT EXISTS photos jsonb,
+    ADD COLUMN IF NOT EXISTS tagged jsonb;
+
+-- 20261224085359_office_member.sql
+-- The Office gets member: does the daily work (Finance, Tasks, fixing a day), manages nobody (task 147).
+ALTER TABLE public.user_app_access DROP CONSTRAINT user_app_access_check;
+ALTER TABLE public.user_app_access ADD CONSTRAINT user_app_access_check CHECK (
+    (app = 'seller' AND access = 'member')
+    OR (app = 'backoffice' AND access IN ('guest', 'member', 'admin'))
+    OR (app = 'chat' AND access IN ('member', 'vip', 'admin'))
+    OR (app = 'tasks' AND access IN ('guest', 'admin'))
+    OR (app = 'finance' AND access IN ('guest', 'admin'))
+    OR (app = 'center' AND access IN ('member', 'admin'))
+);
+
+-- A guest who may change Finance or Tasks today keeps that. The tasks and finance rows stay one more
+-- release, for the API that is still running.
+UPDATE public.user_app_access o
+SET access = 'member', updated_at = now()
+WHERE o.app = 'backoffice' AND o.access = 'guest'
+  AND EXISTS (
+    SELECT 1 FROM public.user_app_access x
+    WHERE x.tenant_id = o.tenant_id AND x.user_id = o.user_id
+      AND x.app IN ('tasks', 'finance') AND x.access = 'admin'
+  );
+
+-- 20261224091141_supply.sql
+-- Supply (task 149): what we keep in stock, what was bought, and what was really there. New, empty tables;
+-- what is left is worked out from them and the cups sold, never stored. Go is the only way in.
+CREATE TABLE public.supply_items (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES public.tenants (id),
+    name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+    -- g, kg, ml, l, pcs, bottle, pack, or any word typed by hand.
+    unit text NOT NULL CHECK (char_length(unit) BETWEEN 1 AND 20),
+    pack_name text CHECK (char_length(pack_name) BETWEEN 1 AND 20),
+    pack_size numeric(12, 3) CHECK (pack_size > 0),
+    -- How much 100 sold cups use (per cup would be rounded away); null: it does not go down by itself.
+    per_100 numeric(12, 3) CHECK (per_100 > 0),
+    cover_days integer NOT NULL DEFAULT 3 CHECK (cover_days BETWEEN 1 AND 60),
+    -- Days between two reminders to check it; null: none.
+    check_every integer CHECK (check_every BETWEEN 1 AND 90),
+    watched boolean NOT NULL DEFAULT false,
+    created_by uuid NOT NULL REFERENCES public.users (id),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_by uuid REFERENCES public.users (id),
+    updated_at timestamptz,
+    deleted_at timestamptz,
+    CHECK ((pack_name IS NULL) = (pack_size IS NULL))
+);
+CREATE UNIQUE INDEX supply_items_name ON public.supply_items (tenant_id, lower(name)) WHERE deleted_at IS NULL;
+
+-- A count. cups and used: sold and taken out since the count before, by the use known then; null at the first.
+CREATE TABLE public.supply_checks (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES public.tenants (id),
+    item_id uuid NOT NULL REFERENCES public.supply_items (id),
+    counted numeric(12, 3) NOT NULL CHECK (counted >= 0),
+    expected numeric(12, 3),
+    cups integer,
+    used numeric(12, 3),
+    at timestamptz NOT NULL,
+    created_by uuid NOT NULL REFERENCES public.users (id),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    deleted_by uuid REFERENCES public.users (id),
+    deleted_at timestamptz
+);
+CREATE INDEX supply_checks_item ON public.supply_checks (item_id, at DESC) WHERE deleted_at IS NULL;
+
+CREATE TABLE public.supply_entries (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES public.tenants (id),
+    item_id uuid NOT NULL REFERENCES public.supply_items (id),
+    kind text NOT NULL CHECK (kind IN ('bought', 'waste')),
+    amount numeric(12, 3) NOT NULL CHECK (amount > 0),
+    amount_before numeric(12, 3),
+    bought_on date NOT NULL,
+    -- When it counts from: what is left takes only what comes after the last count.
+    at timestamptz NOT NULL,
+    -- It explains this count's gap, so it is already inside it.
+    check_id uuid REFERENCES public.supply_checks (id),
+    -- Its own share of the cost, when known; the money itself is entry_id's, in Finance.
+    price bigint CHECK (price > 0),
+    entry_id uuid REFERENCES public.finance_entries (id),
+    note text NOT NULL DEFAULT '' CHECK (char_length(note) <= 500),
+    created_by uuid NOT NULL REFERENCES public.users (id),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_by uuid REFERENCES public.users (id),
+    updated_at timestamptz,
+    deleted_at timestamptz
+);
+CREATE INDEX supply_entries_item ON public.supply_entries (item_id, at DESC) WHERE deleted_at IS NULL;
+CREATE INDEX supply_entries_tenant ON public.supply_entries (tenant_id, created_at DESC) WHERE deleted_at IS NULL;
+CREATE INDEX supply_entries_check ON public.supply_entries (check_id) WHERE check_id IS NOT NULL;
+CREATE INDEX supply_entries_entry ON public.supply_entries (entry_id) WHERE entry_id IS NOT NULL;
+
+ALTER TABLE public.supply_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.supply_checks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.supply_entries ENABLE ROW LEVEL SECURITY;
+
+-- 20261224093621_assistant_card_saved.sql
+-- What a tapped card saved (task 150): a purchase's ids, so the card can ask for their price until it is known.
+ALTER TABLE public.assistant_messages
+    ADD COLUMN IF NOT EXISTS saved uuid[];
+
+-- 20261224095331_supply_messages.sql
+-- Supply's messages in VIP (task 151).
+-- The market price an item goes with; null: none.
+ALTER TABLE public.supply_items ADD COLUMN market text CHECK (market IN ('sugar'));
+
+-- What VIP was already told about an item. One open row per reason, so nothing is said twice.
+CREATE TABLE public.supply_told (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES public.tenants (id),
+    item_id uuid NOT NULL REFERENCES public.supply_items (id),
+    -- low, market, holiday:<its day> or price:<the purchase>
+    reason text NOT NULL,
+    told_at timestamptz NOT NULL DEFAULT now(),
+    ended_at timestamptz
+);
+CREATE UNIQUE INDEX supply_told_open ON public.supply_told (item_id, reason) WHERE ended_at IS NULL;
+
+-- Bank Indonesia's weekly prices, the same for every business.
+CREATE TABLE public.supply_prices (
+    commodity text NOT NULL,
+    province text NOT NULL,
+    -- The week's Monday.
+    week date NOT NULL,
+    price bigint NOT NULL CHECK (price > 0),
+    fetched_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (commodity, province, week)
+);
+
+ALTER TABLE public.supply_told ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.supply_prices ENABLE ROW LEVEL SECURITY;
+
+-- 20261224100256_assistant_in_vip.sql
+-- Tagging the Assistant in VIP (task 152).
+-- It answers in chat as itself: a message with no person behind it.
+ALTER TABLE public.chat_messages DROP CONSTRAINT IF EXISTS chat_messages_author_type_check;
+ALTER TABLE public.chat_messages ADD CONSTRAINT chat_messages_author_type_check
+    CHECK (author_type IN ('user', 'system', 'assistant'));
+
+-- A thread's part of it: one per person who tagged it there. thread_id is the thread's first
+-- message; null is one's own chat.
+ALTER TABLE public.assistant_chats ADD COLUMN IF NOT EXISTS thread_id uuid REFERENCES public.chat_messages (id);
+CREATE UNIQUE INDEX IF NOT EXISTS assistant_chats_thread ON public.assistant_chats (thread_id, user_id)
+    WHERE thread_id IS NOT NULL;
+
+-- message_id is the message that tagged it, answer_id its answer in the thread.
+ALTER TABLE public.assistant_turns
+    ADD COLUMN IF NOT EXISTS thread_id uuid REFERENCES public.chat_messages (id),
+    ADD COLUMN IF NOT EXISTS message_id uuid REFERENCES public.chat_messages (id),
+    ADD COLUMN IF NOT EXISTS answer_id uuid REFERENCES public.chat_messages (id);
+
+-- One question at a time in one's own chat; in a thread a second one waits for the first.
+DROP INDEX IF EXISTS public.assistant_turns_one_running;
+CREATE UNIQUE INDEX assistant_turns_one_running ON public.assistant_turns (chat_id)
+    WHERE status IN ('queued', 'running') AND thread_id IS NULL;
+
+-- 20261224134104_supply_item_icon.sql
+-- The picture an item was given; null: guessed from its name.
+ALTER TABLE public.supply_items ADD COLUMN IF NOT EXISTS icon text CHECK (char_length(icon) BETWEEN 1 AND 20);
+
+-- 20261225091201_supply_whole_units.sql
+-- Stock is counted in whole units (packs, bottles), never in kg: how many cups one unit is enough for takes
+-- the place of what 100 cups use, and a pack that holds more of another unit is gone. No item exists yet.
+ALTER TABLE public.supply_items
+    ADD COLUMN IF NOT EXISTS cups_each integer CHECK (cups_each BETWEEN 1 AND 99999),
+    DROP COLUMN IF EXISTS pack_name,
+    DROP COLUMN IF EXISTS pack_size,
+    DROP COLUMN IF EXISTS per_100;
+
+-- 20261225113135_supply_item_products.sql
+-- Which drinks a supply item goes in (task 157): only which, no amounts. A link, so removing one deletes the row.
+CREATE TABLE public.supply_item_products (
+    item_id uuid NOT NULL REFERENCES public.supply_items (id),
+    product_id uuid NOT NULL REFERENCES public.tenant_products (id),
+    tenant_id uuid NOT NULL REFERENCES public.tenants (id),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (item_id, product_id)
+);
+CREATE INDEX supply_item_products_product ON public.supply_item_products (product_id);
+CREATE INDEX supply_item_products_tenant ON public.supply_item_products (tenant_id);
+
+ALTER TABLE public.supply_item_products ENABLE ROW LEVEL SECURITY;
+
+-- 20261225114309_supply_stock_checks.sql
+-- The stock check (task 158): every item adjusted at once, on Mondays. The app works out by itself how much a
+-- cup takes, so an item no longer says it, nor when to buy or to check. No item exists yet.
+CREATE TABLE IF NOT EXISTS public.supply_stock_checks (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES public.tenants (id),
+    at timestamptz NOT NULL,
+    created_by uuid NOT NULL REFERENCES public.users (id),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS supply_stock_checks_tenant ON public.supply_stock_checks (tenant_id, at DESC);
+
+ALTER TABLE public.supply_items
+    DROP COLUMN IF EXISTS cups_each,
+    DROP COLUMN IF EXISTS cover_days,
+    DROP COLUMN IF EXISTS check_every;
+
+-- Thrown away is an adjustment down, and a higher count is never a purchase: an entry is always a purchase,
+-- and never explains a count. The cups between two counts are added up when they are needed.
+ALTER TABLE public.supply_checks
+    ADD COLUMN IF NOT EXISTS stock_check_id uuid REFERENCES public.supply_stock_checks (id),
+    DROP COLUMN IF EXISTS cups,
+    DROP COLUMN IF EXISTS used;
+CREATE INDEX IF NOT EXISTS supply_checks_stock_check ON public.supply_checks (stock_check_id) WHERE stock_check_id IS NOT NULL;
+ALTER TABLE public.supply_entries
+    DROP COLUMN IF EXISTS kind,
+    DROP COLUMN IF EXISTS check_id;
+
+-- The recipe as people wrote it, and how the model read it: per item what a cup takes of what one holds.
+CREATE TABLE IF NOT EXISTS public.supply_recipes (
+    tenant_id uuid PRIMARY KEY REFERENCES public.tenants (id),
+    body text NOT NULL CHECK (char_length(body) <= 4000),
+    status text NOT NULL DEFAULT 'reading' CHECK (status IN ('reading', 'done', 'failed')),
+    understood jsonb NOT NULL DEFAULT '[]',
+    updated_by uuid NOT NULL REFERENCES public.users (id),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- A receipt's photo and what the model read on it, to fill in a purchase; a log, gone after 30 days.
+CREATE TABLE IF NOT EXISTS public.supply_receipts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES public.tenants (id),
+    photo text NOT NULL,
+    status text NOT NULL DEFAULT 'reading' CHECK (status IN ('reading', 'done', 'failed')),
+    found jsonb NOT NULL DEFAULT '{}',
+    created_by uuid NOT NULL REFERENCES public.users (id),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS supply_receipts_created ON public.supply_receipts (created_at);
+CREATE INDEX IF NOT EXISTS supply_receipts_tenant ON public.supply_receipts (tenant_id);
+
+ALTER TABLE public.supply_stock_checks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.supply_recipes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.supply_receipts ENABLE ROW LEVEL SECURITY;
+
+-- 20261225163334_supply_low_days.sql
+-- Under how many days an item is low (task 158): one number for every item. No row: the app's own number.
+CREATE TABLE IF NOT EXISTS public.supply_settings (
+    tenant_id uuid PRIMARY KEY REFERENCES public.tenants (id),
+    low_days smallint NOT NULL CHECK (low_days BETWEEN 1 AND 14),
+    updated_by uuid NOT NULL REFERENCES public.users (id),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.supply_settings ENABLE ROW LEVEL SECURITY;
+
+-- 20261229011811_supply_recipe_lines.sql
+-- The recipe as groups of lines people name themselves (task 159), in place of one text a model read: per line
+-- what it is, how much a cup takes and one holds, in their words, and which items it is. JSON, so it can grow.
+-- No recipe was written outside a laptop yet.
+ALTER TABLE public.supply_recipes
+    ADD COLUMN IF NOT EXISTS groups jsonb NOT NULL DEFAULT '[]',
+    DROP COLUMN IF EXISTS body,
+    DROP COLUMN IF EXISTS status,
+    DROP COLUMN IF EXISTS understood;
+
+-- 20261230090613_chat_reply_quote.sql
+-- The message a thread's reply answers, shown quoted above it (task 166). thread_root_id already
+-- holds the thread's first message there.
+ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS quote_id uuid REFERENCES public.chat_messages (id);

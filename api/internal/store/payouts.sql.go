@@ -77,6 +77,45 @@ func (q *Queries) CountPayoutPending(ctx context.Context, arg CountPayoutPending
 	return column_1, err
 }
 
+const decideClaims = `-- name: DecideClaims :execrows
+UPDATE payroll_claims SET status = $1
+WHERE tenant_id = $2 AND id = ANY($3::uuid[]) AND status = 'pending'
+`
+
+type DecideClaimsParams struct {
+	Status   string
+	TenantID pgtype.UUID
+	Ids      []pgtype.UUID
+}
+
+func (q *Queries) DecideClaims(ctx context.Context, arg DecideClaimsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, decideClaims, arg.Status, arg.TenantID, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const decideCommissions = `-- name: DecideCommissions :execrows
+UPDATE payroll_commissions SET status = $1
+WHERE tenant_id = $2 AND id = ANY($3::uuid[]) AND status = 'pending'
+`
+
+type DecideCommissionsParams struct {
+	Status   string
+	TenantID pgtype.UUID
+	Ids      []pgtype.UUID
+}
+
+// Only what is still pending: a decision already made is never overturned.
+func (q *Queries) DecideCommissions(ctx context.Context, arg DecideCommissionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, decideCommissions, arg.Status, arg.TenantID, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getClaimRef = `-- name: GetClaimRef :one
 SELECT user_id, date FROM payroll_claims WHERE id = $1 AND tenant_id = $2
 `
@@ -172,6 +211,98 @@ func (q *Queries) GetPayout(ctx context.Context, arg GetPayoutParams) (GetPayout
 		&i.PaymentEditedAt,
 	)
 	return i, err
+}
+
+const listPayWaiting = `-- name: ListPayWaiting :many
+SELECT w.kind, w.id, w.date, w.user_id,
+    COALESCE(u.full_name, '')::text AS user_name,
+    COALESCE(s.name, '')::text AS store_name,
+    w.amount, w.cups,
+    COALESCE(w.claim_type, '')::text AS claim_type,
+    COALESCE(w.notes, '')::text AS notes
+FROM (
+    SELECT 'commission'::text AS kind, pc.id, pc.date, pc.user_id, pc.store_id,
+        pc.total_commission::bigint AS amount, pc.total_cups AS cups, NULL::text AS claim_type, NULL::text AS notes
+    FROM payroll_commissions pc
+    WHERE pc.tenant_id = $1 AND pc.status = 'pending' AND pc.payout_id IS NOT NULL
+    UNION ALL
+    SELECT 'claim'::text, cl.id, cl.date, cl.user_id, cl.store_id,
+        cl.amount::bigint, 0, cc.name, cl.notes
+    FROM payroll_claims cl
+    LEFT JOIN payroll_claim_configs cc ON cc.id = cl.claim_config_id
+    WHERE cl.tenant_id = $1 AND cl.status = 'pending' AND cl.payout_id IS NOT NULL
+) w
+LEFT JOIN users u ON u.id = w.user_id
+LEFT JOIN stores s ON s.id = w.store_id
+WHERE ($2::uuid IS NULL OR w.user_id = $2::uuid)
+    AND w.date BETWEEN $3::date AND $4::date
+    AND (w.date, w.id) < ($5::date, $6::uuid)
+ORDER BY w.date DESC, w.id DESC
+LIMIT $7
+`
+
+type ListPayWaitingParams struct {
+	TenantID   pgtype.UUID
+	UserID     pgtype.UUID
+	FromDate   pgtype.Date
+	ToDate     pgtype.Date
+	CursorDate pgtype.Date
+	CursorID   pgtype.UUID
+	RowLimit   int32
+}
+
+type ListPayWaitingRow struct {
+	Kind      string
+	ID        pgtype.UUID
+	Date      pgtype.Date
+	UserID    pgtype.UUID
+	UserName  string
+	StoreName string
+	Amount    int64
+	Cups      int32
+	ClaimType string
+	Notes     string
+}
+
+// CountPayPending's rows themselves (the same WHERE, so the Pay chip and the list agree), newest
+// day first, a page at a time; optionally one person's, or a range of days. A claim may have no store.
+func (q *Queries) ListPayWaiting(ctx context.Context, arg ListPayWaitingParams) ([]ListPayWaitingRow, error) {
+	rows, err := q.db.Query(ctx, listPayWaiting,
+		arg.TenantID,
+		arg.UserID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.CursorDate,
+		arg.CursorID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPayWaitingRow
+	for rows.Next() {
+		var i ListPayWaitingRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.ID,
+			&i.Date,
+			&i.UserID,
+			&i.UserName,
+			&i.StoreName,
+			&i.Amount,
+			&i.Cups,
+			&i.ClaimType,
+			&i.Notes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listPayoutClaims = `-- name: ListPayoutClaims :many
@@ -387,6 +518,97 @@ func (q *Queries) ListPayouts(ctx context.Context, arg ListPayoutsParams) ([]Lis
 	return items, nil
 }
 
+const lockDecisionClaims = `-- name: LockDecisionClaims :many
+SELECT cl.id, cl.status, cl.amount::bigint AS amount, COALESCE(p.status, '')::text AS payout_status
+FROM payroll_claims cl
+LEFT JOIN payroll_payouts p ON p.id = cl.payout_id
+WHERE cl.tenant_id = $1 AND cl.id = ANY($2::uuid[])
+FOR UPDATE OF cl
+`
+
+type LockDecisionClaimsParams struct {
+	TenantID pgtype.UUID
+	Ids      []pgtype.UUID
+}
+
+type LockDecisionClaimsRow struct {
+	ID           pgtype.UUID
+	Status       string
+	Amount       int64
+	PayoutStatus string
+}
+
+func (q *Queries) LockDecisionClaims(ctx context.Context, arg LockDecisionClaimsParams) ([]LockDecisionClaimsRow, error) {
+	rows, err := q.db.Query(ctx, lockDecisionClaims, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockDecisionClaimsRow
+	for rows.Next() {
+		var i LockDecisionClaimsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Status,
+			&i.Amount,
+			&i.PayoutStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockDecisionCommissions = `-- name: LockDecisionCommissions :many
+SELECT pc.id, pc.status, pc.total_commission::bigint AS amount, COALESCE(p.status, '')::text AS payout_status
+FROM payroll_commissions pc
+LEFT JOIN payroll_payouts p ON p.id = pc.payout_id
+WHERE pc.tenant_id = $1 AND pc.id = ANY($2::uuid[])
+FOR UPDATE OF pc
+`
+
+type LockDecisionCommissionsParams struct {
+	TenantID pgtype.UUID
+	Ids      []pgtype.UUID
+}
+
+type LockDecisionCommissionsRow struct {
+	ID           pgtype.UUID
+	Status       string
+	Amount       int64
+	PayoutStatus string
+}
+
+// A bulk decision's commissions, locked until its transaction ends, with their payout's status.
+func (q *Queries) LockDecisionCommissions(ctx context.Context, arg LockDecisionCommissionsParams) ([]LockDecisionCommissionsRow, error) {
+	rows, err := q.db.Query(ctx, lockDecisionCommissions, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockDecisionCommissionsRow
+	for rows.Next() {
+		var i LockDecisionCommissionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Status,
+			&i.Amount,
+			&i.PayoutStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const logActivity = `-- name: LogActivity :exec
 INSERT INTO tenant_activity_logs (tenant_id, user_id, store_id, type, ref_id, ref_table, metadata)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -414,6 +636,56 @@ func (q *Queries) LogActivity(ctx context.Context, arg LogActivityParams) error 
 		arg.Metadata,
 	)
 	return err
+}
+
+const payWaitingByPerson = `-- name: PayWaitingByPerson :many
+SELECT w.user_id, COALESCE(u.full_name, '')::text AS name, COALESCE(u.avatar_url, '')::text AS avatar,
+    count(*)::int AS items, sum(w.amount)::bigint AS amount
+FROM (
+    SELECT pc.user_id, pc.total_commission::bigint AS amount FROM payroll_commissions pc
+    WHERE pc.tenant_id = $1 AND pc.status = 'pending' AND pc.payout_id IS NOT NULL
+    UNION ALL
+    SELECT cl.user_id, cl.amount::bigint FROM payroll_claims cl
+    WHERE cl.tenant_id = $1 AND cl.status = 'pending' AND cl.payout_id IS NOT NULL
+) w
+LEFT JOIN users u ON u.id = w.user_id
+GROUP BY w.user_id, u.full_name, u.avatar_url
+ORDER BY amount DESC, name
+`
+
+type PayWaitingByPersonRow struct {
+	UserID pgtype.UUID
+	Name   string
+	Avatar string
+	Items  int32
+	Amount int64
+}
+
+// CountPayPending's rows per person, the most money first: the Assistant's waiting card.
+func (q *Queries) PayWaitingByPerson(ctx context.Context, tenantID pgtype.UUID) ([]PayWaitingByPersonRow, error) {
+	rows, err := q.db.Query(ctx, payWaitingByPerson, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PayWaitingByPersonRow
+	for rows.Next() {
+		var i PayWaitingByPersonRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Name,
+			&i.Avatar,
+			&i.Items,
+			&i.Amount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const payoutStatusOn = `-- name: PayoutStatusOn :one

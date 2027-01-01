@@ -104,8 +104,13 @@ func registerJoin(api huma.API, d Deps) {
 			}
 			change := in.Body.UacPersonChange
 			change.Active = true
-			// Not yet a member: no owner, no stores, nothing else setPerson reads.
-			if err := setPerson(ctx, q, caller, store.ListTenantPeopleRow{ID: found.ID}, change); err != nil {
+			// Levels they may still have from before count; their role, from another business, does not.
+			was, err := person(ctx, q, caller.TenantID, found.ID.String())
+			if err != nil {
+				return nil, err
+			}
+			was.Role = ""
+			if err := setPerson(ctx, q, caller, was, change); err != nil {
 				return nil, err
 			}
 			// A new account becomes active, so v1 lets them in too.

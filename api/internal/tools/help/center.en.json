@@ -1,0 +1,88 @@
+[
+    {
+        "id": "start",
+        "title": "Getting started",
+        "topics": [
+            {
+                "id": "signin",
+                "title": "Signing in",
+                "points": [
+                    "Sign in with the Google account the owner gave access to.",
+                    "The app opens on Cook."
+                ],
+                "if": "If it says you cannot use this app, ask the owner to give you Tea-Center."
+            },
+            {
+                "id": "tasks",
+                "title": "Your tasks",
+                "points": [
+                    "Cook shows your tasks for today.",
+                    "Tap a task to tick it done; tap again to undo.",
+                    "Only today's tasks can be ticked."
+                ]
+            },
+            {
+                "id": "chat",
+                "title": "Chats",
+                "points": [
+                    "Chats is the same chat as the other apps.",
+                    "A red number on the tab means new messages."
+                ]
+            }
+        ]
+    },
+    {
+        "id": "supply",
+        "title": "Supply",
+        "topics": [
+            {
+                "id": "supply",
+                "title": "What is left",
+                "points": [
+                    "What runs out first is on top. Red means it is low, a full ring is two weeks or more.",
+                    "Cups sold take from an item by themselves, by the drinks it is used in: on its page, tap Change next to Used in. Write down only what was bought.",
+                    "Tap Show all items for the rest, or search. A new item: the ⋮ button next to the search, then New item.",
+                    "An item that was never counted says Count it: tap it and fill in how many are left."
+                ]
+            },
+            {
+                "id": "supply-low",
+                "title": "Low stock",
+                "points": [
+                    "Red means low: less than 3 days left, unless an admin in the Office set another number.",
+                    "Want VIP to get a message in the morning? Tap the item, ⋯ at the top, Edit item, then turn on Tell VIP when it's low.",
+                    "VIP then also hears when less than a week is left before a holiday, and when its price goes up."
+                ],
+                "if": "If the button says Only when its price goes up: no drink uses the item, or it was never counted, so the app can't tell how long it lasts."
+            },
+            {
+                "id": "supply-stock-check",
+                "title": "The stock check, every Monday",
+                "points": [
+                    "Tap Stock check is due on top of Supply. It stays there until this week's is saved.",
+                    "Every item is filled in already with what we think is left. Change only what is wrong, with −, + or by typing, then Save stock check.",
+                    "Each one makes our guess for the next week better."
+                ],
+                "if": "If you want to do one on another day: the + button, then Stock check."
+            },
+            {
+                "id": "supply-bought",
+                "title": "Something was bought",
+                "points": [
+                    "Tap the + button, then Add purchase. Tap what you bought, set how many, then Save.",
+                    "Have a receipt? Tap Fill in from a receipt photo. It fills in the list for you, and you can still change everything before you save.",
+                    "Something new? New item, at the end of the list. Wrong amount? Tap the purchase in History to change or remove it."
+                ],
+                "if": "If you see Before saving: say whether it was already there at the last count, so it is not counted twice."
+            },
+            {
+                "id": "supply-check",
+                "title": "A number is wrong",
+                "points": [
+                    "Tap the item, then Adjust. Type the right number, or use − and +, then Save. It is not saved as a purchase.",
+                    "A mistake? Just change it again. Or tap its latest Adjustment under History, then Take back this count."
+                ]
+            }
+        ]
+    }
+]

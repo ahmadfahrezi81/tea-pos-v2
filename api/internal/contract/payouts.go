@@ -81,6 +81,20 @@ type ReviewDayInput struct {
 	}
 }
 
+type PayDecisionsInput struct {
+	Tenant string `path:"tenant"`
+	Body   struct {
+		Status string            `json:"status" enum:"approved,rejected"`
+		Items  []PayDecisionItem `json:"items" minItems:"1" maxItems:"50"`
+		Expect string            `json:"expect" pattern:"^[0-9a-f]{64}$" doc:"The rows' digest as the preview saw them (domain.DecisionDigest): if any changed since, nothing is saved"`
+	}
+}
+
+type PayDecisionItem struct {
+	Kind string `json:"kind" enum:"commission,claim"`
+	ID   string `json:"id" format:"uuid"`
+}
+
 type ReviewDayOutput struct {
 	Body struct {
 		Commissions int64 `json:"commissions" doc:"How many were decided"`
@@ -94,8 +108,9 @@ type SettlePayoutInput struct {
 	Body   struct {
 		Status          string `json:"status" enum:"paid,skipped" doc:"skipped: nothing owed, no transfer"`
 		PaymentProofURL string `json:"paymentProofUrl,omitempty" maxLength:"1000" doc:"The transfer screenshot's address from POST /files (purpose payroll_proof); needed to pay"`
+		AssistantPhoto  string `json:"assistantPhoto,omitempty" maxLength:"300" doc:"In place of paymentProofUrl: the path of the caller's own photo to the Assistant, copied to where these are kept"`
 		Notes           string `json:"notes,omitempty" maxLength:"500" doc:"For the staff member, on their payslip"`
-		Sent            int64  `json:"sent,omitempty" minimum:"0" doc:"Paying: Rupiah really sent, often rounded up; left out: the total"`
+		Sent            int64  `json:"sent,omitempty" minimum:"0" maximum:"1000000000" doc:"Paying: Rupiah really sent, often rounded up; left out: the total"`
 	}
 }
 
@@ -104,8 +119,9 @@ type ChangePaymentInput struct {
 	Tenant string `path:"tenant"`
 	ID     string `path:"id" format:"uuid"`
 	Body   struct {
-		Sent            int64  `json:"sent" minimum:"1" doc:"Rupiah really sent"`
+		Sent            int64  `json:"sent" minimum:"1" maximum:"1000000000" doc:"Rupiah really sent"`
 		PaymentProofURL string `json:"paymentProofUrl,omitempty" maxLength:"1000" doc:"A new transfer screenshot from POST /files (purpose payroll_proof); left out: the one there"`
+		AssistantPhoto  string `json:"assistantPhoto,omitempty" maxLength:"300" doc:"In place of paymentProofUrl: the path of the caller's own photo to the Assistant, copied to where these are kept"`
 		Notes           string `json:"notes,omitempty" maxLength:"500" doc:"For the staff member; left out: none"`
 	}
 }

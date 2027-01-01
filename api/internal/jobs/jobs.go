@@ -5,6 +5,8 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -12,11 +14,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/push"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/supply"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/weather"
 )
 
@@ -26,15 +32,30 @@ const Schema = "river"
 // Client is River's client over pgx.
 type Client = river.Client[pgx.Tx]
 
+// dueNow leaves a new job's time to the database's now(), which the worker fetches by. River stamps
+// our clock instead: a few ms ahead, the job is not due yet when the worker looks, and waits for its poll.
+var dueNow = []rivertype.Hook{river.HookInsertBeginFunc(func(_ context.Context, p *rivertype.JobInsertParams) error {
+	if p.State == rivertype.JobStateAvailable {
+		p.ScheduledAt = &time.Time{}
+	}
+	return nil
+})}
+
 // NewInserter is the API's client: it queues jobs, never runs them.
 func NewInserter(pool *pgxpool.Pool) (*Client, error) {
-	return river.NewClient(riverpgxv5.New(pool), &river.Config{Schema: Schema, Logger: slog.Default()})
+	return river.NewClient(riverpgxv5.New(pool), &river.Config{Schema: Schema, Logger: slog.Default(), Hooks: dueNow})
 }
 
 // Insert queues a job inside tx, the transaction of the change that needs it: the change
 // and its job are saved together, or neither is. There is no way to queue outside one.
 func Insert(ctx context.Context, c *Client, tx pgx.Tx, args river.JobArgs) error {
-	_, err := c.InsertTx(ctx, tx, args, nil)
+	res, err := c.InsertTx(ctx, tx, args, nil)
+	if err != nil {
+		return err
+	}
+	// River announces a queue once in 100 ms and drops the rest, which then wait for the worker's
+	// poll (a minute): announce every job. The same notice twice in one transaction is sent once.
+	_, err = tx.Exec(ctx, "SELECT pg_notify($1, $2)", Schema+".river_insert", fmt.Sprintf(`{"queue": %q}`, res.Job.Queue))
 	return err
 }
 
@@ -62,8 +83,14 @@ func ChatThreadPushQueue(c *Client) chatevent.ThreadQueue {
 type Deps struct {
 	Weather *weather.Fetcher
 	Queries *store.Queries
+	// Files is Storage: the cleanup removes the Assistant's old photos there.
+	Files *files.Storage
 	// Push sends chat's notifications; nil (no VAPID keys) sends none.
 	Push *push.Sender
+	// Assistant runs the Assistant's turns; nil (no OpenRouter key) runs none.
+	Assistant TurnRunner
+	// SupplyReader reads Supply's receipts; nil runs none.
+	SupplyReader SupplyReader
 }
 
 // Schedule is one job on v2's cron, with when it runs in each environment; nil is never.
@@ -89,9 +116,17 @@ var Schedules = []Schedule{
 		Args: func(string) river.JobArgs { return DaySummaryArgs{} }},
 	{ID: "pay_total", Production: At{8, 0}, Staging: At{8, 0},
 		Args: func(string) river.JobArgs { return PayTotalArgs{} }},
-	// The owner's Developer channel (task 123): the morning's checks, Mondays the usage.
+	// Supply in VIP (tasks 151, 158): what runs out soon, and Mondays the stock check.
+	{ID: "supply_warning", Production: At{8, 0}, Staging: At{8, 0},
+		Args: func(string) river.JobArgs { return SupplyWarningArgs{} }},
+	{ID: "supply_reminder", Production: At{8, 0}, Staging: At{8, 0},
+		Args: func(string) river.JobArgs { return SupplyReminderArgs{} }},
+	// The owner's Developer cards (task 123): the morning's checks, Mondays the usage.
 	{ID: "developer", Production: At{8, 0}, Staging: At{8, 0},
 		Args: func(env string) river.JobArgs { return DeveloperArgs{Backups: env == "prod"} }},
+	// The old Developer channel into the owner's Inbox (task 138). Gone once production ran it.
+	{ID: "move_developer", Production: At{8, 0}, Staging: At{8, 0}, OnStart: true,
+		Args: func(string) river.JobArgs { return MoveDeveloperArgs{} }},
 	{ID: "release", Production: At{9, 0}, Staging: At{9, 0}, OnStart: true,
 		Args: func(string) river.JobArgs { return ReleaseArgs{} }},
 }
@@ -108,15 +143,29 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 	river.AddWorker(workers, &WeatherWorker{Fetcher: d.Weather, Events: events})
 	river.AddWorker(workers, &DaySummaryWorker{Events: events})
 	river.AddWorker(workers, &PayTotalWorker{Events: events})
+	river.AddWorker(workers, &SupplyWarningWorker{Market: supply.Market{Queries: d.Queries}, Events: events})
+	river.AddWorker(workers, &SupplyReminderWorker{Events: events})
 	river.AddWorker(workers, &DeveloperWorker{Events: events})
+	river.AddWorker(workers, &MoveDeveloperWorker{Events: events})
 	release := &ReleaseWorker{Events: events}
 	if env == "prod" {
 		release.Apps = prodApps
 	}
 	river.AddWorker(workers, release)
-	river.AddWorker(workers, &CleanupWorker{Queries: d.Queries})
+	river.AddWorker(workers, &CleanupWorker{Queries: d.Queries, Files: d.Files})
 	river.AddWorker(workers, &ChatPushWorker{Queries: d.Queries, Push: d.Push})
 	river.AddWorker(workers, &ChatThreadPushWorker{Queries: d.Queries, Push: d.Push})
+	queues := map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 5}}
+	if d.Assistant != nil {
+		river.AddWorker(workers, &AssistantTurnWorker{Runner: d.Assistant})
+		// Ten at once: each waits on the model, not on the database. Someone is watching for the
+		// answer, so a missed notice or a retry waits 5 s at most, not the minute below.
+		queues[AssistantQueue] = river.QueueConfig{MaxWorkers: 10, FetchPollInterval: 5 * time.Second}
+	}
+
+	if d.SupplyReader != nil {
+		river.AddWorker(workers, &SupplyReceiptWorker{Reader: d.SupplyReader})
+	}
 
 	var periodic []*river.PeriodicJob
 	for _, s := range Schedules {
@@ -133,7 +182,8 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 	}
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Schema:       Schema,
-		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 5}},
+		Hooks:        dueNow,
+		Queues:       queues,
 		Workers:      workers,
 		PeriodicJobs: periodic,
 		JobTimeout:   5 * time.Minute,
@@ -201,7 +251,7 @@ func (w *PayTotalWorker) Work(ctx context.Context, _ *river.Job[PayTotalArgs]) e
 	return w.Events.PayTotals(ctx, time.Now())
 }
 
-// DeveloperArgs posts the morning's checks to the owner's Developer; Backups where there is one (prod).
+// DeveloperArgs posts the morning's checks to the owner's Inbox; Backups where there is one (prod).
 type DeveloperArgs struct {
 	Backups bool `json:"backups"`
 }
@@ -217,7 +267,22 @@ func (w *DeveloperWorker) Work(ctx context.Context, j *river.Job[DeveloperArgs])
 	return w.Events.Developer(ctx, time.Now(), j.Args.Backups)
 }
 
-// CleanupArgs drops what is only kept for a while: Idempotency-Keys after 24 hours (017e).
+// MoveDeveloperArgs empties the old Developer channel into the owner's Inbox.
+type MoveDeveloperArgs struct{}
+
+func (MoveDeveloperArgs) Kind() string { return "move_developer" }
+
+type MoveDeveloperWorker struct {
+	river.WorkerDefaults[MoveDeveloperArgs]
+	Events chatevent.Poster
+}
+
+func (w *MoveDeveloperWorker) Work(ctx context.Context, _ *river.Job[MoveDeveloperArgs]) error {
+	return w.Events.MoveDeveloper(ctx)
+}
+
+// CleanupArgs drops what is only kept for a while: Idempotency-Keys after 24 hours (017e), the
+// Assistant's chats after 30 days (135), what was read on a receipt (158).
 type CleanupArgs struct{}
 
 func (CleanupArgs) Kind() string { return "cleanup" }
@@ -225,6 +290,7 @@ func (CleanupArgs) Kind() string { return "cleanup" }
 type CleanupWorker struct {
 	river.WorkerDefaults[CleanupArgs]
 	Queries *store.Queries
+	Files   *files.Storage
 }
 
 func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) error {
@@ -232,7 +298,48 @@ func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 	if err == nil && n > 0 {
 		slog.InfoContext(ctx, "cleanup", "idempotency_keys", n)
 	}
+	if err != nil {
+		return err
+	}
+	// The Assistant's messages are logs: each is removed 30 days after it was written (tasks 135, 137).
+	// Their photos first: should Storage fail, the rows stay and the next run tries again.
+	if err := w.deleteOldPhotos(ctx); err != nil {
+		return err
+	}
+	if _, err := w.Queries.DeleteOldSupplyReceipts(ctx); err != nil {
+		return err
+	}
+	messages, err := w.Queries.DeleteOldAssistantMessages(ctx)
+	if err != nil {
+		return err
+	}
+	turns, err := w.Queries.DeleteOldAssistantTurns(ctx)
+	if err != nil {
+		return err
+	}
+	chats, err := w.Queries.DeleteOldAssistantChats(ctx)
+	if err == nil && chats > 0 {
+		slog.InfoContext(ctx, "cleanup", "assistant_chats", chats, "turns", turns, "messages", messages)
+	}
 	return err
+}
+
+func (w *CleanupWorker) deleteOldPhotos(ctx context.Context) error {
+	rows, err := w.Queries.OldAssistantPhotos(ctx)
+	if err != nil {
+		return err
+	}
+	var paths []string
+	for _, row := range rows {
+		var photos []contract.ChatPhotoInput
+		if err := json.Unmarshal(row, &photos); err != nil {
+			return err
+		}
+		for _, p := range photos {
+			paths = append(paths, p.Path, p.PreviewPath)
+		}
+	}
+	return w.Files.Delete(ctx, files.Purposes["assistant_photo"].Bucket, paths)
 }
 
 // Every runs on the clock's own multiples (every 20 minutes: :00, :20, :40 WIB), not

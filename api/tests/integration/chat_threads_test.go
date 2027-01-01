@@ -83,8 +83,8 @@ func TestChatThreads(t *testing.T) {
 		t.Error("Guest A sees a thread they are not in")
 	}
 	// Pushes: only the thread's people, never its author.
-	execT(t, pool, `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES
-		($1, 'https://push.test/seller', 'k', 'a'), ($2, 'https://push.test/guest', 'k', 'a'), ($3, 'https://push.test/admin', 'k', 'a')`,
+	execT(t, pool, `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, app) VALUES
+		($1, 'https://push.test/seller', 'k', 'a', 'seller'), ($2, 'https://push.test/guest', 'k', 'a', 'backoffice'), ($3, 'https://push.test/admin', 'k', 'a', 'backoffice')`,
 		testkit.SellerA, testkit.GuestA, testkit.AdminA)
 	q := store.New(pool)
 	var ch, rid, author pgtype.UUID
@@ -313,5 +313,69 @@ func TestChatReadFutureCapped(t *testing.T) {
 		if c.ID == general && c.Unread != 1 {
 			t.Errorf("Guest A's unread after a future read: %d, want 1", c.Unread)
 		}
+	}
+}
+
+func replyQuoting(t *testing.T, a *testkit.API, user, app, channel, root, quoted, body string) (m contract.ChatMessage, status int) {
+	t.Helper()
+	in, _ := json.Marshal(map[string]string{"body": body, "thread": root, "replyTo": quoted})
+	resp := a.Send(t, http.MethodPost, "/tenants/tenant-a/chat/channels/"+channel+"/messages", app,
+		string(in), []string{"Idempotency-Key: " + randomKey()}, testkit.Session(a.SignIn(t, user, app)))
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusOK {
+		if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return m, resp.StatusCode
+}
+
+// TestChatThreadQuote: a reply in a thread shows the message it answers, only one of the same
+// thread, and one deleted since without its words (task 166).
+func TestChatThreadQuote(t *testing.T) {
+	pool := testkit.DB(t)
+	giveChat(t, pool, testkit.SellerA, "member")
+	giveChat(t, pool, testkit.AdminA, "admin")
+	a := testkit.NewAPI(t, pool, "")
+	general := channelOf(t, a, testkit.SellerA, "seller", "general", "")
+	_, root := post(t, a, testkit.SellerA, "seller", general, "was it busy?", randomKey())
+	_, other := post(t, a, testkit.SellerA, "seller", general, "something else", randomKey())
+	first := threadReply(t, a, testkit.SellerA, "seller", general, root.ID, "at noon I mean", randomKey())
+
+	sent, status := replyQuoting(t, a, testkit.AdminA, "backoffice", general, root.ID, first.ID, "yes, very")
+	if q := sent.ReplyTo; status != http.StatusOK || q == nil || q.ID != first.ID || q.Author != "Seller A" || q.Body != "at noon I mean" {
+		t.Fatalf("sent: %d %+v", status, sent.ReplyTo)
+	}
+	if _, status := replyQuoting(t, a, testkit.AdminA, "backoffice", general, root.ID, root.ID, "the first one"); status != http.StatusOK {
+		t.Errorf("quoting the first message: %d", status)
+	}
+	if _, status := replyQuoting(t, a, testkit.AdminA, "backoffice", general, root.ID, other.ID, "no"); status != http.StatusNotFound {
+		t.Errorf("quoting a message outside the thread: %d", status)
+	}
+	quote := func() *contract.ChatQuote {
+		t.Helper()
+		// A reply's id opens its thread too.
+		resp := a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+general+"/threads/"+first.ID, "seller", testkit.Session(a.SignIn(t, testkit.SellerA, "seller")))
+		defer resp.Body.Close()
+		var thread struct{ Items []contract.ChatMessage }
+		if err := json.NewDecoder(resp.Body).Decode(&thread); err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range thread.Items {
+			if m.ID == sent.ID {
+				return m.ReplyTo
+			}
+		}
+		t.Fatal("the reply is not in its thread")
+		return nil
+	}
+	if q := quote(); q == nil || q.Body != "at noon I mean" || q.Deleted {
+		t.Errorf("in the thread: %+v", q)
+	}
+	if _, err := pool.Exec(t.Context(), `UPDATE chat_messages SET deleted_at = now() WHERE id = $1`, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if q := quote(); q == nil || q.Body != "" || !q.Deleted {
+		t.Errorf("deleted since: %+v", q)
 	}
 }

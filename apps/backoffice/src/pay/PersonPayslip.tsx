@@ -45,9 +45,9 @@ function PayslipMenu({ id, paid }: { id: string; paid: boolean }) {
     const t = useT();
     const navigate = useNavigate();
     const pathname = useLocation({ select: (l) => l.pathname });
-    const { canWrite } = useAccess();
+    const { admin } = useAccess();
     const more =
-        canWrite && paid
+        admin && paid
             ? [
                   {
                       icon: Pencil,

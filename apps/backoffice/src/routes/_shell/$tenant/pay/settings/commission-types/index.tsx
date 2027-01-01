@@ -1,6 +1,5 @@
 import { loadArea } from "@tea-pos/i18n";
 import { createFileRoute } from "@tanstack/react-router";
-import { HeaderActions } from "@tea-pos/shell/HeaderActions";
 
 import { CommissionTypeList } from "../../../../../../pay/Types";
 
@@ -14,12 +13,5 @@ export const Route = createFileRoute("/_shell/$tenant/pay/settings/commission-ty
             refreshable: true,
         },
     },
-    component: function Screen() {
-        return (
-            <>
-                <HeaderActions actions={[{ kind: "add", to: "add" }]} />
-                <CommissionTypeList />
-            </>
-        );
-    },
+    component: CommissionTypeList,
 });

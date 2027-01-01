@@ -1,61 +1,81 @@
 import { api } from "@tea-pos/api-client";
+import { useChatChannels } from "@tea-pos/api-client/chat";
 import { useMe } from "@tea-pos/api-client/me";
-import { addDays, formatDate, formatTime, localDate } from "@tea-pos/format";
+import { formatTime, localDate } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
 import { FooterSlot } from "@tea-pos/shell/FooterSlotContext";
 import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { useSearchParam } from "@tea-pos/shell/searchParam";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
-import { useSlug } from "@tea-pos/shell/tenant";
+import { useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { Avatar } from "@tea-pos/ui/Avatar";
 import { Badge } from "@tea-pos/ui/Badge";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
-import { cameraCameBackEmpty, isIPhone, openCamera } from "@tea-pos/ui/permissions";
 import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
-import { Sheet, SheetChoice } from "@tea-pos/ui/Sheet";
+import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
-    ArrowDown,
     AtSign,
-    Bell,
-    Camera,
     CircleAlert,
     Clock,
-    Code,
     EllipsisVertical,
-    Image as ImageIcon,
+    Inbox,
     MessagesSquare,
-    Plus,
     Smile,
-    SendHorizontal,
     X,
 } from "lucide-react";
-import {
-    Fragment,
-    useEffect,
-    useLayoutEffect,
-    useRef,
-    useState,
-    useSyncExternalStore,
-    type ReactNode,
-} from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { askedEmoji, askedName } from "./asking";
+import { AiBadge, AssistantFace } from "./AssistantFace";
+import { ASSISTANT_TAGS, askedEmoji, askedName } from "./asking";
+import {
+    AddPhotos,
+    BoxText,
+    MentionButton,
+    PickedPhotos,
+    Suggestions,
+    TOOL,
+    useTyped,
+} from "./box";
+import { SharedCard } from "./cards";
 import { ChannelHeader } from "./ChannelInfo";
 import { DevCard } from "./developer";
 import { eventText, weatherRecap, weatherSummary } from "./events";
 import { hasScreen, RainCard, ScreenCard } from "./screens";
-import { BotBadge, SystemFace } from "./SystemFace";
+import { BotBadge, SentViaAssistant, SystemFace } from "./SystemFace";
 import { channelName, KIND_ICON, listTime } from "./labels";
 import { LinkCard } from "./links";
+import { plainText } from "./marks";
+import {
+    dayLabel,
+    DayLine,
+    DownArrow,
+    FloatingDay,
+    MessageList,
+    MessageText,
+    Row,
+    keepMoney,
+    TEXT,
+    SendButton,
+} from "./messages";
 import { doneTyping, sayTyping, stoppedTyping, typingText, useTyping } from "./typing";
-import { forget, retry, send, snapshot, subscribe, type Pending } from "./outbox";
+import {
+    forget,
+    retry,
+    send,
+    snapshot,
+    subscribe,
+    type ChatQuote,
+    type OutPhoto,
+    type Pending,
+} from "./outbox";
 import { FailedMenu, MessageMenu, useHold } from "./menu";
 import { ForwardCard, LinkPreview, messageLinkIn } from "./forward";
 import ShareSheet from "./ShareSheet";
 import { withMentions } from "./mentions";
+import { ThreadThumbs, useThreadRating } from "./Thumbs";
 import { PhotoGrid, Photos } from "./photos";
 import { Reactions, toggleReaction } from "./reactions";
 import { draftKey, readDraft, saveDraft } from "./draft";
@@ -63,6 +83,7 @@ import { Twemoji, withEmoji } from "./emoji/Twemoji";
 import { EmojiPicker } from "./emoji/Picker";
 import { noteUsed } from "./emoji/used";
 import {
+    loadEarlier,
     patchMessage,
     useChannel,
     useReplies,
@@ -73,11 +94,11 @@ import {
 import {
     goToMessage,
     rememberPlace,
-    repaint,
     takeAsked,
     takePlace,
     useChannelScroll,
     useEarlier,
+    useLeaveAtTop,
 } from "./scroll";
 
 type Member = { id: string; name: string; avatar?: string; readAt?: string };
@@ -87,28 +108,15 @@ const READ_EVERY_MS = 5000;
 /** A message can be edited this long after it is sent (Go's editWindow). */
 const EDIT_MS = 15 * 60 * 1000;
 const MAX_LENGTH = 4000;
-
-/** A chat's or a thread's address: those screens scroll themselves to where they open. */
-const PLACES_ITSELF = /\/chats\/[^/]+(\/thread\/[^/]+)?$/;
+/** What tags the Assistant, and how it says it is typing. */
+const ASSISTANT = ASSISTANT_TAGS[0]!;
 
 /**
  * One channel: messages newest at the bottom, the box to write in (RFC: Chat (v2), screen 2).
  * With `root`, one message's thread (task 079): it, then its replies, the box replying there.
  */
 export default function ChannelScreen({ channelId, root }: { channelId: string; root?: string }) {
-    // A chat leaves the page scrolled to its newest; the screen back keeps that unless reset
-    // (the iPhone painted it black until a scroll). Not for a chat or a thread next: those place
-    // themselves, and may already have (the new screen can mount before this one goes).
-    useLayoutEffect(
-        () => () => {
-            const s = document.getElementById("shell-scroll");
-            if (s && !PLACES_ITSELF.test(window.location.pathname)) {
-                s.scrollTop = 0;
-                repaint(s);
-            }
-        },
-        [],
-    );
+    useLeaveAtTop();
     return (
         <div className="chat">
             <Channel key={root} channelId={channelId} root={root} />
@@ -118,6 +126,7 @@ export default function ChannelScreen({ channelId, root }: { channelId: string; 
 
 function Channel({ channelId, root }: { channelId: string; root?: string }) {
     const t = useT();
+    const hasChat = !!useTenant()?.tenant.access.chat;
     const slug = useSlug();
     const meUser = useMe().data?.user;
     const me = meUser?.id ?? "";
@@ -157,8 +166,9 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     // Their message came: they have stopped typing.
     const newest = items.at(-1);
     useEffect(() => {
-        if (newest?.authorId) stoppedTyping(channelId, newest.authorId);
-    }, [channelId, newest?.id, newest?.authorId]);
+        if (newest?.answer) stoppedTyping(root ?? channelId, ASSISTANT);
+        else if (newest?.authorId) stoppedTyping(channelId, newest.authorId);
+    }, [channelId, root, newest?.id, newest?.authorId, newest?.answer]);
     const queryClient = useQueryClient();
     const [seenOf, setSeenOf] = useState<ChatMessage | null>(null);
     const [forwardOf, setForwardOf] = useState<ChatMessage | null>(null);
@@ -167,11 +177,14 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
         avatar?: string;
         vip?: boolean;
         system?: boolean;
+        assistant?: boolean;
     } | null>(null);
     const [menuOf, setMenuOf] = useState<ChatMessage | null>(null);
     // The message held down stays lit while its menu is open; one opened from a ⋮ does not (task 080).
     const [heldId, setHeldId] = useState<string | null>(null);
     const [editing, setEditing] = useState<ChatMessage | null>(null);
+    const [replying, setReplying] = useState<ChatMessage | null>(null);
+    const rate = useThreadRating();
     // Whether the held message could still be edited when its menu opened (15 minutes).
     const [editable, setEditable] = useState(false);
     const [sentHere, setSentHere] = useState(0);
@@ -207,9 +220,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it opens
     }, [ready]);
     const { top: earlierTop, busy: earlierBusy } = useEarlier(
-        queryClient,
-        slug,
-        channelId,
+        () => loadEarlier(queryClient, slug, channelId),
         items[0]?.id,
         !!thread.data?.next,
     );
@@ -226,6 +237,10 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
         );
 
     const vips = new Set(channel.members.filter((m) => m.vip).map((m) => m.id));
+    const personal = channel.kind === "personal";
+    const names = channel.members.map((x) => x.name);
+    // Tagged, the Assistant answers in VIP alone (task 152).
+    const lit = channel.kind === "admin" ? [...names, ...ASSISTANT_TAGS] : names;
     const iAmAdmin = !!channel.members.find((m) => m.id === me)?.admin;
     const focusBox = () =>
         // In the tap itself, so the phone opens its keyboard.
@@ -236,34 +251,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
     };
 
     return (
-        // As WhatsApp: a tap on the messages puts the keyboard away.
-        <div
-            className="pb-2"
-            onPointerDownCapture={(e) => {
-                if (!e.currentTarget.contains(e.target as Node)) return;
-                typingAtTap = document.activeElement instanceof HTMLTextAreaElement;
-            }}
-            // A finger dragging the messages down (reading back) puts the keyboard away too.
-            onTouchStart={(e) => {
-                dragFrom = e.touches[0]?.clientY ?? 0;
-            }}
-            onTouchMove={(e) => {
-                const a = document.activeElement;
-                // Not a drag in the box or a sheet (React passes their touches up from portals).
-                if (!e.currentTarget.contains(e.target as Node)) return;
-                if (
-                    a instanceof HTMLTextAreaElement &&
-                    (e.touches[0]?.clientY ?? 0) - dragFrom > 12
-                )
-                    a.blur();
-            }}
-            onClick={(e) => {
-                // React passes clicks up from portals (the box, sheets): only the messages' own count.
-                if (!e.currentTarget.contains(e.target as Node)) return;
-                const a = document.activeElement;
-                if (a instanceof HTMLTextAreaElement) a.blur();
-            }}
-        >
+        <MessageList>
             {root ? (
                 <ThreadHeader channel={channel} />
             ) : (
@@ -282,13 +270,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 <EmptyState
                     title={t("chat.noMessages")}
                     body={t(channel.readOnly ? "chat.noMessagesInbox" : "chat.noMessagesSub")}
-                    icon={
-                        channel.kind === "personal"
-                            ? Bell
-                            : channel.kind === "owner"
-                              ? Code
-                              : MessagesSquare
-                    }
+                    icon={personal ? Inbox : MessagesSquare}
                     className="py-16"
                 />
             )}
@@ -309,7 +291,8 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         grouped={!(root && i === 1) && !hasCard(m) && joins(items[i - 1], m)}
                         myName={myName}
                         mentionsMe={mentions(m, me)}
-                        names={channel.members.map((x) => x.name)}
+                        names={lit}
+                        me={me}
                         onHold={() => {
                             setMenuOf(m);
                             setHeldId(m.id);
@@ -330,17 +313,19 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                                       )
                         }
                         active={heldId === m.id}
-                        onThread={root ? undefined : () => openThread(m)}
+                        onThread={root || personal ? undefined : () => openThread(m)}
                         people={channel.members}
                         onPerson={() =>
                             setPerson(
                                 m.event
                                     ? { name: t("chat.system"), system: true }
-                                    : {
-                                          name: m.author ?? "",
-                                          avatar: m.avatar,
-                                          vip: !!m.authorId && vips.has(m.authorId),
-                                      },
+                                    : m.answer
+                                      ? { name: t("chat.assistant"), assistant: true }
+                                      : {
+                                            name: m.author ?? "",
+                                            avatar: m.avatar,
+                                            vip: !!m.authorId && vips.has(m.authorId),
+                                        },
                             )
                         }
                         onQuote={(id) => void goToMessage(queryClient, slug, channelId, id)}
@@ -373,7 +358,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         p={p}
                         slug={slug}
                         grouped={grouped}
-                        names={channel.members.map((x) => x.name)}
+                        names={lit}
                         me={{ name: myName, avatar: meUser?.avatarUrl }}
                         vip={vips.has(me)}
                     />
@@ -393,9 +378,12 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                 closed={root && items[0]?.deleted ? t("chat.threadClosed") : undefined}
                 editing={editing}
                 onCancelEdit={() => setEditing(null)}
+                replying={replying}
+                onCancelReply={() => setReplying(null)}
                 me={me}
                 onSent={() => {
                     setEditing(null);
+                    setReplying(null);
                     setSentHere((n) => n + 1);
                 }}
                 down={away ? { fresh, go: toBottom } : undefined}
@@ -416,6 +404,7 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                         editable
                     }
                     onEdit={() => {
+                        setReplying(null);
                         setEditing(menuOf);
                         focusBox();
                     }}
@@ -433,10 +422,24 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                                       t("chat.notSentShort"),
                                   )
                     }
-                    // In a thread, Reply is its box; in the chat, it opens the message's thread.
-                    onReply={() => (root ? focusBox() : openThread(menuOf))}
-                    onSeen={() => setSeenOf(menuOf)}
-                    onForward={menuOf.deleted ? undefined : () => setForwardOf(menuOf)}
+                    // In a thread, Reply answers that message; in the chat, it opens the message's thread.
+                    onReply={() => {
+                        if (!root) return openThread(menuOf);
+                        // The app's own message has nobody to tag, and is what its thread is about.
+                        if (!menuOf.event) {
+                            setEditing(null);
+                            setReplying(menuOf);
+                        }
+                        focusBox();
+                    }}
+                    onRate={
+                        menuOf.answer?.turn && !menuOf.deleted
+                            ? (rating) => rate(menuOf, rating)
+                            : undefined
+                    }
+                    onSeen={personal ? undefined : () => setSeenOf(menuOf)}
+                    canLink={!personal && !menuOf.deleted}
+                    onForward={menuOf.deleted || !hasChat ? undefined : () => setForwardOf(menuOf)}
                     onClose={() => {
                         setMenuOf(null);
                         setHeldId(null);
@@ -468,14 +471,14 @@ function Channel({ channelId, root }: { channelId: string; root?: string }) {
                     onClose={() => setSeenOf(null)}
                 />
             )}
-            {!root && <TypingRoom channelId={channelId} />}
-        </div>
+            <TypingRoom at={root ?? channelId} />
+        </MessageList>
     );
 }
 
 /** As Slack: room under the newest message for "Budi is typing…", so it covers nothing; at the bottom the list stays there. */
-function TypingRoom({ channelId }: { channelId: string }) {
-    return useTyping(channelId).length > 0 ? <div aria-hidden className="h-8" /> : null;
+function TypingRoom({ at }: { at: string }) {
+    return useTyping(at).length > 0 ? <div aria-hidden className="h-8" /> : null;
 }
 
 /**
@@ -488,12 +491,14 @@ function PersonSheet({
     avatar,
     vip,
     system,
+    assistant,
     onClose,
 }: {
     name: string;
     avatar?: string;
     vip?: boolean;
     system?: boolean;
+    assistant?: boolean;
     onClose: () => void;
 }) {
     const t = useT();
@@ -506,10 +511,17 @@ function PersonSheet({
         <Drawer open={open} onClose={close} label={name} className="px-4 pt-5 pb-8">
             <DrawerHandle />
             <div className="chat flex flex-col items-center gap-2 pt-3">
-                {system ? <SystemFace size={112} /> : <Avatar url={avatar} size={112} />}
+                {system ? (
+                    <SystemFace size={112} />
+                ) : assistant ? (
+                    <AssistantFace size={112} />
+                ) : (
+                    <Avatar url={avatar} size={112} />
+                )}
                 <p className="mt-1 flex items-center gap-2 text-xl font-bold text-gray-900">
                     {name}
                     {system && <BotBadge />}
+                    {assistant && <AiBadge />}
                     {vip && (
                         <Badge tone="brand" size="sm">
                             {t("chat.vip")}
@@ -518,105 +530,15 @@ function PersonSheet({
                 </p>
             </div>
             {/* What it does: left, under its own label, as Slack's About for an app. */}
-            {system && (
+            {(system || assistant) && (
                 <div className="chat mt-5 rounded-xl bg-slate-100 px-4 py-3">
                     <p className="text-[13px] font-semibold text-gray-600">{t("chat.about")}</p>
                     <p className="mt-1 text-[15px] leading-6 text-gray-900">
-                        {t("chat.systemAbout")}
+                        {t(system ? "chat.systemAbout" : "chat.assistantAbout")}
                     </p>
                 </div>
             )}
         </Drawer>
-    );
-}
-
-function dayLabel(at: string, t: ReturnType<typeof useT>, locale: ReturnType<typeof useLocale>) {
-    const day = localDate(at);
-    const today = localDate();
-    if (day === today) return t("chat.today");
-    if (day === addDays(today, -1)) return t("chat.yesterday");
-    return formatDate(at, locale);
-}
-
-function DayLine({ at }: { at: string }) {
-    const t = useT();
-    const locale = useLocale();
-    return (
-        <div data-day className="flex justify-center py-2">
-            <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-gray-600">
-                {dayLabel(at, t, locale)}
-            </span>
-        </div>
-    );
-}
-
-/** Whether the box had the keyboard when this tap began: iOS takes the focus away before the click. */
-let typingAtTap = false;
-/** Where the finger on the messages started. */
-let dragFrom = 0;
-
-/**
- * As WhatsApp: while scrolling, the day of the messages at the top floats over them, and fades
- * a moment after the scrolling stops; hidden where that day's own line is already in sight. Only
- * for the person's own scroll: the app's (opening, sending, the keyboard) would leave it over names.
- */
-function FloatingDay() {
-    const t = useT();
-    const locale = useLocale();
-    const [at, setAt] = useState("");
-    const [shown, setShown] = useState(false);
-    useEffect(() => {
-        const s = document.getElementById("shell-scroll");
-        if (!s) return;
-        let timer = 0;
-        let byHand = false;
-        const hand = () => {
-            byHand = true;
-            // A tap that scrolls nothing: the app's next scroll is not the person's.
-            clearTimeout(timer);
-            timer = window.setTimeout(() => {
-                setShown(false);
-                byHand = false;
-            }, 1000);
-        };
-        const onScroll = () => {
-            if (!byHand) return;
-            const top = s.getBoundingClientRect().top;
-            const lineAtTop = [...s.querySelectorAll("[data-day]")].some((d) => {
-                const r = d.getBoundingClientRect();
-                return r.bottom > top && r.top < top + 48;
-            });
-            const first = [...s.querySelectorAll<HTMLElement>("[data-at]")].find(
-                (r) => r.getBoundingClientRect().bottom > top + 8,
-            );
-            setAt(first?.dataset.at ?? "");
-            setShown(!!first && !lineAtTop);
-            clearTimeout(timer);
-            timer = window.setTimeout(() => {
-                setShown(false);
-                byHand = false;
-            }, 1000);
-        };
-        s.addEventListener("touchstart", hand, { passive: true });
-        s.addEventListener("wheel", hand, { passive: true });
-        s.addEventListener("scroll", onScroll, { passive: true });
-        return () => {
-            s.removeEventListener("touchstart", hand);
-            s.removeEventListener("wheel", hand);
-            s.removeEventListener("scroll", onScroll);
-            clearTimeout(timer);
-        };
-    }, []);
-    return (
-        <div className="pointer-events-none sticky top-0 z-10 h-0">
-            <div
-                className={`flex justify-center pt-1 transition-opacity duration-300 ${shown && at ? "opacity-100" : "opacity-0"}`}
-            >
-                <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-gray-600 shadow-sm">
-                    {at && dayLabel(at, t, locale)}
-                </span>
-            </div>
-        </div>
     );
 }
 
@@ -646,9 +568,15 @@ function ThreadLine({
         >
             <span className="flex shrink-0 gap-0.5">
                 {system && <SystemFace size={26} />}
-                {sum.faces.slice(0, system ? 2 : 3).map((f, i) => (
-                    <Avatar key={i} url={f.avatar} size={26} />
-                ))}
+                {sum.faces
+                    .slice(0, system ? 2 : 3)
+                    .map((f, i) =>
+                        f.assistant ? (
+                            <AssistantFace key={i} size={26} />
+                        ) : (
+                            <Avatar key={i} url={f.avatar} size={26} />
+                        ),
+                    )}
             </span>
             <span className="shrink-0 text-[15px] font-bold text-brand">
                 {sum.replies === 1
@@ -737,115 +665,33 @@ function NewLine() {
     );
 }
 
-/**
- * The Slack row (task 079): no bubbles. The photo, then the name and the time on one line, the
- * text under it across the row; what a message carries (photos, a screen, reactions, a thread)
- * sits under the text, full width. Text the size Slack and WhatsApp use on a phone.
- */
-const TEXT = "text-[17px] leading-6 text-gray-900 whitespace-pre-wrap break-words";
 /** The same person again within this long, the same day: no new name line, as Slack. */
 const JOIN_MS = 5 * 60_000;
 
 /** Whether a message names me (or everyone), as the server saved it (task 102): its row is tinted, as Slack's. */
 function mentions(m: ChatMessage, me: string) {
-    // System's @everyone cards are not tinted: yellow is for a person naming you.
-    return !!m.authorId && !!m.mentions?.some((x) => x === me || x === "everyone");
+    // System's @everyone cards are not tinted: yellow is for a person, or the Assistant, naming you.
+    return (!!m.authorId || !!m.answer) && !!m.mentions?.some((x) => x === me || x === "everyone");
 }
 
-/** A message with a card (System's, a shared screen): its name and photo always show (task 080). */
+/** A message with a card (System's, the Assistant's, a shared screen): its name and photo always show (task 080). */
 function hasCard(m: ChatMessage) {
-    return !!m.event || (!m.deleted && !!m.link && hasScreen(m.link));
+    return !!m.event || !!m.answer || (!m.deleted && !!m.link && hasScreen(m.link));
 }
 
-/** Whether a message joins the one before under its header (same author, day, a few minutes). */
+/** Whether a message joins the one before under its header (same author, day, a few minutes);
+ * one written via AI never shares a header, so its badge always shows. */
 function joins(
-    prev: { authorId?: string; at: string } | undefined,
-    m: { authorId?: string; at: string },
+    prev: { authorId?: string; at: string; via?: string } | undefined,
+    m: { authorId?: string; at: string; via?: string },
 ) {
     return (
         !!prev &&
+        !prev.via &&
+        !m.via &&
         prev.authorId === m.authorId &&
         localDate(prev.at) === localDate(m.at) &&
         Date.parse(m.at) - Date.parse(prev.at) < JOIN_MS
-    );
-}
-
-/** One row: the photo (or room for it), the name line unless joined, then the message's parts. */
-function Row({
-    id,
-    at,
-    grouped,
-    face,
-    name,
-    time,
-    tint,
-    rising,
-    hold,
-    onTap,
-    big,
-    children,
-}: {
-    id: string;
-    at?: string;
-    grouped: boolean;
-    face: ReactNode;
-    name: ReactNode;
-    time: ReactNode;
-    /** The row's colour: held, its menu open, or mentioning me. */
-    tint?: string;
-    rising?: boolean;
-    hold?: object;
-    /** A tap on the row, not on something in it (a photo, a card, a reaction): its thread. */
-    onTap?: () => void;
-    /** A thread's first message, as Slack's: the photo, name and date on top, then its parts across. */
-    big?: boolean;
-    children: ReactNode;
-}) {
-    return (
-        <div
-            data-message-id={id}
-            data-at={at}
-            {...hold}
-            onClick={(e) => {
-                // With the keyboard up, a tap only puts it away (the screen's own handler); a tap in
-                // a portal (a photo's full preview, a sheet) is not on the row.
-                if (!onTap || typingAtTap || !e.currentTarget.contains(e.target as Node)) return;
-                const inner = (e.target as Element).closest("button, a, img, input");
-                if (inner && e.currentTarget.contains(inner)) return;
-                onTap();
-            }}
-            className={`-mx-4 flex gap-2.5 px-4 select-none transition-colors duration-200 [-webkit-touch-callout:none] ${grouped ? "py-1" : "py-2"} ${tint ?? ""} ${rising ? "animate-rise-in" : ""}`}
-        >
-            {big ? (
-                <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-3">
-                        {face}
-                        <div className="min-w-0">
-                            <p className="flex min-w-0 items-center gap-1.5 truncate text-[17px] font-bold leading-6 text-gray-900">
-                                {name}
-                            </p>
-                            <p className="text-[13px] text-gray-600">{time}</p>
-                        </div>
-                    </div>
-                    <div className="mt-2.5">{children}</div>
-                </div>
-            ) : (
-                <>
-                    <span className="w-9 shrink-0">{!grouped && face}</span>
-                    <div className="min-w-0 flex-1">
-                        {!grouped && (
-                            <p className="flex min-w-0 items-baseline gap-1.5">
-                                <span className="flex min-w-0 items-center gap-1.5 truncate text-[16px] font-bold leading-6 text-gray-900">
-                                    {name}
-                                </span>
-                                <span className="shrink-0 text-[12px] text-gray-600">{time}</span>
-                            </p>
-                        )}
-                        {children}
-                    </div>
-                </>
-            )}
-        </div>
     );
 }
 
@@ -856,6 +702,7 @@ function Message({
     onReact,
     onQuote,
     names,
+    me,
     active,
     vip,
     myName,
@@ -873,6 +720,7 @@ function Message({
     onReact?: (emoji: string) => void;
     /** The channel's people, for their @mentions; mine is lit. */
     names: string[];
+    me: string;
     /** Its quote tapped: to the message it answers. */
     onQuote: (id: string) => void;
     /** Its menu is open: the row stays lit. */
@@ -952,7 +800,7 @@ function Message({
                 <p className={TEXT}>
                     {/* System's @everyone (task 102), lit as a person's mention of everyone. */}
                     {m.mentions?.includes("everyone") && <>{withMentions("@everyone", [])} </>}
-                    {eventText(m, t, locale)}
+                    {keepMoney(eventText(m, t, locale))}
                 </p>
                 {m.event?.startsWith("dev_") && <DevCard m={m} />}
                 {/* Everyone paid: a plain line, its period's card is the thread's first message. */}
@@ -981,7 +829,6 @@ function Message({
         );
     }
     const screen = !m.deleted && !!m.link && hasScreen(m.link);
-    const q = m.replyTo;
     return (
         <Row
             id={m.id}
@@ -990,15 +837,20 @@ function Message({
             face={
                 <button
                     onClick={onPerson}
-                    aria-label={m.author}
+                    aria-label={m.answer ? t("chat.assistant") : m.author}
                     className="block rounded-[30%] active:opacity-70"
                 >
-                    <Avatar url={m.avatar} size={size} />
+                    {m.answer ? (
+                        <AssistantFace size={size} />
+                    ) : (
+                        <Avatar url={m.avatar} size={size} />
+                    )}
                 </button>
             }
             name={
                 <>
-                    <span className="truncate">{m.author}</span>
+                    <span className="truncate">{m.answer ? t("chat.assistant") : m.author}</span>
+                    {m.answer && <AiBadge />}
                     {vip && (
                         <Badge tone="brand" size="sm">
                             {t("chat.vip")}
@@ -1012,40 +864,36 @@ function Message({
             onTap={m.deleted ? undefined : onThread}
             big={root}
         >
-            {/* An older reply's quote (replies are threads now): kept for what was written. */}
-            {!m.deleted && q && (
-                <button
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onQuote(q.id);
-                    }}
-                    className="mt-0.5 mb-1 flex w-full overflow-hidden rounded-md bg-slate-100 text-left text-[14px] leading-5"
-                >
-                    <span className="w-1 shrink-0 bg-brand" />
-                    <span className="min-w-0 flex-1 px-2 py-1">
-                        <span className="block truncate font-semibold text-gray-900">
-                            {q.author || t("chat.system")}
-                        </span>
-                        <span className={`line-clamp-2 text-gray-600 ${q.deleted ? "italic" : ""}`}>
-                            {q.deleted ? t("chat.deleted") : withEmoji(q.body || t("chat.photo"))}
-                        </span>
-                    </span>
-                </button>
-            )}
+            {!m.deleted && m.replyTo && <Quote q={m.replyTo} onTap={onQuote} />}
             {m.deleted ? (
                 <p className={`${TEXT} italic text-gray-600`}>{t("chat.deleted")}</p>
             ) : (
                 m.body && (
-                    <p className={TEXT}>
-                        {withMentions(m.body, names, false, myName)}
+                    <MessageText
+                        text={m.answer ? keepMoney(m.body) : m.body}
+                        answer={!!m.answer}
+                        draw={(line) => withMentions(line, names, false, myName)}
+                    >
                         {m.editedAt && (
                             <span className="ml-1 text-[13px] text-gray-600">
                                 ({t("chat.edited")})
                             </span>
                         )}
-                    </p>
+                    </MessageText>
                 )
             )}
+            {!m.deleted &&
+                m.answer?.cards?.map((c) => (
+                    <div key={c.id} className="mt-2">
+                        <SharedCard
+                            id={c.id}
+                            card={c}
+                            mine={m.answer!.to === me}
+                            name={m.answer!.toName}
+                        />
+                    </div>
+                ))}
+            {!m.deleted && m.answer?.turn && <ThreadThumbs m={m} />}
             {!m.deleted && !!m.photos?.length && (
                 <div className="mt-1.5">
                     <Photos photos={m.photos} />
@@ -1058,16 +906,62 @@ function Message({
             )}
             {!m.deleted && m.link && !screen && <LinkCard link={m.link} />}
             {!m.deleted && m.forward && <ForwardCard fw={m.forward} />}
+            {!m.deleted && m.via && <SentViaAssistant />}
             {!m.deleted && reactions}
             {!m.deleted && threadLine}
         </Row>
     );
 }
 
-/** A picked photo's preview: only ever the phone's own blob: address, never text from the page. */
-function preview(file: File): { file: File; url: string }[] {
-    const url = URL.createObjectURL(file);
-    return url.startsWith("blob:") ? [{ file, url }] : [];
+/** The message a reply answers, over its text (task 166; in a chat, only replies from before threads). */
+function Quote({ q, onTap }: { q: ChatQuote; onTap?: (id: string) => void }) {
+    const t = useT();
+    const words = withEmoji(plainText(q.body ?? "") || (q.photo ? t("chat.photo") : ""));
+    return (
+        <button
+            type="button"
+            disabled={!onTap}
+            onClick={(e) => {
+                e.stopPropagation();
+                onTap?.(q.id);
+            }}
+            className="mt-0.5 mb-1 flex w-full overflow-hidden rounded-md bg-slate-100 text-left text-[14px] leading-5"
+        >
+            <span className="w-1 shrink-0 bg-brand" />
+            <span className="min-w-0 flex-1 px-2 py-1">
+                <span className="block truncate font-semibold text-gray-900">
+                    {q.author === ASSISTANT ? t("chat.assistant") : q.author || t("chat.system")}
+                </span>
+                <span className={`line-clamp-2 text-gray-600 ${q.deleted ? "italic" : ""}`}>
+                    {q.deleted ? t("chat.deleted") : words}
+                </span>
+            </span>
+        </button>
+    );
+}
+
+/** What the box is doing, over it: editing a message, or answering one; ✕ stops. */
+function BoxBar({ title, body, onClose }: { title: string; body: ReactNode; onClose: () => void }) {
+    const t = useT();
+    return (
+        <div className="-mx-1 mb-1.5 flex items-stretch overflow-hidden rounded-lg bg-slate-100">
+            <span className="w-1 shrink-0 bg-brand" />
+            <span className="min-w-0 flex-1 px-2 py-1 text-[13px] leading-4">
+                <span className="block truncate font-semibold text-brand">{title}</span>
+                <span className="line-clamp-1 text-gray-600">{body}</span>
+            </span>
+            <button
+                // The keyboard stays open.
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={onClose}
+                aria-label={t("common.close")}
+                className="px-2.5 text-gray-600 active:opacity-60"
+            >
+                <X size={18} />
+            </button>
+        </div>
+    );
 }
 
 /**
@@ -1122,7 +1016,10 @@ function Outgoing({
         >
             <div onClick={() => failed && setMenu(true)} className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
-                    {p.body && <p className={TEXT}>{withMentions(p.body, names)}</p>}
+                    {p.quote && <Quote q={p.quote} />}
+                    {p.body && (
+                        <MessageText text={p.body} draw={(line) => withMentions(line, names)} />
+                    )}
                     {p.photos.length > 0 && (
                         <div className="mt-1.5">
                             <PhotoGrid
@@ -1175,6 +1072,8 @@ function Composer({
     closed,
     editing,
     onCancelEdit,
+    replying,
+    onCancelReply,
     me,
     onSent,
     down,
@@ -1191,6 +1090,9 @@ function Composer({
     /** My message being edited: its text in the box, "Editing" over it. */
     editing: ChatMessage | null;
     onCancelEdit: () => void;
+    /** In a thread: the message being answered, quoted over the box and tagged in it (task 166). */
+    replying: ChatMessage | null;
+    onCancelReply: () => void;
     me: string;
     onSent: () => void;
     /** Scrolled up: the arrow back to the newest, with how many came meanwhile. */
@@ -1200,7 +1102,14 @@ function Composer({
     const slug = useSlug();
     const queryClient = useQueryClient();
     const draft = draftKey(me, channelId, thread);
-    const [text, setText] = useState(() => readDraft(draft));
+    const assistantOn = !!useChatChannels(slug).data?.assistant && kind === "admin";
+    /** Whom an answer to a message tags: the Assistant too, so it answers; never me, nor someone who left. */
+    const tagOf = (m: ChatMessage) => {
+        if (m.answer) return assistantOn ? `@${ASSISTANT} ` : "";
+        return m.authorId !== me && members.some((x) => x.id === m.authorId) ? `@${m.author} ` : "";
+    };
+    const typed = useTyped(() => readDraft(draft));
+    const { text, setText, caret, box, insert, mention } = typed;
     // A pasted message link shows as "Name in Chat" in the text, as Slack's, its card above
     // (task 124); sent as the link.
     const [linked, setLinked] = useState<{ url: string; label: string } | null>(null);
@@ -1208,13 +1117,7 @@ function Composer({
     const withLink = (s: string) => (named ? s.replace(named.label, named.url) : s);
     // A link put back as text (✕): sent as text, never taken out again.
     const [dropped, setDropped] = useState("");
-    const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
-    const box = useRef<HTMLTextAreaElement>(null);
-    const lit = useRef<HTMLDivElement>(null);
-    const camera = useRef<HTMLInputElement>(null);
-    const gallery = useRef<HTMLInputElement>(null);
-    const [adding, setAdding] = useState(false);
-    const [caret, setCaret] = useState(0);
+    const [photos, setPhotos] = useState<OutPhoto[]>([]);
     // The emoji button's picker, and where its pick goes (the caret when it opened).
     const [picking, setPicking] = useState(false);
     const pickAt = useRef(0);
@@ -1227,61 +1130,54 @@ function Composer({
         // Done editing: what was being typed before comes back.
         setText(editing?.body ?? readDraft(draft));
     }
+    // Answering a message starts with its author's tag; another one, or none, takes it back.
+    const [answering, setAnswering] = useState<{ id: string; tag: string } | null>(null);
+    if ((replying?.id ?? null) !== (answering?.id ?? null)) {
+        const tag = replying ? tagOf(replying) : "";
+        setAnswering(replying && { id: replying.id, tag });
+        const now = shownEdit ? readDraft(draft) : text;
+        const rest =
+            answering?.tag && now.startsWith(answering.tag) ? now.slice(answering.tag.length) : now;
+        if (!editing) setText(tag && !rest.includes(tag.trim()) ? tag + rest : rest);
+    }
+    useEffect(() => {
+        const at = box.current?.value.length ?? 0;
+        if (answering) box.current?.setSelectionRange(at, at);
+    }, [answering, box]);
     // Kept as typed, so leaving the chat or closing the app loses nothing; an edit is not a draft.
     useEffect(() => {
         if (!editing) saveDraft(draft, named ? text.replace(named.label, named.url) : text);
     }, [draft, editing, text, named]);
-    // The box grows with its text, up to about five lines: as typed, a kept draft, a link taken out or put back.
-    useLayoutEffect(() => {
-        const el = box.current;
-        if (!el) return;
-        el.style.height = "";
-        if (el.value) el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-    }, [text]);
     const body = text.trim();
     const pasted = editing ? "" : messageLinkIn(text);
     const ready = editing
         ? body !== "" && body.length <= MAX_LENGTH
         : (body !== "" || photos.length > 0) && withLink(body).length <= MAX_LENGTH;
-    const asked = askedName(text.slice(0, caret), [...members.map((x) => x.name), "everyone"]);
-    const suggestions: { name: string; avatar?: string }[] =
+    const lit = [...members.map((x) => x.name), ...(kind === "admin" ? ASSISTANT_TAGS : [])];
+    const asked = askedName(text.slice(0, caret), [...lit, "everyone"]);
+    const suggestions: { name: string; avatar?: string; label?: string }[] =
         asked === undefined
             ? []
             : [
-                  ...members.filter((x) => x.id !== me),
+                  ...(assistantOn ? [{ name: ASSISTANT, label: t("chat.assistant") }] : []),
+                  ...members
+                      .filter((x) => x.id !== me)
+                      .map(({ name, avatar }) => ({ name, avatar, label: undefined })),
                   // Anyone may @everyone (task 102).
-                  { name: "everyone", avatar: undefined },
+                  { name: "everyone", avatar: undefined, label: undefined },
               ]
-                  .filter((x) => x.name.toLowerCase().includes(asked.toLowerCase()))
+                  .filter((x) =>
+                      [x.name, x.label].some((n) => n?.toLowerCase().includes(asked.toLowerCase())),
+                  )
                   .slice(0, 5);
     const colon = askedEmoji(text.slice(0, caret));
     useEffect(() => {
         if (colon !== undefined && !names) void import("./emoji/names").then(setNames);
     }, [colon, names]);
     const emojiFound = colon && names && asked === undefined ? names.matching(colon, 6) : [];
-    // Puts `add` at `at`, in place of the `cut` characters before it, and the caret after it.
-    const insert = (add: string, at: number, cut = 0) => {
-        const next = text.slice(0, at - cut) + add + text.slice(at);
-        const to = at - cut + add.length;
-        setText(next);
-        setCaret(to);
-        box.current?.focus();
-        requestAnimationFrame(() => box.current?.setSelectionRange(to, to));
-    };
     const putEmoji = (e: string, at: number, cut = 0) => {
         noteUsed(e);
         insert(`${e} `, at, cut);
-    };
-    const mention = (name: string) =>
-        insert(`@${name} `, caret, caret - text.slice(0, caret).lastIndexOf("@"));
-    // The @ button: an @ where the caret is (a space before it if needed), and the names show.
-    const atSign = () => {
-        const el = box.current;
-        if (!el) return;
-        el.focus();
-        const at = document.activeElement === el ? caret : text.length;
-        const before = text.slice(0, at);
-        insert(before === "" || /\s$/.test(before) ? "@" : " @", at);
     };
     // Shown at once; put back, with the reason, if Go refuses (useApiMutation shows it).
     const saveEdit = useApiMutation(
@@ -1305,19 +1201,12 @@ function Composer({
             }
         },
     );
-    // As Slack: the keyboard stays up after sending. In the tap itself, so iOS allows it.
-    const typingAtSend = useRef(false);
-    const keepKeyboard = () => {
-        if (typingAtSend.current) box.current?.focus();
-        typingAtSend.current = false;
-    };
     const submit = () => {
         if (!ready) return;
         if (editing) {
             if (body !== editing.body) saveEdit.mutate({ m: editing, text: body });
             onSent();
             setText("");
-            keepKeyboard();
             return;
         }
         send(
@@ -1325,44 +1214,49 @@ function Composer({
             slug,
             channelId,
             withLink(body),
-            photos.map((p) => p.file),
+            photos,
             thread,
             !!dropped && body.includes(dropped),
+            replying
+                ? {
+                      id: replying.id,
+                      author: replying.answer ? ASSISTANT : replying.author,
+                      body: replying.body,
+                      photo: !!replying.photos?.length,
+                  }
+                : undefined,
         );
         setDropped("");
         onSent();
-        photos.forEach((p) => URL.revokeObjectURL(p.url));
         setPhotos([]);
         setText("");
         setLinked(null);
         doneTyping(channelId);
-        keepKeyboard();
-    };
-    const pick = (files: FileList | null) => {
-        const chosen = [...(files ?? [])]
-            .filter((file) => file.type.startsWith("image/"))
-            .slice(0, MAX_PHOTOS - photos.length);
-        setPhotos((now) => [...now, ...chosen.flatMap(preview)]);
     };
     return (
         <FooterSlot>
             {/* White as the chat's page (task 079). */}
             <div className="chat relative bg-white [&:has([data-typing])_[data-down]]:mb-12">
-                {!thread && <Typing channelId={channelId} members={members} />}
+                <Typing at={thread ?? channelId} members={members} />
                 {/* Names for an @, or emoji for a :, in a card above the bar (owner: not inside it). */}
                 <Suggestions
                     rows={[
                         ...suggestions.map((x) => ({
                             key: x.name,
+                            badge: x.name === ASSISTANT && !!x.label && <AiBadge />,
                             icon:
-                                x.name === "everyone" ? (
+                                x.name === ASSISTANT && x.label ? (
+                                    <AssistantFace size={32} />
+                                ) : x.name === "everyone" ? (
                                     <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand">
                                         <AtSign size={16} />
                                     </span>
                                 ) : (
                                     <Avatar url={x.avatar} size={32} />
                                 ),
-                            label: x.name === "everyone" ? `@${t("chat.everyone")}` : x.name,
+                            label:
+                                x.label ??
+                                (x.name === "everyone" ? `@${t("chat.everyone")}` : x.name),
                         })),
                         ...emojiFound.map((x) => ({
                             key: x.e,
@@ -1374,28 +1268,14 @@ function Composer({
                         asked !== undefined ? mention(key) : putEmoji(key, caret, colon!.length + 1)
                     }
                 />
-                {down && (
-                    <button
-                        data-down
-                        onClick={down.go}
-                        aria-label={t("chat.latest")}
-                        className="absolute right-3 bottom-full mb-3 flex size-11 animate-pop-in items-center justify-center rounded-full bg-white text-gray-800 shadow-md active:opacity-70"
-                    >
-                        <ArrowDown size={22} />
-                        {down.fresh > 0 && (
-                            <span className="absolute -top-1.5 -right-1 min-w-5 rounded-full bg-brand px-1.5 text-center text-[11px] font-bold leading-5 text-white">
-                                {down.fresh > 99 ? "99+" : down.fresh}
-                            </span>
-                        )}
-                    </button>
-                )}
+                {down && <DownArrow {...down} />}
                 {/* As Slack's: full width, a grey border along its rounded top only (task 079). */}
                 <div className="overflow-hidden rounded-t-2xl border border-b-0 border-slate-300 bg-white px-3 py-2">
                     {readOnly || closed ? (
                         <p className="py-2 text-center text-sm text-gray-600">
                             {closed ??
                                 t(
-                                    kind === "personal" || kind === "owner"
+                                    kind === "personal"
                                         ? "chat.readOnly"
                                         : kind === "group"
                                           ? "chat.archivedGroup"
@@ -1405,28 +1285,28 @@ function Composer({
                     ) : (
                         <>
                             {editing && (
-                                <div className="-mx-1 mb-1.5 flex items-stretch overflow-hidden rounded-lg bg-slate-100">
-                                    <span className="w-1 shrink-0 bg-brand" />
-                                    <span className="min-w-0 flex-1 px-2 py-1 text-[13px] leading-4">
-                                        <span className="block truncate font-semibold text-brand">
-                                            {t("chat.editing")}
-                                        </span>
-                                        <span className="line-clamp-1 text-gray-600">
-                                            {withEmoji(editing.body)}
-                                        </span>
-                                    </span>
-                                    <button
-                                        onPointerDown={(e) => e.preventDefault()}
-                                        onClick={() => {
-                                            onCancelEdit();
-                                            setText("");
-                                        }}
-                                        aria-label={t("common.close")}
-                                        className="px-2.5 text-gray-600 active:opacity-60"
-                                    >
-                                        <X size={18} />
-                                    </button>
-                                </div>
+                                <BoxBar
+                                    title={t("chat.editing")}
+                                    body={withEmoji(plainText(editing.body))}
+                                    onClose={() => {
+                                        onCancelEdit();
+                                        setText("");
+                                    }}
+                                />
+                            )}
+                            {replying && !editing && (
+                                <BoxBar
+                                    title={t("chat.replyingTo").replace("{name}", () =>
+                                        replying.answer
+                                            ? t("chat.assistant")
+                                            : (replying.author ?? ""),
+                                    )}
+                                    body={
+                                        withEmoji(plainText(replying.body)) ||
+                                        (replying.photos?.length ? t("chat.photo") : "")
+                                    }
+                                    onClose={onCancelReply}
+                                />
                             )}
                             {(named || (pasted && pasted !== dropped)) && (
                                 <LinkPreview
@@ -1445,44 +1325,20 @@ function Composer({
                                     }}
                                 />
                             )}
-                            {photos.length > 0 && (
-                                <div className="flex gap-2 pb-2">
-                                    {photos.map((p) => (
-                                        <span key={p.url} className="relative size-16 shrink-0">
-                                            <img
-                                                src={p.url}
-                                                alt=""
-                                                className="size-16 rounded-xl object-cover"
-                                            />
-                                            <button
-                                                onClick={() => {
-                                                    URL.revokeObjectURL(p.url);
-                                                    setPhotos((now) =>
-                                                        now.filter((x) => x.url !== p.url),
-                                                    );
-                                                }}
-                                                aria-label={t("chat.delete")}
-                                                className="absolute -right-1.5 -top-1.5 flex size-6 items-center justify-center rounded-full bg-gray-900 text-white"
-                                            >
-                                                <X size={14} strokeWidth={3} />
-                                            </button>
-                                        </span>
-                                    ))}
-                                </div>
-                            )}
+                            <PickedPhotos
+                                photos={photos}
+                                onDrop={(p) => {
+                                    URL.revokeObjectURL(p.local);
+                                    setPhotos((now) => now.filter((x) => x !== p));
+                                }}
+                            />
                             <div>
                                 {/* As Slack, on two lines, always (task 068d: changing shape on a tap jumped):
                                     the box, then its tools; the bar only grows with the text. */}
-                                {/* The box's own text is see-through; this copy under it draws the
-                                    same text with each @name lit (a textarea cannot colour part of
-                                    itself). Colour and background only, so every letter keeps its place. */}
-                                <div className="relative">
-                                    <div
-                                        ref={lit}
-                                        aria-hidden
-                                        className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-1 py-2.5 text-[16px] leading-5 text-gray-900"
-                                    >
-                                        {named
+                                <BoxText
+                                    typed={typed}
+                                    lit={
+                                        named
                                             ? text.split(named.label).flatMap((part, i) => [
                                                   ...(i
                                                       ? [
@@ -1495,81 +1351,27 @@ function Composer({
                                                         ]
                                                       : []),
                                                   <Fragment key={`t${i}`}>
-                                                      {withMentions(
-                                                          part,
-                                                          members.map((x) => x.name),
-                                                          true,
-                                                      )}
+                                                      {withMentions(part, lit, true)}
                                                   </Fragment>,
                                               ])
-                                            : withMentions(
-                                                  text,
-                                                  members.map((x) => x.name),
-                                                  true,
-                                              )}
-                                        {"\u200b"}
-                                    </div>
-                                    <textarea
-                                        ref={box}
-                                        data-chat-box
-                                        rows={1}
-                                        value={text}
-                                        maxLength={MAX_LENGTH}
-                                        onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-                                        onScroll={(e) => {
-                                            if (lit.current)
-                                                lit.current.scrollTop = e.currentTarget.scrollTop;
-                                        }}
-                                        onChange={(e) => {
-                                            setText(e.target.value);
-                                            setCaret(e.target.selectionStart);
-                                            if (!thread && e.target.value.trim())
-                                                sayTyping(slug, channelId);
-                                        }}
-                                        placeholder={
-                                            thread
-                                                ? t("chat.replyBox")
-                                                : t("chat.messageTo").replace("{name}", name)
-                                        }
-                                        className="relative block h-10 max-h-32 w-full resize-none bg-transparent px-1 py-2.5 text-[16px] leading-5 text-transparent caret-gray-900 outline-none placeholder:text-gray-500"
-                                    />
-                                </div>
-                                <input
-                                    ref={camera}
-                                    type="file"
-                                    accept="image/*"
-                                    capture="environment"
-                                    hidden
-                                    onChange={(e) => {
-                                        if (!e.target.files?.length) cameraCameBackEmpty();
-                                        pick(e.target.files);
-                                        e.target.value = "";
+                                            : withMentions(text, lit, true)
+                                    }
+                                    maxLength={MAX_LENGTH}
+                                    onType={(now) => {
+                                        if (!thread && now.trim()) sayTyping(slug, channelId);
                                     }}
-                                />
-                                <input
-                                    ref={gallery}
-                                    type="file"
-                                    accept="image/*"
-                                    multiple
-                                    hidden
-                                    onChange={(e) => {
-                                        pick(e.target.files);
-                                        e.target.value = "";
-                                    }}
+                                    placeholder={
+                                        thread
+                                            ? t("chat.replyBox")
+                                            : t("chat.messageTo").replace("{name}", name)
+                                    }
                                 />
                                 <div className="flex items-center gap-1.5">
-                                    <button
-                                        onPointerDown={(e) => e.preventDefault()}
-                                        // iPhone's own photo menu already offers the camera: one menu, not two.
-                                        onClick={() =>
-                                            isIPhone() ? gallery.current?.click() : setAdding(true)
-                                        }
-                                        disabled={photos.length >= MAX_PHOTOS || !!editing}
-                                        aria-label={t("chat.add")}
-                                        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-700 disabled:opacity-40 active:opacity-60"
-                                    >
-                                        <Plus size={20} />
-                                    </button>
+                                    <AddPhotos
+                                        room={MAX_PHOTOS - photos.length}
+                                        disabled={!!editing}
+                                        onAdd={(more) => setPhotos((now) => [...now, ...more])}
+                                    />
                                     <button
                                         onPointerDown={(e) => e.preventDefault()}
                                         // iOS moves the focus on mouse down, not pointer down.
@@ -1582,35 +1384,17 @@ function Composer({
                                             setPicking(true);
                                         }}
                                         aria-label={t("chat.addEmoji")}
-                                        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-700 active:opacity-60"
+                                        className={TOOL}
                                     >
                                         <Smile size={20} />
                                     </button>
-                                    <button
-                                        onPointerDown={(e) => e.preventDefault()}
-                                        onClick={atSign}
-                                        aria-label={t("chat.mention")}
-                                        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-700 active:opacity-60"
-                                    >
-                                        <AtSign size={19} />
-                                    </button>
-                                    <button
-                                        onPointerDown={(e) => {
-                                            e.preventDefault();
-                                            typingAtSend.current =
-                                                document.activeElement === box.current;
-                                        }}
-                                        onClick={submit}
+                                    <MentionButton onClick={typed.atSign} />
+                                    <SendButton
+                                        box={box}
                                         disabled={!ready}
-                                        aria-label={t("chat.send")}
-                                        className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand transition-colors active:opacity-70 disabled:bg-slate-100 disabled:text-gray-400"
-                                    >
-                                        <SendHorizontal
-                                            size={21}
-                                            strokeWidth={2.5}
-                                            className="translate-x-[1.5px]"
-                                        />
-                                    </button>
+                                        onSend={submit}
+                                        className="ml-auto bg-brand"
+                                    />
                                 </div>
                             </div>
                             <EmojiPicker
@@ -1618,32 +1402,6 @@ function Composer({
                                 onClose={() => setPicking(false)}
                                 onPick={(e) => putEmoji(e, pickAt.current)}
                             />
-                            <Sheet
-                                open={adding}
-                                onClose={() => setAdding(false)}
-                                title={t("chat.add")}
-                            >
-                                <div className="chat space-y-2 pb-2">
-                                    {(
-                                        [
-                                            [camera, Camera, "chat.camera"],
-                                            [gallery, ImageIcon, "chat.gallery"],
-                                        ] as const
-                                    ).map(([input, icon, key]) => (
-                                        <SheetChoice
-                                            key={key}
-                                            icon={icon}
-                                            label={t(key)}
-                                            onClick={() => {
-                                                setAdding(false);
-                                                // The camera checks its permission first; the gallery needs none.
-                                                if (input === camera) openCamera(input.current);
-                                                else input.current?.click();
-                                            }}
-                                        />
-                                    ))}
-                                </div>
-                            </Sheet>
                         </>
                     )}
                 </div>
@@ -1707,38 +1465,15 @@ function SeenBy({
     );
 }
 
-/** What the box's @ or : could be, in a card above the bar; a tap keeps the keyboard up. */
-function Suggestions({
-    rows,
-    onPick,
-}: {
-    /** A name, or an emoji. */
-    rows: { key: string; icon: ReactNode; label: string }[];
-    onPick: (key: string) => void;
-}) {
-    if (rows.length === 0) return null;
-    return (
-        <div className="absolute inset-x-1 bottom-full z-20 mb-1 overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-black/5">
-            {rows.map((x) => (
-                <button
-                    key={x.key}
-                    onPointerDown={(e) => e.preventDefault()}
-                    onClick={() => onPick(x.key)}
-                    className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2 text-left last:border-b-0 active:bg-slate-100"
-                >
-                    {x.icon}
-                    <span className="truncate text-[15px] text-gray-900">{x.label}</span>
-                </button>
-            ))}
-        </div>
-    );
-}
-
 /** "Budi is typing…" over the message box, as Slack: photos and grey words; its own component, so a typing event re-renders this line only. */
-function Typing({ channelId, members }: { channelId: string; members: Member[] }) {
+function Typing({ at, members }: { at: string; members: Member[] }) {
     const t = useT();
-    const who = useTyping(channelId)
-        .map((id) => members.find((m) => m.id === id))
+    const who = useTyping(at)
+        .map((id) =>
+            id === ASSISTANT
+                ? { id, name: t("chat.assistant"), avatar: undefined }
+                : members.find((m) => m.id === id),
+        )
         .filter((m): m is Member => !!m);
     if (who.length === 0) return null;
     const text = typingText(t, who);
@@ -1752,7 +1487,11 @@ function Typing({ channelId, members }: { channelId: string; members: Member[] }
             <span className="flex shrink-0 -space-x-1.5" aria-hidden>
                 {who.slice(0, 3).map((m) => (
                     <span key={m.id} className="rounded-full ring-2 ring-slate-100">
-                        <Avatar url={m.avatar} size={20} />
+                        {m.id === ASSISTANT ? (
+                            <AssistantFace size={20} />
+                        ) : (
+                            <Avatar url={m.avatar} size={20} />
+                        )}
                     </span>
                 ))}
             </span>

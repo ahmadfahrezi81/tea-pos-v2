@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # The e2e suite against the API from this checkout and a throwaway Postgres: on every PR, and on a
 # laptop (needs psql and TEST_DATABASE_URL). Staging's run stays the test of the real Railway,
-# Cloudflare and Supabase. Run from api/.
+# Cloudflare and Supabase. Run from api/. Given a command, runs that against the same API instead
+# (scripts/update-test).
 set -euo pipefail
 
 : "${TEST_DATABASE_URL:?TEST_DATABASE_URL is required}"
 export DATABASE_URL=$TEST_DATABASE_URL
 export ENV=staging PORT=${E2E_PORT:-18080} EDGE_SECRET=e2e-edge-secret-e2e-edge-secret-e2e-edge-secret
 export TEST_LOGIN_KEY=e2e-test-login-key-e2e-test-login-key-e2e-test-login-key-0000
+export ASSISTANT_SIGNING_KEY=e2e-assistant-key-e2e-assistant-key-e2e-assistant-key-00
 export SUPABASE_URL=http://localhost:1 SUPABASE_PUBLISHABLE_KEY=unused
 
 # It wipes the database, so only ever a local one.
@@ -43,5 +45,5 @@ for _ in $(seq 40); do
     sleep 0.5
 done
 
-E2E_API_URL=http://localhost:$PORT E2E_EDGE_SECRET=$EDGE_SECRET \
-    go test -tags e2e -count=1 -v ./tests/e2e/
+export E2E_API_URL=http://localhost:$PORT E2E_EDGE_SECRET=$EDGE_SECRET
+if [ $# -gt 0 ]; then "$@"; else go test -tags e2e -count=1 -v ./tests/e2e/; fi

@@ -85,14 +85,11 @@ func (s *Sessions) Lookup(ctx context.Context, token string) (_ Session, renewed
 		return hit.session, false, nil
 	}
 
-	row, err := s.q.GetSession(ctx, hash[:])
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Session{}, false, ErrNoSession
-	}
+	row, err := s.get(ctx, store.GetSessionParams{Hash: hash[:]})
 	if err != nil {
 		return Session{}, false, err
 	}
-	session := Session{ID: row.ID, UserID: row.UserID, App: row.App, Role: row.Role, Status: row.Status, Apps: row.Apps}
+	session := row.session()
 	if time.Since(row.LastSeenAt.Time) > renewAfter {
 		err := s.q.RenewSession(ctx, store.RenewSessionParams{
 			ID:        row.ID,
@@ -114,6 +111,38 @@ func (s *Sessions) Lookup(ctx context.Context, token string) (_ Session, renewed
 	return session, renewed, nil
 }
 
+// LookupID returns the session with this id, read fresh (the Assistant's turn, task 135): it is
+// never renewed, so a turn keeps no one signed in.
+func (s *Sessions) LookupID(ctx context.Context, id pgtype.UUID) (Session, error) {
+	row, err := s.get(ctx, store.GetSessionParams{ID: id})
+	if err != nil {
+		return Session{}, err
+	}
+	return row.session(), nil
+}
+
+type sessionRow store.GetSessionRow
+
+func (r sessionRow) session() Session {
+	return Session{ID: r.ID, UserID: r.UserID, App: r.App, Role: r.Role, Status: r.Status, Apps: r.Apps}
+}
+
+func (s *Sessions) get(ctx context.Context, p store.GetSessionParams) (sessionRow, error) {
+	row, err := s.q.GetSession(ctx, p)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return sessionRow{}, ErrNoSession
+	}
+	return sessionRow(row), err
+}
+
+type sessionIDKey struct{}
+
+// WithSessionID signs a request made in memory in as the session with this id. Only Go code sets
+// a context value: nothing from the network can.
+func WithSessionID(ctx context.Context, id pgtype.UUID) context.Context {
+	return context.WithValue(ctx, sessionIDKey{}, id)
+}
+
 // Forget drops a token from the cache, so its next Lookup reads the database (the realtime
 // hub, told a user signed out somewhere).
 func (s *Sessions) Forget(token string) {
@@ -126,8 +155,9 @@ func (s *Sessions) Forget(token string) {
 // DeleteAll ends every session of the user; other processes' caches drop theirs within cacheTTL,
 // the realtime hub at once (it is told).
 func (s *Sessions) DeleteAll(ctx context.Context, userID pgtype.UUID) error {
+	err := s.q.DeleteUserSessions(ctx, userID)
 	s.ForgetUser(userID)
-	return s.q.DeleteUserSessions(ctx, userID)
+	return err
 }
 
 // ForgetUser drops the user's sessions from the cache, so a change to their status or access
@@ -144,8 +174,8 @@ func (s *Sessions) ForgetUser(userID pgtype.UUID) {
 
 // DeleteOne ends one of the user's sessions; false when it is not theirs or already gone.
 func (s *Sessions) DeleteOne(ctx context.Context, userID, id pgtype.UUID) (bool, error) {
-	s.ForgetUser(userID)
 	n, err := s.q.DeleteUserSession(ctx, store.DeleteUserSessionParams{ID: id, UserID: userID})
+	s.ForgetUser(userID)
 	return n > 0, err
 }
 

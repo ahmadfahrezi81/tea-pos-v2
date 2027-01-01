@@ -141,3 +141,25 @@ export function SheetMenu({
         </div>
     );
 }
+
+/** A 3-dot menu: only its rows, no title; a tap outside or a pull down closes it. */
+export function MenuSheet({
+    open,
+    onClose,
+    label,
+    rows,
+}: {
+    open: boolean;
+    onClose: () => void;
+    label: string;
+    rows: (MenuRow | false | null | undefined)[];
+}) {
+    return (
+        <Drawer open={open} onClose={onClose} label={label} className="px-4 pt-5 pb-3">
+            <DrawerHandle />
+            <div className="pt-2">
+                <SheetMenu onDone={onClose} rows={rows} />
+            </div>
+        </Drawer>
+    );
+}

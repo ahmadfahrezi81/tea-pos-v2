@@ -6,3 +6,4 @@ packages/api-client/schema.d.ts
 **/routeTree.gen.ts
 packages/chat/emoji/short.json
 api/internal/handler/emoji.json
+api/internal/assistant/instructions.md

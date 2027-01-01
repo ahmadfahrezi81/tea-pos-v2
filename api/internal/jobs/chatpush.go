@@ -13,6 +13,8 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/push"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
@@ -84,15 +86,16 @@ func (w *ChatPushWorker) pushNewest(ctx context.Context, channel pgtype.UUID, ch
 	if err != nil {
 		return false, err
 	}
-	badges := map[pgtype.UUID]int{}
+	badges := map[store.ChatUnreadTotalParams]int{}
 	for _, t := range targets {
-		badge, ok := badges[t.UserID]
+		who := store.ChatUnreadTotalParams{UserID: t.UserID, TenantID: m.TenantID}
+		badge, ok := badges[who]
 		if !ok {
-			n, err := w.Queries.ChatUnreadTotal(ctx, store.ChatUnreadTotalParams{UserID: t.UserID, TenantID: m.TenantID})
+			n, err := w.Queries.ChatUnreadTotal(ctx, who)
 			if err != nil {
 				return false, err
 			}
-			badge, badges[t.UserID] = int(n), int(n)
+			badge, badges[who] = int(n), int(n)
 		}
 		msg := push.Message{
 			Badge: badge,
@@ -161,15 +164,16 @@ func (w *ChatThreadPushWorker) Work(ctx context.Context, j *river.Job[ChatThread
 		Photos: m.Photos, Kind: m.Kind, ChannelName: m.ChannelName, Slug: m.Slug, TenantID: m.TenantID,
 	}
 	channel, root := m.ChannelID.String(), m.ThreadRootID.String()
-	badges := map[pgtype.UUID]int{}
+	badges := map[store.ChatUnreadTotalParams]int{}
 	for _, t := range targets {
-		badge, ok := badges[t.UserID]
+		who := store.ChatUnreadTotalParams{UserID: t.UserID, TenantID: m.TenantID}
+		badge, ok := badges[who]
 		if !ok {
-			n, err := w.Queries.ChatUnreadTotal(ctx, store.ChatUnreadTotalParams{UserID: t.UserID, TenantID: m.TenantID})
+			n, err := w.Queries.ChatUnreadTotal(ctx, who)
 			if err != nil {
 				return err
 			}
-			badge, badges[t.UserID] = int(n), int(n)
+			badge, badges[who] = int(n), int(n)
 		}
 		msg := push.Message{
 			Badge: badge,
@@ -198,25 +202,24 @@ func chatTitle(kind, name, lang string) string {
 	if name != "" {
 		return name
 	}
-	en := lang == "en"
 	switch kind {
 	case "general":
-		if en {
+		if lang == "en" {
 			return "General"
 		}
 		return "Umum"
 	case "admin":
 		return "VIP"
 	default:
-		if en {
-			return "Notifications"
-		}
-		return "Notifikasi"
+		return "Inbox"
 	}
 }
 
 // pushTitle is who wrote it, as WhatsApp and Slack; the app's own messages are titled by their chat.
 func pushTitle(m store.LatestChatMessageRow, lang string) string {
+	if m.AuthorType == "assistant" {
+		return chatevent.Assistant
+	}
 	if m.AuthorName != "" {
 		return m.AuthorName
 	}
@@ -233,6 +236,14 @@ func pushBody(m store.LatestChatMessageRow, lang string) string {
 			if t := chatevent.Text(m.EventType, d, lang); t != "" {
 				text = t
 			}
+		}
+	}
+	if m.AuthorType == "assistant" {
+		var d struct {
+			Answer *contract.ChatAnswer `json:"answer"`
+		}
+		if json.Unmarshal(m.Metadata, &d) == nil {
+			text = chatevent.About(text, d.Answer)
 		}
 	}
 	// A forward with no note of its own says what it forwards (task 089).
@@ -258,10 +269,11 @@ func pushBody(m store.LatestChatMessageRow, lang string) string {
 			text = "📷 Photo"
 		}
 	}
+	text = domain.PlainMarks(text)
 	if utf8.RuneCountInString(text) > 180 {
 		text = string([]rune(text)[:180]) + "…"
 	}
-	if m.AuthorName == "" {
+	if m.AuthorType == "system" {
 		return text
 	}
 	return "#" + chatTitle(m.Kind, m.ChannelName, lang) + "\n" + text

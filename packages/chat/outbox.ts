@@ -5,6 +5,8 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { hold, holdReply } from "./queries";
 
+export type ChatQuote = components["schemas"]["ChatQuote"];
+
 /** A message on its way: shown at once, with a clock, until the server's copy replaces it. */
 export interface Pending {
     key: string;
@@ -15,13 +17,16 @@ export interface Pending {
     photos: OutPhoto[];
     /** The thread it replies in: its first message (task 079). */
     thread?: string;
+    /** The message of that thread it answers (task 166). */
+    quote?: ChatQuote;
     /** Its pasted message link stays text: the preview was dropped (task 124). */
     noPreview?: boolean;
 }
 
 /** A photo on its way: the phone's own copy shows at once; uploaded once, kept across retries. */
-interface OutPhoto {
-    file: Blob;
+export interface OutPhoto {
+    /** None for one uploaded before (a question asked again). */
+    file?: Blob;
     local: string;
     uploaded?: components["schemas"]["ChatPhotoInput"];
 }
@@ -33,13 +38,17 @@ interface OutPhoto {
 const PREVIEW_SIDE = 720;
 
 /** Both sizes shrunk on the phone and uploaded straight to Storage, then remembered. */
-async function upload(tenant: string, photo: OutPhoto) {
-    if (photo.uploaded) return;
+export async function upload(
+    tenant: string,
+    photo: OutPhoto,
+    purpose: "chat_photo" | "assistant_photo",
+) {
+    if (photo.uploaded || !photo.file) return;
     // Uncropped: a photo in a chat keeps its own shape.
     const full = await shrinkPhoto(photo.file, false);
     const preview = await shrinkPhoto(photo.file, false, PREVIEW_SIDE);
     const size = await createImageBitmap(full);
-    const to = { tenant, purpose: "chat_photo" as const };
+    const to = { tenant, purpose };
     const [a, b] = await Promise.all([uploadPhoto(to, full), uploadPhoto(to, preview)]);
     photo.uploaded = { path: a.path, previewPath: b.path, width: size.width, height: size.height };
     size.close();
@@ -93,7 +102,7 @@ async function attempt(queryClient: QueryClient, tenant: string, p: Pending) {
     let wait = 1000;
     for (;;) {
         try {
-            await Promise.all(p.photos.map((photo) => upload(tenant, photo)));
+            await Promise.all(p.photos.map((photo) => upload(tenant, photo, "chat_photo")));
             const photos = p.photos.flatMap((photo) => (photo.uploaded ? [photo.uploaded] : []));
             const { data, error } = await api.POST(
                 "/tenants/{tenant}/chat/channels/{id}/messages",
@@ -105,6 +114,7 @@ async function attempt(queryClient: QueryClient, tenant: string, p: Pending) {
                         body: p.body,
                         photos: photos.length ? photos : undefined,
                         thread: p.thread,
+                        replyTo: p.quote?.id,
                         noPreview: p.noPreview || undefined,
                     },
                 },
@@ -131,19 +141,21 @@ export function send(
     tenant: string,
     channel: string,
     body: string,
-    files: Blob[] = [],
+    photos: OutPhoto[] = [],
     thread?: string,
     noPreview?: boolean,
+    quote?: ChatQuote,
 ) {
     const p: Pending = {
         thread,
+        quote,
         noPreview,
         key: crypto.randomUUID(),
         channel,
         body,
         at: new Date().toISOString(),
         state: "sending",
-        photos: files.map((file) => ({ file, local: URL.createObjectURL(file) })),
+        photos,
     };
     pending = [...pending, p];
     emit();

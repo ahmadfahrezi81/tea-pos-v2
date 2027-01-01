@@ -30,17 +30,18 @@ type MeTenant struct {
 	PayFrequency string    `json:"payFrequency" example:"bi_weekly"`
 	Since        string    `json:"since,omitempty" format:"date" doc:"When the tenant began: no picker goes before it"`
 	Access       MeAccess  `json:"access" doc:"The user's level in each app here; the screens hide what they cannot do"`
+	PushOff      bool      `json:"pushOff,omitempty" doc:"An admin turned this app's notifications off for them here"`
 	Owner        bool      `json:"owner" doc:"The tenant's owner: an admin everywhere, whatever the levels say"`
 	Stores       []MeStore `json:"stores" nullable:"false" doc:"Seller: the stores the user is assigned to. Backoffice: every store of the tenant"`
 }
 
 type MeAccess struct {
 	Seller     string `json:"seller" doc:"member, or '' for none"`
-	Backoffice string `json:"backoffice" doc:"guest, admin, or '' for none"`
+	Backoffice string `json:"backoffice" doc:"guest, member, admin, or '' for none"`
 	Center     string `json:"center" required:"false" doc:"member, admin, or '' for none: Tea-Center"`
-	Chat       string `json:"chat" required:"false" doc:"member, admin, or '' for none: shown inside either app"`
-	Tasks      string `json:"tasks" required:"false" doc:"guest, admin, or '' for none: the backoffice's Tasks"`
-	Finance    string `json:"finance" required:"false" doc:"guest, admin, or '' for none: the backoffice's Finance"`
+	Chat       string `json:"chat" required:"false" doc:"member, vip, admin, or '' for none: shown inside the other apps"`
+	Tasks      string `json:"tasks" required:"false" doc:"Follows backoffice; only for apps from before 2026.12.18, ignored when saving"`
+	Finance    string `json:"finance" required:"false" doc:"Follows backoffice; only for apps from before 2026.12.18, ignored when saving"`
 }
 
 type MeStore struct {
@@ -57,7 +58,7 @@ type MeStore struct {
 type MePatchInput struct {
 	Body struct {
 		Language string  `json:"language,omitempty" required:"false" enum:"en,id"`
-		FullName *string `json:"fullName,omitempty" required:"false" maxLength:"200"`
+		FullName *string `json:"fullName,omitempty" required:"false" maxLength:"40"`
 		Phone    *string `json:"phone,omitempty" required:"false" maxLength:"30" doc:"Empty clears it"`
 	}
 }

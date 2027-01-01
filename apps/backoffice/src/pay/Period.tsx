@@ -32,7 +32,7 @@ export function PeriodHome({ start }: { start: string }) {
     const t = useT();
     const locale = useLocale();
     const slug = useSlug();
-    const { canWrite } = useAccess();
+    const { admin } = useAccess();
     const firstPay = `${useFirstMonth(true)}-01`;
     const navigate = useNavigate();
     const card = useRef<HTMLDivElement>(null);
@@ -215,7 +215,7 @@ export function PeriodHome({ start }: { start: string }) {
                 </ListSection>
             )}
 
-            {canWrite && (
+            {admin && (
                 <SettingsGroup>
                     <SettingsRow
                         to={`/${slug}/pay/settings`}

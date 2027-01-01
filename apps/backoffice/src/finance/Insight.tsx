@@ -1,11 +1,11 @@
 import { formatCalendarDay, formatMoney } from "@tea-pos/format";
 import { useLocale, useT } from "@tea-pos/i18n/react";
+import { MonthBar, useMonth } from "@tea-pos/shell/MonthBar";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
 import { Panel } from "@tea-pos/ui/Panel";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 
-import { TYPE_WORD, useFinanceMonths, useMonth, type FinanceMonth } from "./finance";
-import { Stepper } from "./History";
+import { TYPE_WORD, useFinanceMonths, type FinanceMonth } from "./finance";
 import { MonthCard } from "./MonthCard";
 
 /** Insight: the month bar, the month's card with sales and spent for six months around it, then where its spending went. */
@@ -22,7 +22,7 @@ export function Insight() {
     const m = months[i]!;
     return (
         <div className="space-y-4">
-            <Stepper month={m.month} onChange={setMonth} first={months[0]?.month} />
+            <MonthBar month={m.month} onChange={setMonth} first={months[0]?.month} />
             <MonthCard month={m} lastLeft={months[i - 1]?.left}>
                 <InOutChart months={months} picked={i} />
             </MonthCard>

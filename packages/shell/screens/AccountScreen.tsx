@@ -1,7 +1,6 @@
 import { useMe } from "@tea-pos/api-client/me";
 import { useT } from "@tea-pos/i18n/react";
 import { Avatar } from "@tea-pos/ui/Avatar";
-import { useQueryClient } from "@tanstack/react-query";
 import { Globe, Pencil, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 
@@ -17,7 +16,6 @@ import { currentVersion } from "../frame/update/AppUpdate";
  */
 export function AccountScreen() {
     const t = useT();
-    const queryClient = useQueryClient();
     const me = useMe().data;
     const slug = useSlug();
     const [confirm, setConfirm] = useState(false);
@@ -70,7 +68,7 @@ export function AccountScreen() {
                 busyLabel={t("account.signingOut")}
                 tone="orange"
                 emoji="refresh"
-                onConfirm={() => signOut(queryClient)}
+                onConfirm={() => signOut()}
                 onError={() => setConfirm(false)}
                 onCancel={() => setConfirm(false)}
             />

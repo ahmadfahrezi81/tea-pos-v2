@@ -2,12 +2,13 @@ import { formatMoney } from "@tea-pos/format";
 import { useT } from "@tea-pos/i18n/react";
 import { FormFooter } from "@tea-pos/shell/FormFooter";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
+import { PocketInput, useFinance, type FinancePlace } from "@tea-pos/shell/pockets";
 import { useSearchParam } from "@tea-pos/shell/searchParam";
 import { NumberInput } from "@tea-pos/ui/form/NumberInput";
 import { PickInput } from "@tea-pos/ui/form/PickInput";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { useRouter } from "@tanstack/react-router";
-import { CircleHelp, CirclePlus, Scale, Tag, Wallet } from "lucide-react";
+import { CircleHelp, CirclePlus, Scale, Tag } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { blank, EntryFields } from "./EntryForm";
@@ -16,13 +17,10 @@ import {
     OURS,
     SPENDING_TYPES,
     TYPE_WORD,
-    useFinance,
-    usePlaceName,
     useSaveCheck,
-    type FinancePlace,
     type SpendingType,
 } from "./finance";
-import { POCKET_ICON, POCKET_TONE, TYPE_ICON } from "./Pockets";
+import { TYPE_ICON } from "./Pockets";
 
 const NOT_SURE = "notSure";
 
@@ -33,7 +31,6 @@ const NOT_SURE = "notSure";
  */
 export function BalanceCheck() {
     const t = useT();
-    const placeName = usePlaceName();
     const { data, error } = useFinance();
     const [pocket] = useSearchParam("pocket");
     const [kind, setKind] = useState(pocketKind(pocket));
@@ -44,20 +41,11 @@ export function BalanceCheck() {
     if (!data || !place) return <Skeleton className="h-96 rounded-2xl" />;
     const head = (
         <>
-            <PickInput
-                rowIcon={Wallet}
-                title={t("finance.pickPocket")}
+            <PocketInput
+                places={data.places}
                 label={t("finance.pocket")}
-                placeholder={t("finance.pickPocket")}
-                value={place.kind}
-                onChange={(v) => setKind(v as typeof kind)}
-                options={data.places.map((p) => ({
-                    value: p.kind,
-                    label: placeName(p),
-                    icon: POCKET_ICON[p.kind],
-                    tone: POCKET_TONE[p.kind],
-                    detail: formatMoney(p.balance),
-                }))}
+                value={place.id}
+                onChange={(id) => setKind(data.places.find((p) => p.id === id)?.kind ?? place.kind)}
             />
             <PickInput
                 rowIcon={Scale}

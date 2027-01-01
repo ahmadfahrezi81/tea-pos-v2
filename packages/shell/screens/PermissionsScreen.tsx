@@ -27,7 +27,8 @@ const SUBLABEL = {
  */
 export function PermissionsScreen() {
     const t = useT();
-    const hasChat = !!useTenant()?.tenant.access.chat;
+    const tenant = useTenant()?.tenant;
+    const offByManager = !!tenant?.pushOff;
     const [push, setPush] = useState<PushState | null>(null);
     const [camera, setCamera] = useState<PermissionState | null>(null);
     const [busy, setBusy] = useState(false);
@@ -38,18 +39,26 @@ export function PermissionsScreen() {
     }, []);
     return (
         <div className="bg-white rounded-2xl px-4 py-1">
-            {hasChat && (
+            {tenant && (
                 <SettingsRow
                     icon={<Bell {...rowIcon} />}
                     label={t("account.chatNotifications")}
-                    sublabel={push ? t(SUBLABEL[push]) : undefined}
+                    sublabel={
+                        offByManager
+                            ? t("account.offByManager")
+                            : push
+                              ? t(SUBLABEL[push])
+                              : undefined
+                    }
                     onClick={
-                        push === "blocked"
+                        push === "blocked" && !offByManager
                             ? () => showPermissionHelp("notifications", "blocked")
                             : undefined
                     }
                     right={
-                        push === "on" || push === "off" ? (
+                        offByManager ? (
+                            <span />
+                        ) : push === "on" || push === "off" ? (
                             <Switch
                                 on={push === "on"}
                                 label={t("account.chatNotifications")}

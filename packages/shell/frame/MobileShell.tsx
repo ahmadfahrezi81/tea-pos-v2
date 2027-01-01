@@ -19,6 +19,7 @@ import "./nav-progress.css";
 import { ComeBackRefresh } from "./refresh/ComeBackRefresh";
 import { refreshGate } from "./refresh/refreshGate";
 import { isSubPage, up, type Tab } from "./routes";
+import { StuckNotice } from "../screens/LoadFailed";
 import { useKeyboardState } from "./screen/keyboard";
 import { leaveTab, returnToTab } from "./tabScroll";
 import { useStandaloneViewportHeight } from "./useStandaloneViewportHeight";
@@ -448,6 +449,7 @@ export function MobileShell({
                             >
                                 {ready && (
                                     <MainSlotContext value={mainEl}>
+                                        <StuckNotice />
                                         <Outlet />
                                     </MainSlotContext>
                                 )}

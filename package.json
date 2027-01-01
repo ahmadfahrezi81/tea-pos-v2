@@ -22,6 +22,7 @@
         "bundle-size": "node scripts/bundle-size.mjs",
         "emoji": "node --experimental-strip-types scripts/emoji.mjs",
         "bench": "node scripts/bench.mjs",
+        "update-test": "cd api && bash scripts/e2e-here.sh node ../scripts/update-test/run.mjs",
         "android": "bash scripts/android.sh"
     },
     "devDependencies": {

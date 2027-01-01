@@ -4,7 +4,8 @@ VALUES ($1, $2, $3, $4, $5, $6);
 
 -- name: GetSession :one
 -- The caller's session with the user's current role, status and apps, so a change
--- applies without signing in again.
+-- applies without signing in again. By the cookie's token (hash), or by its id for the
+-- Assistant's turn in the worker (task 135), which never holds the token.
 SELECT s.id, s.user_id, s.app, s.last_seen_at, s.expires_at, u.role, u.status,
     coalesce(ARRAY(
         SELECT x.app FROM user_app_access x WHERE x.user_id = u.id AND x.app IN ('seller', 'backoffice', 'center')
@@ -13,7 +14,7 @@ SELECT s.id, s.user_id, s.app, s.last_seen_at, s.expires_at, u.role, u.status,
     ), '{}')::text[] AS apps
 FROM sessions s
 JOIN users u ON u.id = s.user_id
-WHERE s.token_hash = $1 AND s.expires_at > now();
+WHERE (s.token_hash = sqlc.narg(hash) OR s.id = sqlc.narg(id)) AND s.expires_at > now();
 
 -- name: RenewSession :exec
 UPDATE sessions SET last_seen_at = now(), expires_at = $2 WHERE id = $1;
@@ -35,3 +36,10 @@ ORDER BY last_seen_at DESC, created_at DESC;
 -- name: DeleteUserSession :execrows
 -- Ends one of a person's sessions; 0 when it is not theirs or already gone.
 DELETE FROM sessions WHERE id = $1 AND user_id = $2;
+
+-- name: EndSessionsIfOff :execrows
+-- Turned off (task 140): someone active in no business is signed out of every app, on every phone.
+DELETE FROM sessions s
+WHERE s.user_id = @user_id AND NOT EXISTS (
+    SELECT 1 FROM user_tenant_assignments a WHERE a.user_id = s.user_id AND a.status = 'active'
+);

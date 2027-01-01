@@ -22,7 +22,7 @@ if ! "$PG/pg_isready" -h localhost -p "$PORT" -q; then
     if [ ! -d "$DIR" ]; then
         LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 "$PG/initdb" -D "$DIR" -U postgres --auth=trust --locale=en_US.UTF-8 >/dev/null
     fi
-    "$PG/pg_ctl" -D "$DIR" -o "-p $PORT -k /tmp" -l "$LOG/postgres.log" start >/dev/null
+    LC_ALL=en_US.UTF-8 "$PG/pg_ctl" -D "$DIR" -o "-p $PORT -k /tmp" -l "$LOG/postgres.log" start >/dev/null
 fi
 
 if [ "${FRESH:-}" = 1 ] || [ -z "$("$PG/psql" "$URL" -Atc "SELECT to_regclass('public.users')")" ]; then
@@ -55,6 +55,11 @@ PGOPTIONS='-c client_min_messages=warning' "$PG/psql" "$URL" -q -f api/db/pendin
 if ! lsof -ti:"$GO_PORT" -sTCP:LISTEN >/dev/null; then
     (cd api && infisical run --silent --env=staging --path=/app -- \
         env DATABASE_URL="$URL" PORT="$GO_PORT" go run ./cmd/api) &
+    # The worker, so the Assistant answers here too. The copy holds staging's phones and queued jobs: no
+    # push keys, no schedules, and an empty queue, so no real phone rings.
+    "$PG/psql" "$URL" -q -c "TRUNCATE river.river_job CASCADE" >/dev/null
+    (cd api && infisical run --silent --env=staging --path=/app -- \
+        env -u VAPID_PUBLIC_KEY -u VAPID_PRIVATE_KEY DATABASE_URL="$URL" JOBS_SCHEDULE=off go run ./cmd/worker) &
 fi
 # The live updates' hub: it listens to this database's notifications, not staging's.
 if ! lsof -ti:"$HUB_PORT" -sTCP:LISTEN >/dev/null; then

@@ -1,41 +1,11 @@
 import { useT } from "@tea-pos/i18n/react";
 import { ArrowDown, PackageCheck } from "lucide-react";
-import { useEffect, useState } from "react";
 
 import { UpdateBar, useAppUpdate } from "./AppUpdate";
 
-// Seconds between a finished download and the reload.
-const RESTART_SECONDS = 5;
-
-/** Counts down, then reloads into the build that has finished downloading. */
-function Countdown({ onDone }: { onDone: () => void }) {
-    const t = useT();
-    const [left, setLeft] = useState(RESTART_SECONDS);
-    useEffect(() => {
-        if (left === 0) return onDone();
-        const timer = setTimeout(() => setLeft(left - 1), 1000);
-        return () => clearTimeout(timer);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [left]);
-    return (
-        <>
-            <p className="min-w-0 flex-1 truncate text-sm font-semibold">
-                {t("shell.updateReady")}
-                <span className="ml-1.5 font-medium tabular-nums text-white/60">{left}s</span>
-            </p>
-            <button
-                onClick={onDone}
-                className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-gray-900 active:opacity-70"
-            >
-                {t("shell.updateRestart")}
-            </button>
-        </>
-    );
-}
-
 /**
- * The update where a tab's title goes, the same height, so nothing moves. Only a tab's root shows
- * it, so the countdown, and with it the reload, waits there: never mid-form on an inner page.
+ * The update where a tab's title goes, the same height, so nothing moves. Finished, it goes in by
+ * itself; Restart shows only while something holds it back (a sheet, the cart).
  */
 export function UpdateHeader() {
     const t = useT();
@@ -54,7 +24,17 @@ export function UpdateHeader() {
                 </span>
             )}
             {update.phase === "ready" ? (
-                <Countdown onDone={() => void update.apply()} />
+                <>
+                    <p className="min-w-0 flex-1 truncate text-sm font-semibold">
+                        {t("shell.updateReady")}
+                    </p>
+                    <button
+                        onClick={() => void update.apply()}
+                        className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-gray-900 active:opacity-70"
+                    >
+                        {t("shell.updateRestart")}
+                    </button>
+                </>
             ) : (
                 <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs font-semibold">

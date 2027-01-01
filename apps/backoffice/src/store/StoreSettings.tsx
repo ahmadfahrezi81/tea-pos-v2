@@ -15,6 +15,7 @@ import { ChoiceList } from "@tea-pos/ui/ChoiceList";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { Field } from "@tea-pos/ui/form/Field";
 import { TextInput } from "@tea-pos/ui/form/TextInput";
+import { NAME_MAX } from "@tea-pos/ui/limits";
 import { TimeInput } from "@tea-pos/ui/form/TimeInput";
 import { ListCard, ListRow, ListRowSkeleton } from "@tea-pos/ui/ListRow";
 import { Panel } from "@tea-pos/ui/Panel";
@@ -87,8 +88,7 @@ export function StoreSettingsList() {
     const t = useT();
     const slug = useSlug();
     const navigate = useNavigate();
-    const { canWrite } = useAccess();
-    const tasks = !!useAccess("tasks").level;
+    const { admin } = useAccess();
     const { data } = useStores();
     const { q, filter, bar } = useListFilter({
         placeholder: t("storeSettings.search"),
@@ -103,17 +103,15 @@ export function StoreSettingsList() {
     );
     return (
         <div className="space-y-3 pb-20">
-            {canWrite && <Fab to={`/${slug}/stores/add`} label={t("storeSettings.new")} />}
-            {tasks && (
-                <SettingsGroup>
-                    <SettingsRow
-                        to={`/${slug}/stores/routine`}
-                        icon={<ListChecks {...rowIcon} />}
-                        label={t("storeSettings.everyRoutine")}
-                        sublabel={t("storeSettings.everyRoutineHint")}
-                    />
-                </SettingsGroup>
-            )}
+            {admin && <Fab to={`/${slug}/stores/add`} label={t("storeSettings.new")} />}
+            <SettingsGroup>
+                <SettingsRow
+                    to={`/${slug}/stores/routine`}
+                    icon={<ListChecks {...rowIcon} />}
+                    label={t("storeSettings.everyRoutine")}
+                    sublabel={t("storeSettings.everyRoutineHint")}
+                />
+            </SettingsGroup>
             {bar}
             {data && stores.length === 0 ? (
                 <EmptyState title={t("common.noMatch")} body={t("common.noMatchBody")} />
@@ -147,7 +145,7 @@ export function StoreSettingsList() {
 export function StoreDetails({ storeId }: { storeId: string }) {
     const t = useT();
     const slug = useSlug();
-    const { canWrite } = useAccess();
+    const { admin } = useAccess();
     const { data } = useStore(storeId);
     if (!data) return <Skeleton className="h-32 rounded-2xl" />;
     return (
@@ -161,7 +159,7 @@ export function StoreDetails({ storeId }: { storeId: string }) {
                 <SettingsRow
                     to={`/${slug}/stores/${storeId}/edit`}
                     icon={<Pencil {...rowIcon} />}
-                    label={t(canWrite ? "storeSettings.editDetails" : "storeSettings.details")}
+                    label={t(admin ? "storeSettings.editDetails" : "storeSettings.details")}
                 />
             </SettingsGroup>
         </div>
@@ -221,10 +219,10 @@ function Fields({
         // A panel, as UAC's: the status list inside turns grey instead of a white card on white.
         <Panel>
             <Field label={t("storeSettings.name")} required>
-                <TextInput value={form.name} onChange={field("name")} />
+                <TextInput value={form.name} onChange={field("name")} maxLength={NAME_MAX} />
             </Field>
             <Field label={t("storeSettings.address")}>
-                <TextInput value={form.address} onChange={field("address")} />
+                <TextInput value={form.address} onChange={field("address")} maxLength={300} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
                 <Field label={t("storeSettings.latitude")}>
@@ -284,7 +282,7 @@ export function StoreSettingsEdit({ storeId }: { storeId: string }) {
     const tenant = useSlug();
     const router = useRouter();
     const refetch = useRefetch();
-    const { canWrite } = useAccess();
+    const { admin } = useAccess();
     const { data } = useStore(storeId);
     const [form, setForm] = useState<(Form & { id: string }) | null>(null);
     // Soft (task 084): hidden everywhere, its history kept; inactive in v1.
@@ -314,8 +312,8 @@ export function StoreSettingsEdit({ storeId }: { storeId: string }) {
     return (
         <div className="space-y-4">
             <HeaderTitle>{data.name}</HeaderTitle>
-            <Fields form={form} set={(f) => setForm({ ...f, id: data.id })} disabled={!canWrite} />
-            {canWrite && (
+            <Fields form={form} set={(f) => setForm({ ...f, id: data.id })} disabled={!admin} />
+            {admin && (
                 <RemoveMenu
                     title={data.name}
                     label={t("storeSettings.delete")}
@@ -330,7 +328,7 @@ export function StoreSettingsEdit({ storeId }: { storeId: string }) {
                     }}
                 />
             )}
-            {canWrite && (
+            {admin && (
                 <FormFooter
                     label={t("storeSettings.save")}
                     busyLabel={t("storeSettings.saving")}

@@ -5,14 +5,18 @@
 package e2e
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/cookiejar"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 )
@@ -394,5 +398,117 @@ func TestSeller_AWholeDay(t *testing.T) {
 	first, _ := payouts[0].(map[string]any)
 	if resp, _ := p.do(http.MethodGet, fmt.Sprintf("/tenants/test-a/my/payouts/%v", first["id"]), "", nil); resp.StatusCode != http.StatusOK {
 		t.Errorf("my payslip: status %d", resp.StatusCode)
+	}
+}
+
+// headers adds the forwarder's headers to the MCP client's requests, as phone.forward does.
+type headers struct {
+	p    *phone
+	next http.RoundTripper
+}
+
+func (h headers) RoundTrip(req *http.Request) (*http.Response, error) {
+	h.p.forward(req)
+	return h.next.RoundTrip(req)
+}
+
+// TestMCP_ToolsAnswerAsThePerson: Claude Code's view of staging (task 131): a real MCP client lists
+// the admin's tools and calls them; strangers and real tenants get nothing.
+func TestMCP_ToolsAnswerAsThePerson(t *testing.T) {
+	admin := newPhone(t, backoffice)
+	mustSignIn(t, admin, "admin@test-a.test")
+	ctx := context.Background()
+	client := mcp.NewClient(&mcp.Implementation{Name: "e2e", Version: "1"}, nil)
+	hc := &http.Client{Jar: admin.client.Jar, Transport: headers{admin, http.DefaultTransport}}
+	cs, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: admin.url("/mcp/test-a"), HTTPClient: hc}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+	list, err := cs.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, tool := range list.Tools {
+		names = append(names, tool.Name)
+	}
+	slices.Sort(names)
+	if strings.Join(names, ",") != "approve,buy,change_chat,change_day,change_money,change_pay,change_people,change_products,change_recipe,change_stock,change_stores,change_tasks,chats,check,confirm,cost,day,finance,find,help,orders,pay,pay_settings,post,products,sales,supply,tasks,waiting,weather" {
+		t.Fatalf("tools: %v", names)
+	}
+	// Each answers, within about 2,000 tokens (8,000 bytes) on the seed's data.
+	for _, call := range []struct{ name, args string }{
+		{"sales", `{"when":"this_month","byDay":true,"products":true}`}, {"orders", `{"limit":50}`}, {"pay", `{}`},
+		{"day", `{"store":"Test A Central","when":"yesterday"}`}, {"find", `{"name":"test"}`}, {"waiting", `{"limit":50}`},
+		{"help", `{"question":"how do I close a day?"}`}, {"finance", `{"lines":true,"year":true}`},
+		{"tasks", `{"every":true}`}, {"chats", `{}`}, {"chats", `{"chat":"General","limit":40}`}, {"products", `{}`},
+		{"pay_settings", `{"people":true}`}, {"weather", `{}`}, {"supply", `{"history":true,"recipe":true}`},
+	} {
+		var args map[string]any
+		_ = json.Unmarshal([]byte(call.args), &args)
+		res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: call.name, Arguments: args})
+		if err != nil || res.IsError {
+			t.Errorf("%s: %v %+v", call.name, err, res.Content[0])
+			continue
+		}
+		if text := res.Content[0].(*mcp.TextContent).Text; len(text) > 8000 {
+			t.Errorf("%s: %d bytes", call.name, len(text))
+		}
+	}
+	// A bad input fails cleanly, as a tool error or a protocol one.
+	if res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "sales", Arguments: map[string]any{"when": "someday"}}); err == nil && !res.IsError {
+		t.Error("a bad when answered")
+	}
+	// approve previews (saving nothing, so staging's waiting rows stay); a changed preview is refused.
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "approve", Arguments: map[string]any{"decision": "reject", "when": "this_pay_period"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := res.Content[0].(*mcp.TextContent).Text
+	if res.IsError && !strings.Contains(text, "nothing waiting") && !strings.Contains(text, "smaller groups") {
+		t.Errorf("approve: %s", text)
+	}
+	var preview struct{ Preview string }
+	if !res.IsError {
+		if err := json.Unmarshal([]byte(text), &preview); err != nil || preview.Preview == "" {
+			t.Fatalf("approve gave no preview: %s", text)
+		}
+		last := "A"
+		if strings.HasSuffix(preview.Preview, "A") {
+			last = "B"
+		}
+		changed := preview.Preview[:len(preview.Preview)-1] + last
+		if res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "confirm", Arguments: map[string]any{"preview": changed}}); err == nil && !res.IsError {
+			t.Error("a changed preview was confirmed")
+		}
+	}
+	// post goes into the seed's own group, so staging's runs never fill a real chat; once per preview.
+	res, err = cs.CallTool(ctx, &mcp.CallToolParams{Name: "post", Arguments: map[string]any{
+		"channel": "Test Assistant", "message": "e2e check, please ignore", "tag": []string{"Test Seller A"}}})
+	if err != nil || res.IsError {
+		t.Fatalf("post: %v %+v", err, res)
+	}
+	text = res.Content[0].(*mcp.TextContent).Text
+	if err := json.Unmarshal([]byte(text), &preview); err != nil || preview.Preview == "" || !strings.Contains(text, `"tagged":["Test Seller A"]`) {
+		t.Fatalf("post gave no preview: %s", text)
+	}
+	for i, want := range []string{`"saved":true`, `"alreadySaved":true`} {
+		res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "confirm", Arguments: map[string]any{"preview": preview.Preview}})
+		if err != nil || res.IsError || !strings.Contains(res.Content[0].(*mcp.TextContent).Text, want) {
+			t.Errorf("confirm %d: %v %+v", i+1, err, res)
+		}
+	}
+}
+
+func TestMCP_Refused(t *testing.T) {
+	stranger := newPhone(t, backoffice)
+	if resp, _ := stranger.do(http.MethodPost, "/mcp/test-a", `{}`, nil); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("signed out: status %d", resp.StatusCode)
+	}
+	admin := newPhone(t, backoffice)
+	mustSignIn(t, admin, "admin@test-a.test")
+	if resp, _ := admin.do(http.MethodPost, "/mcp/tenant-a", `{}`, nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("a real tenant: status %d", resp.StatusCode)
 	}
 }

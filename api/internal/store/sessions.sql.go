@@ -74,6 +74,22 @@ func (q *Queries) DeleteUserSessions(ctx context.Context, userID pgtype.UUID) er
 	return err
 }
 
+const endSessionsIfOff = `-- name: EndSessionsIfOff :execrows
+DELETE FROM sessions s
+WHERE s.user_id = $1 AND NOT EXISTS (
+    SELECT 1 FROM user_tenant_assignments a WHERE a.user_id = s.user_id AND a.status = 'active'
+)
+`
+
+// Turned off (task 140): someone active in no business is signed out of every app, on every phone.
+func (q *Queries) EndSessionsIfOff(ctx context.Context, userID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, endSessionsIfOff, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getSession = `-- name: GetSession :one
 SELECT s.id, s.user_id, s.app, s.last_seen_at, s.expires_at, u.role, u.status,
     coalesce(ARRAY(
@@ -83,8 +99,13 @@ SELECT s.id, s.user_id, s.app, s.last_seen_at, s.expires_at, u.role, u.status,
     ), '{}')::text[] AS apps
 FROM sessions s
 JOIN users u ON u.id = s.user_id
-WHERE s.token_hash = $1 AND s.expires_at > now()
+WHERE (s.token_hash = $1 OR s.id = $2) AND s.expires_at > now()
 `
+
+type GetSessionParams struct {
+	Hash []byte
+	ID   pgtype.UUID
+}
 
 type GetSessionRow struct {
 	ID         pgtype.UUID
@@ -98,9 +119,10 @@ type GetSessionRow struct {
 }
 
 // The caller's session with the user's current role, status and apps, so a change
-// applies without signing in again.
-func (q *Queries) GetSession(ctx context.Context, tokenHash []byte) (GetSessionRow, error) {
-	row := q.db.QueryRow(ctx, getSession, tokenHash)
+// applies without signing in again. By the cookie's token (hash), or by its id for the
+// Assistant's turn in the worker (task 135), which never holds the token.
+func (q *Queries) GetSession(ctx context.Context, arg GetSessionParams) (GetSessionRow, error) {
+	row := q.db.QueryRow(ctx, getSession, arg.Hash, arg.ID)
 	var i GetSessionRow
 	err := row.Scan(
 		&i.ID,

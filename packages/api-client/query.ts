@@ -3,6 +3,7 @@ import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { clear, del, get, set } from "idb-keyval";
 
 import { connectionLevel, onConnection } from "./connection";
+import { isLeaving } from "./leave";
 
 export { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 
@@ -76,7 +77,12 @@ export function cacheKey(userId?: string, tenantId?: string): string {
 /** The query cache saved in IndexedDB, so a cold open draws the last data at once. */
 export function createPersister(key: string) {
     return createAsyncStoragePersister({
-        storage: { getItem: get, setItem: set, removeItem: del },
+        storage: {
+            getItem: get,
+            // Leaving: what is still in memory must not be saved again.
+            setItem: (k: string, v: string) => (isLeaving() ? Promise.resolve() : set(k, v)),
+            removeItem: del,
+        },
         key,
         throttleTime: 1000,
     });
@@ -85,7 +91,7 @@ export function createPersister(key: string) {
 /** Saved copies older than this are dropped. */
 export const CACHE_MAX_AGE = DAY;
 
-/** On logout: forget everything, in memory and on the phone, for every user. */
+/** Another person on this phone: forget everything, in memory and on the phone, for every user. */
 export async function clearCache(queryClient: QueryClient) {
     queryClient.clear();
     await clear();

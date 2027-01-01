@@ -71,14 +71,6 @@ SELECT t.id, a.status, coalesce(t.owner_id = a.user_id, false)::bool AS is_owner
         SELECT x.access FROM user_app_access x
         WHERE x.tenant_id = t.id AND x.user_id = a.user_id AND x.app = 'chat'
     ), '')::text AS chat_access,
-    coalesce((
-        SELECT x.access FROM user_app_access x
-        WHERE x.tenant_id = t.id AND x.user_id = a.user_id AND x.app = 'tasks'
-    ), '')::text AS tasks_access,
-    coalesce((
-        SELECT x.access FROM user_app_access x
-        WHERE x.tenant_id = t.id AND x.user_id = a.user_id AND x.app = 'finance'
-    ), '')::text AS finance_access,
     (SELECT u.status FROM users u WHERE u.id = a.user_id)::text AS user_status
 FROM tenants t
 JOIN user_tenant_assignments a ON a.tenant_id = t.id
@@ -92,22 +84,19 @@ type GetUserTenantParams struct {
 }
 
 type GetUserTenantRow struct {
-	ID            pgtype.UUID
-	Status        string
-	IsOwner       bool
-	Access        string
-	HasLevels     bool
-	ChatAccess    string
-	TasksAccess   string
-	FinanceAccess string
-	UserStatus    string
+	ID         pgtype.UUID
+	Status     string
+	IsOwner    bool
+	Access     string
+	HasLevels  bool
+	ChatAccess string
+	UserStatus string
 }
 
 // The tenant behind a slug, only if the user is assigned to it, with their membership, whether they
 // own it, their level in the app (” for none) and whether their levels were ever set there
 // (people v1 added after the backfill have not: Go falls back to users.role for them), and their chat
-// and area levels (tasks, finance). Chat and the areas are never sign-in apps
-// nor count as levels set, so they change nobody's fallback.
+// level. Chat is never a sign-in app nor counts as levels set, so it changes nobody's fallback.
 func (q *Queries) GetUserTenant(ctx context.Context, arg GetUserTenantParams) (GetUserTenantRow, error) {
 	row := q.db.QueryRow(ctx, getUserTenant, arg.App, arg.Slug, arg.UserID)
 	var i GetUserTenantRow
@@ -118,8 +107,6 @@ func (q *Queries) GetUserTenant(ctx context.Context, arg GetUserTenantParams) (G
 		&i.Access,
 		&i.HasLevels,
 		&i.ChatAccess,
-		&i.TasksAccess,
-		&i.FinanceAccess,
 		&i.UserStatus,
 	)
 	return i, err

@@ -1,6 +1,6 @@
 # Task 126 — The box's emoji picker opens as Slack's
 
-**Status: in progress 2026-12-18: built and checked by the owner in Safari on the iPhone simulator (localhost); waiting on staging.**
+**Status: done 2026-12-18 (PR 276), released in 2026.12.15.**
 
 ## The goal
 

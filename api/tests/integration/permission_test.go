@@ -4,6 +4,7 @@ package integration
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -22,8 +23,8 @@ func TestPermission_EveryRoute(t *testing.T) {
 	admin := api.SignIn(t, testkit.AdminA, "seller")
 	sellerB := api.SignIn(t, testkit.SellerB, "seller")
 	guest := api.SignIn(t, testkit.GuestA, "backoffice")
-	// A backoffice admin given no area (task 100).
-	officeAdmin := api.SignIn(t, testkit.AdminA, "backoffice")
+	// What the Office's members write (task 147): the daily work. Every other write there is its admins'.
+	memberWrites := []string{"/tenants/{tenant}/finance", "/tenants/{tenant}/supply", "/tenants/{tenant}/tasks", "/tenants/{tenant}/days/{id}", "/tenants/{tenant}/expenses/{id}", "/tenants/{tenant}/orders/{id}"}
 
 	checked := 0
 	for path, item := range spec.Paths {
@@ -57,25 +58,29 @@ func TestPermission_EveryRoute(t *testing.T) {
 				if resp := api.Request(t, method, url, "seller", testkit.Session(admin)); resp.StatusCode != http.StatusForbidden {
 					t.Errorf("%s from the seller app: status %d, want 403", name, resp.StatusCode)
 				}
-				if access.Level == auth.Admin {
+				if access.Level.AtLeast(auth.Member) {
 					if resp := api.Request(t, method, url, "backoffice", testkit.Session(guest)); resp.StatusCode != http.StatusForbidden {
 						t.Errorf("%s as a backoffice guest: status %d, want 403", name, resp.StatusCode)
 					}
 				}
 			}
-			if access.Area != "" {
-				if resp := api.Request(t, method, url, "backoffice", testkit.Session(officeAdmin)); resp.StatusCode != http.StatusForbidden {
-					t.Errorf("%s as a backoffice admin without %s: status %d, want 403", name, access.Area, resp.StatusCode)
-				}
+			// A second app is let in only where it is said, and only the Tea-Center so far (Supply).
+			if access.AltApp != "" && (access.AltApp != "center" || !strings.HasPrefix(path, "/tenants/{tenant}/supply") || access.AltLevel != auth.Member) {
+				t.Errorf("%s is open to a second app: %q at %q", name, access.AltApp, access.AltLevel)
 			}
 			if access.App == "seller" {
 				if resp := api.Request(t, method, url, "backoffice", testkit.Session(admin)); resp.StatusCode != http.StatusForbidden {
 					t.Errorf("%s from the backoffice: status %d, want 403", name, resp.StatusCode)
 				}
 			}
-			// Every write in the backoffice is for its admins.
-			if access.App == "backoffice" && method != http.MethodGet && access.Level != auth.Admin {
-				t.Errorf("%s is a backoffice write open to %q: want auth.Admin", name, access.Level)
+			if access.App == "backoffice" && method != http.MethodGet {
+				want := auth.Admin
+				if slices.ContainsFunc(memberWrites, func(p string) bool { return strings.HasPrefix(path, p) }) && path != "/tenants/{tenant}/supply/low" {
+					want = auth.Member
+				}
+				if access.Level != want {
+					t.Errorf("%s is a backoffice write open to %q: want %q", name, access.Level, want)
+				}
 			}
 			if access.Tenant {
 				if resp := api.Request(t, method, url, "seller", testkit.Session(sellerB)); resp.StatusCode != http.StatusForbidden {

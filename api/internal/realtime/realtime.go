@@ -27,6 +27,12 @@ type Event struct {
 
 // Kinds this code sends.
 const (
+	// KindAssistant: the person's own chat with the Assistant (an answer, a card's end).
+	KindAssistant = "assistant"
+	// KindAssistantStep: it took a step in an answer still on its way.
+	KindAssistantStep = "assistant_step"
+	// KindAssistantRead: its answers were read; only the unread count changed.
+	KindAssistantRead = "assistant_read"
 	// SignedOut: one of the user's sessions ended; the hub closes that session's sockets and
 	// the user's other phones check they are still signed in.
 	SignedOut = "signed_out"

@@ -117,19 +117,20 @@ function Frame({
 }) {
     const slug = useSlug();
     const navigate = useNavigate();
-    const hasChat = !!useTenant()?.tenant.access.chat;
-    const channels = useChatChannels(slug, hasChat && own.some((t) => t.chat));
-    const unread = hasChat ? unreadTotal(channels.data?.channels) : 0;
+    // Everyone has Chats: without a chat level, the Assistant and their Inbox (task 148).
+    const here = !!useTenant();
+    const channels = useChatChannels(slug, here && own.some((t) => t.chat));
+    const unread = unreadTotal(channels.data);
     useAppBadge(unread);
     const channelList = channels.data?.channels;
     useEffect(() => {
         if (channelList) void clearReadNotifications(channelList).catch(() => {});
     }, [channelList]);
     useEffect(() => {
-        // Loaded after the first screen, and only for someone with chat.
-        if (hasChat)
+        // Loaded after the first screen.
+        if (here)
             void import("@tea-pos/api-client/push").then((m) => m.renewPush()).catch(() => {});
-    }, [hasChat]);
+    }, [here]);
     const root = slug ? `/${slug}` : "/";
     const under = (path: string) => (path ? `${root}/${path}` : root);
     const tabs: Tab[] = slug

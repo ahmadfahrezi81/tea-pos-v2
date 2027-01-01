@@ -28,10 +28,10 @@ export function WhatsNewScreen() {
     if (!entries.length) return <EmptyState title={t("whatsNew.empty")} />;
     return (
         <div className="flex flex-col gap-3">
-            {entries.map((e) => (
+            {entries.map((e, i) => (
                 <div
-                    key={e.version}
-                    id={`v-${e.version}`}
+                    key={i}
+                    id={entries[i - 1]?.version === e.version ? undefined : `v-${e.version}`}
                     className="scroll-mt-4 rounded-2xl bg-white p-4"
                 >
                     <p className="font-bold text-gray-900">{e.version}</p>

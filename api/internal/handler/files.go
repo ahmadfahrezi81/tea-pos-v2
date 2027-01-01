@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -26,7 +25,7 @@ func registerFiles(api huma.API, d Deps) {
 	}, auth.SignedIn.InTenant().Repeatable(), func(ctx context.Context, in *contract.UploadInput) (*contract.UploadOutput, error) {
 		caller, _ := auth.CallerFrom(ctx)
 		p := files.Purposes[in.Body.Purpose]
-		if len(p.Roles) > 0 && !slices.Contains(p.Roles, caller.Role) {
+		if p.OfficeAdmin && (caller.App != "backoffice" || !caller.Level.AtLeast(auth.Admin)) {
 			return nil, errNotAllowed
 		}
 		if p.ByStore != (in.Body.StoreID != "") {
@@ -46,7 +45,11 @@ func registerFiles(api huma.API, d Deps) {
 			}
 		}
 
-		path := files.Path(caller.TenantID.String(), in.Body.StoreID, in.Body.ContentType)
+		folder := in.Body.StoreID
+		if p.Own != "" {
+			folder = p.Own + "/" + caller.UserID.String()
+		}
+		path := files.Path(caller.TenantID.String(), folder, in.Body.ContentType)
 		upload, err := d.Files.SignUpload(ctx, p.Bucket, path)
 		if errors.Is(err, files.ErrNotConfigured) {
 			return nil, errFilesOff

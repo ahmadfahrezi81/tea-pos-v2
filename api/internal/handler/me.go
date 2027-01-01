@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
@@ -85,6 +87,8 @@ func registerMe(api huma.API, d Deps) {
 					Status: t.Status, Owner: t.IsOwner, Access: access, HasLevels: t.HasLevels, Role: me.Role,
 				}))
 			}
+			office := level("backoffice", t.BackofficeAccess)
+			area := string(auth.OldArea(auth.Level(office)))
 			out.Body.Tenants = append(out.Body.Tenants, contract.MeTenant{
 				ID:           id,
 				Slug:         t.Slug,
@@ -93,14 +97,15 @@ func registerMe(api huma.API, d Deps) {
 				Since:        sinceDay(t.CreatedAt),
 				Access: contract.MeAccess{
 					Seller:     level("seller", t.SellerAccess),
-					Backoffice: level("backoffice", t.BackofficeAccess),
+					Backoffice: office,
 					Center:     level(auth.Center, t.CenterAccess),
 					Chat:       string(auth.GrantedLevel(t.Status, t.IsOwner, t.ChatAccess)),
-					Tasks:      string(auth.GrantedLevel(t.Status, t.IsOwner, t.TasksAccess)),
-					Finance:    string(auth.GrantedLevel(t.Status, t.IsOwner, t.FinanceAccess)),
+					Tasks:      area,
+					Finance:    area,
 				},
-				Owner:  t.IsOwner,
-				Stores: append([]contract.MeStore{}, byTenant[id]...),
+				PushOff: slices.Contains(t.PushOff, caller.App),
+				Owner:   t.IsOwner,
+				Stores:  append([]contract.MeStore{}, byTenant[id]...),
 			})
 		}
 		return out, nil
@@ -135,7 +140,7 @@ func registerMePatch(api huma.API, d Deps) {
 		caller, _ := auth.CallerFrom(ctx)
 		p := store.SetUserProfileParams{ID: caller.UserID, Language: pgtype.Text{String: in.Body.Language, Valid: in.Body.Language != ""}}
 		if in.Body.FullName != nil {
-			name := strings.TrimSpace(*in.Body.FullName)
+			name := domain.OneLine(*in.Body.FullName)
 			if name == "" {
 				return nil, errBlankName
 			}

@@ -92,6 +92,74 @@ VALUES (@tenant_id, @user_id, sqlc.narg(store_id), @type, sqlc.narg(ref_id), sql
 SELECT ((SELECT count(*) FROM payroll_commissions pc WHERE pc.tenant_id = @tenant_id AND pc.status = 'pending' AND pc.payout_id IS NOT NULL)
     + (SELECT count(*) FROM payroll_claims cl WHERE cl.tenant_id = @tenant_id AND cl.status = 'pending' AND cl.payout_id IS NOT NULL))::int;
 
+-- name: ListPayWaiting :many
+-- CountPayPending's rows themselves (the same WHERE, so the Pay chip and the list agree), newest
+-- day first, a page at a time; optionally one person's, or a range of days. A claim may have no store.
+SELECT w.kind, w.id, w.date, w.user_id,
+    COALESCE(u.full_name, '')::text AS user_name,
+    COALESCE(s.name, '')::text AS store_name,
+    w.amount, w.cups,
+    COALESCE(w.claim_type, '')::text AS claim_type,
+    COALESCE(w.notes, '')::text AS notes
+FROM (
+    SELECT 'commission'::text AS kind, pc.id, pc.date, pc.user_id, pc.store_id,
+        pc.total_commission::bigint AS amount, pc.total_cups AS cups, NULL::text AS claim_type, NULL::text AS notes
+    FROM payroll_commissions pc
+    WHERE pc.tenant_id = @tenant_id AND pc.status = 'pending' AND pc.payout_id IS NOT NULL
+    UNION ALL
+    SELECT 'claim'::text, cl.id, cl.date, cl.user_id, cl.store_id,
+        cl.amount::bigint, 0, cc.name, cl.notes
+    FROM payroll_claims cl
+    LEFT JOIN payroll_claim_configs cc ON cc.id = cl.claim_config_id
+    WHERE cl.tenant_id = @tenant_id AND cl.status = 'pending' AND cl.payout_id IS NOT NULL
+) w
+LEFT JOIN users u ON u.id = w.user_id
+LEFT JOIN stores s ON s.id = w.store_id
+WHERE (sqlc.narg(user_id)::uuid IS NULL OR w.user_id = sqlc.narg(user_id)::uuid)
+    AND w.date BETWEEN @from_date::date AND @to_date::date
+    AND (w.date, w.id) < (@cursor_date::date, @cursor_id::uuid)
+ORDER BY w.date DESC, w.id DESC
+LIMIT @row_limit;
+
+-- name: PayWaitingByPerson :many
+-- CountPayPending's rows per person, the most money first: the Assistant's waiting card.
+SELECT w.user_id, COALESCE(u.full_name, '')::text AS name, COALESCE(u.avatar_url, '')::text AS avatar,
+    count(*)::int AS items, sum(w.amount)::bigint AS amount
+FROM (
+    SELECT pc.user_id, pc.total_commission::bigint AS amount FROM payroll_commissions pc
+    WHERE pc.tenant_id = @tenant_id AND pc.status = 'pending' AND pc.payout_id IS NOT NULL
+    UNION ALL
+    SELECT cl.user_id, cl.amount::bigint FROM payroll_claims cl
+    WHERE cl.tenant_id = @tenant_id AND cl.status = 'pending' AND cl.payout_id IS NOT NULL
+) w
+LEFT JOIN users u ON u.id = w.user_id
+GROUP BY w.user_id, u.full_name, u.avatar_url
+ORDER BY amount DESC, name;
+
+-- name: LockDecisionCommissions :many
+-- A bulk decision's commissions, locked until its transaction ends, with their payout's status.
+SELECT pc.id, pc.status, pc.total_commission::bigint AS amount, COALESCE(p.status, '')::text AS payout_status
+FROM payroll_commissions pc
+LEFT JOIN payroll_payouts p ON p.id = pc.payout_id
+WHERE pc.tenant_id = @tenant_id AND pc.id = ANY(@ids::uuid[])
+FOR UPDATE OF pc;
+
+-- name: LockDecisionClaims :many
+SELECT cl.id, cl.status, cl.amount::bigint AS amount, COALESCE(p.status, '')::text AS payout_status
+FROM payroll_claims cl
+LEFT JOIN payroll_payouts p ON p.id = cl.payout_id
+WHERE cl.tenant_id = @tenant_id AND cl.id = ANY(@ids::uuid[])
+FOR UPDATE OF cl;
+
+-- name: DecideCommissions :execrows
+-- Only what is still pending: a decision already made is never overturned.
+UPDATE payroll_commissions SET status = @status
+WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]) AND status = 'pending';
+
+-- name: DecideClaims :execrows
+UPDATE payroll_claims SET status = @status
+WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]) AND status = 'pending';
+
 -- name: CountPayoutPending :one
 SELECT ((SELECT count(*) FROM payroll_commissions pc WHERE pc.payout_id = @id::uuid AND pc.tenant_id = @tenant_id::uuid AND pc.status = 'pending')
     + (SELECT count(*) FROM payroll_claims cl WHERE cl.payout_id = @id::uuid AND cl.tenant_id = @tenant_id::uuid AND cl.status = 'pending'))::int;

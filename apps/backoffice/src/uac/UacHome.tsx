@@ -11,6 +11,7 @@ import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { AppBadges } from "./AppBadges";
 import {
     isFiltered,
     matches,
@@ -18,7 +19,7 @@ import {
     PeopleFilterSheet,
     type PeopleFilter,
 } from "./PeopleFilter";
-import { APP_LABEL, APPS, useUac, type Person } from "./uac";
+import { useUac, type Person } from "./uac";
 import { EmptyState } from "@tea-pos/ui/EmptyState";
 import { Sheet, SheetMenu } from "@tea-pos/ui/Sheet";
 import { HeaderActions } from "@tea-pos/shell/HeaderActions";
@@ -55,7 +56,7 @@ export function UacHome() {
         });
     const [filtering, setFiltering] = useState(false);
     const [menu, setMenu] = useState(false);
-    const { canWrite } = useAccess();
+    const { admin } = useAccess();
     const q = search.trim().toLowerCase();
     const people = (data?.people ?? [])
         .filter((p) => matches(filter, p) && (!q || p.name.toLowerCase().includes(q)))
@@ -67,7 +68,7 @@ export function UacHome() {
                 <SheetMenu
                     onDone={() => setMenu(false)}
                     rows={[
-                        canWrite && {
+                        admin && {
                             icon: UserPlus,
                             label: t("uac.addPerson"),
                             onClick: () =>
@@ -128,19 +129,19 @@ export function UacHome() {
     );
 }
 
-/** Most responsibility first: the owner, admins, office guests, sellers, then the rest. */
+/** Most responsibility first: the owner, admins, office members and guests, sellers, then the rest. */
 function rank(p: Person): number {
-    if (!p.active) return 5;
+    if (!p.active) return 6;
     if (p.owner) return 0;
     if (p.access.backoffice === "admin") return 1;
-    if (p.access.backoffice === "guest") return 2;
-    return p.access.seller ? 3 : 4;
+    if (p.access.backoffice === "member") return 2;
+    if (p.access.backoffice === "guest") return 3;
+    return p.access.seller ? 4 : 5;
 }
 
-/** What someone reaches, one badge per app with its level: `Seller · Member`, `Office · Admin`, `Chat · VIP`. */
+/** The apps someone reaches, then their stores, rate and claims. */
 function Badges({ person: p }: { person: Person }) {
     const t = useT();
-    const level = (l: string) => t(`uac.${l}` as MessageKey);
     if (!p.active) return <Badge>{t("uac.inactive")}</Badge>;
     const count = (n: number, one: MessageKey, many: MessageKey) =>
         t(n === 1 ? one : many).replace("{n}", String(n));
@@ -153,16 +154,7 @@ function Badges({ person: p }: { person: Person }) {
     ].join(" · ");
     return (
         <span className="block space-y-1 pt-1">
-            <span className="flex flex-wrap gap-1.5">
-                {p.owner && <Badge>{t("uac.owner")}</Badge>}
-                {!p.owner && APPS.every((a) => !p.access[a]) && <Badge>{t("uac.noAccess")}</Badge>}
-                {!p.owner &&
-                    APPS.filter((a) => p.access[a]).map((a) => (
-                        <Badge key={a}>
-                            {t(APP_LABEL[a])} · {level(p.access[a]!)}
-                        </Badge>
-                    ))}
-            </span>
+            <AppBadges access={p.access} owner={p.owner} />
             <span className="block text-xs text-gray-900">{glance}</span>
         </span>
     );

@@ -1,5 +1,64 @@
 [
     {
+        "version": "2027.01.1",
+        "date": "2027-01-01",
+        "apps": ["seller", "backoffice"],
+        "lines": {
+            "en": [
+                "Chats has an Assistant: ask it how something in the app works.",
+                "Chats has an Inbox only you see: when you are paid, open your payslip from there.",
+                "Links in a chat message open with a tap, and a reply in a thread can show what it answers.",
+                "A phone stops getting chat notifications once its person signs out.",
+                "Updates go in by themselves, without a countdown, and never while you are typing or selling."
+            ],
+            "id": [
+                "Chat punya Asisten: tanya cara memakai apa saja di aplikasi.",
+                "Di Chat ada Inbox yang hanya kamu lihat: saat kamu dibayar, buka slip gajimu dari sana.",
+                "Link di pesan chat terbuka dengan sekali tap, dan balasan di thread bisa menunjukkan pesan yang dijawab.",
+                "HP berhenti menerima notifikasi chat setelah orangnya keluar.",
+                "Update masuk sendiri, tanpa hitung mundur, dan tidak pernah saat kamu mengetik atau berjualan."
+            ]
+        }
+    },
+    {
+        "version": "2027.01.1",
+        "date": "2027-01-01",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "The Assistant also looks up sales, pay and stock for you, and prepares changes you check and save.",
+                "The Office has a new level, Member: Finance, Tasks, Supply and fixing a day, without pay, stores or people.",
+                "Everyone in the Office now sees Finance and Tasks.",
+                "Supply is here: write down what was bought, and see what is left and for how many days.",
+                "You can now change a drink's name, price and photo, or stop selling it, in More, Products."
+            ],
+            "id": [
+                "Asisten juga mencarikan penjualan, gaji dan stok, dan menyiapkan perubahan untuk kamu cek dan simpan.",
+                "Office punya level baru, Member: Finance, Tugas, Supply dan memperbaiki hari, tanpa gaji, toko atau orang.",
+                "Semua orang di Office sekarang melihat Finance dan Tugas.",
+                "Supply sudah ada: catat yang dibeli, lalu lihat sisanya dan cukup untuk berapa hari.",
+                "Kamu sekarang bisa mengubah nama, harga dan foto minuman, atau berhenti menjualnya, di Lainnya, Produk."
+            ]
+        }
+    },
+    {
+        "version": "2027.01.1",
+        "date": "2027-01-01",
+        "apps": ["center"],
+        "lines": {
+            "en": [
+                "Supply is here: write down what was bought, and see what is left and for how many days.",
+                "The stock check, every Monday: say how many are left of everything. We fill in our guess first.",
+                "Chats has an Assistant: ask it how something in the app works."
+            ],
+            "id": [
+                "Supply sudah ada: catat yang dibeli, lalu lihat sisanya dan cukup untuk berapa hari.",
+                "Cek stok, setiap Senin: isi sisanya berapa dari semua barang. Perkiraan kami sudah terisi.",
+                "Chat punya Asisten: tanya cara memakai apa saja di aplikasi."
+            ]
+        }
+    },
+    {
         "version": "2026.12.17",
         "date": "2026-12-19",
         "apps": ["seller", "backoffice"],

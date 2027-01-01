@@ -26,6 +26,7 @@ var (
 	errCommissionNotFound     = httpx.NotFound("commission_not_found", "No such commission")
 	errClaimNotFound          = httpx.NotFound("claim_not_found", "No such claim")
 	errDayNotInPayout         = httpx.New(http.StatusBadRequest, "day_not_in_payout", "That day is not in this payout's period")
+	errPreviewChanged         = httpx.New(http.StatusConflict, "preview_changed", "Some of these changed since they were shown: look again before deciding")
 	errPayoutSettled          = httpx.New(http.StatusUnprocessableEntity, "payout_settled", "This payout is paid or skipped: its decisions can no longer change")
 	errPayoutNotDue           = httpx.New(http.StatusUnprocessableEntity, "payout_not_due", "This period has not reached its last day yet")
 	errPayoutPendingReview    = httpx.New(http.StatusUnprocessableEntity, "payout_pending_review", "Every commission and claim must be reviewed first")

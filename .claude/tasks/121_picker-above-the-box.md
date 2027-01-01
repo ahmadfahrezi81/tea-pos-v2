@@ -1,6 +1,6 @@
 # Task 121 — The emoji picker sits above the message box
 
-**Status: in progress 2026-12-17 (owner: "please fix it… now").**
+**Status: done 2026-12-17 (PR 273), released in 2026.12.14.**
 
 ## The goal
 

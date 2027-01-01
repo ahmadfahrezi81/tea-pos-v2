@@ -167,11 +167,11 @@ func TestChatFollow(t *testing.T) {
 		t.Fatal("still following")
 	}
 
-	// Never someone's Notifications.
+	// Never someone's Inbox.
 	personal := channelOf(t, a, testkit.SellerA, "seller", "personal", "")
 	resp = a.Request(t, http.MethodGet, "/tenants/tenant-a/chat/channels/"+personal, "backoffice", testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice")))
 	if resp.StatusCode != http.StatusNotFound {
-		t.Fatalf("admin opened someone's Notifications: status %d", resp.StatusCode)
+		t.Fatalf("admin opened someone's Inbox: status %d", resp.StatusCode)
 	}
 }
 

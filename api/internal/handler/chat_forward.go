@@ -67,6 +67,9 @@ func forwardFrom(ctx context.Context, q *store.Queries, caller auth.Caller, in *
 	} else {
 		c.Author, c.Avatar = r.AuthorName, r.AuthorAvatar
 	}
+	if r.AuthorType == "assistant" {
+		c.Author = chatevent.Assistant
+	}
 	var meta struct {
 		Link *chatevent.Link `json:"link"`
 	}
@@ -76,9 +79,13 @@ func forwardFrom(ctx context.Context, q *store.Queries, caller auth.Caller, in *
 	return c, nil
 }
 
-// messageMetadata is a person's message's metadata: a shared screen, a forwarded message.
-func messageMetadata(link *chatevent.Link, fw *forwardCopy) ([]byte, error) {
+// messageMetadata is a person's message's metadata: a shared screen, a forwarded message, and who
+// wrote it for them (via: "assistant", only from Go's own context mark, never from the phone).
+func messageMetadata(link *chatevent.Link, fw *forwardCopy, via string) ([]byte, error) {
 	m := map[string]any{}
+	if via != "" {
+		m["via"] = via
+	}
 	if link != nil {
 		m["link"] = link
 	}
@@ -86,6 +93,17 @@ func messageMetadata(link *chatevent.Link, fw *forwardCopy) ([]byte, error) {
 		m["forward"] = fw
 	}
 	return json.Marshal(m)
+}
+
+// viaOf is who wrote a message for its author, as saved.
+func viaOf(raw []byte) string {
+	var m struct {
+		Via string `json:"via"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &m) != nil {
+		return ""
+	}
+	return m.Via
 }
 
 // forwardOf is a message's forward as saved; its photo still a path, its link unresolved.
@@ -97,6 +115,10 @@ func forwardOf(raw []byte) *contract.ChatForward {
 		return nil
 	}
 	c := m.Forward
+	// The old Developer channel, now Inbox (task 138).
+	if c.Kind == "owner" {
+		c.Kind = "personal"
+	}
 	f := &contract.ChatForward{
 		ChannelID: c.Channel, ChannelKind: c.Kind, ChannelName: c.Name, MessageID: c.Message, Root: c.Root,
 		Author: c.Author, Avatar: c.Avatar, Event: c.Event, Data: c.Data, Body: c.Body, At: c.At, Linked: c.Linked,

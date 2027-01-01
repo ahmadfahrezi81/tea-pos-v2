@@ -192,6 +192,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/assistant/cards/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put away one of the caller's own cards, unsaved */
+        post: operations["cancelAssistantCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/assistant/cards/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save what one of the caller's own cards shows */
+        post: operations["confirmAssistantCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/assistant/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own chat with the Assistant, newest first, a page at a time */
+        get: operations["listAssistantMessages"];
+        put?: never;
+        /** Ask the Assistant: saved at once, answered in the background */
+        post: operations["askAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/assistant/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The Assistant's answers up to a time are read; only ever moves forward */
+        post: operations["readAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/assistant/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stores a question can pick, for someone with Office access */
+        get: operations["listAssistantStores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/assistant/turns/{id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Thumbs up or down on an answer, or taken back: its turn is marked, for us to read */
+        put: operations["rateAssistant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every product, sold or not, with the supply that goes in it */
+        get: operations["listCatalog"];
+        put?: never;
+        /** Add a product; an open seller app shows it at once */
+        post: operations["createProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/catalog/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a product, or stop selling it; sold orders keep their price */
+        put: operations["updateProduct"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/chat/activity": {
         parameters: {
             query?: never;
@@ -327,7 +465,7 @@ export interface paths {
         delete: operations["deleteChatMessage"];
         options?: never;
         head?: never;
-        /** Edit one's own message within 15 minutes; never pushes */
+        /** Edit one's own message within 15 minutes; never pushes. Tagging the Assistant in it asks it, once */
         patch: operations["editChatMessage"];
         trace?: never;
     };
@@ -1023,6 +1161,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/pay/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject a list of commissions and claims at once, only if none changed since they were shown */
+        post: operations["decidePay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/pay/payouts/{id}": {
         parameters: {
             query?: never;
@@ -1203,6 +1358,23 @@ export interface paths {
         get?: never;
         /** Give a staff member a commission type, or none */
         put: operations["setStaffCommission"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/pay/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The commissions and claims still to approve, newest day first, a page at a time */
+        get: operations["listPayWaiting"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1468,6 +1640,283 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/supply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every item: what is left, and for how many days */
+        get: operations["getSupply"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** How many are left, of one item or of all (a stock check) */
+        post: operations["checkSupply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/checks/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What saving a count would do; saves nothing */
+        post: operations["previewCheckSupply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/checks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take back an item's latest count (soft): the one before counts again */
+        delete: operations["deleteSupplyCheck"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What purchases cost: one spending in Finance */
+        post: operations["costSupply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/costs/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What saving a cost would do; saves nothing */
+        post: operations["previewCostSupply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Purchases, newest first */
+        get: operations["listSupplyEntries"];
+        put?: never;
+        /** What was bought: every line, or none */
+        post: operations["buySupply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/entries/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What saving a purchase would do; saves nothing */
+        post: operations["previewBuySupply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One purchase, to change */
+        get: operations["getSupplyEntry"];
+        /** Change a purchase, or say whether the last count saw it */
+        put: operations["updateSupplyEntry"];
+        post?: never;
+        /** Remove a purchase (soft); its spending stays in Finance */
+        delete: operations["deleteSupplyEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Purchases and counts, newest first: a month's, or the latest; of one item when given */
+        get: operations["listSupplyHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add an item to keep stock of */
+        post: operations["createSupplyItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change an item */
+        put: operations["updateSupplyItem"];
+        post?: never;
+        /** Stop keeping stock of an item (soft; its purchases stay) */
+        delete: operations["deleteSupplyItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/low": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say under how many days an item is low */
+        put: operations["updateSupplyLow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a receipt's photo, to fill in a purchase; saves no purchase */
+        post: operations["readSupplyReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/receipts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What was read on your receipt */
+        get: operations["getSupplyReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/supply/recipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What goes in a cup, and how many cups one of each item is enough for by it */
+        get: operations["getSupplyRecipe"];
+        /** Change the recipe, all of it at once */
+        put: operations["updateSupplyRecipe"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/tasks": {
         parameters: {
             query?: never;
@@ -1710,6 +2159,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/uac/people/{userId}/push/{app}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn a person's notifications off in one app, or on again */
+        put: operations["setUacPush"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/uac/people/{userId}/sessions": {
         parameters: {
             query?: never;
@@ -1825,12 +2291,261 @@ export interface components {
             /** @enum {string} */
             screen: "shell" | "signin" | "other";
         };
+        AssistantAskInputBody: {
+            /** @description Uploaded first (purpose assistant_photo) */
+            photos?: components["schemas"]["ChatPhotoInput"][] | null;
+            /** @description The people and stores picked from the lists, by id: the tools use exactly them */
+            tagged?: string[] | null;
+            /** @description May be empty with a photo */
+            text: string;
+        };
+        AssistantAskOutputBody: {
+            /** Format: uuid */
+            turn: string;
+        };
+        AssistantCard: {
+            /** @enum {string} */
+            action: "approve" | "reject" | "post" | "buy" | "check" | "cost" | "change";
+            /** @description Paid too, but not kept in stock */
+            also?: components["schemas"]["AssistantCardExtra"][] | null;
+            /** Format: int64 */
+            amount?: number;
+            channel?: string;
+            /** Format: int64 */
+            count?: number;
+            /**
+             * Format: date
+             * @description buy: the day it was bought
+             */
+            date?: string;
+            /** @description It takes something away: the button says Delete, in red */
+            delete?: boolean;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description On the receipt, not for the business */
+            leftOut?: string[] | null;
+            lines?: components["schemas"]["AssistantCardLine"][] | null;
+            /** @description Saved purchases that have no price yet, by id, for someone who may give one */
+            noPrice?: string[] | null;
+            /** @description A price was said, and left out: prices are the Office's */
+            noPriceHere?: boolean;
+            /** @description The pocket's name, in the person's language */
+            paidFrom?: string;
+            people?: components["schemas"]["AssistantCardPerson"][] | null;
+            /**
+             * Format: int64
+             * @description The lines' own prices together, when that is not amount
+             */
+            prices?: number;
+            /** @description The question's photo goes to Finance with it */
+            receipt?: boolean;
+            /**
+             * @description How it ended; empty while it waits. Changed: something in it changed first, nothing was saved
+             * @enum {string}
+             */
+            result?: "confirmed" | "cancelled" | "changed";
+            rows?: components["schemas"]["AssistantCardRow"][] | null;
+            /** @description The screen shared with the message, in words */
+            screen?: string;
+            tagged?: string[] | null;
+            text?: string;
+            /** @description The message whose thread it goes in, in a few words */
+            thread?: string;
+            /** @description What it does, in words: New task */
+            title?: string;
+            /** @description What else happens with it, to read before saving */
+            warn?: string[] | null;
+        };
+        AssistantCardExtra: {
+            name: string;
+            /** Format: int64 */
+            price: number;
+        };
+        AssistantCardLine: {
+            /**
+             * Format: int64
+             * @description check: what is really there
+             */
+            amount: number;
+            /**
+             * Format: date
+             * @description buy: the count that already saw it, so it does not add
+             */
+            countedOn?: string;
+            /**
+             * Format: date
+             * @description cost: the day it was bought
+             */
+            date?: string;
+            /**
+             * Format: int64
+             * @description After this
+             */
+            daysLeft?: number;
+            /**
+             * Format: int64
+             * @description check: what the app thought
+             */
+            expected?: number;
+            name: string;
+            /** @description Added to the list with this */
+            new?: boolean;
+            /** Format: int64 */
+            price?: number;
+            /** @description The amount as they or the receipt said it (5 pcs), when its unit was taken as the item's own */
+            said?: string;
+            /** @description buy: the same item, amount and day is saved already */
+            same?: boolean;
+            /** @enum {string} */
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+        };
+        AssistantCardOutputBody: {
+            /** @enum {string} */
+            result: "confirmed" | "cancelled" | "changed";
+        };
+        AssistantCardPerson: {
+            /** Format: int64 */
+            amount: number;
+            /** Format: int64 */
+            claims?: number;
+            /** Format: int64 */
+            commissions?: number;
+            name: string;
+        };
+        AssistantCardRow: {
+            label: string;
+            now: string;
+            /** @description Before; none: new, or only named */
+            was?: string;
+        };
+        AssistantMessage: {
+            /** Format: date-time */
+            at: string;
+            card?: components["schemas"]["AssistantCard"];
+            /** @description Why the turn failed: assistant_unavailable, assistant_budget, assistant_too_much, assistant_cut_off, assistant_signed_out, assistant_failed */
+            error?: string;
+            /** Format: uuid */
+            id: string;
+            /** @description The screen the answer talks about */
+            link?: components["schemas"]["ChatLink"];
+            /** @description A question's photos */
+            photos?: components["schemas"]["AssistantPhoto"][] | null;
+            /**
+             * @description What the person thought of this answer; empty: not rated
+             * @enum {string}
+             */
+            rating?: "good" | "bad";
+            /** @enum {string} */
+            role: "user" | "assistant" | "card";
+            /** @enum {string} */
+            status: "queued" | "running" | "done" | "failed";
+            /** @description What the Assistant has looked at so far, in order */
+            steps?: components["schemas"]["AssistantStep"][] | null;
+            /** @description The people and stores picked in a question */
+            tagged?: components["schemas"]["AssistantTag"][] | null;
+            /** @description The question or the answer */
+            text?: string;
+            /** Format: uuid */
+            turn: string;
+        };
+        AssistantMessagesOutputBody: {
+            closed?: boolean;
+            items: components["schemas"]["AssistantMessage"][];
+            next?: string;
+        };
+        AssistantPhoto: {
+            /** Format: int64 */
+            height: number;
+            path: string;
+            previewPath: string;
+            previewUrl: string;
+            url: string;
+            /** Format: int64 */
+            width: number;
+        };
+        AssistantReadInputBody: {
+            /**
+             * Format: date-time
+             * @description The newest message shown
+             */
+            at: string;
+        };
+        AssistantRow: {
+            /**
+             * Format: int64
+             * @description Answers since the caller last read; stops at 100
+             */
+            unread: number;
+        };
+        AssistantStep: {
+            /** @description The store, person, chat or thing it is about, as asked */
+            about?: string;
+            done: boolean;
+            /** @description The tool's name: sales, waiting, change_tasks */
+            tool: string;
+            /** @description last_month, 2026-12, 2026-12-20 or 2026-12-01..2026-12-20 */
+            when?: string;
+        };
+        AssistantStoresOutputBody: {
+            stores: components["schemas"]["AssistantTag"][] | null;
+        };
+        AssistantTag: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Absent for a person
+             * @enum {string}
+             */
+            kind?: "store";
+            name: string;
+        };
         Bank: {
             accountHolder?: string;
             accountNumber?: string;
             name?: string;
         };
+        CatalogChange: {
+            /** @description From POST /files (purpose product_image), or the one it has */
+            imageUrl?: string;
+            /** @description The supply that goes in it; left out of a change: as it was */
+            items?: string[];
+            name: string;
+            /**
+             * Format: int64
+             * @description Rupiah: what sellers charge from now on
+             */
+            price: number;
+            /** @description false: it leaves the seller app, and stays in old orders */
+            sold: boolean;
+        };
+        CatalogItem: {
+            icon?: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        CatalogOutputBody: {
+            /** @description Sold ones first, most popular on top */
+            products: components["schemas"]["CatalogProduct"][];
+        };
+        CatalogProduct: {
+            /** Format: uuid */
+            id: string;
+            imageUrl?: string;
+            /** @description The supply that goes in it */
+            items: components["schemas"]["CatalogItem"][];
+            name: string;
+            /**
+             * Format: int64
+             * @description Rupiah
+             */
+            price: number;
+            /** @description In the seller app now */
+            sold: boolean;
+        };
         ChangePaymentInputBody: {
+            /** @description In place of paymentProofUrl: the path of the caller's own photo to the Assistant, copied to where these are kept */
+            assistantPhoto?: string;
             /** @description For the staff member; left out: none */
             notes?: string;
             /** @description A new transfer screenshot from POST /files (purpose payroll_proof); left out: the one there */
@@ -1842,6 +2557,8 @@ export interface components {
             sent: number;
         };
         ChatActivity: {
+            /** @description Set when the Assistant wrote it, for whoever tagged it (task 152) */
+            answer?: components["schemas"]["ChatAnswer"];
             /** Format: date-time */
             at: string;
             author?: string;
@@ -1855,7 +2572,7 @@ export interface components {
             /** Format: uuid */
             channelId: string;
             /** @enum {string} */
-            channelKind: "general" | "store" | "group" | "admin" | "personal" | "owner";
+            channelKind: "general" | "store" | "group" | "admin" | "personal";
             channelName?: string;
             clientKey?: string;
             data?: {
@@ -1893,6 +2610,11 @@ export interface components {
             /** @description A reply to one of the caller's messages */
             toMe?: boolean;
             unread: boolean;
+            /**
+             * @description Written for its author by the Assistant: shows via Assistant beside the name (task 134)
+             * @enum {string}
+             */
+            via?: "assistant";
         };
         ChatActivityOutputBody: {
             items: components["schemas"]["ChatActivity"][];
@@ -1907,28 +2629,93 @@ export interface components {
             emojis: string[];
             names: string[];
         };
+        ChatAnswer: {
+            cards?: components["schemas"]["ChatCard"][] | null;
+            /**
+             * @description What they thought of it
+             * @enum {string}
+             */
+            rating?: "good" | "bad";
+            /** Format: uuid */
+            to: string;
+            toName: string;
+            /**
+             * Format: uuid
+             * @description What a thumb rates; only for whoever asked
+             */
+            turn?: string;
+        };
+        ChatCard: {
+            /** @enum {string} */
+            action: "approve" | "reject" | "post" | "buy" | "check" | "cost" | "change";
+            /** @description Paid too, but not kept in stock */
+            also?: components["schemas"]["AssistantCardExtra"][] | null;
+            /** Format: int64 */
+            amount?: number;
+            channel?: string;
+            /** Format: int64 */
+            count?: number;
+            /**
+             * Format: date
+             * @description buy: the day it was bought
+             */
+            date?: string;
+            /** @description It takes something away: the button says Delete, in red */
+            delete?: boolean;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: uuid */
+            id: string;
+            /** @description On the receipt, not for the business */
+            leftOut?: string[] | null;
+            lines?: components["schemas"]["AssistantCardLine"][] | null;
+            /** @description Saved purchases that have no price yet, by id, for someone who may give one */
+            noPrice?: string[] | null;
+            /** @description A price was said, and left out: prices are the Office's */
+            noPriceHere?: boolean;
+            /** @description The pocket's name, in the person's language */
+            paidFrom?: string;
+            people?: components["schemas"]["AssistantCardPerson"][] | null;
+            /**
+             * Format: int64
+             * @description The lines' own prices together, when that is not amount
+             */
+            prices?: number;
+            /** @description The question's photo goes to Finance with it */
+            receipt?: boolean;
+            /**
+             * @description How it ended; empty while it waits. Changed: something in it changed first, nothing was saved
+             * @enum {string}
+             */
+            result?: "confirmed" | "cancelled" | "changed";
+            rows?: components["schemas"]["AssistantCardRow"][] | null;
+            /** @description The screen shared with the message, in words */
+            screen?: string;
+            tagged?: string[] | null;
+            text?: string;
+            /** @description The message whose thread it goes in, in a few words */
+            thread?: string;
+            /** @description What it does, in words: New task */
+            title?: string;
+            /** @description What else happens with it, to read before saving */
+            warn?: string[] | null;
+        };
         ChatChannel: {
             /** @description An archived group: read only, its history kept */
             archived?: boolean;
-            faces?: components["schemas"]["ChatFace"][] | null;
             /** @description A chat admin following a channel they are not in */
             following?: boolean;
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "general" | "store" | "group" | "admin" | "personal" | "owner";
+            kind: "general" | "store" | "group" | "admin" | "personal";
             last?: components["schemas"]["ChatPreview"];
             /** Format: date-time */
             lastAt?: string;
-            /**
-             * Format: int64
-             * @description How many are in it (the list; absent on one channel's own read)
-             */
-            members?: number;
             /** @description In it or following: its badge and pushes count */
             mine: boolean;
             name?: string;
-            /** @description Nobody posts: Notifications, or a store no longer open */
+            /** @description Nobody posts: Inbox, or a store no longer open */
             readOnly: boolean;
             /**
              * Format: int64
@@ -1941,13 +2728,12 @@ export interface components {
             archived?: boolean;
             /** Format: date-time */
             clearedAt?: string;
-            faces?: components["schemas"]["ChatFace"][] | null;
             /** @description A chat admin following a channel they are not in */
             following?: boolean;
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "general" | "store" | "group" | "admin" | "personal" | "owner";
+            kind: "general" | "store" | "group" | "admin" | "personal";
             last?: components["schemas"]["ChatPreview"];
             /** Format: date-time */
             lastAt?: string;
@@ -1961,7 +2747,7 @@ export interface components {
             /** @description In it or following: its badge and pushes count */
             mine: boolean;
             name?: string;
-            /** @description Nobody posts: Notifications, or a store no longer open */
+            /** @description Nobody posts: Inbox, or a store no longer open */
             readOnly: boolean;
             /**
              * Format: int64
@@ -1970,10 +2756,12 @@ export interface components {
             unread: number;
         };
         ChatChannelsOutputBody: {
+            assistant?: components["schemas"]["AssistantRow"];
             /** @description The caller's channels, the newest message first */
             channels: components["schemas"]["ChatChannel"][];
         };
         ChatFace: {
+            assistant?: boolean;
             avatar?: string;
             name: string;
         };
@@ -1987,7 +2775,7 @@ export interface components {
             /** Format: uuid */
             channelId: string;
             /** @enum {string} */
-            channelKind: "general" | "store" | "group" | "admin" | "personal" | "owner";
+            channelKind: "general" | "store" | "group" | "admin" | "personal";
             channelName?: string;
             data?: {
                 [key: string]: unknown;
@@ -2034,7 +2822,7 @@ export interface components {
             /** @description A day's or a payout's id, a pay period's first day, a version */
             id: string;
             /** @enum {string} */
-            kind: "day" | "pay_period" | "payout" | "whats_new";
+            kind: "day" | "pay_period" | "payout" | "whats_new" | "waiting" | "supply";
             notes?: components["schemas"]["ReleaseNote"][] | null;
             open?: boolean;
             payslip?: components["schemas"]["PayslipPreview"];
@@ -2051,6 +2839,7 @@ export interface components {
             total?: number;
             /** Format: uuid */
             userId?: string;
+            waiting?: components["schemas"]["WaitingPreview"];
         };
         ChatLinkInput: {
             id: string;
@@ -2080,6 +2869,8 @@ export interface components {
             vip?: boolean;
         };
         ChatMessage: {
+            /** @description Set when the Assistant wrote it, for whoever tagged it (task 152) */
+            answer?: components["schemas"]["ChatAnswer"];
             /** Format: date-time */
             at: string;
             author?: string;
@@ -2114,6 +2905,11 @@ export interface components {
             replyTo?: components["schemas"]["ChatQuote"];
             /** @description Its thread, when it has replies */
             thread?: components["schemas"]["ChatThreadSum"];
+            /**
+             * @description Written for its author by the Assistant: shows via Assistant beside the name (task 134)
+             * @enum {string}
+             */
+            via?: "assistant";
         };
         ChatPeopleOutputBody: {
             /** @description Everyone with a chat level: who a group can be made of */
@@ -2276,6 +3072,8 @@ export interface components {
             type: string;
         };
         CreateMyClaimInputBody: {
+            /** @description In place of photoUrl: the path of the caller's own photo to the Assistant, copied to where these are kept */
+            assistantPhoto?: string;
             /** Format: date */
             date: string;
             notes?: string;
@@ -2579,7 +3377,7 @@ export interface components {
              * @example day_already_closed
              * @enum {string}
              */
-            code: "already_member" | "app_too_old" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "check_not_found" | "check_not_latest" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "code_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_closed" | "day_not_found" | "day_not_in_payout" | "day_too_old" | "edit_closed" | "entry_not_found" | "error" | "expense_not_found" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "note_needed" | "old_day_open" | "order_not_found" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_not_paid" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "product_changed" | "product_not_sold" | "proof_required" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app" | "unknown_emoji";
+            code: "admin_kept" | "already_member" | "app_too_old" | "assistant_busy" | "assistant_daily_limit" | "assistant_not_found" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "check_not_found" | "check_not_latest" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "code_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_closed" | "day_not_found" | "day_not_in_payout" | "day_too_old" | "edit_closed" | "entry_not_found" | "error" | "expense_not_found" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "note_needed" | "old_day_open" | "order_not_found" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_not_paid" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "preview_changed" | "preview_expired" | "product_changed" | "product_not_found" | "product_not_sold" | "proof_required" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "supply_bad_cost" | "supply_bad_date" | "supply_bad_item" | "supply_bad_line" | "supply_bad_unit" | "supply_check_late" | "supply_check_not_found" | "supply_check_not_latest" | "supply_entry_not_found" | "supply_entry_type" | "supply_has_cost" | "supply_item_not_found" | "supply_name_taken" | "supply_receipt_not_found" | "supply_recipe_changed" | "supply_unit_locked" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app" | "unknown_emoji";
             details?: string[] | null;
             /** @example The day is already closed */
             message: string;
@@ -2652,6 +3450,8 @@ export interface components {
              * @description The amount before its latest amount change
              */
             amountBefore?: number;
+            /** @description In place of photo: the path of the caller's own photo to the Assistant, copied to where these are kept */
+            assistantPhoto?: string;
             /** @description Why, when it was changed before reasons were dropped */
             changeReason?: string;
             /** Format: date-time */
@@ -2699,6 +3499,8 @@ export interface components {
              * @description Rupiah
              */
             amount: number;
+            /** @description In place of photo: the path of the caller's own photo to the Assistant, copied to where these are kept */
+            assistantPhoto?: string;
             /** Format: date */
             date: string;
             /**
@@ -2960,17 +3762,17 @@ export interface components {
             user: components["schemas"]["MeUser"];
         };
         MeAccess: {
-            /** @description guest, admin, or '' for none */
+            /** @description guest, member, admin, or '' for none */
             backoffice: string;
             /** @description member, admin, or '' for none: Tea-Center */
             center?: string;
-            /** @description member, admin, or '' for none: shown inside either app */
+            /** @description member, vip, admin, or '' for none: shown inside the other apps */
             chat?: string;
-            /** @description guest, admin, or '' for none: the backoffice's Finance */
+            /** @description Follows backoffice; only for apps from before 2026.12.18, ignored when saving */
             finance?: string;
             /** @description member, or '' for none */
             seller: string;
-            /** @description guest, admin, or '' for none: the backoffice's Tasks */
+            /** @description Follows backoffice; only for apps from before 2026.12.18, ignored when saving */
             tasks?: string;
         };
         MePatchInputBody: {
@@ -3007,6 +3809,8 @@ export interface components {
             owner: boolean;
             /** @example bi_weekly */
             payFrequency: string;
+            /** @description An admin turned this app's notifications off for them here */
+            pushOff?: boolean;
             /**
              * Format: date
              * @description When the tenant began: no picker goes before it
@@ -3160,6 +3964,19 @@ export interface components {
             items: components["schemas"]["Order"][];
             next?: string;
         };
+        PayDecisionItem: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "commission" | "claim";
+        };
+        PayDecisionsInputBody: {
+            /** @description The rows' digest as the preview saw them (domain.DecisionDigest): if any changed since, nothing is saved */
+            expect: string;
+            items: components["schemas"]["PayDecisionItem"][] | null;
+            /** @enum {string} */
+            status: "approved" | "rejected";
+        };
         PayPendingOutputBody: {
             /**
              * Format: int64
@@ -3268,6 +4085,43 @@ export interface components {
         PayStaffOutputBody: {
             /** @description Every user of the tenant, admins included; by name */
             staff: components["schemas"]["PayStaff"][];
+        };
+        PayWaiting: {
+            /**
+             * Format: int64
+             * @description Rupiah
+             */
+            amount: number;
+            /**
+             * Format: int64
+             * @description A commission's cups
+             */
+            cups?: number;
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "commission" | "claim";
+            name: string;
+            notes?: string;
+            /** @description Empty for a claim with no store */
+            store?: string;
+            /** @description A claim's type */
+            type?: string;
+            /** Format: uuid */
+            userId: string;
+        };
+        PayWaitingOutputBody: {
+            /** @description Newest day first */
+            items: components["schemas"]["PayWaiting"][];
+            /** @description Fetches the following page; empty on the last */
+            next?: string;
+            /**
+             * Format: int64
+             * @description Every commission and claim still to approve, filters aside: the Pay chip's count
+             */
+            total: number;
         };
         Payout: {
             /**
@@ -3448,12 +4302,12 @@ export interface components {
             photos?: components["schemas"]["ChatPhotoInput"][] | null;
             /**
              * Format: uuid
-             * @description Old phones' quoted reply in the chat; new ones reply in a thread
+             * @description With thread: the message of that thread it answers, quoted above it (task 166). Alone: old phones' quoted reply in the chat
              */
             replyTo?: string;
             /**
              * Format: uuid
-             * @description A reply in this message's thread: it stays there, not in the chat (task 079)
+             * @description A reply in this message's thread: it stays there, not in the chat (task 079).
              */
             thread?: string;
         };
@@ -3500,6 +4354,13 @@ export interface components {
             /** Format: uri */
             endpoint: string;
             p256dh: string;
+        };
+        RateAssistantInputBody: {
+            /**
+             * @description None takes it back
+             * @enum {string}
+             */
+            rating: "good" | "bad" | "none";
         };
         ReadChatInputBody: {
             /**
@@ -3630,11 +4491,16 @@ export interface components {
             /** @description Empty clears it */
             phone: string;
         };
+        SetUacPushInputBody: {
+            off: boolean;
+        };
         SetUserChatGroupsInputBody: {
             /** @description Every group the person is in, the whole list */
             groups: string[] | null;
         };
         SettlePayoutInputBody: {
+            /** @description In place of paymentProofUrl: the path of the caller's own photo to the Assistant, copied to where these are kept */
+            assistantPhoto?: string;
             /** @description For the staff member, on their payslip */
             notes?: string;
             /** @description The transfer screenshot's address from POST /files (purpose payroll_proof); needed to pay */
@@ -3809,6 +4675,528 @@ export interface components {
             /** @description Open stores first, then by name */
             stores: components["schemas"]["StoreLive"][];
         };
+        SupplyBoughtLine: {
+            /** Format: int64 */
+            amount: number;
+            /** @description Bought the day of the last count: only the person knows whether it was in it */
+            ask?: boolean;
+            /** @description The last count already saw it: it does not add to what is left */
+            counted?: boolean;
+            /** Format: date */
+            countedOn?: string;
+            /** Format: int64 */
+            daysLeft?: number;
+            /**
+             * Format: uuid
+             * @description None in a preview
+             */
+            entryId?: string;
+            /**
+             * Format: uuid
+             * @description None for a new item in a preview
+             */
+            itemId?: string;
+            /**
+             * Format: int64
+             * @description After this; none: never counted
+             */
+            left?: number;
+            name: string;
+            /** @description The line made its item */
+            new?: boolean;
+            /** Format: int64 */
+            price?: number;
+            /** @description The same item, amount and day is saved already */
+            same?: boolean;
+            /**
+             * @description Preview: not the item's own unit; say how many of its own it is
+             * @enum {string}
+             */
+            unclear?: "unit";
+            /** @enum {string} */
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+        };
+        SupplyBuyInputBody: {
+            /** @description Only from the Office */
+            cost?: components["schemas"]["SupplyCost"];
+            /**
+             * Format: date
+             * @description The day it was bought; none: today
+             */
+            date?: string;
+            /** @description seen, from the preview: refused (preview_changed) when an item, a purchase or a count it rests on changed since */
+            expect?: string;
+            lines: components["schemas"]["SupplyBuyLine"][];
+            note?: string;
+        };
+        SupplyBuyLine: {
+            /** Format: int64 */
+            amount: number;
+            /** @description Whether the item's last count already saw it; none: by the date */
+            inCount?: boolean;
+            /** Format: uuid */
+            itemId?: string;
+            new?: components["schemas"]["SupplyItemFields"];
+            /**
+             * Format: int64
+             * @description Rupiah: this line's own, when there is a cost
+             */
+            price?: number;
+            /** @description The word said for what the amount is in; none: the item's own. Another than the item's own is refused, never worked out */
+            unit?: string;
+        };
+        SupplyBuyOutputBody: {
+            cost?: components["schemas"]["SupplyCostDone"];
+            lines: components["schemas"]["SupplyBoughtLine"][];
+            /** @description A preview's: send it back as expect */
+            seen: string;
+        };
+        SupplyCheckInputBody: {
+            /**
+             * Format: date-time
+             * @description When it was counted, at most a day ago; none: now
+             */
+            at?: string;
+            /** @description seen, from the preview: refused (preview_changed) when an item, a purchase or a count it rests on changed since */
+            expect?: string;
+            lines: components["schemas"]["SupplyCountLine"][];
+            /** @description The whole stock check, not only some items */
+            stockCheck?: boolean;
+        };
+        SupplyCheckOutputBody: {
+            lines: components["schemas"]["SupplyCountedLine"][];
+            /** @description A preview's: send it back as expect */
+            seen: string;
+        };
+        SupplyCost: {
+            /** @description What else it paid for, not kept in stock (soap): added to the spending's note */
+            also?: string;
+            /** @description In place of photo: the path of the caller's own photo to the Assistant; copied to the receipts */
+            assistantPhoto?: string;
+            /**
+             * Format: uuid
+             * @description The pocket's balance check it was already missing at (missing in the preview), so it is not counted twice
+             */
+            checkId?: string;
+            /**
+             * Format: uuid
+             * @description The pocket it was paid from
+             */
+            from: string;
+            /** @description The receipt's address, from POST /files (purpose reimbursement) */
+            photo?: string;
+            /**
+             * Format: int64
+             * @description Rupiah; none: the prices together
+             */
+            total?: number;
+        };
+        SupplyCostDone: {
+            /** @description That pocket was counted after this was bought and was short by at least this: ask whether it was this */
+            missing?: components["schemas"]["SupplyMissing"];
+            /**
+             * Format: int64
+             * @description The lines' own prices together, when given
+             */
+            prices?: number;
+            /**
+             * Format: uuid
+             * @description The spending made in Finance; none in a preview
+             */
+            spendingId?: string;
+            /** Format: int64 */
+            total: number;
+        };
+        SupplyCostInputBody: {
+            /** @description What else it paid for, not kept in stock (soap): added to the spending's note */
+            also?: string;
+            /** @description In place of photo: the path of the caller's own photo to the Assistant; copied to the receipts */
+            assistantPhoto?: string;
+            /**
+             * Format: uuid
+             * @description The pocket's balance check it was already missing at (missing in the preview), so it is not counted twice
+             */
+            checkId?: string;
+            entries: components["schemas"]["SupplyPrice"][];
+            /** @description seen, from the preview: refused (preview_changed) when an item, a purchase or a count it rests on changed since */
+            expect?: string;
+            /**
+             * Format: uuid
+             * @description The pocket it was paid from
+             */
+            from: string;
+            /** @description The receipt's address, from POST /files (purpose reimbursement) */
+            photo?: string;
+            /**
+             * Format: int64
+             * @description Rupiah; none: the prices together
+             */
+            total?: number;
+        };
+        SupplyCostOutputBody: {
+            /** @description That pocket was counted after this was bought and was short by at least this: ask whether it was this */
+            missing?: components["schemas"]["SupplyMissing"];
+            /**
+             * Format: int64
+             * @description The lines' own prices together, when given
+             */
+            prices?: number;
+            /** @description A preview's: send it back as expect */
+            seen: string;
+            /**
+             * Format: uuid
+             * @description The spending made in Finance; none in a preview
+             */
+            spendingId?: string;
+            /** Format: int64 */
+            total: number;
+        };
+        SupplyCountLine: {
+            /**
+             * Format: int64
+             * @description The full ones really there
+             */
+            counted: number;
+            /** Format: uuid */
+            itemId?: string;
+            new?: components["schemas"]["SupplyItemFields"];
+            /** @description The word said for what the amount is in; none: the item's own. Another than the item's own is refused, never worked out */
+            unit?: string;
+        };
+        SupplyCountedLine: {
+            /**
+             * Format: uuid
+             * @description None in a preview
+             */
+            checkId?: string;
+            /** Format: int64 */
+            counted: number;
+            /** Format: int64 */
+            daysLeft?: number;
+            /**
+             * Format: int64
+             * @description What the app thought; none at the first count
+             */
+            expected?: number;
+            /** Format: uuid */
+            itemId?: string;
+            name: string;
+            /** @description The line made its item */
+            new?: boolean;
+            /** @enum {string} */
+            unclear?: "unit";
+            /** @enum {string} */
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+        };
+        SupplyEntriesOutputBody: {
+            items: components["schemas"]["SupplyEntry"][];
+            next?: string;
+        };
+        SupplyEntry: {
+            /** Format: int64 */
+            amount: number;
+            /**
+             * Format: int64
+             * @description Before its latest change
+             */
+            amountBefore?: number;
+            /** Format: date-time */
+            changedAt?: string;
+            changedBy?: string;
+            /** @description The item's last count already saw it, so it does not add to what is left */
+            counted: boolean;
+            /**
+             * Format: date
+             * @description The day of the item's last count
+             */
+            countedOn?: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /**
+             * Format: date
+             * @description The day it was bought
+             */
+            date: string;
+            /** Format: uuid */
+            id: string;
+            item: string;
+            /** Format: uuid */
+            itemId: string;
+            note?: string;
+            /**
+             * Format: int64
+             * @description Rupiah: its own share, when known
+             */
+            price?: number;
+            /**
+             * Format: int64
+             * @description Rupiah: that whole spending
+             */
+            spending?: number;
+            /**
+             * Format: uuid
+             * @description The spending in Finance; none: no price yet
+             */
+            spendingId?: string;
+            /**
+             * Format: int64
+             * @description How many purchases it paid
+             */
+            spendingItems?: number;
+            /** @enum {string} */
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+        };
+        SupplyHistoryOutputBody: {
+            items: components["schemas"]["SupplyLine"][];
+        };
+        SupplyItem: {
+            /**
+             * Format: int64
+             * @description What came in since the last count, or ever when never counted
+             */
+            bought: number;
+            /** Format: date-time */
+            checkedAt?: string;
+            checkedBy?: string;
+            checkedByAvatar?: string;
+            /**
+             * Format: int64
+             * @description None: never counted, or nothing uses it by itself
+             */
+            daysLeft?: number;
+            /** @description Its picture, by the apps' own names; none: guessed from its name */
+            icon?: string;
+            /** Format: uuid */
+            id: string;
+            /** @description left is 0, but one is still in use */
+            lastOpen?: boolean;
+            /**
+             * Format: int64
+             * @description The full ones; may be below 0 (then it needs a count). None: never counted
+             */
+            left?: number;
+            /** @description It runs out in under lowDays */
+            low?: boolean;
+            name: string;
+            /**
+             * Format: double
+             * @description What a normal week uses, by the last 14 days
+             */
+            perWeek?: number;
+            /** @description The products it goes in; left out of a change: as they were */
+            products?: string[];
+            /**
+             * Format: double
+             * @description What a week would use by the recipe, when the counts say clearly otherwise
+             */
+            recipePerWeek?: number;
+            /**
+             * @description What is counted, in whole ones
+             * @enum {string}
+             */
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+            /** @description Warn before it runs out */
+            watched?: boolean;
+        };
+        SupplyItemFields: {
+            /** @description Its picture, by the apps' own names; none: guessed from its name */
+            icon?: string;
+            name: string;
+            /** @description The products it goes in; left out of a change: as they were */
+            products?: string[];
+            /**
+             * @description What is counted, in whole ones
+             * @enum {string}
+             */
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+            /** @description Warn before it runs out */
+            watched?: boolean;
+        };
+        SupplyLine: {
+            /** Format: int64 */
+            amount: number;
+            /** Format: int64 */
+            amountBefore?: number;
+            /** Format: date-time */
+            at: string;
+            createdBy: string;
+            /** Format: date */
+            date: string;
+            /**
+             * Format: int64
+             * @description check: what the app thought; none at the first
+             */
+            expected?: number;
+            /** Format: uuid */
+            id: string;
+            item: string;
+            /** Format: uuid */
+            itemId: string;
+            /** @enum {string} */
+            kind: "bought" | "check";
+            /** @description check: the item's latest, the only one that can be taken back */
+            latest?: boolean;
+            note?: string;
+            /**
+             * Format: int64
+             * @description Rupiah: its own share, when known
+             */
+            price?: number;
+            /**
+             * Format: int64
+             * @description Rupiah: that whole spending
+             */
+            spending?: number;
+            /**
+             * Format: uuid
+             * @description The spending in Finance; none: no price yet
+             */
+            spendingId?: string;
+            /**
+             * Format: int64
+             * @description How many purchases it paid
+             */
+            spendingItems?: number;
+            /**
+             * Format: uuid
+             * @description check: the stock check it was part of; none: one item by itself
+             */
+            stockCheckId?: string;
+            /** @enum {string} */
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+        };
+        SupplyLow: {
+            /** Format: int64 */
+            days: number;
+        };
+        SupplyMissing: {
+            /**
+             * Format: int64
+             * @description Rupiah still unexplained there
+             */
+            amount: number;
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            checkId: string;
+        };
+        SupplyOutputBody: {
+            /** @description This week's stock check, since Monday, is still to be done */
+            checkDue: boolean;
+            /** @description What runs out first, then the rest by name */
+            items: components["schemas"]["SupplyItem"][];
+            /** @description The last one */
+            lastCheck?: components["schemas"]["SupplyStockCheck"];
+            /**
+             * Format: int64
+             * @description Under this many days an item is low, the same for every item
+             */
+            lowDays: number;
+            /**
+             * Format: uuid
+             * @description The pocket last paid from; only in the Office
+             */
+            paidFrom?: string;
+            /** @description What we sell, to say what an item goes in */
+            products: components["schemas"]["SupplyProduct"][];
+        };
+        SupplyPrice: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int64
+             * @description Rupiah: this one's own
+             */
+            price?: number;
+        };
+        SupplyProduct: {
+            /** Format: uuid */
+            id: string;
+            imageUrl?: string;
+            name: string;
+            sold: boolean;
+        };
+        SupplyReceipt: {
+            /**
+             * Format: date
+             * @description The day on it, when it has one
+             */
+            date?: string;
+            /** Format: uuid */
+            id: string;
+            lines: components["schemas"]["SupplyReceiptLine"][];
+            /** @enum {string} */
+            status: "reading" | "done" | "failed";
+            /**
+             * Format: int64
+             * @description Rupiah; only in the Office
+             */
+            total?: number;
+        };
+        SupplyReceiptInputBody: {
+            /** @description Its address, from POST /files (purpose reimbursement) */
+            photo: string;
+        };
+        SupplyReceiptLine: {
+            /** Format: int64 */
+            amount: number;
+            /**
+             * Format: uuid
+             * @description The item it is; none: not on our list
+             */
+            itemId?: string;
+            /** @description As the receipt has it */
+            name: string;
+            /** @enum {string} */
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+        };
+        SupplyRecipe: {
+            groups: components["schemas"]["SupplyRecipeGroup"][];
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        SupplyRecipeGroup: {
+            lines: components["schemas"]["SupplyRecipeLine"][];
+            title: string;
+        };
+        SupplyRecipeGroupFields: {
+            lines: components["schemas"]["SupplyRecipeLineFields"][];
+            title: string;
+        };
+        SupplyRecipeLine: {
+            /** @description A line above already says it for these items: this one is not used */
+            again?: boolean;
+            /** @description In one cup: 40 g, about 2 g, to taste */
+            amount?: string;
+            /**
+             * Format: int64
+             * @description How many cups one is enough for, by this; none: not known
+             */
+            cups?: number;
+            /** @description What one pack or bottle holds: 1 kg, 25 cups */
+            holds?: string;
+            /** @description The items it is; none: not kept in Supply */
+            items?: string[];
+            /** @description In their own words; alone, a note */
+            what: string;
+        };
+        SupplyRecipeLineFields: {
+            /** @description In one cup: 40 g, about 2 g, to taste */
+            amount?: string;
+            /** @description What one pack or bottle holds: 1 kg, 25 cups */
+            holds?: string;
+            /** @description The items it is; none: not kept in Supply */
+            items?: string[];
+            /** @description In their own words; alone, a note */
+            what: string;
+        };
+        SupplyStockCheck: {
+            /** Format: date-time */
+            at: string;
+            by: string;
+        };
         Task: {
             assigneeAvatar?: string;
             /**
@@ -3946,6 +5334,8 @@ export interface components {
             name: string;
             owner: boolean;
             phone?: string;
+            /** @description Notifications in each app they may use; only for an admin reading one person with chat */
+            push?: components["schemas"]["UacPush"][] | null;
             /**
              * Format: date-time
              * @description When the account was made
@@ -3959,6 +5349,19 @@ export interface components {
             active: boolean;
             /** @description Exactly these of the tenant's stores */
             storeIds: string[];
+        };
+        UacPush: {
+            /** @enum {string} */
+            app: "seller" | "backoffice" | "center";
+            /** @description An admin turned them off */
+            off: boolean;
+            /** @description Their phone has them on */
+            on: boolean;
+            /**
+             * Format: date-time
+             * @description When that phone last opened the app
+             */
+            seenAt?: string;
         };
         UacSession: {
             /** @enum {string} */
@@ -3998,11 +5401,28 @@ export interface components {
             /** Format: int64 */
             ratePerCup?: number;
         };
+        UpdateSupplyEntryInputBody: {
+            /** Format: int64 */
+            amount: number;
+            /** Format: date */
+            date: string;
+            /** @description Whether the item's last count already saw it; none: by its date */
+            inCount?: boolean;
+            note?: string;
+        };
+        UpdateSupplyRecipeInputBody: {
+            groups: components["schemas"]["SupplyRecipeGroupFields"][];
+            /**
+             * Format: date-time
+             * @description updatedAt of the one this was changed from; none: there was none
+             */
+            seen?: string;
+        };
         UploadInputBody: {
             /** @enum {string} */
             contentType: "image/webp" | "image/jpeg";
             /** @enum {string} */
-            purpose: "daily_photo" | "report" | "request" | "reimbursement" | "payroll_proof" | "product_image" | "chat_photo";
+            purpose: "daily_photo" | "report" | "request" | "reimbursement" | "payroll_proof" | "product_image" | "chat_photo" | "assistant_photo";
             /**
              * Format: int64
              * @description Bytes, after the phone shrank it
@@ -4031,6 +5451,21 @@ export interface components {
         };
         UserChatGroupsOutputBody: {
             groups: components["schemas"]["UserChatGroup"][];
+        };
+        WaitingPreview: {
+            /** Format: int64 */
+            amount: number;
+            /**
+             * Format: int64
+             * @description Commissions and claims
+             */
+            count: number;
+            /**
+             * Format: int64
+             * @description People left out of the list
+             */
+            more?: number;
+            people: components["schemas"]["PreviewPerson"][];
         };
         WeatherHour: {
             /**
@@ -4425,6 +5860,342 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancelAssistantCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantCardOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    confirmAssistantCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantCardOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAssistantMessages: {
+        parameters: {
+            query?: {
+                /** @description From the previous page's next; empty for the first */
+                cursor?: string;
+                limit?: number;
+                /** @description Only rows changed after this (a list catching up) */
+                since?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMessagesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    askAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantAskInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantAskOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantReadInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAssistantStores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantStoresOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rateAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateAssistantInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProduct"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProduct"];
+                };
             };
             /** @description Error */
             default: {
@@ -6574,6 +8345,41 @@ export interface operations {
             };
         };
     };
+    decidePay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayDecisionsInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDayOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getPayslip: {
         parameters: {
             query?: never;
@@ -6927,6 +8733,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listPayWaiting: {
+        parameters: {
+            query?: {
+                /** @description Only this person's */
+                userId?: string;
+                /** @description Only from this day */
+                from?: string;
+                /** @description Only up to this day, included */
+                to?: string;
+                /** @description From the previous page's next; empty for the first */
+                cursor?: string;
+                limit?: number;
+                /** @description Only rows changed after this (a list catching up) */
+                since?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayWaitingOutputBody"];
+                };
             };
             /** @description Error */
             default: {
@@ -7561,6 +9410,716 @@ export interface operations {
             };
         };
     };
+    getSupply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkSupply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyCheckInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyCheckOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewCheckSupply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyCheckInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyCheckOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteSupplyCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    costSupply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyCostInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyCostOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewCostSupply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyCostInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyCostOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSupplyEntries: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                /** @description Only those without a price; only in the Office */
+                noPrice?: boolean;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyEntriesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    buySupply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyBuyInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyBuyOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewBuySupply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyBuyInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyBuyOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSupplyEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyEntry"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateSupplyEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSupplyEntryInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyEntry"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteSupplyEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSupplyHistory: {
+        parameters: {
+            query?: {
+                /** @description Only this item's */
+                item?: string;
+                /** @description All of that month; the latest 60 when left out */
+                month?: string;
+            };
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyHistoryOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createSupplyItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyItemFields"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyItem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateSupplyItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyItemFields"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyItem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteSupplyItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateSupplyLow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyLow"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyLow"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readSupplyReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyReceiptInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyReceipt"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSupplyReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyReceipt"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSupplyRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyRecipe"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateSupplyRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSupplyRecipeInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyRecipe"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listDueTasks: {
         parameters: {
             query?: {
@@ -8152,6 +10711,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setUacPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                userId: string;
+                app: "seller" | "backoffice" | "center";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetUacPushInputBody"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {

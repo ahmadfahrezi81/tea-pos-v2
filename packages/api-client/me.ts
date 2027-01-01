@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api, type components } from "./index";
+import { leave } from "./leave";
 import { retry, STALE } from "./query";
 
 export type Me = components["schemas"]["Me"];
@@ -23,8 +24,8 @@ async function fetchMe(): Promise<Me> {
     if (response?.ok) return (await response.json()) as Me;
     // Someone this app shuts out still gets /me, with why (me.shut); only a session of another app is refused.
     const signIn = () => {
-        window.location.assign("/login");
-        return new Error("not signed in");
+        void leave();
+        return new Error("not_signed_in");
     };
     if (response?.status === 401 || response?.status === 403) throw signIn();
     const { data, error } = await api.GET("/me", { signal: AbortSignal.timeout(ME_TIMEOUT_MS) });

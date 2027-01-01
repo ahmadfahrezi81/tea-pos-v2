@@ -40,6 +40,7 @@
         "from": "From",
         "note": "Note",
         "notePlaceholder": "Add details",
+        "photoFailed": "The photo didn't upload. Tap to try again.",
         "receipt": "Receipt photo",
         "saving": "Saving…",
         "removeTitle": "Remove this?",
@@ -117,7 +118,7 @@
         "onlyLatest": "Only the latest count of a pocket can be removed.",
         "removeCount": "Remove this count",
         "removeCountTitle": "Remove this count?",
-        "removeCountBody": "The pocket goes back to its count before this one, and what explained it is removed too.",
+        "removeCountBody": "The pocket goes back to its count before this one, and what explained it is removed too. What was bought for Supply stays.",
         "flow": {
             "in": "Money in",
             "out": "Money out",

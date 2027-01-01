@@ -11,8 +11,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -21,10 +23,12 @@ import (
 // Purpose is what a photo is for: it decides the bucket and who may upload.
 type Purpose struct {
 	Bucket string
-	// Roles allowed to upload; empty means anyone signed in.
-	Roles []string
+	// OfficeAdmin: only the Office's admins upload it; else anyone signed in.
+	OfficeAdmin bool
 	// Store photos are kept under their store, which must be the tenant's.
 	ByStore bool
+	// Own photos are kept in this folder, under their person.
+	Own string
 	// Private photos are read through a short-lived signed address only.
 	Private bool
 }
@@ -35,9 +39,11 @@ var Purposes = map[string]Purpose{
 	"report":        {Bucket: "store-reports", ByStore: true, Private: true},
 	"request":       {Bucket: "store-requests", ByStore: true, Private: true},
 	"reimbursement": {Bucket: "reimbursements", Private: true},
-	"payroll_proof": {Bucket: "payroll-proofs", Roles: []string{"ADMIN"}, Private: true},
-	"product_image": {Bucket: "product-images", Roles: []string{"ADMIN"}},
+	"payroll_proof": {Bucket: "payroll-proofs", OfficeAdmin: true, Private: true},
+	"product_image": {Bucket: "product-images", OfficeAdmin: true},
 	"chat_photo":    {Bucket: "chat-photos", Private: true},
+	// The Assistant's, removed after 30 days (task 143).
+	"assistant_photo": {Bucket: "chat-photos", Own: "assistant", Private: true},
 }
 
 // MaxBytes is the buckets' own limit. The phone shrinks each photo to about 0.4 MB first.
@@ -65,9 +71,9 @@ func NewStorage(supabaseURL, secretKey string) *Storage {
 	return &Storage{URL: strings.TrimSuffix(supabaseURL, "/"), Key: secretKey, HTTP: &http.Client{Timeout: 10 * time.Second}}
 }
 
-// Path is where a photo goes: the tenant, its store when it has one, then a name of time
+// Path is where a photo goes: the tenant, its folder (a store, or one person's own), then a name of time
 // and randomness, as the old app names them. Never the phone's own file name.
-func Path(tenantID, storeID, contentType string) string {
+func Path(tenantID, folder, contentType string) string {
 	ext := "jpg"
 	if contentType == "image/webp" {
 		ext = "webp"
@@ -75,8 +81,8 @@ func Path(tenantID, storeID, contentType string) string {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 	name := fmt.Sprintf("%d-%s.%s", time.Now().UnixMilli(), hex.EncodeToString(b), ext)
-	if storeID != "" {
-		return tenantID + "/" + storeID + "/" + name
+	if folder != "" {
+		return tenantID + "/" + folder + "/" + name
 	}
 	return tenantID + "/" + name
 }
@@ -90,6 +96,42 @@ func (s *Storage) SignUpload(ctx context.Context, bucket, path string) (string, 
 		return "", err
 	}
 	return s.URL + "/storage/v1" + out.URL, nil
+}
+
+// Read is a photo's bytes.
+func (s *Storage) Read(ctx context.Context, bucket, path string) ([]byte, error) {
+	resp, err := s.do(ctx, http.MethodGet, "/object/"+bucket+"/"+escape(path), nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	return io.ReadAll(io.LimitReader(resp.Body, MaxBytes))
+}
+
+// Copy puts a second copy of a photo in another bucket.
+func (s *Storage) Copy(ctx context.Context, bucket, path, toBucket, toPath string) error {
+	resp, err := s.do(ctx, http.MethodPost, "/object/copy", map[string]any{
+		"bucketId": bucket, "sourceKey": path, "destinationBucket": toBucket, "destinationKey": toPath,
+	})
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}
+
+// deleteAtOnce is Storage's own limit.
+const deleteAtOnce = 1000
+
+// Delete removes photos for good; one already gone is fine.
+func (s *Storage) Delete(ctx context.Context, bucket string, paths []string) error {
+	for some := range slices.Chunk(paths, deleteAtOnce) {
+		resp, err := s.do(ctx, http.MethodDelete, "/object/"+bucket, map[string]any{"prefixes": some})
+		if err != nil {
+			return err
+		}
+		resp.Body.Close()
+	}
+	return nil
 }
 
 // SignRead is a private photo's address for a while.
@@ -170,26 +212,42 @@ func (s *Storage) PublicURL(bucket, path string) string {
 var ErrNotConfigured = errors.New("files: SUPABASE_SECRET_KEY is not set")
 
 func (s *Storage) post(ctx context.Context, path string, body, out any) error {
-	if s == nil || s.Key == "" {
-		return ErrNotConfigured
-	}
-	b, _ := json.Marshal(body)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.URL+"/storage/v1"+path, bytes.NewReader(b))
+	resp, err := s.do(ctx, http.MethodPost, path, body)
 	if err != nil {
 		return err
 	}
+	defer resp.Body.Close()
+	return json.NewDecoder(resp.Body).Decode(out)
+}
+
+// do is one call to Storage, its answer 200; the caller closes the body.
+func (s *Storage) do(ctx context.Context, method, path string, body any) (*http.Response, error) {
+	if s == nil || s.Key == "" {
+		return nil, ErrNotConfigured
+	}
+	var send io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		send = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, s.URL+"/storage/v1"+path, send)
+	if err != nil {
+		return nil, err
+	}
 	req.Header.Set("apikey", s.Key)
 	req.Header.Set("Authorization", "Bearer "+s.Key)
-	req.Header.Set("Content-Type", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	resp, err := s.HTTP.Do(req)
 	if err != nil {
-		return fmt.Errorf("storage: %w", err)
+		return nil, fmt.Errorf("storage: %w", err)
 	}
-	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("storage: status %d", resp.StatusCode)
+		resp.Body.Close()
+		return nil, fmt.Errorf("storage: status %d", resp.StatusCode)
 	}
-	return json.NewDecoder(resp.Body).Decode(out)
+	return resp, nil
 }
 
 func escape(path string) string {

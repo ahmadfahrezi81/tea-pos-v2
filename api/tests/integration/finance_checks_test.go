@@ -17,8 +17,6 @@ import (
 func TestFinanceCheckRemove(t *testing.T) {
 	pool := testkit.DB(t)
 	a := testkit.NewAPI(t, pool, "")
-	grantArea(t, pool, testkit.AdminA, "finance", "admin")
-	grantArea(t, pool, testkit.GuestA, "finance", "guest")
 	admin := testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice"))
 	guest := testkit.Session(a.SignIn(t, testkit.GuestA, "backoffice"))
 	n := 0

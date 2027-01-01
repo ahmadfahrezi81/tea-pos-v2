@@ -131,14 +131,14 @@ const money = new Intl.NumberFormat("id-ID", {
     maximumFractionDigits: 0,
 });
 
-/** `Rp 15.000`. Rupiah in Indonesian style whatever the language. */
 /** A count with the same thousands mark as money, whatever the language: `6.203`. */
 export function formatCount(n: number): string {
     return count.format(Math.round(n));
 }
 
+/** `Rp 15.000`, never split over two lines. Rupiah in Indonesian style whatever the language. */
 export function formatMoney(amount: number): string {
-    return money.format(amount).replace(/^Rp\s*/, "Rp ");
+    return money.format(amount).replace(/^Rp\s*/, "Rp\u00a0");
 }
 
 /** `2026-10-22` plus `n` days (negative goes back), as a calendar day. */

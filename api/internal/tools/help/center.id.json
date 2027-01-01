@@ -1,0 +1,88 @@
+[
+    {
+        "id": "start",
+        "title": "Mulai",
+        "topics": [
+            {
+                "id": "signin",
+                "title": "Masuk",
+                "points": [
+                    "Masuk dengan akun Google yang sudah diberi akses oleh pemilik.",
+                    "Aplikasi terbuka di Masak."
+                ],
+                "if": "Kalau muncul tulisan tidak bisa pakai aplikasi ini, minta pemilik memberi akses Tea-Center."
+            },
+            {
+                "id": "tasks",
+                "title": "Tugasmu",
+                "points": [
+                    "Masak menampilkan tugasmu hari ini.",
+                    "Ketuk tugas untuk menandai selesai; ketuk lagi untuk membatalkan.",
+                    "Hanya tugas hari ini yang bisa ditandai."
+                ]
+            },
+            {
+                "id": "chat",
+                "title": "Chat",
+                "points": [
+                    "Chat sama dengan chat di aplikasi lain.",
+                    "Angka merah di tab berarti ada pesan baru."
+                ]
+            }
+        ]
+    },
+    {
+        "id": "supply",
+        "title": "Supply",
+        "topics": [
+            {
+                "id": "supply",
+                "title": "Yang tersisa",
+                "points": [
+                    "Yang paling cepat habis ada di atas. Merah artinya menipis, lingkaran penuh artinya dua minggu atau lebih.",
+                    "Cup yang terjual mengurangi barang dengan sendirinya, sesuai minuman yang memakainya: di halamannya, tekan Ubah di samping Dipakai di. Catat hanya yang dibeli.",
+                    "Tekan Lihat semua barang untuk sisanya, atau cari. Barang baru: tombol ⋮ di samping pencarian, lalu Barang baru.",
+                    "Barang yang belum pernah dihitung tertulis Hitung: tekan, lalu isi sisanya berapa."
+                ]
+            },
+            {
+                "id": "supply-low",
+                "title": "Stok menipis",
+                "points": [
+                    "Merah artinya menipis: cukup untuk kurang dari 3 hari, kecuali admin di Office memasang angka lain.",
+                    "Mau VIP dikabari di pagi hari? Tekan barangnya, ⋯ di atas, Ubah barang, lalu nyalakan Kabari VIP kalau hampir habis.",
+                    "VIP juga dikabari kalau sebelum hari libur sisanya kurang dari seminggu, dan kalau harganya naik."
+                ],
+                "if": "Kalau tertulis Hanya kalau harganya naik: tidak ada minuman yang memakainya, atau belum pernah dihitung, jadi aplikasi tidak tahu cukup untuk berapa lama."
+            },
+            {
+                "id": "supply-stock-check",
+                "title": "Cek stok, setiap Senin",
+                "points": [
+                    "Tekan Waktunya cek stok di paling atas Supply. Tulisannya tetap ada sampai cek stok week ini disimpan.",
+                    "Semua barang sudah diisi dengan perkiraan kami. Ubah yang salah saja, dengan −, + atau diketik, lalu Simpan cek stok.",
+                    "Setiap cek stok membuat perkiraan week berikutnya lebih tepat."
+                ],
+                "if": "Kalau mau cek stok di hari lain: tombol +, lalu Cek stok."
+            },
+            {
+                "id": "supply-bought",
+                "title": "Ada yang dibeli",
+                "points": [
+                    "Tekan tombol +, lalu Tambah pembelian. Tekan yang kamu beli, isi berapa, lalu Simpan.",
+                    "Ada struknya? Tekan Isi dari foto struk. Daftarnya terisi sendiri, dan semuanya masih bisa diubah sebelum disimpan.",
+                    "Belum ada di daftar? Tekan Barang baru, di akhir daftar. Jumlahnya salah? Tekan pembeliannya di Riwayat untuk mengubah atau menghapus."
+                ],
+                "if": "Kalau muncul Sebelum disimpan: jawab apakah barangnya sudah ada waktu hitungan terakhir, supaya tidak terhitung dua kali."
+            },
+            {
+                "id": "supply-check",
+                "title": "Angkanya salah",
+                "points": [
+                    "Tekan barangnya, lalu Sesuaikan. Ketik angka yang benar, atau pakai − dan +, lalu Simpan. Ini tidak disimpan sebagai pembelian.",
+                    "Salah isi? Ubah saja lagi. Atau tekan Penyesuaian terbarunya di Riwayat, lalu Batalkan hitungan ini."
+                ]
+            }
+        ]
+    }
+]

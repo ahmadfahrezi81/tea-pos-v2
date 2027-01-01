@@ -12,6 +12,7 @@ import (
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/middleware"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/realtime"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
@@ -103,7 +104,7 @@ func registerAuth(api huma.API, d Deps) {
 			name = user.Email
 		}
 		err = d.Queries.CreatePendingUser(ctx, store.CreatePendingUserParams{
-			ID: id, Email: user.Email, FullName: name,
+			ID: id, Email: user.Email, FullName: domain.ShortName(name),
 			AvatarUrl: pgtype.Text{String: user.Metadata.AvatarURL, Valid: user.Metadata.AvatarURL != ""},
 		})
 		if err != nil {

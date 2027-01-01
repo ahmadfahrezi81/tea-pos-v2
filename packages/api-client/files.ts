@@ -46,7 +46,7 @@ export async function uploadPhoto(
     throw lastError instanceof Error ? lastError : new Error("upload_failed");
 }
 
-/** XMLHttpRequest, not fetch: only it reports upload progress. */
+/** XMLHttpRequest, not fetch: only it reports upload progress. Both failures are the connection's (`isConnection`). */
 function put(url: string, body: Blob, type: string, onProgress?: (f: number) => void) {
     return new Promise<void>((done, fail) => {
         const xhr = new XMLHttpRequest();
@@ -55,8 +55,8 @@ function put(url: string, body: Blob, type: string, onProgress?: (f: number) => 
         xhr.setRequestHeader("x-upsert", "false");
         xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
         xhr.onload = () => (xhr.status < 300 ? done() : fail(new Error(`upload ${xhr.status}`)));
-        xhr.onerror = () => fail(new Error("network"));
-        xhr.ontimeout = () => fail(new Error("timeout"));
+        xhr.onerror = () => fail(new DOMException("network", "TimeoutError"));
+        xhr.ontimeout = () => fail(new DOMException("timeout", "TimeoutError"));
         xhr.timeout = 60_000;
         xhr.send(body);
     });

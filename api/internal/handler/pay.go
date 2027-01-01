@@ -15,6 +15,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/idem"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/page"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/realtime"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
@@ -38,6 +39,48 @@ func registerPay(api huma.API, d Deps) {
 			out := &contract.PayPendingOutput{}
 			out.Body.Count = int(n)
 			return out, err
+		})
+
+	route(api, op("listPayWaiting", http.MethodGet, "/waiting", "The commissions and claims still to approve, newest day first, a page at a time"), payAccess,
+		func(ctx context.Context, in *contract.PayWaitingInput) (*contract.PayWaitingOutput, error) {
+			caller, _ := auth.CallerFrom(ctx)
+			cursor, err := page.Decode(in.Cursor)
+			if err != nil {
+				return nil, errBadCursor
+			}
+			arg := store.ListPayWaitingParams{
+				TenantID: caller.TenantID, CursorID: cursor.ID, RowLimit: int32(in.Limit + 1),
+				FromDate:   pgtype.Date{Time: time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true},
+				ToDate:     pgtype.Date{Time: time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true},
+				CursorDate: pgtype.Date{Time: cursor.At, Valid: true},
+			}
+			if in.UserID != "" {
+				_ = arg.UserID.Scan(in.UserID)
+			}
+			if in.From != "" {
+				_ = arg.FromDate.Scan(in.From)
+			}
+			if in.To != "" {
+				_ = arg.ToDate.Scan(in.To)
+			}
+			rows, err := d.Queries.ListPayWaiting(ctx, arg)
+			if err != nil {
+				return nil, err
+			}
+			total, err := d.Queries.CountPayPending(ctx, caller.TenantID)
+			if err != nil {
+				return nil, err
+			}
+			p := page.Map(page.Rows(rows, in.Limit, func(r store.ListPayWaitingRow) page.Cursor {
+				return page.Cursor{At: r.Date.Time, ID: r.ID}
+			}), func(r store.ListPayWaitingRow) contract.PayWaiting {
+				return contract.PayWaiting{Kind: r.Kind, ID: r.ID.String(), Date: r.Date.Time.Format(time.DateOnly),
+					UserID: r.UserID.String(), Name: r.UserName, Store: r.StoreName, Amount: r.Amount,
+					Cups: int(r.Cups), Type: r.ClaimType, Notes: r.Notes}
+			})
+			out := &contract.PayWaitingOutput{}
+			out.Body.Items, out.Body.Next, out.Body.Total = p.Items, p.Next, int(total)
+			return out, nil
 		})
 
 	route(api, op("getPayPeriod", http.MethodGet, "/period", "The current pay period and what it owes the selling staff"), payAccess,

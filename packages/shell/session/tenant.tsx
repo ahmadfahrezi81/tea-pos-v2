@@ -121,26 +121,29 @@ export function useFlag(key: string): boolean {
     return useTenant()?.flags[key] ?? false;
 }
 
-/**
- * The user's level in this app here, and whether it lets them change things: a guest only
- * looks. The screen hides what they cannot do; Go refuses it anyway (auth.App on every route).
- */
 /** The tenant in the address, as its slug ('' before it is known). */
 export function useSlug(): string {
     return useTenant()?.tenant.slug ?? "";
 }
 
-export function useAccess(area?: "tasks" | "finance"): {
+/**
+ * The user's level in this app here: a guest looks, `canWrite` does the daily work (a member and
+ * up), `admin` also manages (pay, stores, people). The screen hides what they cannot do; Go refuses
+ * it anyway (auth.App on every route).
+ */
+export function useAccess(): {
     level: string;
     canWrite: boolean;
+    admin: boolean;
     owner: boolean;
 } {
     const { id } = useApp();
     const tenant = useTenant()?.tenant;
-    const level = tenant?.access[area ?? (id as keyof Tenant["access"])] ?? "";
+    const level = tenant?.access[id as keyof Tenant["access"]] ?? "";
     return {
         level,
         canWrite: level === "member" || level === "admin",
+        admin: level === "admin",
         owner: tenant?.owner ?? false,
     };
 }

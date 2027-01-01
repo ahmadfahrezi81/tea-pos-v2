@@ -39,25 +39,64 @@ var (
 
 type txKey struct{}
 
+type tryKey struct{}
+
+// Try marks a call made only to hear whether the write would be refused: it runs in its transaction,
+// which is then undone. A write that has none is refused.
+func Try(ctx context.Context) context.Context { return context.WithValue(ctx, tryKey{}, true) }
+
+// Trying: this call is undone, so nothing outside its transaction may change.
+func Trying(ctx context.Context) bool { return ctx.Value(tryKey{}) != nil }
+
+type savedKey struct{}
+
+// Saved marks a call that only asks for the answer this key was saved with: nothing runs, and 404 is never saved.
+func Saved(ctx context.Context) context.Context { return context.WithValue(ctx, savedKey{}, true) }
+
+// work is the write's transaction, and what waits for its commit.
+type work struct {
+	tx    pgx.Tx
+	after []func()
+}
+
 // Queries is q inside the write's transaction on an Idempotent route (its change and its saved
 // answer commit together), q itself anywhere else.
 func Queries(ctx context.Context, q *store.Queries) *store.Queries {
-	if tx, ok := ctx.Value(txKey{}).(pgx.Tx); ok {
-		return q.WithTx(tx)
+	if w, ok := ctx.Value(txKey{}).(*work); ok {
+		return q.WithTx(w.tx)
 	}
 	return q
 }
 
 // Tx is the write's transaction on an Idempotent route (to queue a job with it: jobs.Insert).
 func Tx(ctx context.Context) (pgx.Tx, bool) {
-	tx, ok := ctx.Value(txKey{}).(pgx.Tx)
-	return tx, ok
+	w, ok := ctx.Value(txKey{}).(*work)
+	if !ok {
+		return nil, false
+	}
+	return w.tx, true
+}
+
+// AfterCommit runs fn once the write's change is saved, never if it is undone; at once outside an
+// Idempotent route.
+func AfterCommit(ctx context.Context, fn func()) {
+	if w, ok := ctx.Value(txKey{}).(*work); ok {
+		w.after = append(w.after, fn)
+		return
+	}
+	fn()
 }
 
 // Middleware runs after the access check, on routes whose Access is Idempotent.
 func Middleware(pool *pgxpool.Pool) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
 		access, _ := auth.AccessOf(ctx.Operation())
+		trying := Trying(ctx.Context()) && ctx.Method() != http.MethodGet
+		if trying && (!access.SavedOnce || pool == nil) {
+			slog.ErrorContext(ctx.Context(), "tried a write that cannot be undone", "operation", ctx.Operation().OperationID)
+			write(ctx, errInternal)
+			return
+		}
 		if !access.SavedOnce || pool == nil {
 			next(ctx)
 			return
@@ -93,6 +132,22 @@ func run(ctx huma.Context, next func(huma.Context), pool *pgxpool.Pool, user pgt
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(c)) }()
 	q := store.New(pool).WithTx(tx)
+	if Trying(c) {
+		held := hold(ctx, tx, body)
+		next(held)
+		flush(ctx, held.status, held.out.Bytes())
+		return
+	}
+
+	if c.Value(savedKey{}) != nil {
+		if a, err := q.GetIdempotentAnswer(c, store.GetIdempotentAnswerParams{UserID: user, Key: key}); err == nil && a.Status.Valid {
+			ctx.SetHeader("Idempotent-Replayed", "true")
+			flush(ctx, int(a.Status.Int16), a.Body)
+			return
+		}
+		ctx.SetStatus(http.StatusNotFound)
+		return
+	}
 
 	first, err := q.ClaimIdempotencyKey(c, store.ClaimIdempotencyKeyParams{UserID: user, Key: key, RequestHash: hash})
 	if err != nil {
@@ -110,7 +165,7 @@ func run(ctx huma.Context, next func(huma.Context), pool *pgxpool.Pool, user pgt
 		write(ctx, errInternal)
 		return
 	}
-	held := &capture{inner: huma.WithValue(ctx, txKey{}, tx), body: bytes.NewReader(body), status: http.StatusOK}
+	held := hold(ctx, tx, body)
 	next(held)
 	// A failure that may be passing (5xx) is not kept: the next try runs again.
 	if held.status >= 500 {
@@ -124,6 +179,7 @@ func run(ctx huma.Context, next func(huma.Context), pool *pgxpool.Pool, user pgt
 			write(ctx, errInternal)
 			return
 		}
+		held.work.after = nil
 	}
 	err = q.SaveIdempotentAnswer(c, store.SaveIdempotentAnswerParams{
 		UserID: user, Key: key,
@@ -138,6 +194,9 @@ func run(ctx huma.Context, next func(huma.Context), pool *pgxpool.Pool, user pgt
 		slog.ErrorContext(c, "idempotency: save", "err", err)
 		write(ctx, errInternal)
 		return
+	}
+	for _, fn := range held.work.after {
+		fn()
 	}
 	flush(ctx, held.status, held.out.Bytes())
 }
@@ -182,10 +241,16 @@ type inner = huma.Context
 // capture holds the handler's answer until its transaction commits.
 type capture struct {
 	inner
+	work        *work
 	body        io.Reader
 	status      int
 	contentType string
 	out         bytes.Buffer
+}
+
+func hold(ctx huma.Context, tx pgx.Tx, body []byte) *capture {
+	w := &work{tx: tx}
+	return &capture{inner: huma.WithValue(ctx, txKey{}, w), work: w, body: bytes.NewReader(body), status: http.StatusOK}
 }
 
 func (c *capture) BodyReader() io.Reader { return c.body }
