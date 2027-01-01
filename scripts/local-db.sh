@@ -22,7 +22,7 @@ if ! "$PG/pg_isready" -h localhost -p "$PORT" -q; then
     if [ ! -d "$DIR" ]; then
         LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 "$PG/initdb" -D "$DIR" -U postgres --auth=trust --locale=en_US.UTF-8 >/dev/null
     fi
-    "$PG/pg_ctl" -D "$DIR" -o "-p $PORT -k /tmp" -l "$LOG/postgres.log" start >/dev/null
+    LC_ALL=en_US.UTF-8 "$PG/pg_ctl" -D "$DIR" -o "-p $PORT -k /tmp" -l "$LOG/postgres.log" start >/dev/null
 fi
 
 if [ "${FRESH:-}" = 1 ] || [ -z "$("$PG/psql" "$URL" -Atc "SELECT to_regclass('public.users')")" ]; then

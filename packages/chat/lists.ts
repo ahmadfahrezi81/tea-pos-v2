@@ -52,6 +52,23 @@ export function splitLists(text: string): Block[] {
     return blocks;
 }
 
+const odd = (text: string, mark: string) => text.split(mark).length % 2 === 0;
+
+/** A paragraph's sentences and lines, each with the space after it; bold and code are never cut in two. */
+export function sentencesIn(text: string): string[] {
+    const out: string[] = [];
+    let now = "";
+    for (const [i, s] of text.split(/([.!?…]\s+|\n+)/).entries()) {
+        now += s;
+        // Every second piece is what ends a sentence.
+        if (i % 2 === 0 || odd(now, "*") || odd(now, "`")) continue;
+        out.push(now);
+        now = "";
+    }
+    if (now) out.push(now);
+    return out;
+}
+
 // "Rent: Rp 3.500.000", "Kedai A: 62 cups, not closed": a name, an amount, what is said about it.
 const AMOUNT =
     /^([^:]{1,40}): ([-−+]?Rp\s?\d[\d.]*|[-−+]?\d[\d.,]*%?(?: \p{L}+)?)(?:(?:, | (?=[(—–]))(.+))?$/u;
