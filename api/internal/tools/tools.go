@@ -48,6 +48,8 @@ type Session struct {
 	Me contract.MeTenant
 	// Language is the person's, en or id: help prefers it on a tie.
 	Language string
+	// Asked is the language of their question, en or id, empty when its words don't tell.
+	Asked string
 	// UserID is the person's, read by SignIn: a preview is theirs alone.
 	UserID string
 	// Name is the person's full name, read by SignIn.

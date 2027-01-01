@@ -159,6 +159,18 @@ func TestAssistantPutRight(t *testing.T) {
 		use(`change_money {"action":"spend","amount":1000,"type":"utilities","from":"cash","date":"tomorrow"}`),
 		use(`change_tasks {"action":"add","person":"Seller A","title":"Buy ice"}`), say("Not the spending.")}}, `{"text":"do this please"}`)
 	said("Not the spending.")
+	// Five are the most in one answer: only its own words say what is still to do (task 169).
+	five := []string{}
+	for _, name := range []string{"Melon", "Mango", "Peach", "Grape", "Apple"} {
+		five = append(five, `change_stock {"action":"add_item","item":"`+name+`","unit":"bottle"}`)
+	}
+	do("Here are the first 4.", five[:4]...)
+	said("Check each one, then tap its button.")
+	do("Here are the first 5. Tell me when to do Lemon.", five...)
+	said("Here are the first 5. Tell me when to do Lemon.")
+	// A pocket's name after English is no Indonesian message.
+	k.turn(&script{steps: []func(int) (model.Answer, error){use(`change_money {"action":"spend","amount":1000,"type":"utilities","from":"cash"}`), say("Siap.")}}, `{"text":"Tunai"}`)
+	said("Tap Save if it's right.")
 }
 
 // TestAssistantChangeInVIP: a colleague without the Office sees that a card is there, not the money on it.

@@ -22,3 +22,30 @@ func TestLanguage(t *testing.T) {
 		}
 	}
 }
+
+func TestLanguageAfter(t *testing.T) {
+	english := []string{"Which pocket was it paid from: Tunai, Bank or Tabungan?", "catat ya"}
+	indonesian := []string{"Gula", "Dibayar dari mana: Cash atau Bank?"}
+	for _, c := range []struct {
+		text   string
+		before []string
+		want   string
+	}{
+		{"Tunai", english, "en"},
+		{"Kedai Melati", english, "en"},
+		{"Gula 5", english, "en"},
+		{"gula habis", english, "id"},
+		{"dari kas", english, "id"},
+		{"ya", english, "id"},
+		{"cash", indonesian, "id"},
+		{"cash please", indonesian, "en"},
+		{"ok", indonesian, "id"},
+		{"", english, "en"},
+		{"Tunai", nil, "id"},
+		{"cash", nil, ""},
+	} {
+		if got := LanguageAfter(c.text, c.before); got != c.want {
+			t.Errorf("LanguageAfter(%q, %q) = %q, want %q", c.text, c.before, got, c.want)
+		}
+	}
+}
