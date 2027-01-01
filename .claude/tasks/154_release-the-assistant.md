@@ -1,6 +1,14 @@
 # Task 154 — The Assistant, in production
 
-**Status: planned 2026-12-24, waiting on the owner's review. After every check on the testing page and the Help guide (task 146).**
+**Status: in progress. The owner said start 2027-01-01. Steps 1 to 4 done that day on a branch, not on staging yet; left: the Help guide (task 146), What's new, the release.**
+
+**Done 2027-01-01:**
+
+- **Steps 1 and 2:** in `railway.ts` and `internal/config`. `ASSISTANT_MODELS`, `ASSISTANT_HOSTS` and `ASSISTANT_DAILY_CAP_USD` have defaults in Go, so production needs only the signing key, which the owner added to Infisical
+- **Step 3:** the production image, built locally: refuses to start with a model key and no signing key, and with a test sign-in key; `/auth/test` and `/mcp` answer 404; the worker starts
+- **Step 4:** on last night's backup of production restored locally (deleted after): all 19 migrations ran, each under 0.1 s, no row lost; one Office guest became a member, as task 147 planned; the levels ran twice with the same result. The version live now (2026.12.17) answered every read address on that database as before, with the Assistant's messages in its chats, so going back is safe
+- **The model:** all 247 evals, 242 passed. Three failures were checks out of date (a month with a loss, a general question it may now answer), one was a fair question back, and one was real: a message that asks eight things ran out of room and got no answer. An answer may now be 4,000 tokens, not 2,000. The five again, four times each: 20 of 20
+- **Honesty:** 90 answers, all read. No number made up; one line had nothing behind it ("Mondays are usually the slowest")
 
 ## The goal
 
@@ -20,8 +28,8 @@ One release with everything since 2026.12.17: the Assistant, Office levels, Supp
 
 ## Owner's part, all before the release PR merges
 
-- **OpenRouter:** the owner tops up the credit (2026-12-24: good testing matters more than what it costs). The workspace's budget of $5 a month is a setting of its own and has to go up too, to at least $10, or it stops the Assistant whatever the credit is
-- **Infisical, `prod`, folder `/app`:** `OPENROUTER_API_KEY` is there. Add what is missing of `ASSISTANT_SIGNING_KEY` (`openssl rand -hex 32`, a new one, not staging's), `ASSISTANT_MODELS`, `ASSISTANT_HOSTS` and `ASSISTANT_DAILY_CAP_USD`
+- **OpenRouter:** the owner tops up the credit (2026-12-24: good testing matters more than what it costs). The workspace's budget of $5 a month is a setting of its own and has to go up too, to $15 (production at most about $8, staging's key $4), or it stops the Assistant whatever the credit is
+- **Infisical, `prod`, folder `/app`:** `OPENROUTER_API_KEY` and `ASSISTANT_SIGNING_KEY` are there (2027-01-01); the rest have defaults
 - **The Approve** of the migrations, and the merge
 - **Afterwards in UAC:** the one other Office admin becomes a member
 

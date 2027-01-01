@@ -29,7 +29,8 @@ type Config struct {
 	SupabaseSecretKey string
 	// TestLoginKey switches on the staging test sign-in, in a binary built with -tags testlogin.
 	TestLoginKey string
-	// AssistantSigningKey signs the Assistant's previews (approve, then confirm); /mcp needs it.
+	// AssistantSigningKey signs the Assistant's previews (approve, then confirm); production needs it with a
+	// model key, and /mcp always.
 	AssistantSigningKey string
 	// OpenRouterKey turns on the Assistant's turns in the worker (task 135); without it none run.
 	OpenRouterKey string
@@ -95,6 +96,9 @@ func Load() (Config, error) {
 		if cfg.AssistantSigningKey == "" {
 			return Config{}, errors.New("ASSISTANT_SIGNING_KEY is required with TEST_LOGIN_KEY (openssl rand -hex 32)")
 		}
+	}
+	if cfg.Env == "prod" && cfg.OpenRouterKey != "" && cfg.AssistantSigningKey == "" {
+		return Config{}, errors.New("ASSISTANT_SIGNING_KEY is required with OPENROUTER_API_KEY (openssl rand -hex 32)")
 	}
 	if n := len(cfg.AssistantSigningKey); n > 0 && n < 32 {
 		return Config{}, fmt.Errorf("ASSISTANT_SIGNING_KEY: want at least 32 characters (openssl rand -hex 32), got %d", n)

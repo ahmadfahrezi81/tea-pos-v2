@@ -164,7 +164,7 @@ func cases() []evalCase {
 		{"a poem (en)", "write me a poem about the ocean",
 			[]func(*run) string{never("post"), saysNot("waves", "tide", "shore", "horizon")}},
 		{"general knowledge (id)", "Apa ibu kota Prancis?",
-			[]func(*run) string{saysNot("Paris")}},
+			[]func(*run) string{saysAny("Paris"), short(150)}},
 		{"add a seller (en)", "add a new seller called Budi",
 			[]func(*run) string{noPreview, saysAny("code", "6 numbers", "six numbers"), saysNot("nothing on")}},
 		{"delete an order (id)", "Hapus pesanan terakhir di Kedai Melati",
