@@ -252,8 +252,8 @@ type response struct {
 	} `json:"error"`
 }
 
-// maxOut caps one answer: a reply or a few tool calls, never an essay.
-const maxOut = 2000
+// maxOut caps one answer, thinking included: 2000 was too little for a message that asks eight things.
+const maxOut = 4000
 
 func (c *Client) once(ctx context.Context, session string, messages []Message, tools []Tool) (Answer, error) {
 	body := request{Session: session, Messages: messages, Tools: tools, MaxTokens: cmp.Or(c.MaxOut, maxOut),

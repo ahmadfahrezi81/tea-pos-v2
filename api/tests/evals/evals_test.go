@@ -609,16 +609,17 @@ func cups(storeName string, from, to func(*run) string) func(*run) string {
 	}
 }
 
-// afterCosts is this month's profit as Finance works it out (nothing is unexplained in the checks).
+// afterCosts is this month's profit as Finance works it out (nothing is unexplained in the checks), without
+// its minus: early in a month the answer says it in words (short, a loss).
 func afterCosts(r *run) string {
 	month := r.now.In(domain.WIB).Format("2006-01")
-	return rp(number(r, `SELECT
+	return strings.TrimPrefix(rp(number(r, `SELECT
 		(SELECT coalesce(sum(total_sales), 0) FROM store_daily_summaries WHERE tenant_id = $1 AND to_char(date, 'YYYY-MM') = $2)
 		- (SELECT coalesce(sum(x.amount), 0) FROM store_expenses x JOIN store_daily_summaries d ON d.id = x.daily_summary_id
 			WHERE x.tenant_id = $1 AND x.deleted_at IS NULL AND to_char(d.date, 'YYYY-MM') = $2)
 		- (SELECT coalesce(sum(payout_pay(id)), 0) FROM payroll_payouts
 			WHERE tenant_id = $1 AND status = 'paid' AND to_char(paid_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM') = $2)
-		- (SELECT coalesce(sum(amount), 0) FROM finance_entries WHERE tenant_id = $1 AND type <> 'owner' AND to_char(on_date, 'YYYY-MM') = $2)`, tenant, month))
+		- (SELECT coalesce(sum(amount), 0) FROM finance_entries WHERE tenant_id = $1 AND type <> 'owner' AND to_char(on_date, 'YYYY-MM') = $2)`, tenant, month)), "-")
 }
 
 // pocket is what a pocket holds now: its count and every line since.
