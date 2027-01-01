@@ -1,6 +1,6 @@
 # Task 168 — The Assistant's answer comes in so you can see it
 
-**Status: built 2027-01-01, the owner said go 2027-01-01, on its way to staging. Recorded on the iPhone simulator against a local copy of staging: a long answer (1.1 s, read from its question), a short one, one with a card (whole on the screen, thumbs last), and someone scrolled up (not moved). Unit, lint, typecheck, format: pass.**
+**Status: done 2027-01-01 (PR 311), on staging. Checked there in the Home Screen app on the iPhone simulator: the lines come in one by one, read from the question while the keyboard is open. Not checked: a real old phone, and a question that fails to send. Before the merge, recorded on the iPhone simulator against a local copy of staging: a long answer (1.1 s, read from its question), a short one, one with a card (whole on the screen, thumbs last), and someone scrolled up (not moved). Unit, lint, typecheck, format: pass.**
 
 ## The goal
 
