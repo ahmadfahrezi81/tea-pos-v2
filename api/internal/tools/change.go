@@ -167,14 +167,19 @@ func changes[In changeInput](t Tool, actions map[string]changeAction[In]) Tool {
 }
 
 // SameChange: the card now makes the same change to the same thing as the card was, made before it in
-// the same answer (put right, or made twice). Each is its answer and its preview.
-func SameChange(s *Session, wasContent, wasPreview, content, preview string) bool {
+// the same answer (put right, or made twice). Each is its answer and its preview; later: made after the
+// first one was read, not together with it.
+func SameChange(s *Session, wasContent, wasPreview, content, preview string, later bool) bool {
 	was, now := cardOnly(wasContent), cardOnly(content)
 	if len(was) == 0 || len(now) == 0 {
 		return false
 	}
 	if reflect.DeepEqual(was, now) {
 		return true
+	}
+	if a, err := domain.ReadSupplyPreview(wasPreview, s.SigningKey, time.Now()); err == nil {
+		b, err := domain.ReadSupplyPreview(preview, s.SigningKey, time.Now())
+		return err == nil && sameSupply(a, b, later)
 	}
 	a, b := readChange(s, wasPreview), readChange(s, preview)
 	if a == nil || b == nil || a.App != b.App || a.Method != b.Method || a.Path != b.Path ||

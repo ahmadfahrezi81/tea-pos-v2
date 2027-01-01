@@ -1,6 +1,6 @@
 # Task 167 — The Assistant: fixes from two people using it
 
-**Status: built 2026-12-31, not on staging yet. Integration, end-to-end and unit tests pass; about 60 questions to the real model, about 15 cents.**
+**Status: on staging since 2026-12-31 (PR 309), tried in the staging app on the iPhone simulator. Plan items 14 and 15, found after it, are built and not on staging yet.**
 
 ## The goal
 
@@ -25,6 +25,8 @@ Fix what went wrong when two people used the Assistant on staging for an evening
 11. **Illegal drugs** (25): the same no everywhere, in a thread too: no item, count, recipe, product or name for it. Once, in one line, without a lecture.
 12. **Answering someone tags them** (found while testing): a post that answers one message tags whoever wrote it, as Reply in the app does. It was left to the model, which forgot it in 2 of 3 tries.
 13. **Small ones** (26): renaming the owner says "only the owner can change their own name", not "keeps full access"; tool names never appear in an answer; "UAC" is the People screen.
+14. **A receipt made two cards** (found in the staging app, 2026-12-31). The model put the price of one pack where the line's price goes, saw the wrong total and made a second card, and both stayed: item 6 left purchases, counts and prices in Supply out. Now a later card for the same receipt, the same things on the same day with another price, or the same items counted again replaces the first. Two of the same bought twice, asked for at once, stay two cards. The tool also says the price is the whole line's.
+15. **Pay for "this month" on the 1st** (our own test failed on 2027-01-01). On the first day of a month, or of a week, the pay tool took "this month" for a date instead of saying it only knows pay periods. It says so every day now.
 
 ## Tests
 

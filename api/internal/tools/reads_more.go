@@ -614,7 +614,9 @@ func (s *Session) payPeriod(ctx context.Context, period string) (contract.PayPer
 		start = "current"
 	} else {
 		from, to, err := s.dates(start)
-		if err != nil || (from != to && !strings.HasSuffix(start, "_pay_period")) {
+		// On its first day, this month or this week is one day too.
+		oneDay := from == to && !strings.HasPrefix(start, "this_")
+		if err != nil || (!oneDay && !strings.HasSuffix(start, "_pay_period")) {
 			return contract.PayPeriodAt{}, errors.New("period: current, previous, this_pay_period, last_pay_period, or a date 2026-12-20")
 		}
 		start = from
