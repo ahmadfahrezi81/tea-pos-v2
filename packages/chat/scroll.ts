@@ -66,8 +66,9 @@ export function useChannelScroll({
         const was = lastNewest.current;
         lastNewest.current = newest;
         const added = was && newest !== was ? count - 1 - ids.lastIndexOf(was) : 0;
+        // A question that could not be sent brings the one before back: not a new answer.
         const question = answered !== lastAnswered.current ? answered : undefined;
-        lastAnswered.current = answered;
+        if (answered) lastAnswered.current = answered;
         if (!opened.current) {
             opened.current = true;
             placed.current = firstNew;

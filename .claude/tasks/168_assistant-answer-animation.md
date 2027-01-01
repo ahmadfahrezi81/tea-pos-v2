@@ -1,6 +1,6 @@
 # Task 168 — The Assistant's answer comes in so you can see it
 
-**Status: built 2027-01-01, not on staging yet: waiting on the owner's look at the video. Recorded on the iPhone simulator against a local copy of staging: a long answer (1.1 s, read from its question), a short one, one with a card (whole on the screen, thumbs last), and someone scrolled up (not moved). Unit, lint, typecheck, format: pass.**
+**Status: built 2027-01-01, the owner said go 2027-01-01, on its way to staging. Recorded on the iPhone simulator against a local copy of staging: a long answer (1.1 s, read from its question), a short one, one with a card (whole on the screen, thumbs last), and someone scrolled up (not moved). Unit, lint, typecheck, format: pass.**
 
 ## The goal
 
