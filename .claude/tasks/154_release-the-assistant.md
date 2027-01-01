@@ -1,6 +1,6 @@
 # Task 154 — The Assistant, in production
 
-**Status: in progress. The owner said start 2027-01-01. Steps 1 to 4 done that day on a branch, not on staging yet; left: the Help guide (task 146), What's new, the release.**
+**Status: in progress. The owner said start 2027-01-01. Steps 1 to 4 done that day, on staging (PR 312), where the eight-part question now gets its whole answer (19 s, $0.007); 2027.01.1 goes without the Help guide's rewrite (task 146; the owner's choice: Help has Supply and the Office levels already, only the Assistant is missing).**
 
 **Done 2027-01-01:**
 
