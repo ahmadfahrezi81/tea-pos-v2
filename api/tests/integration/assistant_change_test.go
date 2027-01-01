@@ -134,6 +134,24 @@ func TestAssistantPutRight(t *testing.T) {
 	if n := waiting("Clean up"); n != 1 {
 		t.Errorf("the very same twice: %d cards", n)
 	}
+	// A purchase with its price put right is one card, also from a price for one to one for all; the same
+	// bought twice, said at once, is two; an item counted again is one.
+	supplyKit{t: t, a: k.a, pool: k.pool, app: "backoffice", who: k.cookie, n: new(int)}.add(`{"name":"Sugar","unit":"pack"}`)
+	k.turn(&script{steps: []func(int) (model.Answer, error){
+		use(`buy {"lines":[{"item":"Sugar","amount":5,"price":17500}],"from":"cash"}`),
+		use(`buy {"lines":[{"item":"Sugar","amount":5,"price":87500}],"from":"cash"}`), say("Ready.")}}, `{"text":"do this please"}`)
+	said("Tap Save if it's right.")
+	if a, b := waiting(`"amount":17500`), waiting(`"amount":87500`); a != 0 || b != 1 {
+		t.Errorf("a price put right: %d and %d cards", a, b)
+	}
+	do("Ready.", `buy {"lines":[{"item":"Sugar","amount":2,"price":31000}],"from":"cash"}`, `buy {"lines":[{"item":"Sugar","amount":2,"price":32000}],"from":"cash"}`)
+	if a, b := waiting(`"amount":31000`), waiting(`"amount":32000`); a != 1 || b != 1 {
+		t.Errorf("two purchases of the same: %d and %d cards", a, b)
+	}
+	do("Ready.", `check {"lines":[{"item":"Sugar","counted":71}]}`, `check {"lines":[{"item":"Sugar","counted":72}]}`)
+	if a, b := waiting(`"amount":71`), waiting(`"amount":72`); a != 0 || b != 1 {
+		t.Errorf("one count put right: %d and %d cards", a, b)
+	}
 	do("The task is ready, the spending is not.", `change_tasks {"action":"add","person":"Seller A","title":"Buy ice"}`, `change_money {"action":"spend","amount":1000,"type":"utilities","from":"cash","date":"tomorrow"}`)
 	said("The task is ready, the spending is not.")
 	// Refused first, and never put right: still its own words.

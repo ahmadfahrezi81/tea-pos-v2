@@ -260,6 +260,7 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 			return "", err
 		}
 		messages = append(messages, reply)
+		step := len(messages) - 1
 		if !hasTools {
 			return "", nil
 		}
@@ -285,7 +286,7 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 			}
 			messages = append(messages, model.Message{Role: "tool", Content: content, ToolCallID: c.ID, Name: c.Function.Name})
 			if preview != "" {
-				if err := r.oneCard(ctx, turn, s, messages, &made, madeCard{c.Function.Name, preview, len(messages) - 1}); err != nil {
+				if err := r.oneCard(ctx, turn, s, messages, &made, madeCard{c.Function.Name, preview, len(messages) - 1, step}); err != nil {
 					return "", err
 				}
 			}
@@ -311,6 +312,8 @@ func (r *Runner) loop(ctx context.Context, turn store.GetAssistantTurnRow, st *s
 type madeCard struct {
 	tool, preview string
 	at            int
+	// step is the reply that asked for it.
+	step int
 }
 
 // replacedCard is what the model reads instead of a card a later one of the same answer put right.
@@ -322,7 +325,7 @@ func (r *Runner) oneCard(ctx context.Context, turn store.GetAssistantTurnRow, s 
 	stand := []madeCard{now}
 	for _, was := range *made {
 		m := &messages[was.at]
-		if was.tool != now.tool || !tools.SameChange(s, m.Content, was.preview, messages[now.at].Content, now.preview) {
+		if was.tool != now.tool || !tools.SameChange(s, m.Content, was.preview, messages[now.at].Content, now.preview, now.step > was.step) {
 			stand = append(stand, was)
 			continue
 		}

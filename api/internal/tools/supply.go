@@ -226,7 +226,7 @@ type SupplyLineIn struct {
 type BuyLine struct {
 	SupplyLineIn
 	Amount  int    `json:"amount" jsonschema:"how many were bought, whole ones. A receipt's Gula 1kg x5 is 5"`
-	Price   int64  `json:"price,omitempty" jsonschema:"what this line cost, whole Rupiah, only when they or the receipt said it"`
+	Price   int64  `json:"price,omitempty" jsonschema:"what the whole line cost, not one of them (5 x 17.500 is 87500), whole Rupiah, only when they or the receipt said it"`
 	InCount string `json:"inCount,omitempty" jsonschema:"only after buy told you to ask and they answered: yes when it was already there at the last count, no when it came after"`
 }
 
@@ -574,6 +574,50 @@ func (s *Session) signSupply(out SupplyCardOutput, route string, body any) (Supp
 	out.Expires = wibTime(p.Expires) + " WIB"
 	out.Ask = "Show the person every line, the date and the money, and ask. Call confirm with this preview only after they say yes; it ends at " + out.Expires + "."
 	return out, nil
+}
+
+// sameSupply: now is the purchase, count or price that was is, put right. Buying the same again is a
+// purchase of its own, unless it is the same receipt, or made after the first with only its price changed.
+func sameSupply(was, now domain.SupplyPreview, later bool) bool {
+	type saved struct {
+		Date  string
+		Lines []struct {
+			ItemID string
+			New    *struct{ Name string }
+			Amount int
+		}
+		Entries []struct{ ID string }
+		Cost    struct{ AssistantPhoto string }
+	}
+	var a, b saved
+	if was.Route != now.Route || json.Unmarshal([]byte(was.Body), &a) != nil || json.Unmarshal([]byte(now.Body), &b) != nil {
+		return false
+	}
+	receipt := a.Cost.AssistantPhoto != "" && a.Cost.AssistantPhoto == b.Cost.AssistantPhoto
+	if !receipt && a.Date != b.Date || was.Route == "entries" && !receipt && !later {
+		return false
+	}
+	things := func(x saved) map[string]int {
+		out := map[string]int{}
+		for _, l := range x.Lines {
+			name := l.ItemID
+			if l.New != nil {
+				name = folded(l.New.Name)
+			}
+			out[name] += l.Amount
+		}
+		for _, e := range x.Entries {
+			out[e.ID] = 0
+		}
+		return out
+	}
+	has := things(b)
+	for name, amount := range things(a) {
+		if n, ok := has[name]; !ok || was.Route == "entries" && !receipt && n != amount {
+			return false
+		}
+	}
+	return true
 }
 
 // confirmSupply saves what a Supply card showed: every line, or none.
