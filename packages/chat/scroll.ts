@@ -12,6 +12,8 @@ const NEAR_PX = 40;
 const EARLIER_MARGIN = "600px";
 /** Room kept above a message jumped to: the sticky day and the New messages line. */
 const ABOVE = 72;
+/** Room kept above a question whose long answer is read from its start. */
+const ABOVE_QUESTION = 8;
 
 /**
  * Where the reader is in a channel (task 068c): it opens at the first unread (else the newest),
@@ -24,6 +26,7 @@ export function useChannelScroll({
     jumpTo,
     sent,
     place,
+    answered,
 }: {
     /** Every message shown, oldest first, held and waiting. */
     ids: string[];
@@ -35,6 +38,8 @@ export function useChannelScroll({
     sent: number;
     /** Where the reader was before opening a thread: back from it, the chat opens there. */
     place?: Place;
+    /** The last question, once it has its answer: one too long for the screen is read from its start. */
+    answered?: string;
 }) {
     const end = useRef<HTMLDivElement>(null);
     const opened = useRef(false);
@@ -45,11 +50,14 @@ export function useChannelScroll({
     const newest = ids.at(-1);
     const count = ids.length;
     const lastSent = useRef(sent);
+    const lastAnswered = useRef(answered);
     const [away, setAway] = useState(false);
     const [fresh, setFresh] = useState(0);
     const awayRef = useRef(false);
     /** The reader is at the newest: what grows or comes in keeps them there. */
     const following = useRef(true);
+    /** On its way to a question's top: the down arrow waits for where it ends. */
+    const moving = useRef(false);
 
     useLayoutEffect(() => {
         const s = scroller();
@@ -58,6 +66,8 @@ export function useChannelScroll({
         const was = lastNewest.current;
         lastNewest.current = newest;
         const added = was && newest !== was ? count - 1 - ids.lastIndexOf(was) : 0;
+        const question = answered !== lastAnswered.current ? answered : undefined;
+        lastAnswered.current = answered;
         if (!opened.current) {
             opened.current = true;
             placed.current = firstNew;
@@ -95,11 +105,28 @@ export function useChannelScroll({
             toEnd(s, true);
             return;
         }
+        if (question && !awayRef.current) {
+            const el = messageEl(question);
+            const from = (x: Element) =>
+                x.getBoundingClientRect().top - s.getBoundingClientRect().top - ABOVE_QUESTION;
+            // The answer is the row after its question: whole on the screen, its end is the place to be.
+            if (el && below(s) > from(el.nextElementSibling ?? el)) {
+                // What grows from here on (a photo, the thumbs) no longer pulls to the end.
+                following.current = false;
+                moving.current = true;
+                s.scrollTo({ top: s.scrollTop + from(el), behavior: "smooth" });
+                setTimeout(() => {
+                    moving.current = false;
+                    s.dispatchEvent(new Event("scroll"));
+                }, 500);
+            } else toEnd(s);
+            return;
+        }
         if (added <= 0 || added >= count) return;
         if (!awayRef.current) toEnd(s);
         else setFresh((n) => n + added);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- ids change with newest
-    }, [newest, count, firstNew, jumpTo, sent]);
+    }, [newest, count, firstNew, jumpTo, sent, answered]);
 
     useEffect(() => {
         const s = scroller();
@@ -108,7 +135,7 @@ export function useChannelScroll({
         let content = s.scrollHeight;
         const onScroll = () => {
             // Mid-resize (the keyboard sliding) says nothing about where the reader is.
-            if (s.clientHeight !== height) return;
+            if (s.clientHeight !== height || moving.current) return;
             // An answer growing in just before this event is not the reader leaving the bottom.
             if (following.current && content - s.scrollTop - s.clientHeight < NEAR_PX) return;
             const gap = below(s);

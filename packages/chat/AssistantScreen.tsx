@@ -59,6 +59,7 @@ import {
     FloatingDay,
     MessageList,
     MessageText,
+    piecesIn,
     riseAfter,
     Row,
     SendButton,
@@ -144,6 +145,7 @@ function AssistantChat() {
         ids: chat.data ? [...items.map((m) => m.id), ...(asking ? [asking.at] : [])] : [],
         sent,
         place,
+        answered: working ? undefined : last?.question?.id,
     });
     const { top: earlierTop, busy: earlierBusy } = useEarlier(
         () => loadEarlierAnswers(queryClient, slug),
@@ -367,8 +369,11 @@ function Answer({
     const { question: q, answer: a, cards } = turn;
     // Watched while it worked: its answer comes in. One already there when the chat opened never moves.
     const [rising] = useState(isWorking(q?.status));
-    const part = (i: number) =>
-        rising ? { className: "mt-2 animate-rise-in", style: riseAfter(i) } : { className: "mt-2" };
+    const words = a?.text ? keepMoney(a.text) : "";
+    const pieces = rising ? piecesIn(words) : 0;
+    /** What comes after the words, in its turn. */
+    const after = (i: number) => (rising ? riseAfter(pieces + i) : undefined);
+    const extras = cards.length + (a?.link ? 1 : 0);
     const { handlers, pressing } = useHold(() => a && onHold(a));
     const failed = q?.status === "failed" ? (FAILURES[q.error ?? ""] ?? OURS) : undefined;
     const askAgain = q && onAsk ? () => onAsk(askedBefore(q)) : undefined;
@@ -394,11 +399,15 @@ function Answer({
     else
         body = (
             <>
-                {a?.text && <MessageText answer rising={rising} text={keepMoney(a.text)} />}
+                {words && <MessageText answer rising={rising} text={words} />}
                 {cards.map(
                     (m, i) =>
                         m.card && (
-                            <div key={m.id} {...part(i + 1)}>
+                            <div
+                                key={m.id}
+                                className={`mt-2 ${after(i)?.className ?? ""}`}
+                                style={after(i)?.style}
+                            >
                                 <DecisionCard
                                     id={m.id}
                                     card={m.card}
@@ -409,11 +418,18 @@ function Answer({
                         ),
                 )}
                 {a?.link && (
-                    <div {...part(1)}>
+                    <div
+                        className={`mt-2 ${after(cards.length)?.className ?? ""}`}
+                        style={after(cards.length)?.style}
+                    >
                         <ScreenCard link={a.link} />
                     </div>
                 )}
-                {a && newest && <Thumbs rating={a.rating} onRate={(r) => onRate(a, r)} />}
+                {a && newest && (
+                    <div {...after(extras + 1)}>
+                        <Thumbs rating={a.rating} onRate={(r) => onRate(a, r)} />
+                    </div>
+                )}
             </>
         );
     return (

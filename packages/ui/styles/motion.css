@@ -13,6 +13,8 @@
     --animate-sheet-out: sheet-out 200ms ease-in both;
     /* A card popping into place. */
     --animate-pop-in: pop-in 200ms var(--ease-drawer) both;
+    /* A step's check, once it is done. */
+    --animate-check-pop: check-pop 320ms ease-out 80ms both;
     /* A toast: rises into place. */
     --animate-rise-in: rise-in 220ms var(--ease-drawer) both;
     --animate-rise-out: rise-out 150ms ease-in both;
@@ -54,6 +56,16 @@
         from {
             opacity: 0;
             transform: scale(0.95);
+        }
+    }
+    @keyframes check-pop {
+        from {
+            opacity: 0;
+            transform: scale(0.3);
+        }
+        60% {
+            opacity: 1;
+            transform: scale(1.25);
         }
     }
     @keyframes slide-up {

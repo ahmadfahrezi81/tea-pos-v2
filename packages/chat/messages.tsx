@@ -13,7 +13,7 @@ import {
 } from "react";
 
 import { withEmoji } from "./emoji/Twemoji";
-import { amountsIn, splitLists } from "./lists";
+import { amountsIn, sentencesIn, splitLists, type Block } from "./lists";
 import { marksIn } from "./marks";
 
 // What every message list is made of: a chat's, a thread's, the Assistant's.
@@ -93,8 +93,38 @@ function Draft({ text, children }: { text: string; children: ReactNode }) {
     );
 }
 
-/** Each part of a new answer starts a little after the one above it; a long one doesn't keep anyone waiting. */
-export const riseAfter = (part: number) => ({ animationDelay: `${Math.min(part, 5) * 70}ms` });
+const RISE = "animate-rise-in [animation-duration:450ms]";
+
+/** A new answer's pieces come in one after another; from the 10th on together, so a long one keeps nobody waiting. */
+export const riseAfter = (piece: number) => ({
+    className: RISE,
+    style: { animationDelay: `${Math.min(piece, 9) * 120}ms` },
+});
+
+/** The Assistant's words in blocks, and where each one starts among the pieces that come in. */
+function answerBlocks(text: string) {
+    let from = 0;
+    return splitLists(text)
+        .flatMap((b): Block[] =>
+            // Paragraphs apart: a smaller gap than an empty line.
+            b.kind === "text"
+                ? b.text.split("\n\n").map((s, i) => ({ ...b, text: s, gap: b.gap || i > 0 }))
+                : [b],
+        )
+        .map((b) => {
+            const at = from;
+            from +=
+                b.kind === "list"
+                    ? b.items.length
+                    : b.kind === "text"
+                      ? sentencesIn(b.text).length
+                      : 1;
+            return { ...b, from: at, to: from };
+        });
+}
+
+/** How many pieces an answer's words come in as: what follows them starts after. */
+export const piecesIn = (text: string) => answerBlocks(text).at(-1)?.to ?? 0;
 
 /**
  * What someone wrote, its lists, quotes and marks drawn. `draw` lights a line's mentions and emoji.
@@ -113,17 +143,14 @@ export function MessageText({
     draw?: Draw;
     className?: string;
     answer?: boolean;
-    /** It just arrived: its parts rise in, one after another. */
+    /** An answer that just arrived: its sentences and lines come in, one after another. */
     rising?: boolean;
     /** After the last word: "(edited)". */
     children?: ReactNode;
 }) {
-    const blocks = splitLists(text).flatMap((b) =>
-        // An answer's paragraphs apart: a smaller gap than an empty line.
-        b.kind === "text" && answer
-            ? b.text.split("\n\n").map((s, i) => ({ ...b, text: s, gap: b.gap || i > 0 }))
-            : [b],
-    );
+    const blocks = answer
+        ? answerBlocks(text)
+        : splitLists(text).map((b) => ({ ...b, from: 0, to: 0 }));
     const line = (s: string) => <Line text={s} draw={draw} links={!answer} />;
     if (!answer && blocks.every((b) => b.kind === "text"))
         return (
@@ -136,20 +163,36 @@ export function MessageText({
         <div className={className}>
             {blocks.map((b, i) => {
                 const tail = i === blocks.length - 1 && children;
-                const part = {
-                    className: `${b.gap ? "mt-2.5" : i > 0 && b.kind !== "text" ? "mt-1" : ""} ${rising ? "animate-rise-in" : ""}`,
-                    style: rising ? riseAfter(i) : undefined,
-                };
+                const space = b.gap ? "mt-2.5" : i > 0 && b.kind !== "text" ? "mt-1" : "";
+                const rise = (j = 0) => (rising ? riseAfter(b.from + j) : undefined);
                 if (b.kind === "text")
                     return (
-                        <p key={i} {...part}>
-                            {line(b.text)}
+                        <p
+                            key={i}
+                            className={`${space} ${rise()?.className ?? ""}`}
+                            style={rise()?.style}
+                        >
+                            {rising
+                                ? sentencesIn(b.text).map((s, j) => (
+                                      <span
+                                          key={j}
+                                          className={j ? "animate-fade-in" : ""}
+                                          style={rise(j)?.style}
+                                      >
+                                          {line(s)}
+                                      </span>
+                                  ))
+                                : line(b.text)}
                             {tail}
                         </p>
                     );
                 if (b.kind === "quote")
                     return (
-                        <div key={i} {...part}>
+                        <div
+                            key={i}
+                            className={`${space} ${rise()?.className ?? ""}`}
+                            style={rise()?.style}
+                        >
                             {answer ? (
                                 <Draft text={b.text}>{line(b.text)}</Draft>
                             ) : (
@@ -161,12 +204,15 @@ export function MessageText({
                 const amounts = answer && amountsIn(b.items);
                 if (amounts)
                     return (
-                        <ul key={i} {...part}>
+                        <ul key={i} className={space}>
                             {amounts.map((r, j) => (
                                 <li
                                     key={j}
-                                    className="border-b border-slate-200 py-1.5 last:border-0"
-                                    style={{ paddingLeft: `${r.depth * 0.875}rem` }}
+                                    className={`border-b border-slate-200 py-1.5 last:border-0 ${rise(j)?.className ?? ""}`}
+                                    style={{
+                                        paddingLeft: `${r.depth * 0.875}rem`,
+                                        ...rise(j)?.style,
+                                    }}
                                 >
                                     <span className="flex items-baseline justify-between gap-3">
                                         <span className="min-w-0">{draw(r.name)}</span>
@@ -190,17 +236,14 @@ export function MessageText({
                 for (const x of b.items)
                     wide[x.depth] = Math.max(wide[x.depth]!, x.marker.length + 0.1, 1.75);
                 return (
-                    <ul
-                        key={i}
-                        style={part.style}
-                        className={`space-y-1 pl-2.5 ${part.className} ${i === 0 ? "mt-1" : ""}`}
-                    >
+                    <ul key={i} className={`space-y-1 pl-2.5 ${space} ${i === 0 ? "mt-1" : ""}`}>
                         {b.items.map((x, j) => (
                             <li
                                 key={j}
-                                className={`flex ${x.gap ? "pt-1" : ""}`}
+                                className={`flex ${x.gap ? "pt-1" : ""} ${rise(j)?.className ?? ""}`}
                                 style={{
                                     paddingLeft: `${wide.slice(0, x.depth).reduce((a, n) => a + n, 0)}ch`,
+                                    ...rise(j)?.style,
                                 }}
                             >
                                 <span

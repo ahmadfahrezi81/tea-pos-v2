@@ -109,12 +109,12 @@ export function Working({ since, steps }: { since: string; steps: Step[] }) {
                 .map((s) => (
                     <p
                         key={`${s.tool} ${s.about ?? ""}`}
-                        className="flex animate-fade-in items-start gap-2"
+                        className="flex animate-slide-from-left items-start gap-2"
                     >
                         <Check
                             size={18}
                             strokeWidth={3}
-                            className="mt-0.5 shrink-0 text-green-700"
+                            className="mt-0.5 shrink-0 animate-check-pop text-green-700"
                         />
                         <span className="min-w-0 wrap-anywhere">{line(s, s.times)}</span>
                     </p>
@@ -123,7 +123,10 @@ export function Working({ since, steps }: { since: string; steps: Step[] }) {
                 <span className="mt-0.5 shrink-0 animate-spin [animation-duration:2.4s]">
                     <AssistantFace size={18} bare />
                 </span>
-                <span key={now ? line(now) : ""} className="min-w-0 animate-fade-in wrap-anywhere">
+                <span
+                    key={now ? line(now) : ""}
+                    className="min-w-0 animate-slide-from-left wrap-anywhere"
+                >
                     {now ? `${line(now)}…` : t(slow ? "chat.stillWorking" : "chat.thinking")}
                 </span>
             </p>

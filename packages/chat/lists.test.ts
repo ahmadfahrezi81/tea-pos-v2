@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { amountsIn, splitLists } from "./lists";
+import { amountsIn, sentencesIn, splitLists } from "./lists";
 
 const lines = (text: string) =>
     splitLists(text).flatMap((b) =>
@@ -76,4 +76,17 @@ test("any other list stays a list", () => {
         "- 3 Dec: 2 days open\n- 4 Dec: 1 day",
     ])
         expect(amounts(text)).toBeUndefined();
+});
+
+test("a paragraph in sentences and lines, nothing lost and no bold cut in two", () => {
+    for (const [text, pieces] of [
+        ["It sold Rp 1.250.000. Best day: Sunday! Why?", 3],
+        ["One line\nand another", 2],
+        ["*Kedai A. did well*. The rest did not.", 2],
+        ["Only this", 1],
+    ] as const) {
+        const out = sentencesIn(text);
+        expect(out.join("")).toBe(text);
+        expect(out).toHaveLength(pieces);
+    }
 });
