@@ -1,6 +1,6 @@
 # Task 167 — The Assistant: fixes from two people using it
 
-**Status: on staging since 2026-12-31 (PR 309), tried in the staging app on the iPhone simulator. Plan items 14 and 15, found after it, are built and not on staging yet.**
+**Status: done 2027-01-01, on staging (PRs 309 and 310), tried in the staging app on the iPhone simulator.**
 
 ## The goal
 
