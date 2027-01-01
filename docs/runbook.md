@@ -53,6 +53,8 @@ Migrations only add, so older code runs against the newer schema.
 
 **Maintenance:** PostHog → **Feature flags** → `ops-maintenance` → switch it on (100% of users). Within about a minute and a half every seller sees the maintenance screen; admins still get in, to check. Switch it off the same way; the phones come back by themselves.
 
+**The Assistant off:** Infisical `prod`, `/app`: `ASSISTANT_DAILY_CAP_USD` at `0.0001`. Every question is told that today's limit is reached and nothing is spent; everything else keeps working. Remove it to switch back on (the default is $0.25 a day per business).
+
 **An uptime alert** (Better Stack, an email: production's `/api/health` through the app's address, every 3 minutes from four regions):
 
 1. `curl https://api-production-f3625.up.railway.app/health`: answers means Railway and Go are up, so the forwarder or Cloudflare is the problem (Cloudflare Pages → `tea-pos` → Functions logs)
