@@ -1,6 +1,6 @@
 # Task 154 — The Assistant, in production
 
-**Status: in progress. The owner said start 2027-01-01. Steps 1 to 4 done that day on a branch, not on staging yet; left: the Help guide (task 146), What's new, the release.**
+**Status: in progress. The owner said start 2027-01-01. Steps 1 to 4 done that day, on staging (PR 312), where the eight-part question now gets its whole answer (19 s, $0.007); left: the Help guide (task 146), What's new, the release.**
 
 **Done 2027-01-01:**
 
