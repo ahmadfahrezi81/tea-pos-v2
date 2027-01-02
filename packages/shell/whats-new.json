@@ -5,14 +5,14 @@
         "apps": ["backoffice"],
         "lines": {
             "en": [
-                "You can now talk to the Assistant instead of typing: tap the microphone.",
+                "You can now talk to the Assistant: tap the microphone, and it tidies up your words.",
                 "VIP now hears the same day when something in Supply runs low, new items too.",
                 "When you ask the Assistant for more than five changes at once, it now says which ones are still to do.",
                 "You can now see what the app sends by itself and where it goes: More, Settings, Automations.",
                 "You can now count something in Supply in grams, like loose tea."
             ],
             "id": [
-                "Kamu sekarang bisa bicara ke Asisten, tidak perlu mengetik: ketuk mikrofon.",
+                "Kamu sekarang bisa bicara ke Asisten: ketuk mikrofon, kata-katamu dirapikan otomatis.",
                 "VIP sekarang dikabari di hari yang sama kalau ada barang di Supply yang hampir habis, barang baru juga.",
                 "Kalau kamu minta lebih dari lima perubahan sekaligus, Asisten sekarang bilang mana yang belum dibuat.",
                 "Kamu sekarang bisa melihat apa yang dikirim aplikasi sendiri dan ke mana: Lainnya, Settings, Otomatis.",
@@ -26,13 +26,13 @@
         "apps": ["center"],
         "lines": {
             "en": [
-                "You can now talk to the Assistant instead of typing: tap the microphone.",
+                "You can now talk to the Assistant: tap the microphone, and it tidies up your words.",
                 "VIP now hears the same day when something in Supply runs low, new items too.",
                 "You can now count something in Supply in grams, like loose tea.",
                 "Typing and selecting text in chats is smoother."
             ],
             "id": [
-                "Kamu sekarang bisa bicara ke Asisten, tidak perlu mengetik: ketuk mikrofon.",
+                "Kamu sekarang bisa bicara ke Asisten: ketuk mikrofon, kata-katamu dirapikan otomatis.",
                 "VIP sekarang dikabari di hari yang sama kalau ada barang di Supply yang hampir habis, barang baru juga.",
                 "Kamu sekarang bisa menghitung barang di Supply per gram, misalnya teh.",
                 "Mengetik dan memilih teks di chat sekarang lebih lancar."
@@ -45,11 +45,11 @@
         "apps": ["seller"],
         "lines": {
             "en": [
-                "You can now talk to the Assistant instead of typing: tap the microphone.",
+                "You can now talk to the Assistant: tap the microphone, and it tidies up your words.",
                 "Typing and selecting text in chats is smoother."
             ],
             "id": [
-                "Kamu sekarang bisa bicara ke Asisten, tidak perlu mengetik: ketuk mikrofon.",
+                "Kamu sekarang bisa bicara ke Asisten: ketuk mikrofon, kata-katamu dirapikan otomatis.",
                 "Mengetik dan memilih teks di chat sekarang lebih lancar."
             ]
         }

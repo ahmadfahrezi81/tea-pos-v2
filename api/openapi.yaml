@@ -527,6 +527,25 @@ components:
       required:
         - at
       type: object
+    AssistantRecapInputBody:
+      additionalProperties: false
+      properties:
+        text:
+          maxLength: 2000
+          minLength: 1
+          type: string
+      required:
+        - text
+      type: object
+    AssistantRecapOutputBody:
+      additionalProperties: false
+      properties:
+        text:
+          description: The same, without fillers and repeats; as it was said when that could not be trusted
+          type: string
+      required:
+        - text
+      type: object
     AssistantRecordingInputBody:
       additionalProperties: false
       properties:
@@ -7191,6 +7210,41 @@ paths:
                 $ref: "#/components/schemas/Error"
           description: Error
       summary: "Start dictation: a key for one minute of Soniox, which the phone talks to itself"
+      tags:
+        - assistant
+      x-access:
+        tenant: true
+        repeatable: true
+        signedIn: true
+  /tenants/{tenant}/assistant/dictation/recap:
+    post:
+      operationId: recapAssistantDictation
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantRecapInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantRecapOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "What was said, once and clean: no fillers, repeats or restarts"
       tags:
         - assistant
       x-access:
