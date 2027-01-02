@@ -37,11 +37,18 @@ type AssistantMessagesOutput struct {
 // AssistantDictationOutput is what the phone needs to talk to Soniox itself (task 170).
 type AssistantDictationOutput struct {
 	Body struct {
-		Key       string   `json:"key" doc:"Works once, for a minute"`
-		Model     string   `json:"model"`
-		Languages []string `json:"languages"`
-		Words     []string `json:"words" doc:"Names and words to listen for"`
+		Key       string           `json:"key" doc:"Works once, for a minute"`
+		Model     string           `json:"model"`
+		Languages []string         `json:"languages"`
+		Words     []string         `json:"words" doc:"Names and words to listen for"`
+		About     []DictationAbout `json:"about" doc:"What people talk about here"`
 	}
+}
+
+// DictationAbout is one thing Soniox is told about the talk, in its own shape.
+type DictationAbout struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
 }
 
 // AssistantRecordingInput is a whole recording, for when live dictation did not work.
@@ -57,20 +64,6 @@ type AssistantRecordingInput struct {
 type AssistantRecordingOutput struct {
 	Body struct {
 		Text string `json:"text" doc:"Empty when nothing was said"`
-	}
-}
-
-// AssistantRecapInput is what dictation heard, to be tidied up (task 174).
-type AssistantRecapInput struct {
-	Tenant string `path:"tenant"`
-	Body   struct {
-		Text string `json:"text" minLength:"1" maxLength:"2000"`
-	}
-}
-
-type AssistantRecapOutput struct {
-	Body struct {
-		Text string `json:"text" doc:"The same, without fillers and repeats; as it was said when that could not be trusted"`
 	}
 }
 

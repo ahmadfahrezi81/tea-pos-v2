@@ -11,6 +11,7 @@ import {
     ChevronRight,
     ClipboardCheck,
     Package,
+    Scale,
     Sparkles,
     Wallet,
     type LucideIcon,
@@ -31,6 +32,7 @@ const KINDS: Record<ChatLink["kind"], { icon: LucideIcon; label: MessageKey }> =
     whats_new: { icon: Sparkles, label: "chat.linkWhatsNew" },
     waiting: { icon: ClipboardCheck, label: "chat.linkWaiting" },
     supply: { icon: Package, label: "chat.linkSupply" },
+    balance_check: { icon: Scale, label: "chat.linkBalance" },
     permissions: { icon: BellOff, label: "chat.linkPermissions" },
 };
 
@@ -59,6 +61,8 @@ export function linkTo(l: ChatLink, slug: string, app: string): string | null {
             return l.start && l.userId ? `/${slug}/pay/${l.start}/${l.userId}` : null;
         case "waiting":
             return `/${slug}/pay`;
+        case "balance_check":
+            return `/${slug}/finance/check`;
     }
 }
 

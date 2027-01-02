@@ -1,6 +1,6 @@
 # Task 176 — Notifications that arrive, and fail cleanly
 
-**Status: merged and live on staging 2027-01-02 (PR 322), its end-to-end tests pass. The iPhone simulator cannot turn notifications on: its own push service is not running. It showed one gap, fixed on `fix/push-no-answer`: a phone that never answers left Permissions without a switch; it now counts as off. Left: a real phone.**
+**Status: done, released 2027-01-02 (2027.01.2).**
 
 ## The goal
 

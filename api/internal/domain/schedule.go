@@ -67,6 +67,7 @@ const (
 	SupplyNewsMessage   = "supply_warning"
 	SupplyLowMessage    = "supply_low"
 	SupplyCheckMessage  = "supply_reminder"
+	BalanceCheckMessage = "balance_reminder"
 	PushReminderMessage = "push_reminder"
 )
 
@@ -86,6 +87,7 @@ var MessageSchedules = []MessageSchedule{
 	{SupplyLowMessage, Timing{From: 10 * 60, Until: 20 * 60, Every: 2 * 60}, 5 * 60, 21 * 60},
 	// Tuesday: once more when nobody did it.
 	{SupplyCheckMessage, Timing{From: 8 * 60, Until: 8 * 60, Days: []time.Weekday{time.Monday, time.Tuesday}}, 5 * 60, 21 * 60},
+	{BalanceCheckMessage, Timing{From: 9 * 60, Until: 9 * 60, Days: []time.Weekday{time.Monday}}, 5 * 60, 21 * 60},
 	{PushReminderMessage, Timing{From: 10 * 60, Until: 10 * 60, Days: []time.Weekday{time.Monday}}, 5 * 60, 21 * 60},
 }
 

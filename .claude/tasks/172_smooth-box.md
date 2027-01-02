@@ -1,6 +1,6 @@
 # Task 172 — A smooth message box
 
-**Status: built 2027-01-02 on `feat/dictation-words`, checked in Chrome slowed 6 times. Left: the feel on a real iPhone and an old Android, on staging.**
+**Status: done, released 2027-01-02 (2027.01.2). Left: the feel on an old Android.**
 
 ## The goal
 

@@ -301,7 +301,7 @@
                 "points": [
                     "Sistem mengirim hal yang dilihat aplikasi sendiri: cuaca tiap toko hari itu, gaji, dan yang baru.",
                     "Kartunya selalu diperbarui sendiri; perubahannya masuk ke thread-nya, dan itu memberi tahu chat.",
-                    "Apa yang dikirim, kapan, dan ke mana: Lainnya, Settings, Otomatis. Di sana terlihat apakah sudah terkirim, dan admin bisa mematikannya atau memilih jam lain.",
+                    "Apa yang dikirim, kapan, dan ke mana: Lainnya, Otomatis. Di sana terlihat apakah sudah terkirim, dan admin bisa mematikannya atau memilih jam lain.",
                     "Yang dikirim karena ada kejadian, seperti pembayaran gaji, juga ada di sana. Itu selalu nyala."
                 ]
             },
@@ -310,7 +310,7 @@
                 "title": "Bicara ke Asisten",
                 "points": [
                     "Ketuk mikrofon di kotak Asisten lalu bicara: kata-katamu muncul selagi kamu bicara.",
-                    "Setelah Stop, kata-katamu dirapikan: tanpa eh dan tanpa pengulangan.",
+                    "Garis ungu bergerak selama suaramu terdengar. Kalau diam saja, dekatkan HP-nya.",
                     "Tidak ada yang terkirim sendiri: baca, betulkan, lalu kirim.",
                     "Berhenti sendiri setelah satu menit."
                 ],

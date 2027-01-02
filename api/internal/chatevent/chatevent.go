@@ -37,6 +37,8 @@ const (
 	// Supply in VIP (task 151): what to buy in the morning, what to check in the evening.
 	SupplyLow   = "supply_low"
 	SupplyCheck = "supply_check"
+	// In the Inbox of the Office's members and admins, once a week (task 178).
+	BalanceCheck = "balance_check"
 	// In the Inbox of who has notifications on nowhere (task 176).
 	PushReminder = "push_reminder"
 )

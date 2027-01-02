@@ -32,7 +32,8 @@ function answer(root, pathname) {
  * `builds`: a version's name → its folder and its `version.json`. What a phone's state can say:
  * `build` (served now), `then` ({after, ...}: the rest of it after so many files), `delay` (ms per
  * file), `cut` (lose the signal after so many files), `off` (no signal at all), `says` (version.json of
- * another build), `versionDelay`, `tooOld` (426 to a build), `apiFail` (a path that answers 500).
+ * another build), `front` (the next front page is another build's), `versionDelay`, `tooOld` (426 to a
+ * build), `apiFail` (a path that answers 500).
  */
 export function serve({ builds, api, headers, cookie, port }) {
     const states = new Map();
@@ -110,7 +111,9 @@ export function serve({ builds, api, headers, cookie, port }) {
             return req.socket.destroy();
         }
         await wait(st.delay);
-        const { file, status } = answer(builds[st.build].dir, decodeURIComponent(url.pathname));
+        const build = (url.pathname === "/" && st.front) || st.build;
+        if (url.pathname === "/") st.front = null;
+        const { file, status } = answer(builds[build].dir, decodeURIComponent(url.pathname));
         if (url.pathname.startsWith("/assets/") && file.endsWith(".html"))
             st.asked.push(`gone ${url.pathname}`);
         res.writeHead(status, {

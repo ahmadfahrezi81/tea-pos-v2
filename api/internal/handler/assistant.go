@@ -251,6 +251,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 			}
 			out := &contract.AssistantDictationOutput{}
 			out.Body.Key, out.Body.Model, out.Body.Languages, out.Body.Words = key, dictation.Model, dictation.Languages, words
+			out.Body.About = dictation.About
 			return out, nil
 		})
 
@@ -280,35 +281,6 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 			}
 			out := &contract.AssistantRecordingOutput{}
 			out.Body.Text = text
-			return out, nil
-		})
-
-	route(api, op("recapAssistantDictation", http.MethodPost, "/dictation/recap", "What was said, once and clean: no fillers, repeats or restarts"), assistantAccess.Repeatable(),
-		func(ctx context.Context, in *contract.AssistantRecapInput) (*contract.AssistantRecapOutput, error) {
-			caller, _ := auth.CallerFrom(ctx)
-			if err := dictationOpen(ctx, d, caller); err != nil {
-				return nil, err
-			}
-			words, err := dictationWords(ctx, d.Queries, caller, in.Tenant)
-			if err != nil {
-				return nil, err
-			}
-			late, cancel := context.WithTimeout(ctx, recapWait)
-			defer cancel()
-			clean, cost, err := d.Dictation.Recap(late, in.Body.Text, words)
-			if err != nil {
-				slog.WarnContext(ctx, "dictation recap", "err", err)
-				return nil, errDictationOff
-			}
-			if err := d.Queries.AddAssistantDictation(ctx, store.AddAssistantDictationParams{TenantID: caller.TenantID, UserID: caller.UserID, Cost: cost}); err != nil {
-				return nil, err
-			}
-			if !domain.RecapKeeps(in.Body.Text, clean) {
-				slog.WarnContext(ctx, "dictation recap not used", "said", len(in.Body.Text), "clean", len(clean))
-				clean = in.Body.Text
-			}
-			out := &contract.AssistantRecapOutput{}
-			out.Body.Text = clean
 			return out, nil
 		})
 
@@ -344,9 +316,6 @@ const (
 	recordingUpload = 14 * time.Second
 	recordingWrite  = 14 * time.Second
 )
-
-// recapWait is as long as the phone waits: after it the words stay as they were said.
-const recapWait = 3 * time.Second
 
 // dictationOpen: it is on, and the business has not reached what its Assistant may cost today.
 func dictationOpen(ctx context.Context, d Deps, caller auth.Caller) error {

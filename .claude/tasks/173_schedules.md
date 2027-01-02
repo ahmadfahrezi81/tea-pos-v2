@@ -1,6 +1,6 @@
 # Task 173 — Schedules
 
-**Status: built 2027-01-02 on `feat/schedules`; the messages something triggers added the same day, at the owner's request, and the page renamed Automations.**
+**Status: done, released 2027-01-02 (2027.01.2).**
 
 ## The goal
 

@@ -24,7 +24,7 @@ import (
 func TestAssistantDictation(t *testing.T) {
 	pool := testkit.DB(t)
 	ctx := context.Background()
-	down, clean := false, ""
+	down := false
 	var sent []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
@@ -35,15 +35,13 @@ func TestAssistantDictation(t *testing.T) {
 		case r.URL.Path == "/key":
 			w.WriteHeader(http.StatusCreated)
 			_, _ = io.WriteString(w, `{"api_key":"snx_temp_1","expires_at":"2027-01-02T00:00:00Z"}`)
-		case r.URL.Path == "/chat":
-			_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"`+clean+`"},"finish_reason":"stop"}],"usage":{"cost":0.0001}}`)
 		default:
 			_, _ = io.WriteString(w, `{"text":" \"Berapa cups kemarin?\" ","usage":{"cost":0.0003}}`)
 		}
 	}))
 	defer srv.Close()
-	d := dictation.New("soniox", "openrouter", []string{"some/model"}, []string{"some/host"})
-	d.SonioxURL, d.WriteURL, d.ChatURL = srv.URL+"/key", srv.URL+"/write", srv.URL+"/chat"
+	d := dictation.New("soniox", "openrouter")
+	d.SonioxURL, d.WriteURL = srv.URL+"/key", srv.URL+"/write"
 	a := testkit.NewAPIWith(t, pool, testkit.Options{Dictation: d, AssistantDailyCap: 0.005})
 	admin, seller := testkit.Session(a.SignIn(t, testkit.AdminA, "backoffice")), testkit.Session(a.SignIn(t, testkit.SellerA, "seller"))
 	call := func(app, path, body string, cookie *http.Cookie, out any) (int, string) {
@@ -108,6 +106,10 @@ func TestAssistantDictation(t *testing.T) {
 		t.Errorf("words %v, sent %s", shop.Body.Words, sent[0])
 	}
 
+	if !slices.Equal(shop.Body.About, dictation.About) || len(shop.Body.About) < 2 {
+		t.Errorf("about %+v", shop.Body.About)
+	}
+
 	// A whole recording, written down the other way.
 	sound := base64.StdEncoding.EncodeToString([]byte("sound"))
 	var wrote contract.AssistantRecordingOutput
@@ -118,33 +120,17 @@ func TestAssistantDictation(t *testing.T) {
 		t.Errorf("sent %s", last)
 	}
 
-	// Tidied up; with a number nobody said, what was said stays.
-	said := `{"text":"um 3 cups, eh, 5 cups di Toko Lain"}`
-	for _, c := range []struct{ clean, want string }{{"5 cups di Toko Lain.", "5 cups di Toko Lain."}, {"8 cups di Toko Lain.", "um 3 cups, eh, 5 cups di Toko Lain"}} {
-		clean = c.clean
-		var got contract.AssistantRecapOutput
-		if status, code := call("backoffice", "/recap", said, admin, &got.Body); status != http.StatusOK || got.Body.Text != c.want {
-			t.Errorf("recap %q: %d %s %+v", c.clean, status, code, got.Body)
-		}
-	}
-	if last := sent[len(sent)-1]; !strings.HasPrefix(last, "Bearer openrouter ") || !strings.Contains(last, `"zdr":true`) || !strings.Contains(last, "Toko Lain, ") || strings.Contains(last, "{words}") {
-		t.Errorf("sent %s", last)
-	}
-
 	// No money there, or it is down: the phone hears so, and nothing is counted.
 	down = true
 	if status, code := call("backoffice", "", "", admin, nil); status != http.StatusServiceUnavailable || code != "dictation_unavailable" {
 		t.Errorf("down: %d %s", status, code)
 	}
-	if status, code := call("backoffice", "/recap", said, admin, nil); status != http.StatusServiceUnavailable || code != "dictation_unavailable" {
-		t.Errorf("recap down: %d %s", status, code)
-	}
 	down = false
-	if n := count(t, pool, `SELECT count(*) FROM assistant_dictations`); n != 5 {
-		t.Errorf("%d counted, want 5", n)
+	if n := count(t, pool, `SELECT count(*) FROM assistant_dictations`); n != 3 {
+		t.Errorf("%d counted, want 3", n)
 	}
 
-	// 0.002 + 0.002 + 0.0003 + 2 × 0.0001, then one more: the day's limit closes dictation and questions.
+	// 0.002 + 0.002 + 0.0003, then one more: the day's limit closes dictation and questions.
 	if status, code := call("backoffice", "", "", admin, nil); status != http.StatusOK {
 		t.Errorf("last start: %d %s", status, code)
 	}
@@ -159,8 +145,8 @@ func TestAssistantDictation(t *testing.T) {
 	if err := (&jobs.CleanupWorker{Queries: store.New(pool)}).Work(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
-	if n := count(t, pool, `SELECT count(*) FROM assistant_dictations`); n != 5 {
-		t.Errorf("%d left after the cleanup, want 5", n)
+	if n := count(t, pool, `SELECT count(*) FROM assistant_dictations`); n != 3 {
+		t.Errorf("%d left after the cleanup, want 3", n)
 	}
 
 	// Without a key there is no mic, and no route.

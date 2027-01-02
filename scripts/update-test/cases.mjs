@@ -229,6 +229,16 @@ export const cases = {
         for (let i = 0; i < 2; i++) await p.reopen(HOME);
         await p.is("a");
     },
+    "the old page opens just as the new version goes in": async (p) => {
+        await p.install(HOME);
+        p.set({ build: "b" });
+        await p.open(HOME);
+        await p.becomes("b", 15);
+        await p.forget(/index\.html/);
+        p.set({ front: "a" });
+        await p.open(HOME);
+        await p.becomes("b", 10);
+    },
     "an old page left open after another one updated": async (p) => {
         await p.install(HOME);
         await p.open(HOME);

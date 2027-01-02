@@ -2,7 +2,7 @@ package contract
 
 // Schedule is something the worker does by itself at a time (task 173).
 type Schedule struct {
-	ID     string `json:"id" enum:"day_summary,pay_total,supply_warning,supply_low,supply_reminder,push_reminder,weather,cleanup,developer,release,backup"`
+	ID     string `json:"id" enum:"day_summary,pay_total,supply_warning,supply_low,supply_reminder,balance_reminder,push_reminder,weather,cleanup,developer,release,backup"`
 	System bool   `json:"system" doc:"The app's own, the same for every business: nobody changes it"`
 	On     bool   `json:"on"`
 	From   string `json:"from" doc:"When it runs, WIB: 08:00"`

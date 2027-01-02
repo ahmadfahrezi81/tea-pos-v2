@@ -11,13 +11,13 @@ const SOCKET = "wss://stt-rt.soniox.com/transcribe-websocket";
 const LIVE_TYPES = ["audio/webm;codecs=opus", "audio/webm"];
 /** Small pieces: the words come sooner and more evenly. */
 const PIECE_MS = 100;
+/** Less than this and short words go wrong: "per store" became "for store" (task 178). */
+const SOUND_BITS = 64_000;
 const MAX_MS = 60_000;
 /** After Stop, this long without a word from Soniox and the recording goes the other way. */
 const QUIET_MS = 4000;
 /** The other way gives up after this long: a weak signal never holds the box. */
 const WRITE_MS = 20_000;
-/** A clean version takes this long at most, or the words stay as they were said. */
-const RECAP_MS = 3000;
 
 export interface Outcome {
     /** All that was heard; what was heard live stays even when the rest failed. */
@@ -43,6 +43,10 @@ const base64 = (blob: Blob) =>
         reader.readAsDataURL(blob);
     });
 
+/** The bars run from nearly silent to a loud voice, in decibels: a normal one fills most of them. */
+const QUIET_DB = -55;
+const LOUD_DB = -20;
+
 /** How loud the microphone is; a phone that cannot tell shows still bars. */
 function createMeter(stream: MediaStream) {
     try {
@@ -55,9 +59,10 @@ function createMeter(stream: MediaStream) {
         return {
             level: () => {
                 analyser.getFloatTimeDomainData(wave);
-                // The average, not the peak: a voice then fills the bars without hitting the top.
                 const loud = Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length);
-                return Math.min(1, loud * 4);
+                // In decibels, as the ear hears it: the plain number left a normal voice nearly flat.
+                const db = 20 * Math.log10(loud);
+                return Math.min(1, Math.max(0, (db - QUIET_DB) / (LOUD_DB - QUIET_DB)));
             },
             close: () => void context.close().catch(() => {}),
         };
@@ -79,7 +84,8 @@ export async function startDictation(
     },
 ): Promise<Dictation> {
     const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        // The phone's own cleaning takes parts of words with it (task 178); loudness alone is evened out.
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
     });
     const liveType = LIVE_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
     const path = { params: { path: { tenant } } };
@@ -87,7 +93,10 @@ export async function startDictation(
     const pieces: Blob[] = [];
     let recorder: MediaRecorder;
     try {
-        recorder = new MediaRecorder(stream, { mimeType: liveType, audioBitsPerSecond: 24_000 });
+        recorder = new MediaRecorder(stream, {
+            mimeType: liveType,
+            audioBitsPerSecond: SOUND_BITS,
+        });
     } catch (error) {
         stream.getTracks().forEach((track) => track.stop());
         throw error;
@@ -164,7 +173,7 @@ export async function startDictation(
                     model: data.model,
                     audio_format: "auto",
                     language_hints: data.languages,
-                    context: { terms: data.words },
+                    context: { general: data.about, terms: data.words },
                 }),
             );
             pieces.forEach((piece) => ws.send(piece));
@@ -223,25 +232,4 @@ export async function startDictation(
         },
         level: meter.level,
     };
-}
-
-/** What was said, once and clean (task 174); undefined when that did not work or came too late. */
-export async function recap(tenant: string, said: string, gone: AbortSignal) {
-    const late = new AbortController();
-    const abort = () => late.abort();
-    const timer = setTimeout(abort, RECAP_MS);
-    gone.addEventListener("abort", abort);
-    try {
-        const { data } = await api.POST("/tenants/{tenant}/assistant/dictation/recap", {
-            params: { path: { tenant } },
-            signal: late.signal,
-            body: { text: said },
-        });
-        return data?.text;
-    } catch {
-        return undefined;
-    } finally {
-        clearTimeout(timer);
-        gone.removeEventListener("abort", abort);
-    }
 }

@@ -123,7 +123,7 @@ function AutomationRow({
                     <ChevronRight size={ICON} strokeWidth={2.5} className="text-brand/90" />
                 </span>
             }
-            onClick={() => void navigate({ to: `/${slug}/settings/automations/${id}` })}
+            onClick={() => void navigate({ to: `/${slug}/automations/${id}` })}
         />
     );
 }
