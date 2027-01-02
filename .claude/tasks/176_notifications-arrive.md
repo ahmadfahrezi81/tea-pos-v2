@@ -1,6 +1,6 @@
 # Task 176 — Notifications that arrive, and fail cleanly
 
-**Status: built 2027-01-02 on `feat/notifications-arrive`, all checks and the update test (26 of 26) pass; step 6 added the same day (owner: "Build it") and seen in the local Office. Tried in the local Office with a stand-in for the phone: one that never answers, and Don't allow. Left: staging, in the iPhone simulator and on a real phone.**
+**Status: merged and live on staging 2027-01-02 (PR 322), its end-to-end tests pass. The iPhone simulator cannot turn notifications on: its own push service is not running. It showed one gap, fixed on `fix/push-no-answer`: a phone that never answers left Permissions without a switch; it now counts as off. Left: a real phone.**
 
 ## The goal
 

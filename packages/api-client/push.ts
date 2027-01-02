@@ -66,7 +66,8 @@ export type PushState = "on" | "off" | "blocked" | "unsupported";
 export async function pushState(): Promise<PushState> {
     if (!pushSupported() || !(await worker())) return "unsupported";
     if (Notification.permission === "denied") return "blocked";
-    return (await pushOn()) ? "on" : "off";
+    // A phone that does not answer gets none: off, so there is still something to press.
+    return (await pushOn().catch(() => false)) ? "on" : "off";
 }
 
 /** Why Turn on did not turn them on: the sheet says what to do, and the event says why. */
