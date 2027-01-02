@@ -136,7 +136,7 @@ function PushCard() {
     const [state, setState] = useState<PushState | null>(null);
     const { turnOn, busy } = useTurnPushOn(setState);
     useEffect(() => {
-        void pushState().then(setState);
+        void pushState().then(setState, () => {});
     }, []);
     // An iPhone in Safari: notifications come only once the app is on the Home Screen.
     const iphoneTab = state === "unsupported" && isIPhone() && !isInstalled();

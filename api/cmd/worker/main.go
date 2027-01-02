@@ -106,7 +106,7 @@ func main() {
 	}
 
 	photos := files.NewStorage(cfg.SupabaseURL, cfg.SupabaseSecretKey)
-	deps := jobs.Deps{Weather: fetcher, Queries: q, Files: photos, Push: push.New(cfg.VapidPublicKey, cfg.VapidPrivateKey, cfg.VapidSubject)}
+	deps := jobs.Deps{Weather: fetcher, Queries: q, Files: photos, Push: push.New(cfg.VapidPublicKey, cfg.VapidPrivateKey, cfg.VapidSubject), Telemetry: tel}
 	reads := &reader.Reader{Pool: db, Photos: photos}
 	deps.SupplyReader = reads
 	if cfg.OpenRouterKey != "" {

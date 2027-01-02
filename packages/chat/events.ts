@@ -236,6 +236,8 @@ export function eventText(
             return supplyLow(d, t, locale);
         case "supply_check":
             return t(d?.again ? "chat.evSupplyCheckAgain" : "chat.evSupplyCheck");
+        case "push_reminder":
+            return t("chat.evPushReminder");
         case "dev_join":
             return t("chat.evDevJoin");
         case "dev_backup":

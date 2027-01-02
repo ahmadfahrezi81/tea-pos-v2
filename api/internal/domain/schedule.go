@@ -62,11 +62,12 @@ func (t Timing) Last(now time.Time) time.Time {
 
 // The messages chat says by itself at a time (task 173).
 const (
-	DaySummaryMessage  = "day_summary"
-	PayTotalMessage    = "pay_total"
-	SupplyNewsMessage  = "supply_warning"
-	SupplyLowMessage   = "supply_low"
-	SupplyCheckMessage = "supply_reminder"
+	DaySummaryMessage   = "day_summary"
+	PayTotalMessage     = "pay_total"
+	SupplyNewsMessage   = "supply_warning"
+	SupplyLowMessage    = "supply_low"
+	SupplyCheckMessage  = "supply_reminder"
+	PushReminderMessage = "push_reminder"
 )
 
 // MessageSchedule is a message's normal times, and the hours a business may move it within.
@@ -85,6 +86,7 @@ var MessageSchedules = []MessageSchedule{
 	{SupplyLowMessage, Timing{From: 10 * 60, Until: 20 * 60, Every: 2 * 60}, 5 * 60, 21 * 60},
 	// Tuesday: once more when nobody did it.
 	{SupplyCheckMessage, Timing{From: 8 * 60, Until: 8 * 60, Days: []time.Weekday{time.Monday, time.Tuesday}}, 5 * 60, 21 * 60},
+	{PushReminderMessage, Timing{From: 10 * 60, Until: 10 * 60, Days: []time.Weekday{time.Monday}}, 5 * 60, 21 * 60},
 }
 
 // FindMessageSchedule is the message called id.

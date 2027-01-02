@@ -37,6 +37,8 @@ const (
 	// Supply in VIP (task 151): what to buy in the morning, what to check in the evening.
 	SupplyLow   = "supply_low"
 	SupplyCheck = "supply_check"
+	// In the Inbox of who has notifications on nowhere (task 176).
+	PushReminder = "push_reminder"
 )
 
 // Triggered are the messages something that happens sends, as the Office's Automations page lists

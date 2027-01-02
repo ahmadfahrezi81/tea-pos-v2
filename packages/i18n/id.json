@@ -454,6 +454,9 @@
         "turnOn": "Nyalakan",
         "notNow": "Nanti saja",
         "done": "Notifikasi sudah nyala",
+        "failed": "Notifikasi belum bisa dinyalakan",
+        "failedDetail": "Coba lagi nanti.",
+        "stillOff": "Notifikasi masih mati",
         "blockedTitle": "HP kamu memblokir notifikasi",
         "blockedBody": "Kamu tidak dikabari soal pesan, hujan, atau gajimu. Izinkan sekali di pengaturan HP.",
         "how": "Lihat caranya"

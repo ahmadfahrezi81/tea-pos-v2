@@ -6,14 +6,28 @@ import { api } from "./index";
 const pushSupported = () =>
     "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
+/** A wait that cannot hang the button: past ms, it fails. */
+function within<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+    return Promise.race([
+        p,
+        new Promise<T>((_, fail) =>
+            setTimeout(() => fail(new Error(`${what}: no answer in ${ms} ms`)), ms),
+        ),
+    ]);
+}
+
 /** The app's service worker, or none (the dev server has none): never waits for one. */
 async function worker() {
     return (await navigator.serviceWorker.getRegistration()) ?? null;
 }
 
+/** What the phone holds now. The browser sets no limit of its own, and Turn on once hung for it (task 176). */
+const held = (reg: ServiceWorkerRegistration) =>
+    within(reg.pushManager.getSubscription(), 5_000, "subscription");
+
 async function subscription(): Promise<PushSubscription | null> {
     const reg = await worker();
-    return reg ? reg.pushManager.getSubscription() : null;
+    return reg ? held(reg) : null;
 }
 
 /** The server's VAPID key, as the Push API wants it. Empty: push is off on this server. */
@@ -78,16 +92,6 @@ function ask(): Promise<NotificationPermission | "timeout"> {
     ]);
 }
 
-/** A wait that cannot hang the button: past ms, it fails. */
-function within<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
-    return Promise.race([
-        p,
-        new Promise<T>((_, fail) =>
-            setTimeout(() => fail(new Error(`${what}: no answer in ${ms} ms`)), ms),
-        ),
-    ]);
-}
-
 // What this phone chose in the app: "on" after Turn on, "off" after Account's switch. Only "on"
 // is healed on start, so allowing notifications in the phone alone never subscribes anyone.
 const CHOICE_KEY = "tea-pos:push";
@@ -112,7 +116,7 @@ const sameKey = (a: ArrayBuffer | null | undefined, b: Uint8Array) =>
 /** This phone's subscription for the server's key, made anew when missing or made with another
  * key (never delivered), then saved. Allowed already: it asks nothing. */
 async function subscribe(reg: ServiceWorkerRegistration, key: Uint8Array<ArrayBuffer>) {
-    let sub = await reg.pushManager.getSubscription();
+    let sub = await held(reg);
     if (sub && !sameKey(sub.options.applicationServerKey, key)) {
         await sub.unsubscribe().catch(() => {});
         sub = null;
@@ -124,6 +128,9 @@ async function subscribe(reg: ServiceWorkerRegistration, key: Uint8Array<ArrayBu
     );
     await save(sub);
 }
+
+/** After the phone's yes: everything else, however many waits it takes. */
+const TURN_ON_MS = 30_000;
 
 /**
  * Asks the phone and subscribes; throws PushNotOn, never stays silent (task 077: on a Samsung M11
@@ -137,15 +144,19 @@ export async function turnPushOn(): Promise<void> {
     const answer = await ask();
     if (answer === "denied") throw new PushNotOn("blocked", "denied when asked");
     if (answer !== "granted") throw new PushNotOn("notAsked", `answer ${answer}`);
-    if (!(await worker())) throw new PushNotOn("failed", "no service worker");
-    const key = await serverKey().catch(() => null);
-    if (!key) throw new PushNotOn("failed", "no server key");
     try {
-        await subscribe(await within(navigator.serviceWorker.ready, 15_000, "service worker"), key);
+        await within(signUp(), TURN_ON_MS, "turning on");
         choose("on");
     } catch (e) {
         throw new PushNotOn("failed", e instanceof Error ? `${e.name}: ${e.message}` : String(e));
     }
+}
+
+async function signUp() {
+    if (!(await worker())) throw new Error("no service worker");
+    const key = await serverKey().catch(() => null);
+    if (!key) throw new Error("no server key");
+    await subscribe(await within(navigator.serviceWorker.ready, 15_000, "service worker"), key);
 }
 
 /** Account → Permissions only, deep in the settings (owner): this phone gets no more pushes. */
@@ -164,7 +175,7 @@ export async function renewPush() {
     try {
         const reg = await worker();
         // Turned on here, or before the choice was kept (a subscription already there).
-        if (!reg || (!chosenOn() && !(await reg.pushManager.getSubscription()))) return;
+        if (!reg || (!chosenOn() && !(await held(reg)))) return;
         const key = await serverKey();
         if (key) await subscribe(reg, key);
     } catch {

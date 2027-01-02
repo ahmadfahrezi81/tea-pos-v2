@@ -2935,7 +2935,7 @@ export interface components {
             /** @description A day's or a payout's id, a pay period's first day, a version */
             id: string;
             /** @enum {string} */
-            kind: "day" | "pay_period" | "payout" | "whats_new" | "waiting" | "supply";
+            kind: "day" | "pay_period" | "payout" | "whats_new" | "waiting" | "supply" | "permissions";
             notes?: components["schemas"]["ReleaseNote"][] | null;
             open?: boolean;
             payslip?: components["schemas"]["PayslipPreview"];
@@ -4589,7 +4589,7 @@ export interface components {
             /** @description When it runs, WIB: 08:00 */
             from: string;
             /** @enum {string} */
-            id: "day_summary" | "pay_total" | "supply_warning" | "supply_low" | "supply_reminder" | "weather" | "cleanup" | "developer" | "release" | "backup";
+            id: "day_summary" | "pay_total" | "supply_warning" | "supply_low" | "supply_reminder" | "push_reminder" | "weather" | "cleanup" | "developer" | "release" | "backup";
             /** @description Its newest run, of the last 30 days */
             last?: components["schemas"]["ScheduleRun"];
             /** @description It can be moved up to here; only a message */
@@ -4629,7 +4629,7 @@ export interface components {
             /** @description When it runs, WIB: 08:00 */
             from: string;
             /** @enum {string} */
-            id: "day_summary" | "pay_total" | "supply_warning" | "supply_low" | "supply_reminder" | "weather" | "cleanup" | "developer" | "release" | "backup";
+            id: "day_summary" | "pay_total" | "supply_warning" | "supply_low" | "supply_reminder" | "push_reminder" | "weather" | "cleanup" | "developer" | "release" | "backup";
             /** @description Its newest run, of the last 30 days */
             last?: components["schemas"]["ScheduleRun"];
             /** @description It can be moved up to here; only a message */
@@ -4656,7 +4656,7 @@ export interface components {
              * @description How long it took
              */
             ms?: number;
-            /** @description What they were about: items, stores */
+            /** @description What they were about: items, stores, people */
             names: string[];
             /**
              * Format: int64

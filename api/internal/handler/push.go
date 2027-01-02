@@ -34,9 +34,15 @@ func registerPush(api huma.API, d Deps) {
 			if len(ua) > 300 {
 				ua = ua[:300]
 			}
-			return nil, d.Queries.UpsertPushSubscription(ctx, store.UpsertPushSubscriptionParams{
+			app := pgtype.Text{String: caller.App, Valid: caller.App != ""}
+			if err := d.Queries.UpsertPushSubscription(ctx, store.UpsertPushSubscriptionParams{
 				UserID: caller.UserID, Endpoint: in.Body.Endpoint, P256dh: in.Body.P256dh, Auth: in.Body.Auth, UserAgent: ua,
-				App: pgtype.Text{String: caller.App, Valid: caller.App != ""}, SessionID: caller.SessionID,
+				App: app, SessionID: caller.SessionID,
+			}); err != nil {
+				return nil, err
+			}
+			return nil, d.Queries.DeleteOldPushSubscriptions(ctx, store.DeleteOldPushSubscriptionsParams{
+				UserID: caller.UserID, App: app, Endpoint: in.Body.Endpoint, SessionID: caller.SessionID,
 			})
 		})
 

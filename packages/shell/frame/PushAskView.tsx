@@ -2,7 +2,6 @@ import type { PushState } from "@tea-pos/api-client/push";
 import { useT } from "@tea-pos/i18n/react";
 import { Drawer, DrawerHandle } from "@tea-pos/ui/Drawer";
 import { showPermissionHelp } from "@tea-pos/ui/permissions";
-import { toast } from "@tea-pos/ui/toast";
 import { Bell, BellOff } from "lucide-react";
 
 import { useTurnPushOn } from "../session/push";
@@ -18,10 +17,7 @@ export function PushAskView({
     onClose: () => void;
 }) {
     const t = useT();
-    const { turnOn, busy } = useTurnPushOn((now) => {
-        onClose();
-        if (now === "on") toast(t("pushAsk.done"), { kind: "success" });
-    });
+    const { turnOn } = useTurnPushOn();
     const blocked = state === "blocked";
     const Icon = blocked ? BellOff : Bell;
     const title = t(blocked ? "pushAsk.blockedTitle" : "pushAsk.title");
@@ -39,13 +35,13 @@ export function PushAskView({
             </div>
             <button
                 type="button"
-                disabled={busy}
                 onClick={() => {
-                    if (!blocked) return void turnOn();
+                    // Asked first: an iPhone shows its question only within the tap.
+                    if (blocked) showPermissionHelp("notifications", "blocked");
+                    else void turnOn();
                     onClose();
-                    showPermissionHelp("notifications", "blocked");
                 }}
-                className="mt-6 w-full rounded-xl bg-brand py-4 text-[17px] font-semibold text-white active:opacity-80 disabled:opacity-50"
+                className="mt-6 w-full rounded-xl bg-brand py-4 text-[17px] font-semibold text-white active:opacity-80"
             >
                 {t(blocked ? "pushAsk.how" : "pushAsk.turnOn")}
             </button>

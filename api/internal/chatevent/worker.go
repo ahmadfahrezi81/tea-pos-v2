@@ -151,6 +151,24 @@ func (p Poster) PayTotal(ctx context.Context, tenant pgtype.UUID, now time.Time)
 	return said, err
 }
 
+// PushReminders tells each person with notifications on nowhere that they are off, in their Inbox.
+func (p Poster) PushReminders(ctx context.Context, tenant pgtype.UUID, now time.Time) (Said, error) {
+	var said Said
+	people, err := store.New(p.Pool).PeopleWithoutPush(ctx, tenant)
+	if err != nil {
+		return said, err
+	}
+	for _, u := range people {
+		ok, err := p.post(ctx, Event{Tenant: tenant, Where: Inbox(u.ID), Type: PushReminder, Key: "push_reminder:" + now.In(domain.WIB).Format(time.DateOnly),
+			Data: map[string]any{"link": Link{Kind: LinkPermissions, ID: "all"}}})
+		if err != nil {
+			return said, err
+		}
+		said.add(ok, u.FullName)
+	}
+	return said, nil
+}
+
 // NewestRelease is What's new's newest version (notes, else the embedded file), or "".
 func NewestRelease(notes []byte) string {
 	if notes == nil {

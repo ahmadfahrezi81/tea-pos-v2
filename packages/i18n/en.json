@@ -454,6 +454,9 @@
         "turnOn": "Turn on",
         "notNow": "Not now",
         "done": "Notifications are on",
+        "failed": "Could not turn on notifications",
+        "failedDetail": "Try again later.",
+        "stillOff": "Notifications are still off",
         "blockedTitle": "Your phone blocks notifications",
         "blockedBody": "You don't hear about messages, rain or your pay. Allow them once in your phone's settings.",
         "how": "Show me how"

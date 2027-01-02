@@ -67,6 +67,7 @@ export const TO: Record<Schedule["id"], MessageKey | undefined> = {
     supply_warning: "automations.to.vip",
     supply_low: "automations.to.vip",
     supply_reminder: "automations.to.vip",
+    push_reminder: "automations.to.off",
     weather: "automations.to.stores",
     developer: "automations.to.inbox",
     release: "automations.to.general",

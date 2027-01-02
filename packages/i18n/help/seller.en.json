@@ -309,7 +309,7 @@
                 "title": "Permissions",
                 "points": [
                     "Account → Permissions shows what this phone allows.",
-                    "Chat notifications: turn them on here; on an iPhone, install the app first. While they are off, the app asks once a day.",
+                    "Chat notifications: turn them on here; on an iPhone, install the app first. While they are off, the app asks once a day and reminds you in your Inbox.",
                     "Camera: needed for opening, closing and receipt photos; when blocked, tap it to see how to allow it.",
                     "Microphone: needed for talking to the Assistant."
                 ],

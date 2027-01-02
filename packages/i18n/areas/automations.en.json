@@ -33,6 +33,7 @@
             "vip": "VIP",
             "stores": "Each store's chat",
             "inbox": "The owner's Inbox",
+            "off": "Their own Inbox",
             "general": "General"
         },
         "name": {
@@ -41,6 +42,7 @@
             "supply_warning": "Supply news",
             "supply_low": "Low stock",
             "supply_reminder": "Stock check",
+            "push_reminder": "Notifications",
             "weather": "Weather",
             "cleanup": "Cleanup",
             "developer": "Morning checks",
@@ -53,6 +55,7 @@
             "supply_warning": "What runs out soon, holidays coming, and prices that went up.",
             "supply_low": "What ran low since the morning. Each item once.",
             "supply_reminder": "Count the stock on Monday, and once more on Tuesday if nobody did.",
+            "push_reminder": "Reminds people who have notifications off, until they turn them on. Never someone you turned off.",
             "weather": "Reads the forecast for the stores and keeps it up to date in their chats.",
             "cleanup": "Removes what is only kept for a while, like the Assistant's old chats.",
             "developer": "Looks for days left open and totals that don't add up.",

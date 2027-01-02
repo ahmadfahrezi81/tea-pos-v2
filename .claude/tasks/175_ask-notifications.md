@@ -1,6 +1,6 @@
 # Task 175 — Ask people to turn notifications on, once a day
 
-**Status: built 2027-01-02 on `feat/ask-notifications`, all checks pass. Tried in the local Office with a stand-in for the phone's answers: asked, Not now, the next day, blocked, on, and never on an inner screen. Left: staging, on a real phone.**
+**Status: on staging since 2027-01-02 (PR #321). The owner found Turn on stuck in the iPhone simulator: fixed in task 176. Left: a real phone, and production with release 2027.01.2.**
 
 ## The goal
 

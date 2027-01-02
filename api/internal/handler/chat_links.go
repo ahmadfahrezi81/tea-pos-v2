@@ -105,6 +105,10 @@ func resolveLinks(ctx context.Context, fs *files.Storage, q *store.Queries, call
 			}
 			continue
 		}
+		if m.Link.Kind == chatevent.LinkPermissions {
+			m.Link.Open = true
+			continue
+		}
 		if m.Link.Kind == chatevent.LinkWhatsNew {
 			m.Link.Open = true
 			m.Link.Notes = releaseNotes(m.Link.ID)
