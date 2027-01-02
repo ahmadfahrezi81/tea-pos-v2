@@ -1,6 +1,6 @@
 # Task 170 — Dictation in the Assistant
 
-**Status: built 2027-01-02 on `feat/dictation` (on top of PR 315), not pushed. Checked with a recorded voice in Chrome and on the iPhone simulator (local copy): live, Stop, a double tap on Stop, Soniox blocked, dropped midway, both failing, microphone refused. Left: the Android emulator, staging, and the owner's own voice on a real phone.**
+**Status: built 2027-01-02 on `feat/dictation` (on top of PR 315); PR open into `staging`. Checked with a recorded voice in Chrome and on the iPhone simulator (local copy): live, Stop, a double tap on Stop, Soniox blocked, dropped midway, both failing, microphone refused. Left: the Android emulator, staging, and the owner's own voice on a real phone.**
 
 ## The goal
 
@@ -20,7 +20,7 @@ Talking      ┌─────────────────────�
              └──────────────────────────────────────────┘
 
 Done         ┌──────────────────────────────────────────┐
-             │ Berapa cups kemarin di Cirata?  (black)  │
+             │ Berapa cups kemarin di Citra?   (black)  │
              │ (+) (@) (store)               (mic) (➤)  │
              └──────────────────────────────────────────┘
 
