@@ -347,6 +347,9 @@ func TestToolsDeclareAccess(t *testing.T) {
 		for _, id := range tool.OfficeRoutes {
 			needs[id] = auth.App("backoffice", auth.Guest)
 		}
+		for _, id := range tool.AdminRoutes {
+			needs[id] = auth.App("backoffice", auth.Admin)
+		}
 		delete(needs, "")
 		for name, action := range tool.Actions {
 			used[action.Op] = true

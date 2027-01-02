@@ -44,8 +44,8 @@ func TestToolsFollowThePerson(t *testing.T) {
 		chat     = ",change_chat,post"
 		stock    = ",buy,change_stock,check,supply"
 		read     = ",day,finance,find,orders,pay,pay_settings,products,sales,supply,waiting"
-		work     = stock + ",change_day,change_money,change_recipe,cost" + read
-		admin    = work + ",approve,change_pay,change_people,change_products,change_stores"
+		work     = stock + ",change_day,change_money,cost" + read
+		admin    = work + ",approve,change_pay,change_people,change_products,change_recipe,change_stores"
 	)
 	for _, c := range []struct {
 		name   string

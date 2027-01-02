@@ -97,8 +97,8 @@ func registerSupply(api huma.API, d Deps) {
 				if from.Valid {
 					out.Body.PaidFrom = from.String()
 				}
-			} else {
-				// Nor does the Tea-Center see the recipe.
+			}
+			if !seesRecipe(caller) {
 				for i := range items {
 					items[i].RecipePerWeek = 0
 				}
@@ -402,6 +402,11 @@ func registerSupply(api huma.API, d Deps) {
 
 // seesPrices: only the Office sees and types what things cost.
 func seesPrices(caller auth.Caller) bool { return caller.App == "backoffice" }
+
+// seesRecipe: only an Office admin, and so what a week would use by it.
+func seesRecipe(caller auth.Caller) bool {
+	return caller.App == "backoffice" && caller.Level.AtLeast(auth.Admin)
+}
 
 // undone runs a write and takes it back: a preview answers exactly what saving would.
 func undone[T any](ctx context.Context, d Deps, write func(*store.Queries) (T, error)) (T, error) {

@@ -24,6 +24,7 @@ func TestPermission_EveryRoute(t *testing.T) {
 	sellerB := api.SignIn(t, testkit.SellerB, "seller")
 	guest := api.SignIn(t, testkit.GuestA, "backoffice")
 	// What the Office's members write (task 147): the daily work. Every other write there is its admins'.
+	adminOnly := []string{"/tenants/{tenant}/supply/low", "/tenants/{tenant}/supply/recipe"}
 	memberWrites := []string{"/tenants/{tenant}/finance", "/tenants/{tenant}/supply", "/tenants/{tenant}/tasks", "/tenants/{tenant}/days/{id}", "/tenants/{tenant}/expenses/{id}", "/tenants/{tenant}/orders/{id}"}
 
 	checked := 0
@@ -75,7 +76,7 @@ func TestPermission_EveryRoute(t *testing.T) {
 			}
 			if access.App == "backoffice" && method != http.MethodGet {
 				want := auth.Admin
-				if slices.ContainsFunc(memberWrites, func(p string) bool { return strings.HasPrefix(path, p) }) && path != "/tenants/{tenant}/supply/low" {
+				if slices.ContainsFunc(memberWrites, func(p string) bool { return strings.HasPrefix(path, p) }) && !slices.Contains(adminOnly, path) {
 					want = auth.Member
 				}
 				if access.Level != want {

@@ -173,7 +173,6 @@
         "removeGroup": "Hapus kelompok",
         "removeGroupBody": "Baris di dalamnya ikut terhapus. Yang sudah dipelajari dari cek stok tetap ada.",
         "removeLineBody": "Hanya baris ini yang dihapus. Yang sudah dipelajari dari cek stok tetap ada.",
-        "noLines": "Belum ada isinya",
         "oneOf": "Satu",
         "aboutCup": "{one} kira-kira untuk 1 cup",
         "aboutCups": "{one} kira-kira untuk {n} cups",

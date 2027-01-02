@@ -656,15 +656,15 @@ func (in ChangeRecipeInput) action() string { return in.Action }
 var changeRecipeTool = changes(Tool{
 	Name:        "change_recipe",
 	Description: "Prepares a change to the recipe, what goes in one cup: a line or a group added, changed or removed. Amounts stay in their own words: never work one out.",
-	Access:      officeWrite,
+	Access:      officeAdmin,
 	Routes:      []string{"getSupplyRecipe", "getSupply"},
 }, map[string]changeAction[ChangeRecipeInput]{
-	"add_line":     {Action{"updateSupplyRecipe", officeWrite}, changeRecipe},
-	"change_line":  {Action{"updateSupplyRecipe", officeWrite}, changeRecipe},
-	"remove_line":  {Action{"updateSupplyRecipe", officeWrite}, changeRecipe},
-	"add_group":    {Action{"updateSupplyRecipe", officeWrite}, changeRecipe},
-	"rename_group": {Action{"updateSupplyRecipe", officeWrite}, changeRecipe},
-	"remove_group": {Action{"updateSupplyRecipe", officeWrite}, changeRecipe},
+	"add_line":     {Action{"updateSupplyRecipe", officeAdmin}, changeRecipe},
+	"change_line":  {Action{"updateSupplyRecipe", officeAdmin}, changeRecipe},
+	"remove_line":  {Action{"updateSupplyRecipe", officeAdmin}, changeRecipe},
+	"add_group":    {Action{"updateSupplyRecipe", officeAdmin}, changeRecipe},
+	"rename_group": {Action{"updateSupplyRecipe", officeAdmin}, changeRecipe},
+	"remove_group": {Action{"updateSupplyRecipe", officeAdmin}, changeRecipe},
 })
 
 func changeRecipe(ctx context.Context, s *Session, in ChangeRecipeInput, c *change) error {

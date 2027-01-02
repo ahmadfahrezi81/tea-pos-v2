@@ -3,6 +3,7 @@
         "commissionTypes": "Commission Types",
         "claimTypes": "Claim Types",
         "schedule": "Pay Schedule",
+        "lowStock": "Low stock",
         "chatChannels": "Chat channels",
         "newCommissionType": "New Commission Type",
         "editCommissionType": "Edit Commission Type",

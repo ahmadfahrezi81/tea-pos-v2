@@ -20,6 +20,7 @@
         "unknown": "Unknown"
     },
     "moreRows": {
+        "recipe": "Recipe",
         "settings": "Settings",
         "getApps": "Get the apps"
     },

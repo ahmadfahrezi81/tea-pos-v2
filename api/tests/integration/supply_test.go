@@ -450,6 +450,10 @@ func TestSupplyLearns(t *testing.T) {
 	if i := k.as(testkit.SellerA, "center").item("Sugar"); i.RecipePerWeek != 0 || i.PerWeek != 140 {
 		t.Errorf("the Tea-Center reads the recipe: %+v", i)
 	}
+	setLevel(t, k.pool, testkit.SellerA, "backoffice", "member")
+	if i := k.as(testkit.SellerA, "backoffice").item("Sugar"); i.RecipePerWeek != 0 || i.PerWeek != 140 {
+		t.Errorf("an Office member reads the recipe: %+v", i)
+	}
 }
 
 // TestSupplyOpen: only full ones are counted, and a count that is right leaves the open one as far as it was.

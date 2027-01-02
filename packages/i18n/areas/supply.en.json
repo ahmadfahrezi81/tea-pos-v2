@@ -173,7 +173,6 @@
         "removeGroup": "Remove group",
         "removeGroupBody": "Its lines go too. The stock checks keep what they learned.",
         "removeLineBody": "Only this line goes. The stock checks keep what they learned.",
-        "noLines": "Nothing here yet",
         "oneOf": "One",
         "aboutCup": "{one} is about 1 cup",
         "aboutCups": "{one} is about {n} cups",

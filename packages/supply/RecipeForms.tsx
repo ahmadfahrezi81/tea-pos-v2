@@ -23,12 +23,12 @@ import { TickList } from "./TickScreen";
 
 /** One line of the recipe, or a new one at a group's end. */
 export function RecipeLineScreen({ group, line }: { group: number; line?: number }) {
-    const { canWrite } = useAccess();
+    const { admin } = useAccess();
     const recipe = useRecipe();
     const supply = useSupply();
     const slug = useSlug();
     const error = recipe.error ?? supply.error;
-    if (!canWrite) return <Navigate to={`/${slug}/supply/recipe` as string} replace />;
+    if (!admin) return <Navigate to={`/${slug}/supply` as string} replace />;
     if (!recipe.data || !supply.data)
         return error ? <LoadFailed error={error} /> : <Skeleton className="h-96 rounded-2xl" />;
     return <LineForm recipe={recipe.data} items={supply.data.items} group={group} line={line} />;
@@ -157,10 +157,10 @@ function LineForm({
 
 /** A group's name, or a new group. */
 export function RecipeGroupScreen({ group }: { group?: number }) {
-    const { canWrite } = useAccess();
+    const { admin } = useAccess();
     const { data, error } = useRecipe();
     const slug = useSlug();
-    if (!canWrite) return <Navigate to={`/${slug}/supply/recipe` as string} replace />;
+    if (!admin) return <Navigate to={`/${slug}/supply` as string} replace />;
     if (error && !data) return <LoadFailed error={error} />;
     if (!data) return <Skeleton className="h-24 rounded-2xl" />;
     return <GroupForm recipe={data} group={group} />;

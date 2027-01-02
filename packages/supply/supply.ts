@@ -2,7 +2,7 @@ import { $api, api, type components } from "@tea-pos/api-client";
 import { useInfiniteList } from "@tea-pos/api-client/list";
 import { STALE } from "@tea-pos/api-client/query";
 import { useApp } from "@tea-pos/shell/AppContext";
-import { useSlug } from "@tea-pos/shell/tenant";
+import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { useApiMutation } from "@tea-pos/shell/useApiMutation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -280,9 +280,10 @@ const recipeQuery = (tenant: string) =>
 
 export function useRecipe() {
     const tenant = useSlug();
+    const { admin } = useAccess();
     return useQuery({
         ...recipeQuery(tenant),
-        enabled: !!tenant,
+        enabled: !!tenant && admin,
         staleTime: STALE.WARM,
         meta: { live: ["supply"] },
     });

@@ -11,13 +11,17 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
 )
 
-// TestSupplyRecipe: only the Office's; free lines, kept as typed; what can be read says how many cups one is
+// TestSupplyRecipe: only an Office admin's; free lines, kept as typed; what can be read says how many cups one is
 // enough for, which the stock then goes down by; nobody's change is written over.
 func TestSupplyRecipe(t *testing.T) {
 	k := newSupply(t)
 	setLevel(t, k.pool, testkit.SellerA, "center", "member")
 	k.as(testkit.SellerA, "center").refused("not_allowed", http.MethodGet, "/supply/recipe", "")
-	k.as(testkit.GuestA, "backoffice").refused("not_allowed", http.MethodPut, "/supply/recipe", `{"groups":[]}`)
+	setLevel(t, k.pool, testkit.SellerA, "backoffice", "member")
+	for _, user := range []string{testkit.GuestA, testkit.SellerA} {
+		k.as(user, "backoffice").refused("not_allowed", http.MethodGet, "/supply/recipe", "")
+		k.as(user, "backoffice").refused("not_allowed", http.MethodPut, "/supply/recipe", `{"groups":[]}`)
+	}
 	get := func() contract.SupplyRecipe {
 		t.Helper()
 		var out contract.SupplyRecipeOutput
