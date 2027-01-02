@@ -288,6 +288,44 @@ func TestPushOldSignUpsGo(t *testing.T) {
 	}
 }
 
+// TestBalanceReminder: in the Inbox of the Office's members and admins, once a day at most; its card opens the balance check.
+func TestBalanceReminder(t *testing.T) {
+	k := newPushKit(t)
+	tenant, p := uuid(t, tenantA), chatevent.Poster{Pool: k.db}
+	remind := func(day string) []string {
+		t.Helper()
+		said, err := p.BalanceReminders(t.Context(), tenant, clockAt(day+" 09:00"))
+		if err != nil || said.Sent != len(said.Names) {
+			t.Fatalf("%+v %v", said, err)
+		}
+		return said.Names
+	}
+	first := remind("2026-10-05")
+	if !slices.Contains(first, "Admin A") || slices.Contains(first, "Seller A") || slices.Contains(first, "Guest A") {
+		t.Fatalf("asked %v: admins, never sellers or guests", first)
+	}
+	if got := remind("2026-10-05"); len(got) != 0 {
+		t.Errorf("twice the same day: %v", got)
+	}
+	execT(t, k.db, `INSERT INTO user_app_access (tenant_id, user_id, app, access) VALUES ($1, $2, 'seller', 'member'), ($1, $2, 'backoffice', 'member')
+		ON CONFLICT (tenant_id, user_id, app) DO UPDATE SET access = excluded.access`, tenantA, testkit.SellerA)
+	if got := remind("2026-10-12"); !slices.Contains(got, "Seller A") {
+		t.Errorf("an Office member was left out: %v", got)
+	}
+	// In the Office it opens; in the seller app, which has no Finance, it does not.
+	for app, open := range map[string]bool{"backoffice": true, "seller": false} {
+		inbox := channelOf(t, k.api, testkit.SellerA, app, "personal", "")
+		got := events(messages(t, k.api, testkit.SellerA, app, inbox, ""), chatevent.BalanceCheck)
+		if len(got) != 1 || got[0].Link == nil || got[0].Link.Kind != chatevent.LinkBalance || got[0].Link.Open != open {
+			t.Errorf("%s: %+v", app, got)
+		}
+	}
+	execT(t, k.db, `UPDATE user_tenant_assignments SET status = 'inactive' WHERE user_id = $1`, testkit.SellerA)
+	if got := remind("2026-10-19"); slices.Contains(got, "Seller A") {
+		t.Errorf("turned off, still asked: %v", got)
+	}
+}
+
 // TestPushReminder: in the Inbox of who has notifications on nowhere, once a day at most, its card opens Permissions.
 func TestPushReminder(t *testing.T) {
 	k := newPushKit(t)

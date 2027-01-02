@@ -9,11 +9,12 @@ type Link struct {
 }
 
 const (
-	LinkDay         = "day"         // store_daily_summaries.id
-	LinkPayPeriod   = "pay_period"  // the period's first day, 2026-11-17
-	LinkPayout      = "payout"      // payroll_payouts.id
-	LinkWhatsNew    = "whats_new"   // a version in What's new
-	LinkWaiting     = "waiting"     // everything still to approve ("all"): the Assistant's only
-	LinkPermissions = "permissions" // Account, Permissions ("all")
-	LinkSupply      = "supply"      // the Supply screen ("all"), or its counting ("check")
+	LinkDay         = "day"           // store_daily_summaries.id
+	LinkPayPeriod   = "pay_period"    // the period's first day, 2026-11-17
+	LinkPayout      = "payout"        // payroll_payouts.id
+	LinkWhatsNew    = "whats_new"     // a version in What's new
+	LinkWaiting     = "waiting"       // everything still to approve ("all"): the Assistant's only
+	LinkPermissions = "permissions"   // Account, Permissions ("all")
+	LinkBalance     = "balance_check" // Finance's balance check ("all")
+	LinkSupply      = "supply"        // the Supply screen ("all"), or its counting ("check")
 )

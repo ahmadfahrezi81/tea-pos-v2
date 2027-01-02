@@ -7,12 +7,16 @@
             "en": [
                 "The bars now clearly move while you talk to the Assistant.",
                 "What you say is ready as soon as you tap Stop, in your own words.",
-                "Automations is now in More, under Products, and on Home for admins."
+                "Automations is now in More, under Products, and on Home for admins.",
+                "The Assistant hears you better when you talk fast or around noise.",
+                "Every Monday, your Inbox asks you to check the balance."
             ],
             "id": [
                 "Garisnya sekarang jelas bergerak saat kamu bicara ke Asisten.",
                 "Yang kamu ucapkan langsung siap begitu kamu ketuk Stop, dengan kata-katamu sendiri.",
-                "Otomatis sekarang ada di Lainnya, di bawah Produk, dan di Home untuk admin."
+                "Otomatis sekarang ada di Lainnya, di bawah Produk, dan di Home untuk admin.",
+                "Asisten lebih tepat mendengarmu saat kamu bicara cepat atau di tempat ramai.",
+                "Setiap Senin, Inbox mengingatkan kamu untuk cek saldo."
             ]
         }
     },
@@ -23,11 +27,13 @@
         "lines": {
             "en": [
                 "The bars now clearly move while you talk to the Assistant.",
-                "What you say is ready as soon as you tap Stop, in your own words."
+                "What you say is ready as soon as you tap Stop, in your own words.",
+                "The Assistant hears you better when you talk fast or around noise."
             ],
             "id": [
                 "Garisnya sekarang jelas bergerak saat kamu bicara ke Asisten.",
-                "Yang kamu ucapkan langsung siap begitu kamu ketuk Stop, dengan kata-katamu sendiri."
+                "Yang kamu ucapkan langsung siap begitu kamu ketuk Stop, dengan kata-katamu sendiri.",
+                "Asisten lebih tepat mendengarmu saat kamu bicara cepat atau di tempat ramai."
             ]
         }
     },
@@ -38,11 +44,13 @@
         "lines": {
             "en": [
                 "The bars now clearly move while you talk to the Assistant.",
-                "What you say is ready as soon as you tap Stop, in your own words."
+                "What you say is ready as soon as you tap Stop, in your own words.",
+                "The Assistant hears you better when you talk fast or around noise."
             ],
             "id": [
                 "Garisnya sekarang jelas bergerak saat kamu bicara ke Asisten.",
-                "Yang kamu ucapkan langsung siap begitu kamu ketuk Stop, dengan kata-katamu sendiri."
+                "Yang kamu ucapkan langsung siap begitu kamu ketuk Stop, dengan kata-katamu sendiri.",
+                "Asisten lebih tepat mendengarmu saat kamu bicara cepat atau di tempat ramai."
             ]
         }
     },

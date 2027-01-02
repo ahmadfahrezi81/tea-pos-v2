@@ -138,7 +138,7 @@ func TestSchedules(t *testing.T) {
 			t.Errorf("%+v", s)
 		}
 	}
-	if want := []string{"day_summary", "pay_total", "supply_warning", "supply_low", "supply_reminder", "push_reminder", "weather", "cleanup", "developer", "release"}; !slices.Equal(ids, want) {
+	if want := []string{"day_summary", "pay_total", "supply_warning", "supply_low", "supply_reminder", "balance_reminder", "push_reminder", "weather", "cleanup", "developer", "release"}; !slices.Equal(ids, want) {
 		t.Errorf("%v, want %v", ids, want)
 	}
 

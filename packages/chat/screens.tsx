@@ -22,6 +22,7 @@ import {
     ListChecks,
     Package,
     ReceiptText,
+    Scale,
     RefreshCw,
     Sparkles,
     Store,
@@ -389,7 +390,7 @@ export const hasScreen = (link: ChatLink) =>
         link.payslip ||
         link.waiting ||
         (link.kind === "whats_new" && link.notes?.length) ||
-        ((link.kind === "supply" || link.kind === "permissions") && link.open)
+        (["supply", "permissions", "balance_check"].includes(link.kind) && link.open)
     );
 
 const OPEN: Partial<Record<ChatLink["kind"], MessageKey>> = {
@@ -400,6 +401,7 @@ const OPEN: Partial<Record<ChatLink["kind"], MessageKey>> = {
     waiting: "chat.openPay",
     supply: "chat.openSupply",
     permissions: "chat.openPermissions",
+    balance_check: "chat.openBalance",
 };
 
 /**
@@ -475,6 +477,8 @@ export function ScreenCard({ link }: { link: ChatLink }) {
         head = check
             ? { icon: ListChecks, title: t("chat.stockCheck"), line: t("chat.stockCheckLine") }
             : { icon: Package, title: t("chat.linkSupply"), line: t("chat.supplyLine") };
+    } else if (link.kind === "balance_check") {
+        head = { icon: Scale, title: t("chat.linkBalance"), line: t("chat.balanceLine") };
     } else if (link.kind === "permissions") {
         head = {
             icon: BellOff,

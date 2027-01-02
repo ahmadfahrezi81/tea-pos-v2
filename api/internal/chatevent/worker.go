@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 )
@@ -161,6 +162,28 @@ func (p Poster) PushReminders(ctx context.Context, tenant pgtype.UUID, now time.
 	for _, u := range people {
 		ok, err := p.post(ctx, Event{Tenant: tenant, Where: Inbox(u.ID), Type: PushReminder, Key: "push_reminder:" + now.In(domain.WIB).Format(time.DateOnly),
 			Data: map[string]any{"link": Link{Kind: LinkPermissions, ID: "all"}}})
+		if err != nil {
+			return said, err
+		}
+		said.add(ok, u.FullName)
+	}
+	return said, nil
+}
+
+// BalanceReminders asks each of the Office's members and admins for the real amounts, in their Inbox.
+func (p Poster) BalanceReminders(ctx context.Context, tenant pgtype.UUID, now time.Time) (Said, error) {
+	var said Said
+	people, err := store.New(p.Pool).ListTenantPeople(ctx, store.ListTenantPeopleParams{TenantID: tenant})
+	if err != nil {
+		return said, err
+	}
+	for _, u := range people {
+		level := auth.LevelIn("backoffice", auth.Membership{Status: u.Status, Owner: u.IsOwner, Access: u.BackofficeAccess, HasLevels: u.HasLevels, Role: u.Role})
+		if !level.AtLeast(auth.Member) {
+			continue
+		}
+		ok, err := p.post(ctx, Event{Tenant: tenant, Where: Inbox(u.ID), Type: BalanceCheck, Key: "balance_check:" + now.In(domain.WIB).Format(time.DateOnly),
+			Data: map[string]any{"link": Link{Kind: LinkBalance, ID: "all"}}})
 		if err != nil {
 			return said, err
 		}

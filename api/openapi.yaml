@@ -382,6 +382,13 @@ components:
     AssistantDictationOutputBody:
       additionalProperties: false
       properties:
+        about:
+          description: What people talk about here
+          items:
+            $ref: "#/components/schemas/DictationAbout"
+          type:
+            - array
+            - "null"
         key:
           description: Works once, for a minute
           type: string
@@ -405,6 +412,7 @@ components:
         - model
         - languages
         - words
+        - about
       type: object
     AssistantMessage:
       additionalProperties: false
@@ -1273,6 +1281,7 @@ components:
             - waiting
             - supply
             - permissions
+            - balance_check
           type: string
         notes:
           items:
@@ -2338,6 +2347,17 @@ components:
         screenWidth:
           format: int64
           type: integer
+      type: object
+    DictationAbout:
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+      required:
+        - key
+        - value
       type: object
     DueTask:
       additionalProperties: false
@@ -4692,6 +4712,7 @@ components:
             - supply_warning
             - supply_low
             - supply_reminder
+            - balance_reminder
             - push_reminder
             - weather
             - cleanup
@@ -4776,6 +4797,7 @@ components:
             - supply_warning
             - supply_low
             - supply_reminder
+            - balance_reminder
             - push_reminder
             - weather
             - cleanup
