@@ -498,6 +498,9 @@ func supplyItem(ctx context.Context, q *store.Queries, caller auth.Caller, id pg
 	}
 	for _, c := range items {
 		if c.ID == id.String() {
+			if !seesRecipe(caller) {
+				c.RecipePerWeek = 0
+			}
 			return &contract.SupplyItemOutput{Body: c}, nil
 		}
 	}
