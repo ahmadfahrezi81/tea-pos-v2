@@ -26,13 +26,13 @@
         "react-dom": "^19"
     },
     "devDependencies": {
-        "@tanstack/react-query": "5.108.4",
-        "@tanstack/react-router": "1.170.46",
-        "@types/react": "19.3.3",
+        "@tanstack/react-query": "5.109.0",
+        "@tanstack/react-router": "1.172.1",
+        "@types/react": "19.3.4",
         "@types/react-dom": "19.3.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
-        "vite": "8.4.1",
+        "vite": "8.4.6",
         "vitest": "5.1.2"
     },
     "dependencies": {
@@ -42,6 +42,6 @@
         "@tea-pos/shell": "workspace:*",
         "@tea-pos/supply": "workspace:*",
         "@tea-pos/ui": "workspace:*",
-        "lucide-react": "1.86.0"
+        "lucide-react": "1.97.0"
     }
 }
