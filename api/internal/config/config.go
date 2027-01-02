@@ -34,6 +34,8 @@ type Config struct {
 	AssistantSigningKey string
 	// OpenRouterKey turns on the Assistant's turns in the worker (task 135); without it none run.
 	OpenRouterKey string
+	// SonioxKey turns on dictation in the Assistant (task 170); without it the phones show no mic.
+	SonioxKey string
 	// AssistantModels is the model and its fallbacks, AssistantHosts the hosts allowed (US, zero data
 	// retention, full-precision copies; chosen by the evals), both comma separated: Infisical changes them.
 	AssistantModels, AssistantHosts []string
@@ -75,6 +77,7 @@ func Load() (Config, error) {
 		VapidPrivateKey:     os.Getenv("VAPID_PRIVATE_KEY"),
 		VapidSubject:        getenv("VAPID_SUBJECT", "https://lykostech.app"),
 		OpenRouterKey:       os.Getenv("OPENROUTER_API_KEY"),
+		SonioxKey:           os.Getenv("SONIOX_API_KEY"),
 		AssistantModels:     list(getenv("ASSISTANT_MODELS", "deepseek/deepseek-v4.1-flash-1214")),
 		AssistantHosts:      list(getenv("ASSISTANT_HOSTS", DefaultAssistantHosts)),
 	}

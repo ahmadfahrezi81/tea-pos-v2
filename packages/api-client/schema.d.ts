@@ -226,6 +226,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/assistant/dictation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start dictation: a key for one minute of Soniox, which the phone talks to itself */
+        post: operations["startAssistantDictation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/assistant/dictation/recording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write down a whole recording, when live dictation did not work */
+        post: operations["writeAssistantRecording"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/assistant/messages": {
         parameters: {
             query?: never;
@@ -2418,6 +2452,14 @@ export interface components {
             /** @description Before; none: new, or only named */
             was?: string;
         };
+        AssistantDictationOutputBody: {
+            /** @description Works once, for a minute */
+            key: string;
+            languages: string[] | null;
+            model: string;
+            /** @description Names and words to listen for */
+            words: string[] | null;
+        };
         AssistantMessage: {
             /** Format: date-time */
             at: string;
@@ -2450,6 +2492,7 @@ export interface components {
         };
         AssistantMessagesOutputBody: {
             closed?: boolean;
+            dictation?: boolean;
             items: components["schemas"]["AssistantMessage"][];
             next?: string;
         };
@@ -2469,6 +2512,17 @@ export interface components {
              * @description The newest message shown
              */
             at: string;
+        };
+        AssistantRecordingInputBody: {
+            audio: string;
+            /** @enum {string} */
+            format: "webm" | "m4a";
+            /** @description What stopped it from being live, for our log */
+            why?: string;
+        };
+        AssistantRecordingOutputBody: {
+            /** @description Empty when nothing was said */
+            text: string;
         };
         AssistantRow: {
             /**
@@ -3377,7 +3431,7 @@ export interface components {
              * @example day_already_closed
              * @enum {string}
              */
-            code: "admin_kept" | "already_member" | "app_too_old" | "assistant_busy" | "assistant_daily_limit" | "assistant_not_found" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "check_not_found" | "check_not_latest" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "code_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_closed" | "day_not_found" | "day_not_in_payout" | "day_too_old" | "edit_closed" | "entry_not_found" | "error" | "expense_not_found" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "note_needed" | "old_day_open" | "order_not_found" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_not_paid" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "preview_changed" | "preview_expired" | "product_changed" | "product_not_found" | "product_not_sold" | "proof_required" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "supply_bad_cost" | "supply_bad_date" | "supply_bad_item" | "supply_bad_line" | "supply_bad_unit" | "supply_check_late" | "supply_check_not_found" | "supply_check_not_latest" | "supply_entry_not_found" | "supply_entry_type" | "supply_has_cost" | "supply_item_not_found" | "supply_name_taken" | "supply_receipt_not_found" | "supply_recipe_changed" | "supply_unit_locked" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app" | "unknown_emoji";
+            code: "admin_kept" | "already_member" | "app_too_old" | "assistant_busy" | "assistant_daily_limit" | "assistant_not_found" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "check_not_found" | "check_not_latest" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "code_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_closed" | "day_not_found" | "day_not_in_payout" | "day_too_old" | "dictation_unavailable" | "edit_closed" | "entry_not_found" | "error" | "expense_not_found" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "note_needed" | "old_day_open" | "order_not_found" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_not_paid" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "preview_changed" | "preview_expired" | "product_changed" | "product_not_found" | "product_not_sold" | "proof_required" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "supply_bad_cost" | "supply_bad_date" | "supply_bad_item" | "supply_bad_line" | "supply_bad_unit" | "supply_check_late" | "supply_check_not_found" | "supply_check_not_latest" | "supply_entry_not_found" | "supply_entry_type" | "supply_has_cost" | "supply_item_not_found" | "supply_name_taken" | "supply_receipt_not_found" | "supply_recipe_changed" | "supply_unit_locked" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app" | "unknown_emoji";
             details?: string[] | null;
             /** @example The day is already closed */
             message: string;
@@ -5923,6 +5977,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantCardOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startAssistantDictation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantDictationOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    writeAssistantRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantRecordingInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantRecordingOutputBody"];
                 };
             };
             /** @description Error */

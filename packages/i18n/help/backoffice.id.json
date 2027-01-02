@@ -302,6 +302,16 @@
                     "Sistem mengirim hal yang dilihat aplikasi sendiri: cuaca tiap toko hari itu, gaji, dan yang baru.",
                     "Kartunya selalu diperbarui sendiri; perubahannya masuk ke thread-nya, dan itu memberi tahu chat."
                 ]
+            },
+            {
+                "id": "talk",
+                "title": "Bicara ke Asisten",
+                "points": [
+                    "Ketuk mikrofon di kotak Asisten lalu bicara: kata-katamu muncul selagi kamu bicara.",
+                    "Stop menyimpan kata-katanya, supaya bisa dibaca dan dibetulkan sebelum dikirim. Tanda x membuang yang baru diucapkan.",
+                    "Berhenti sendiri setelah satu menit."
+                ],
+                "if": "Kalau HP tidak mengizinkannya mendengar: izinkan mikrofon untuk situs ini di setelan HP, lalu coba lagi."
             }
         ]
     }

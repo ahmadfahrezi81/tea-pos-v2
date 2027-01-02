@@ -20,15 +20,27 @@ const STEPS: Record<"android" | "iphone" | "samsung", Record<PermissionKind, Mes
             "permission.again",
         ],
         camera: ["permission.androidCamera1", "permission.androidCamera2", "permission.again"],
+        microphone: [
+            "permission.androidMicrophone1",
+            "permission.androidMicrophone2",
+            "permission.again",
+        ],
     },
     iphone: {
         notifications: ["permission.iphoneNotifications", "permission.again"],
         camera: ["permission.iphoneCamera", "permission.again"],
+        microphone: ["permission.iphoneMicrophone", "permission.again"],
     },
     samsung: {
         notifications: ["permission.samsung", "permission.again"],
         camera: ["permission.samsung", "permission.again"],
+        microphone: ["permission.samsung", "permission.again"],
     },
+};
+const TITLES: Record<PermissionKind, MessageKey> = {
+    notifications: "permission.titleNotifications",
+    camera: "permission.titleCamera",
+    microphone: "permission.titleMicrophone",
 };
 
 /** What happened, the steps for this phone, and the backup: loaded the first time it opens (task 092). */
@@ -43,13 +55,7 @@ export function PermissionHelpView({ open, help }: { open: boolean; help: Permis
         failed: "permission.failed",
     };
     return (
-        <Sheet
-            open={open}
-            onClose={closePermissionHelp}
-            title={t(
-                help.kind === "camera" ? "permission.titleCamera" : "permission.titleNotifications",
-            )}
-        >
+        <Sheet open={open} onClose={closePermissionHelp} title={t(TITLES[help.kind])}>
             <div className="space-y-4 pb-2">
                 <p className="text-[15px] text-gray-700">{t(said[help.problem])}</p>
                 {help.problem !== "failed" && (

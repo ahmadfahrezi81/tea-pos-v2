@@ -378,6 +378,33 @@ components:
         - label
         - now
       type: object
+    AssistantDictationOutputBody:
+      additionalProperties: false
+      properties:
+        key:
+          description: Works once, for a minute
+          type: string
+        languages:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        model:
+          type: string
+        words:
+          description: Names and words to listen for
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - key
+        - model
+        - languages
+        - words
+      type: object
     AssistantMessage:
       additionalProperties: false
       properties:
@@ -453,6 +480,8 @@ components:
       properties:
         closed:
           type: boolean
+        dictation:
+          type: boolean
         items:
           items:
             $ref: "#/components/schemas/AssistantMessage"
@@ -496,6 +525,35 @@ components:
           type: string
       required:
         - at
+      type: object
+    AssistantRecordingInputBody:
+      additionalProperties: false
+      properties:
+        audio:
+          contentEncoding: base64
+          minLength: 1
+          type: string
+        format:
+          enum:
+            - webm
+            - m4a
+          type: string
+        why:
+          description: What stopped it from being live, for our log
+          maxLength: 100
+          type: string
+      required:
+        - audio
+        - format
+      type: object
+    AssistantRecordingOutputBody:
+      additionalProperties: false
+      properties:
+        text:
+          description: Empty when nothing was said
+          type: string
+      required:
+        - text
       type: object
     AssistantRow:
       additionalProperties: false
@@ -2407,6 +2465,7 @@ components:
             - day_not_found
             - day_not_in_payout
             - day_too_old
+            - dictation_unavailable
             - edit_closed
             - entry_not_found
             - error
@@ -6875,6 +6934,70 @@ paths:
                 $ref: "#/components/schemas/Error"
           description: Error
       summary: Save what one of the caller's own cards shows
+      tags:
+        - assistant
+      x-access:
+        tenant: true
+        repeatable: true
+        signedIn: true
+  /tenants/{tenant}/assistant/dictation:
+    post:
+      operationId: startAssistantDictation
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantDictationOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: "Start dictation: a key for one minute of Soniox, which the phone talks to itself"
+      tags:
+        - assistant
+      x-access:
+        tenant: true
+        repeatable: true
+        signedIn: true
+  /tenants/{tenant}/assistant/dictation/recording:
+    post:
+      operationId: writeAssistantRecording
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantRecordingInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantRecordingOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Write down a whole recording, when live dictation did not work
       tags:
         - assistant
       x-access:

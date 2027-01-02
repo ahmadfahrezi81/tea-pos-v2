@@ -302,6 +302,16 @@
                     "System posts what the app sees by itself: each store's weather for the day, pay, and what's new.",
                     "Its cards keep themselves up to date; what changes goes in their thread, and that notifies the chat."
                 ]
+            },
+            {
+                "id": "talk",
+                "title": "Talk to the Assistant",
+                "points": [
+                    "Tap the microphone in the Assistant's box and talk: your words show while you talk.",
+                    "Stop keeps the words, to read and fix before you send them. The x throws away what you just said.",
+                    "It stops by itself after a minute."
+                ],
+                "if": "If the phone doesn't let it listen: allow the microphone for this site in the phone's settings, then try again."
             }
         ]
     }

@@ -11,6 +11,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addAssistantDictation = `-- name: AddAssistantDictation :exec
+INSERT INTO assistant_dictations (tenant_id, user_id, cost) VALUES ($1, $2, $3::float8)
+`
+
+type AddAssistantDictationParams struct {
+	TenantID pgtype.UUID
+	UserID   pgtype.UUID
+	Cost     float64
+}
+
+func (q *Queries) AddAssistantDictation(ctx context.Context, arg AddAssistantDictationParams) error {
+	_, err := q.db.Exec(ctx, addAssistantDictation, arg.TenantID, arg.UserID, arg.Cost)
+	return err
+}
+
 const addAssistantMessage = `-- name: AddAssistantMessage :exec
 INSERT INTO assistant_messages (chat_id, turn_id, role, content, tool_calls, tool_call_id, tool_name, preview, link, photos, tagged)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
@@ -228,7 +243,10 @@ func (q *Queries) AssistantSaid(ctx context.Context, turnID pgtype.UUID) (Assist
 }
 
 const assistantSpentSince = `-- name: AssistantSpentSince :one
-SELECT coalesce(sum(cost), 0)::float8 FROM assistant_turns WHERE tenant_id = $1 AND created_at >= $2
+SELECT (
+    (SELECT coalesce(sum(t.cost), 0) FROM assistant_turns t WHERE t.tenant_id = $1 AND t.created_at >= $2)
+    + (SELECT coalesce(sum(s.cost), 0) FROM assistant_dictations s WHERE s.tenant_id = $1 AND s.created_at >= $2)
+)::float8
 `
 
 type AssistantSpentSinceParams struct {
@@ -236,7 +254,7 @@ type AssistantSpentSinceParams struct {
 	CreatedAt pgtype.Timestamptz
 }
 
-// What a business's turns cost since a time (the daily cap).
+// What a business's turns and dictation cost since a time (the daily cap).
 func (q *Queries) AssistantSpentSince(ctx context.Context, arg AssistantSpentSinceParams) (float64, error) {
 	row := q.db.QueryRow(ctx, assistantSpentSince, arg.TenantID, arg.CreatedAt)
 	var column_1 float64
@@ -606,6 +624,18 @@ func (q *Queries) DeleteOldAssistantChats(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteOldAssistantDictations = `-- name: DeleteOldAssistantDictations :execrows
+DELETE FROM assistant_dictations WHERE created_at < now() - interval '30 days'
+`
+
+func (q *Queries) DeleteOldAssistantDictations(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldAssistantDictations)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteOldAssistantMessages = `-- name: DeleteOldAssistantMessages :execrows
 DELETE FROM assistant_messages WHERE created_at < now() - interval '30 days'
 `
@@ -632,6 +662,45 @@ func (q *Queries) DeleteOldAssistantTurns(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const dictationWords = `-- name: DictationWords :many
+SELECT p.name FROM tenant_products p WHERE p.tenant_id = $1 AND p.status = 'active'
+UNION
+SELECT s.name FROM stores s
+WHERE s.tenant_id = $1 AND s.deleted_at IS NULL AND s.status = 'active'
+    AND ($2::bool OR EXISTS (
+        SELECT 1 FROM user_store_assignments a WHERE a.store_id = s.id AND a.user_id = $3
+    ))
+ORDER BY name
+`
+
+type DictationWordsParams struct {
+	TenantID pgtype.UUID
+	Office   bool
+	UserID   pgtype.UUID
+}
+
+// The names dictation listens for: the drinks on sale, and the stores the person may see (all in the
+// Office, else the ones they are rostered at).
+func (q *Queries) DictationWords(ctx context.Context, arg DictationWordsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, dictationWords, arg.TenantID, arg.Office, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const endAssistantCard = `-- name: EndAssistantCard :execrows

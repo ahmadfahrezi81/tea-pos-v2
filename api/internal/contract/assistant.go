@@ -29,6 +29,34 @@ type AssistantMessagesOutput struct {
 		page.Output[AssistantMessage]
 		// Closed: the business's limit for today is reached; the box is closed until tomorrow.
 		Closed bool `json:"closed,omitempty"`
+		// Dictation: the box has a mic.
+		Dictation bool `json:"dictation,omitempty"`
+	}
+}
+
+// AssistantDictationOutput is what the phone needs to talk to Soniox itself (task 170).
+type AssistantDictationOutput struct {
+	Body struct {
+		Key       string   `json:"key" doc:"Works once, for a minute"`
+		Model     string   `json:"model"`
+		Languages []string `json:"languages"`
+		Words     []string `json:"words" doc:"Names and words to listen for"`
+	}
+}
+
+// AssistantRecordingInput is a whole recording, for when live dictation did not work.
+type AssistantRecordingInput struct {
+	Tenant string `path:"tenant"`
+	Body   struct {
+		Audio  []byte `json:"audio" minLength:"1"`
+		Format string `json:"format" enum:"webm,m4a"`
+		Why    string `json:"why,omitempty" maxLength:"100" doc:"What stopped it from being live, for our log"`
+	}
+}
+
+type AssistantRecordingOutput struct {
+	Body struct {
+		Text string `json:"text" doc:"Empty when nothing was said"`
 	}
 }
 

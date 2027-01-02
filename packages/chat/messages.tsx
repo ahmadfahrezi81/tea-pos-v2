@@ -502,6 +502,8 @@ export function useGrowingBox(text: string) {
         if (!el) return;
         el.style.height = "";
         if (el.value) el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+        // Words that come by themselves (dictation): the newest in sight.
+        if (el.readOnly) el.scrollTop = el.scrollHeight;
     }, [text]);
     return box;
 }

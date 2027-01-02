@@ -1,6 +1,6 @@
 # Task 170 — Dictation in the Assistant
 
-**Status: planned 2027-01-02, waiting on the owner's review.**
+**Status: built 2027-01-02 on `feat/dictation` (on top of PR 315), not pushed. Checked with a recorded voice in Chrome and on the iPhone simulator (local copy): live, Stop, Send, x, Soniox blocked, dropped midway, both failing, microphone refused. Left: the Android emulator, staging, and the owner's own voice on a real phone.**
 
 ## The goal
 
@@ -16,7 +16,7 @@ Ready        ┌─────────────────────�
 
 Talking      ┌──────────────────────────────────────────┐
              │ Berapa cups kemarin di Ci…      (grey)   │
-             │ (x)  ··ıIıı·ıIIı··ıı·   0:07   (■)  (➤)  │
+             │ (x)  ··ıIıı·ıIIı··ı·  0:07  (■ Stop) (➤) │
              └──────────────────────────────────────────┘
 
 Done         ┌──────────────────────────────────────────┐
@@ -39,18 +39,18 @@ Weak signal  ┌─────────────────────�
 
 ## The plan
 
-1. **A short key from our server.** `POST /tenants/{tenant}/assistant/dictation`: Go asks Soniox for a temporary key (one use, 60 seconds to start, a stream of at most 65 seconds) and answers with it, the languages (`id`, `en`) and our words. Our real key never leaves the server. Same access as the Assistant, rate limited
+1. **A short key from our server.** `POST /tenants/{tenant}/assistant/dictation`: Go asks Soniox for a temporary key (one use, 60 seconds to start, a stream of at most 65 seconds) and answers with it, the languages (`id`, `en`) and our words. Our real key never leaves the server. Same access as the Assistant; the daily limit holds the number of starts (the rate limit counts per address, and phones on one network share it)
 2. **Our words:** the store names the person may see, the drinks' names, and a fixed list (VIP, cups, opening, closing, stock check, sedotan, karung). No people's names, no amounts
-3. **The phone talks to Soniox directly** (`packages/chat/dictation.ts`): the browser's own recorder, small pieces of compressed sound, final words kept, the rest redrawn with every answer. No new package. Loaded on the first tap of the mic, so the first screen stays as it is
+3. **The phone talks to Soniox directly** (`packages/chat/dictation.ts`): the browser's own recorder, small pieces of compressed sound, final words kept, the rest redrawn with every answer. No new package. Part of the chat's own code, which loads only when Chats opens, so the first screen stays as it is
 4. **When live does not work** (no connection to Soniox, it drops out, no money left there, or a phone that cannot record this way): the phone kept the whole recording, and after Stop sends it to `POST .../assistant/dictation/recording`, which has Voxtral write it down through OpenRouter. If that fails too: a message, and what was already heard stays in the box
 5. **The box** (`packages/chat/box.tsx`, `AssistantScreen.tsx`): the mic, the bars (transform only, for old phones), the time, Stop and x
 6. **The cost** counts toward the Assistant's daily limit: a small table (`assistant_dictations`: business, person, when, cost), each start counted as a full minute. No sound and no words are saved there; rows are logs, removed after 30 days with the others
 7. **The mic shows only where the key exists,** so production stays without it until its key is added
 8. `SONIOX_API_KEY` declared in `.railway/railway.ts` and the config; Help and What's new in both languages
 
-## Check first, before building the rest
+## Checked first
 
-One small script with the real key: does Soniox take the browser's own recording in pieces (webm), and how long after speaking do the words come? If not, the phone sends plain sound instead (heavier on weak signal).
+Chrome's and the iPhone simulator's (iOS 27.2) own recorders, sent to Soniox in pieces with the real key: 4 sentences each, every word right, first words about 1.5 s after starting, about 0.4 to 0.6 s behind the voice, the last ones about half a second after Stop.
 
 ## Owner's part
 

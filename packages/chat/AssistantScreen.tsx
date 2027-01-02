@@ -71,6 +71,7 @@ import { PhotoGrid, Photos } from "./photos";
 import { ScreenCard } from "./screens";
 import { takePlace, useChannelScroll, useEarlier, useLeaveAtTop } from "./scroll";
 import { Working } from "./steps";
+import { canRecord, MicButton, Talking, useDictation } from "./talking";
 import { groupTurns, type Turn } from "./turns";
 
 const MAX_LENGTH = 2000;
@@ -251,6 +252,7 @@ function AssistantChat() {
                 saving={ask.isPending ? ask.variables.text : ""}
                 closed={closed}
                 working={working}
+                mic={!!chat.data?.dictation && canRecord()}
                 onSend={put}
                 down={away ? { fresh, go: toBottom } : undefined}
             />
@@ -468,6 +470,7 @@ function AskBox({
     saving,
     closed,
     working,
+    mic,
     onSend,
     down,
 }: {
@@ -477,6 +480,7 @@ function AskBox({
     saving: string;
     closed: boolean;
     working: boolean;
+    mic: boolean;
     onSend: (question: Omit<Asked, "at">) => void;
     down?: { fresh: number; go: () => void };
 }) {
@@ -510,6 +514,26 @@ function AskBox({
         }),
         [setText],
     );
+    const send = (words: string) => {
+        onSend({
+            text: words.trim(),
+            photos,
+            tagged: [
+                ...storesIn(words, stores),
+                ...taggedIn<Tagged>(words, everyone, picked).map(({ id, name }) => ({ id, name })),
+            ].slice(0, MAX_TAGGED),
+        });
+        setText("");
+        setPhotos([]);
+        setPicked([]);
+        setStores([]);
+    };
+    const dictation = useDictation({
+        text,
+        setText: (words) => setText(words.slice(0, MAX_LENGTH)),
+        onSend: send,
+    });
+    const typedText = dictation.on ? text.slice(0, dictation.typed) : text;
     // What waits to be saved is kept too, so closing the app right after Send loses nothing.
     const unsaved = text || saving;
     useEffect(() => saveDraft(draft, unsaved), [draft, unsaved]);
@@ -548,53 +572,68 @@ function AskBox({
                             />
                             <BoxText
                                 typed={typed}
-                                lit={withMentions(
-                                    text,
-                                    names,
-                                    true,
-                                    "",
-                                    stores.map((s) => s.name),
-                                )}
+                                lit={
+                                    <>
+                                        {withMentions(
+                                            typedText,
+                                            names,
+                                            true,
+                                            "",
+                                            stores.map((s) => s.name),
+                                        )}
+                                        <span className="text-gray-600">
+                                            {text.slice(typedText.length)}
+                                        </span>
+                                    </>
+                                }
+                                readOnly={dictation.on}
                                 maxLength={MAX_LENGTH}
-                                placeholder={t("chat.askAssistant")}
+                                placeholder={t(
+                                    dictation.on ? "chat.listening" : "chat.askAssistant",
+                                )}
                             />
                             <div className="flex items-center gap-1.5">
-                                <AddPhotos
-                                    room={MAX_PHOTOS - photos.length}
-                                    onAdd={(more) => setPhotos((now) => [...now, ...more])}
-                                />
-                                {office && (
+                                {dictation.on ? (
+                                    <Talking dictation={dictation} />
+                                ) : (
                                     <>
-                                        <MentionButton onClick={typed.atSign} />
-                                        <StoreButton
-                                            stores={askable}
-                                            onPick={(s) => {
-                                                setStores((now) => [...now, s]);
-                                                typed.word(s.name);
-                                            }}
+                                        <AddPhotos
+                                            room={MAX_PHOTOS - photos.length}
+                                            onAdd={(more) => setPhotos((now) => [...now, ...more])}
                                         />
+                                        {office && (
+                                            <>
+                                                <MentionButton onClick={typed.atSign} />
+                                                <StoreButton
+                                                    stores={askable}
+                                                    onPick={(s) => {
+                                                        setStores((now) => [...now, s]);
+                                                        typed.word(s.name);
+                                                    }}
+                                                />
+                                            </>
+                                        )}
+                                        {mic && (
+                                            <MicButton
+                                                onClick={() => void dictation.start()}
+                                                // A question not saved yet may still come back into the box.
+                                                disabled={
+                                                    dictation.state === "starting" || !!saving
+                                                }
+                                            />
+                                        )}
                                     </>
                                 )}
                                 <SendButton
                                     box={box}
-                                    disabled={working || !(text.trim() || photos.length)}
-                                    onSend={() => {
-                                        onSend({
-                                            text: text.trim(),
-                                            photos,
-                                            tagged: [
-                                                ...storesIn(text, stores),
-                                                ...taggedIn<Tagged>(text, everyone, picked).map(
-                                                    ({ id, name }) => ({ id, name }),
-                                                ),
-                                            ].slice(0, MAX_TAGGED),
-                                        });
-                                        setText("");
-                                        setPhotos([]);
-                                        setPicked([]);
-                                        setStores([]);
-                                    }}
-                                    className="ml-auto bg-violet-600"
+                                    disabled={
+                                        working ||
+                                        (dictation.on
+                                            ? dictation.state !== "talking"
+                                            : !(text.trim() || photos.length))
+                                    }
+                                    onSend={() => (dictation.on ? dictation.send() : send(text))}
+                                    className={`${mic || dictation.on ? "" : "ml-auto"} bg-violet-600`}
                                 />
                             </div>
                         </>
