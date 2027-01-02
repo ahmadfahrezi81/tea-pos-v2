@@ -1,6 +1,6 @@
 # Task 177 — Voice bars that move, no recap, Automations out of Settings
 
-**Status: built 2027-01-02 on `fix/voice-bars`; all checks pass, and the bars, Home, More and back were tried in the local Office. Left: staging, then the owner's phone.**
+**Status: on staging 2027-01-02, PR #324. Left: the owner's phone.**
 
 ## The goal
 

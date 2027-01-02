@@ -2488,6 +2488,8 @@ export interface components {
             was?: string;
         };
         AssistantDictationOutputBody: {
+            /** @description What people talk about here */
+            about: components["schemas"]["DictationAbout"][] | null;
             /** @description Works once, for a minute */
             key: string;
             languages: string[] | null;
@@ -2911,7 +2913,7 @@ export interface components {
             /** @description A day's or a payout's id, a pay period's first day, a version */
             id: string;
             /** @enum {string} */
-            kind: "day" | "pay_period" | "payout" | "whats_new" | "waiting" | "supply" | "permissions";
+            kind: "day" | "pay_period" | "payout" | "whats_new" | "waiting" | "supply" | "permissions" | "balance_check";
             notes?: components["schemas"]["ReleaseNote"][] | null;
             open?: boolean;
             payslip?: components["schemas"]["PayslipPreview"];
@@ -3411,6 +3413,10 @@ export interface components {
             screenHeight?: number;
             /** Format: int64 */
             screenWidth?: number;
+        };
+        DictationAbout: {
+            key: string;
+            value: string;
         };
         DueTask: {
             assigneeAvatar?: string;
@@ -4565,7 +4571,7 @@ export interface components {
             /** @description When it runs, WIB: 08:00 */
             from: string;
             /** @enum {string} */
-            id: "day_summary" | "pay_total" | "supply_warning" | "supply_low" | "supply_reminder" | "push_reminder" | "weather" | "cleanup" | "developer" | "release" | "backup";
+            id: "day_summary" | "pay_total" | "supply_warning" | "supply_low" | "supply_reminder" | "balance_reminder" | "push_reminder" | "weather" | "cleanup" | "developer" | "release" | "backup";
             /** @description Its newest run, of the last 30 days */
             last?: components["schemas"]["ScheduleRun"];
             /** @description It can be moved up to here; only a message */
@@ -4605,7 +4611,7 @@ export interface components {
             /** @description When it runs, WIB: 08:00 */
             from: string;
             /** @enum {string} */
-            id: "day_summary" | "pay_total" | "supply_warning" | "supply_low" | "supply_reminder" | "push_reminder" | "weather" | "cleanup" | "developer" | "release" | "backup";
+            id: "day_summary" | "pay_total" | "supply_warning" | "supply_low" | "supply_reminder" | "balance_reminder" | "push_reminder" | "weather" | "cleanup" | "developer" | "release" | "backup";
             /** @description Its newest run, of the last 30 days */
             last?: components["schemas"]["ScheduleRun"];
             /** @description It can be moved up to here; only a message */

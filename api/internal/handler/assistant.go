@@ -251,6 +251,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 			}
 			out := &contract.AssistantDictationOutput{}
 			out.Body.Key, out.Body.Model, out.Body.Languages, out.Body.Words = key, dictation.Model, dictation.Languages, words
+			out.Body.About = dictation.About
 			return out, nil
 		})
 
