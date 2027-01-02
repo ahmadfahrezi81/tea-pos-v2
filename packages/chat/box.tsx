@@ -27,17 +27,20 @@ export function useTyped(initial: () => string) {
         setTyped(next);
         setAsking("");
     };
-    /** The person typed, or moved the caret. */
+    /** The caret moved; the text stays as it is. */
     const moved = (now: string, at: number) => {
         caret.current = at;
-        setTyped(now);
         setAsking(askingAt(now, at));
+    };
+    const type = (now: string, at: number) => {
+        setTyped(now);
+        moved(now, at);
     };
     // Puts `add` at `at`, in place of the `cut` characters before it, and the caret after it.
     const insert = (add: string, at: number, cut = 0) => {
         const next = text.slice(0, at - cut) + add + text.slice(at);
         const to = at - cut + add.length;
-        moved(next, to);
+        type(next, to);
         box.current?.focus();
         requestAnimationFrame(() => box.current?.setSelectionRange(to, to));
     };
@@ -47,6 +50,7 @@ export function useTyped(initial: () => string) {
         asking,
         caret,
         moved,
+        type,
         box,
         insert,
         mention: (name: string) =>
@@ -79,7 +83,7 @@ export function useTyped(initial: () => string) {
  * fading in.
  */
 export function BoxText({
-    typed: { text, moved, box },
+    typed: { text, moved, type, box },
     lit,
     placeholder,
     maxLength,
@@ -122,7 +126,7 @@ export function BoxText({
                     if (under.current) under.current.scrollTop = e.currentTarget.scrollTop;
                 }}
                 onChange={(e) => {
-                    moved(e.target.value, e.target.selectionStart);
+                    type(e.target.value, e.target.selectionStart);
                     onType?.(e.target.value);
                 }}
                 placeholder={placeholder}
