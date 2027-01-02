@@ -62,12 +62,15 @@ export function BoxText({
     lit,
     placeholder,
     maxLength,
+    readOnly,
     onType,
 }: {
     typed: ReturnType<typeof useTyped>;
     lit: ReactNode;
     placeholder: string;
     maxLength: number;
+    /** While talking: the words come by themselves, the newest in sight. */
+    readOnly?: boolean;
     onType?: (text: string) => void;
 }) {
     const under = useRef<HTMLDivElement>(null);
@@ -87,6 +90,7 @@ export function BoxText({
                 rows={1}
                 value={text}
                 maxLength={maxLength}
+                readOnly={readOnly}
                 onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
                 onScroll={(e) => {
                     if (under.current) under.current.scrollTop = e.currentTarget.scrollTop;

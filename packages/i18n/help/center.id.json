@@ -28,6 +28,16 @@
                     "Chat sama dengan chat di aplikasi lain.",
                     "Angka merah di tab berarti ada pesan baru."
                 ]
+            },
+            {
+                "id": "talk",
+                "title": "Bicara ke Asisten",
+                "points": [
+                    "Ketuk mikrofon di kotak Asisten lalu bicara: kata-katamu muncul selagi kamu bicara.",
+                    "Stop menyimpan kata-katanya, supaya bisa dibaca dan dibetulkan sebelum dikirim.",
+                    "Berhenti sendiri setelah satu menit."
+                ],
+                "if": "Kalau HP tidak mengizinkannya mendengar: izinkan mikrofon untuk situs ini di setelan HP, lalu coba lagi."
             }
         ]
     },
@@ -50,7 +60,7 @@
                 "title": "Stok menipis",
                 "points": [
                     "Merah artinya menipis: cukup untuk kurang dari 3 hari, kecuali admin di Office memasang angka lain.",
-                    "Mau VIP dikabari di pagi hari? Tekan barangnya, ⋯ di atas, Ubah barang, lalu nyalakan Kabari VIP kalau hampir habis.",
+                    "VIP dikabari di pagi hari kalau ada barang yang hampir habis. Barang baru langsung dikabari. Untuk menyalakan atau mematikannya: tekan barangnya, ⋯ di atas, Ubah barang, Kabari VIP kalau hampir habis.",
                     "VIP juga dikabari kalau sebelum hari libur sisanya kurang dari seminggu, dan kalau harganya naik."
                 ],
                 "if": "Kalau tertulis Hanya kalau harganya naik: tidak ada minuman yang memakainya, atau belum pernah dihitung, jadi aplikasi tidak tahu cukup untuk berapa lama."

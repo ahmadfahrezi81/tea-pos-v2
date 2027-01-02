@@ -125,7 +125,7 @@
                 "title": "Stok menipis",
                 "points": [
                     "Merah artinya menipis: cukup untuk kurang dari 3 hari. Admin bisa mengubah angkanya: Supply, tombol ⋮ di samping pencarian, lalu Stok menipis. Angkanya sama untuk semua barang.",
-                    "Mau VIP dikabari di pagi hari? Tekan barangnya, ⋯ di atas, Ubah barang, lalu nyalakan Kabari VIP kalau hampir habis.",
+                    "VIP dikabari di pagi hari kalau ada barang yang hampir habis. Barang baru langsung dikabari. Untuk menyalakan atau mematikannya: tekan barangnya, ⋯ di atas, Ubah barang, Kabari VIP kalau hampir habis.",
                     "VIP juga dikabari kalau sebelum hari libur sisanya kurang dari seminggu, dan kalau harganya naik."
                 ],
                 "if": "Kalau tertulis Hanya kalau harganya naik: tidak ada minuman yang memakainya, atau belum pernah dihitung, jadi aplikasi tidak tahu cukup untuk berapa lama."
@@ -302,6 +302,16 @@
                     "Sistem mengirim hal yang dilihat aplikasi sendiri: cuaca tiap toko hari itu, gaji, dan yang baru.",
                     "Kartunya selalu diperbarui sendiri; perubahannya masuk ke thread-nya, dan itu memberi tahu chat."
                 ]
+            },
+            {
+                "id": "talk",
+                "title": "Bicara ke Asisten",
+                "points": [
+                    "Ketuk mikrofon di kotak Asisten lalu bicara: kata-katamu muncul selagi kamu bicara.",
+                    "Stop menyimpan kata-katanya, supaya bisa dibaca dan dibetulkan sebelum dikirim.",
+                    "Berhenti sendiri setelah satu menit."
+                ],
+                "if": "Kalau HP tidak mengizinkannya mendengar: izinkan mikrofon untuk situs ini di setelan HP, lalu coba lagi."
             }
         ]
     }

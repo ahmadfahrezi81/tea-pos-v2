@@ -71,8 +71,26 @@ WITH t AS (
 UPDATE assistant_chats c SET last_at = now() FROM t WHERE c.id = t.chat_id;
 
 -- name: AssistantSpentSince :one
--- What a business's turns cost since a time (the daily cap).
-SELECT coalesce(sum(cost), 0)::float8 FROM assistant_turns WHERE tenant_id = $1 AND created_at >= $2;
+-- What a business's turns and dictation cost since a time (the daily cap).
+SELECT (
+    (SELECT coalesce(sum(t.cost), 0) FROM assistant_turns t WHERE t.tenant_id = $1 AND t.created_at >= $2)
+    + (SELECT coalesce(sum(s.cost), 0) FROM assistant_dictations s WHERE s.tenant_id = $1 AND s.created_at >= $2)
+)::float8;
+
+-- name: AddAssistantDictation :exec
+INSERT INTO assistant_dictations (tenant_id, user_id, cost) VALUES ($1, $2, @cost::float8);
+
+-- name: DictationWords :many
+-- The names dictation listens for: the drinks on sale, and the stores the person may see (all in the
+-- Office, else the ones they are rostered at).
+SELECT p.name FROM tenant_products p WHERE p.tenant_id = @tenant_id AND p.status = 'active'
+UNION
+SELECT s.name FROM stores s
+WHERE s.tenant_id = @tenant_id AND s.deleted_at IS NULL AND s.status = 'active'
+    AND (@office::bool OR EXISTS (
+        SELECT 1 FROM user_store_assignments a WHERE a.store_id = s.id AND a.user_id = @user_id
+    ))
+ORDER BY name;
 
 -- name: LatestAssistantChat :one
 -- The person's chat in the business: one long one (task 137), the newest where older ones exist.
@@ -198,6 +216,9 @@ WHERE t.created_at < now() - interval '30 days'
 DELETE FROM assistant_chats c
 WHERE c.last_at < now() - interval '30 days'
     AND NOT EXISTS (SELECT 1 FROM assistant_turns t WHERE t.chat_id = c.id);
+
+-- name: DeleteOldAssistantDictations :execrows
+DELETE FROM assistant_dictations WHERE created_at < now() - interval '30 days';
 
 -- name: AssistantStores :many
 -- The stores a question can be about: the open ones, not a demo store.

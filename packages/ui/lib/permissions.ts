@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 // time limit, and when the phone says no (or never asks), the help sheet says what to do. The
 // sheet is mounted once by the shell (PermissionHelpHost), as the toast is.
 
-export type PermissionKind = "notifications" | "camera";
+export type PermissionKind = "notifications" | "camera" | "microphone";
 export type PermissionState = "granted" | "prompt" | "denied" | "unsupported";
 /** blocked: the phone said no; notAsked: it never showed the question; failed: anything else. */
 export type PermissionProblem = "blocked" | "notAsked" | "failed";
@@ -50,7 +50,7 @@ export async function permissionState(kind: PermissionKind): Promise<PermissionS
     }
     if (!navigator.mediaDevices?.getUserMedia) return "unsupported";
     try {
-        return (await navigator.permissions.query({ name: "camera" as PermissionName })).state;
+        return (await navigator.permissions.query({ name: kind as PermissionName })).state;
     } catch {
         return "prompt"; // Safari and older Chromes cannot say: the camera asks by itself
     }

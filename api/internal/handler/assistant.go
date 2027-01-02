@@ -19,6 +19,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/dictation"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
@@ -35,6 +36,7 @@ var (
 	errAssistantBusy       = httpx.New(http.StatusConflict, "assistant_busy", "The Assistant is still answering: wait for it")
 	errAssistantDailyLimit = httpx.New(http.StatusTooManyRequests, "assistant_daily_limit", "The Assistant's limit for today is reached: try again tomorrow")
 	errAssistantNotFound   = httpx.New(http.StatusNotFound, "assistant_not_found", "That was not found")
+	errDictationOff        = httpx.New(http.StatusServiceUnavailable, "dictation_unavailable", "Dictation does not work right now")
 	errPreviewExpired      = httpx.New(http.StatusConflict, "preview_expired", "This card has ended: ask again")
 )
 
@@ -135,6 +137,7 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 						return nil, err
 					}
 				}
+				out.Body.Dictation = d.Dictation != nil
 				if out.Body.Closed, err = assistantSpent(ctx, d, d.Queries, caller); err != nil {
 					return nil, err
 				}
@@ -228,6 +231,58 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 			return out, nil
 		})
 
+	route(api, op("startAssistantDictation", http.MethodPost, "/dictation", "Start dictation: a key for one minute of Soniox, which the phone talks to itself"), assistantAccess.Repeatable(),
+		func(ctx context.Context, in *contract.TenantInput) (*contract.AssistantDictationOutput, error) {
+			caller, _ := auth.CallerFrom(ctx)
+			if err := dictationOpen(ctx, d, caller); err != nil {
+				return nil, err
+			}
+			words, err := dictationWords(ctx, d.Queries, caller, in.Tenant)
+			if err != nil {
+				return nil, err
+			}
+			key, err := d.Dictation.Key(ctx)
+			if err != nil {
+				slog.ErrorContext(ctx, "dictation key", "err", err)
+				return nil, errDictationOff
+			}
+			if err := d.Queries.AddAssistantDictation(ctx, store.AddAssistantDictationParams{TenantID: caller.TenantID, UserID: caller.UserID, Cost: dictation.MinuteCost}); err != nil {
+				return nil, err
+			}
+			out := &contract.AssistantDictationOutput{}
+			out.Body.Key, out.Body.Model, out.Body.Languages, out.Body.Words = key, dictation.Model, dictation.Languages, words
+			return out, nil
+		})
+
+	recording := op("writeAssistantRecording", http.MethodPost, "/dictation/recording", "Write down a whole recording, when live dictation did not work")
+	recording.MaxBodyBytes, recording.BodyReadTimeout = 2<<20, recordingUpload
+	route(api, recording, assistantAccess.Repeatable(),
+		func(ctx context.Context, in *contract.AssistantRecordingInput) (*contract.AssistantRecordingOutput, error) {
+			caller, _ := auth.CallerFrom(ctx)
+			// The upload may have used up the request's own time.
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordingWrite)
+			defer cancel()
+			if err := dictationOpen(ctx, d, caller); err != nil {
+				return nil, err
+			}
+			slog.WarnContext(ctx, "dictation was not live", "why", in.Body.Why)
+			words, err := dictationWords(ctx, d.Queries, caller, in.Tenant)
+			if err != nil {
+				return nil, err
+			}
+			text, cost, err := d.Dictation.Write(ctx, in.Body.Audio, in.Body.Format, words)
+			if err != nil {
+				slog.ErrorContext(ctx, "dictation recording", "err", err)
+				return nil, errDictationOff
+			}
+			if err := d.Queries.AddAssistantDictation(ctx, store.AddAssistantDictationParams{TenantID: caller.TenantID, UserID: caller.UserID, Cost: cost}); err != nil {
+				return nil, err
+			}
+			out := &contract.AssistantRecordingOutput{}
+			out.Body.Text = text
+			return out, nil
+		})
+
 	route(api, huma.Operation{
 		OperationID: "rateAssistant", Method: http.MethodPut, Path: "/tenants/{tenant}/assistant/turns/{id}/rating",
 		Summary: "Thumbs up or down on an answer, or taken back: its turn is marked, for us to read", Tags: []string{"assistant"},
@@ -254,6 +309,33 @@ func registerAssistant(api huma.API, mux *http.ServeMux, d Deps) {
 
 // confirmTimeout is how long a tap on a card may take to save.
 const confirmTimeout = 20 * time.Second
+
+// A recording's upload on a weak signal, then its writing down: together inside the server's 30 s.
+const (
+	recordingUpload = 14 * time.Second
+	recordingWrite  = 14 * time.Second
+)
+
+// dictationOpen: it is on, and the business has not reached what its Assistant may cost today.
+func dictationOpen(ctx context.Context, d Deps, caller auth.Caller) error {
+	if d.Dictation == nil {
+		return errDictationOff
+	}
+	spent, err := assistantSpent(ctx, d, d.Queries, caller)
+	if err == nil && spent {
+		return errAssistantDailyLimit
+	}
+	return err
+}
+
+func dictationWords(ctx context.Context, q *store.Queries, caller auth.Caller, slug string) ([]string, error) {
+	office, err := inOffice(ctx, q, caller, slug)
+	if err != nil {
+		return nil, err
+	}
+	names, err := q.DictationWords(ctx, store.DictationWordsParams{TenantID: caller.TenantID, UserID: caller.UserID, Office: office})
+	return append(names, dictation.Words...), err
+}
 
 // inOffice: the caller has a level in the Office, whatever app they are in.
 func inOffice(ctx context.Context, q *store.Queries, caller auth.Caller, slug string) (bool, error) {

@@ -85,7 +85,9 @@ function BuyForm({ items }: { items: SupplyItem[] }) {
                 : undefined,
     };
     const lines: SupplyBuy["lines"] = bought.flatMap(({ key, name, unit, amount, ours }) =>
-        amount ? [ours ? { itemId: key, amount } : { new: { name, unit }, amount }] : [],
+        amount
+            ? [ours ? { itemId: key, amount } : { new: { name, unit, watched: true }, amount }]
+            : [],
     );
     /** Lines added, or their number changed; at 0 one goes back to the list. */
     const put = (some: Line[]) =>

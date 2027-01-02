@@ -369,7 +369,7 @@ func (r *Runner) answer(s *tools.Session, reply *model.Message, turn []model.Mes
 	// A list is what they asked besides; under several cards it is the cards again.
 	list := strings.Contains(reply.Content, "\n- ") && (button != severalCards || lookedUp(turn))
 	if button != "" && !list && !strings.Contains(reply.Content, "?") {
-		reply.Content = tapLine(s, button, turn, reply.Content)
+		reply.Content = tapLine(s, button, reply.Content)
 	}
 	if link == nil {
 		return nil, nil
@@ -388,12 +388,15 @@ func lookedUp(turn []model.Message) bool {
 // severalCards is repeatedCard's button when there is more than one.
 const severalCards = "several"
 
+// mostCards is how many one answer makes (instructions.md): with that many, only the model's words say what is still to do.
+const mostCards = 5
+
 // repeatedCard is the button ("post", "save") of a card that shows every word of what it saves, when
 // the turn looked up nothing they may have asked besides, and nothing stayed refused: only the
 // model's words say that.
 func repeatedCard(turn []model.Message) (button string) {
 	// When each tool was last refused, until a later try of it went through.
-	refused, step := map[string]int{}, 0
+	refused, step, cards := map[string]int{}, 0, 0
 	for _, m := range turn {
 		if m.Role == "assistant" {
 			step++
@@ -408,7 +411,6 @@ func repeatedCard(turn []model.Message) (button string) {
 		if refused[m.Name] < step {
 			delete(refused, m.Name)
 		}
-		several := button != ""
 		if strings.Contains(m.Content, `"note":`) || !strings.Contains(m.Content, `"preview":`) {
 			return ""
 		}
@@ -426,11 +428,11 @@ func repeatedCard(turn []model.Message) (button string) {
 				button = "delete"
 			}
 		}
-		if several {
+		if cards++; cards > 1 {
 			button = severalCards
 		}
 	}
-	if len(refused) > 0 {
+	if len(refused) > 0 || cards >= mostCards {
 		return ""
 	}
 	return button
@@ -438,18 +440,12 @@ func repeatedCard(turn []model.Message) (button string) {
 
 // tapLine stands above such a card. The model says the card's words again, and in English when the
 // button is, whatever it is told.
-func tapLine(s *tools.Session, button string, turn []model.Message, answer string) string {
-	question := ""
-	for _, m := range turn {
-		if m.Role == "user" {
-			question = m.Content
-		}
-	}
+func tapLine(s *tools.Session, button, answer string) string {
 	word := tools.Buttons[button][0]
 	if s.Language == "id" {
 		word = tools.Buttons[button][1]
 	}
-	id := cmp.Or(domain.Language(question), domain.Language(answer), s.Language) == "id"
+	id := cmp.Or(s.Asked, domain.Language(answer), s.Language) == "id"
 	if button == severalCards && id {
 		return "Cek satu per satu, lalu tap tombolnya."
 	} else if button == severalCards {
@@ -566,8 +562,15 @@ func (r *Runner) conversation(ctx context.Context, turn store.GetAssistantTurnRo
 		last = past[i].CreatedAt.Time
 	}
 	now := whoAndWhen(s, time.Now()) + cardsMade(cards, last, time.Now())
-	if domain.Language(question) == "id" {
+	before := make([]string, len(past))
+	for i, m := range past {
+		before[i] = m.Content
+	}
+	s.Asked = domain.LanguageAfter(question, before)
+	if s.Asked == "id" {
 		now += "\nTheir message is in Indonesian: the whole answer is too, unless they ask for another language."
+	} else if s.Asked == "en" && domain.Language(question) != "en" {
+		now += "\nTheir message is only a name or a few words, and the chat so far is in English: the whole answer is too, also when that name is an Indonesian word."
 	}
 	if turn.ThreadID.Valid {
 		now += "\n\nThe last message is from " + s.Name + ".\n" + threadRules

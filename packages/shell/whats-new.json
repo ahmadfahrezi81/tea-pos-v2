@@ -1,5 +1,50 @@
 [
     {
+        "version": "2027.01.2",
+        "date": "2027-01-02",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "You can now talk to the Assistant instead of typing: tap the microphone.",
+                "VIP now gets a message when a new Supply item runs low, unless you turn it off.",
+                "When you ask the Assistant for more than five changes at once, it now says which ones are still to do.",
+                "The Assistant now counts an item you add with a number, instead of writing it down as bought.",
+                "The Assistant now keeps to your language when you answer with only a name, like Tunai."
+            ],
+            "id": [
+                "Kamu sekarang bisa bicara ke Asisten, tidak perlu mengetik: ketuk mikrofon.",
+                "VIP sekarang dikabari kalau barang baru di Supply hampir habis, kecuali kamu matikan.",
+                "Kalau kamu minta lebih dari lima perubahan sekaligus, Asisten sekarang bilang mana yang belum dibuat.",
+                "Barang yang kamu tambahkan dengan jumlahnya sekarang dicatat Asisten sebagai hitungan, bukan pembelian.",
+                "Asisten sekarang tetap memakai bahasamu saat kamu hanya menjawab dengan nama, misalnya Tunai."
+            ]
+        }
+    },
+    {
+        "version": "2027.01.2",
+        "date": "2027-01-02",
+        "apps": ["center"],
+        "lines": {
+            "en": [
+                "You can now talk to the Assistant instead of typing: tap the microphone.",
+                "VIP now gets a message when a new Supply item runs low, unless you turn it off."
+            ],
+            "id": [
+                "Kamu sekarang bisa bicara ke Asisten, tidak perlu mengetik: ketuk mikrofon.",
+                "VIP sekarang dikabari kalau barang baru di Supply hampir habis, kecuali kamu matikan."
+            ]
+        }
+    },
+    {
+        "version": "2027.01.2",
+        "date": "2027-01-02",
+        "apps": ["seller"],
+        "lines": {
+            "en": ["You can now talk to the Assistant instead of typing: tap the microphone."],
+            "id": ["Kamu sekarang bisa bicara ke Asisten, tidak perlu mengetik: ketuk mikrofon."]
+        }
+    },
+    {
         "version": "2027.01.1",
         "date": "2027-01-01",
         "apps": ["seller", "backoffice"],

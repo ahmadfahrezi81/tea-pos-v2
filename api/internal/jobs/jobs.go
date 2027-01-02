@@ -309,6 +309,9 @@ func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 	if _, err := w.Queries.DeleteOldSupplyReceipts(ctx); err != nil {
 		return err
 	}
+	if _, err := w.Queries.DeleteOldAssistantDictations(ctx); err != nil {
+		return err
+	}
 	messages, err := w.Queries.DeleteOldAssistantMessages(ctx)
 	if err != nil {
 		return err

@@ -69,6 +69,14 @@ type AssistantChat struct {
 	ThreadID  pgtype.UUID
 }
 
+type AssistantDictation struct {
+	ID        pgtype.UUID
+	TenantID  pgtype.UUID
+	UserID    pgtype.UUID
+	Cost      pgtype.Numeric
+	CreatedAt pgtype.Timestamptz
+}
+
 type AssistantMessage struct {
 	ID         pgtype.UUID
 	Seq        pgtype.Int8
