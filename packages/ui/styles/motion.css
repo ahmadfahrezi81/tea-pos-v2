@@ -25,8 +25,6 @@
     --animate-slide-up: slide-up 300ms ease both;
     /* A message jumped to (a reply's quote, Activity): it lights up once. */
     --animate-flash: flash 1.2s ease-out both;
-    /* Words being tidied up. */
-    --animate-breathe: breathe 1.2s ease-in-out infinite;
     /* A switch's pill, from where it was (`--switch-from`) to the picked choice. */
     --animate-switch-pill: switch-pill 280ms var(--ease-drawer);
     /* What a switch shows, in from the side it was picked on. No forwards fill: a transform left
@@ -37,11 +35,6 @@
     @keyframes fade-in {
         from {
             opacity: 0;
-        }
-    }
-    @keyframes breathe {
-        50% {
-            opacity: 0.45;
         }
     }
     @keyframes fade-out {

@@ -1,6 +1,6 @@
 # Task 174 — A clean version after talking
 
-**Status: on staging since 2027-01-02 (PR #319); the owner tried the mic there and it seems fine. The three fixes below are built on `feat/ask-notifications`, tried in the local Office. Left: production, with release 2027.01.2.**
+**Status: released 2027-01-02 (2027.01.2), then taken out by task 177: the owner did not want the wait.**
 
 ## The goal
 

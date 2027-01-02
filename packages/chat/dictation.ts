@@ -16,8 +16,6 @@ const MAX_MS = 60_000;
 const QUIET_MS = 4000;
 /** The other way gives up after this long: a weak signal never holds the box. */
 const WRITE_MS = 20_000;
-/** A clean version takes this long at most, or the words stay as they were said. */
-const RECAP_MS = 3000;
 
 export interface Outcome {
     /** All that was heard; what was heard live stays even when the rest failed. */
@@ -43,6 +41,10 @@ const base64 = (blob: Blob) =>
         reader.readAsDataURL(blob);
     });
 
+/** The bars run from nearly silent to a loud voice, in decibels: a normal one fills most of them. */
+const QUIET_DB = -55;
+const LOUD_DB = -20;
+
 /** How loud the microphone is; a phone that cannot tell shows still bars. */
 function createMeter(stream: MediaStream) {
     try {
@@ -55,9 +57,10 @@ function createMeter(stream: MediaStream) {
         return {
             level: () => {
                 analyser.getFloatTimeDomainData(wave);
-                // The average, not the peak: a voice then fills the bars without hitting the top.
                 const loud = Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length);
-                return Math.min(1, loud * 4);
+                // In decibels, as the ear hears it: the plain number left a normal voice nearly flat.
+                const db = 20 * Math.log10(loud);
+                return Math.min(1, Math.max(0, (db - QUIET_DB) / (LOUD_DB - QUIET_DB)));
             },
             close: () => void context.close().catch(() => {}),
         };
@@ -223,25 +226,4 @@ export async function startDictation(
         },
         level: meter.level,
     };
-}
-
-/** What was said, once and clean (task 174); undefined when that did not work or came too late. */
-export async function recap(tenant: string, said: string, gone: AbortSignal) {
-    const late = new AbortController();
-    const abort = () => late.abort();
-    const timer = setTimeout(abort, RECAP_MS);
-    gone.addEventListener("abort", abort);
-    try {
-        const { data } = await api.POST("/tenants/{tenant}/assistant/dictation/recap", {
-            params: { path: { tenant } },
-            signal: late.signal,
-            body: { text: said },
-        });
-        return data?.text;
-    } catch {
-        return undefined;
-    } finally {
-        clearTimeout(timer);
-        gone.removeEventListener("abort", abort);
-    }
 }
