@@ -11,6 +11,8 @@ const SOCKET = "wss://stt-rt.soniox.com/transcribe-websocket";
 const LIVE_TYPES = ["audio/webm;codecs=opus", "audio/webm"];
 /** Small pieces: the words come sooner and more evenly. */
 const PIECE_MS = 100;
+/** Less than this and short words go wrong: "per store" became "for store" (task 178). */
+const SOUND_BITS = 64_000;
 const MAX_MS = 60_000;
 /** After Stop, this long without a word from Soniox and the recording goes the other way. */
 const QUIET_MS = 4000;
@@ -82,7 +84,8 @@ export async function startDictation(
     },
 ): Promise<Dictation> {
     const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        // The phone's own cleaning takes parts of words with it (task 178); loudness alone is evened out.
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
     });
     const liveType = LIVE_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
     const path = { params: { path: { tenant } } };
@@ -90,7 +93,10 @@ export async function startDictation(
     const pieces: Blob[] = [];
     let recorder: MediaRecorder;
     try {
-        recorder = new MediaRecorder(stream, { mimeType: liveType, audioBitsPerSecond: 24_000 });
+        recorder = new MediaRecorder(stream, {
+            mimeType: liveType,
+            audioBitsPerSecond: SOUND_BITS,
+        });
     } catch (error) {
         stream.getTracks().forEach((track) => track.stop());
         throw error;
@@ -167,7 +173,7 @@ export async function startDictation(
                     model: data.model,
                     audio_format: "auto",
                     language_hints: data.languages,
-                    context: { terms: data.words },
+                    context: { general: data.about, terms: data.words },
                 }),
             );
             pieces.forEach((piece) => ws.send(piece));

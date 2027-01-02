@@ -106,6 +106,10 @@ func TestAssistantDictation(t *testing.T) {
 		t.Errorf("words %v, sent %s", shop.Body.Words, sent[0])
 	}
 
+	if !slices.Equal(shop.Body.About, dictation.About) || len(shop.Body.About) < 2 {
+		t.Errorf("about %+v", shop.Body.About)
+	}
+
 	// A whole recording, written down the other way.
 	sound := base64.StdEncoding.EncodeToString([]byte("sound"))
 	var wrote contract.AssistantRecordingOutput
