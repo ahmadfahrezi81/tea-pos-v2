@@ -56,13 +56,16 @@ WHERE (t.owner_id = ps.user_id OR x.access IS NOT NULL OR c.kind = 'personal')
         AND (tm.author_id = ps.user_id OR tm.mention_everyone OR ps.user_id = ANY(tm.mentioned)))
   END)
   -- One app per phone (task 068d): with Tea-POS and Tea-Office both subscribed on one phone (the
-  -- same user agent), only the app this person used last gets it.
+  -- same user agent), only one gets it: an app that can open what it is about (@opens_in, task 180),
+  -- then the app this person used last.
   AND NOT EXISTS (
     SELECT 1 FROM phones other
     WHERE other.user_id = ps.user_id AND other.user_agent = ps.user_agent
       AND other.app <> ps.app
-      AND (SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = other.app)
-        > coalesce((SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = ps.app), '-infinity')
+      AND (other.app::text = ANY(coalesce($6::text[], '{}')),
+          coalesce((SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = other.app), '-infinity'))
+        > (ps.app::text = ANY(coalesce($6::text[], '{}')),
+          coalesce((SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = ps.app), '-infinity'))
   )
 `
 
@@ -72,6 +75,7 @@ type ChatPushTargetsParams struct {
 	System    bool
 	RootID    pgtype.UUID
 	At        pgtype.Timestamptz
+	OpensIn   []string
 }
 
 type ChatPushTargetsRow struct {
@@ -97,6 +101,7 @@ func (q *Queries) ChatPushTargets(ctx context.Context, arg ChatPushTargetsParams
 		arg.System,
 		arg.RootID,
 		arg.At,
+		arg.OpensIn,
 	)
 	if err != nil {
 		return nil, err
@@ -130,6 +135,7 @@ SELECT m.id, m.author_type, m.author_id, m.body, m.created_at,
     coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
     (SELECT count(*) FROM chat_message_photos p WHERE p.message_id = m.id)::int AS photos,
     c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id,
+    coalesce((SELECT r.metadata->'link'->>'kind' FROM chat_messages r WHERE r.id = m.thread_root_id), '')::text AS root_link,
     EXISTS (SELECT 1 FROM chat_messages n WHERE n.thread_root_id = m.thread_root_id AND n.in_thread
         AND n.deleted_at IS NULL AND (n.created_at, n.id) > (m.created_at, m.id)) AS newer
 FROM chat_messages m
@@ -157,6 +163,7 @@ type ChatThreadMessageRow struct {
 	TenantID     pgtype.UUID
 	ChannelID    pgtype.UUID
 	ThreadRootID pgtype.UUID
+	RootLink     string
 	Newer        bool
 }
 
@@ -181,6 +188,7 @@ func (q *Queries) ChatThreadMessage(ctx context.Context, id pgtype.UUID) (ChatTh
 		&i.TenantID,
 		&i.ChannelID,
 		&i.ThreadRootID,
+		&i.RootLink,
 		&i.Newer,
 	)
 	return i, err
