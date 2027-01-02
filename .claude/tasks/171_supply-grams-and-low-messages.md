@@ -1,6 +1,6 @@
 # Task 171 — Supply in grams, and told the same day
 
-**Status: built 2027-01-02, not pushed yet. Format, lint, typecheck, unit and integration tests pass, and the 34 Supply questions on the real model (about 5 cents). Seen on the local copy at phone size.**
+**Status: built 2027-01-02, PR open into `staging`. Format, lint, typecheck, unit and integration tests pass, and the 34 Supply questions on the real model (about 5 cents). Seen on the local copy at phone size.**
 
 ## The goal
 
