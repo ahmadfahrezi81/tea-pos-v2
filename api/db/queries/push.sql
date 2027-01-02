@@ -6,6 +6,13 @@ ON CONFLICT (endpoint) DO UPDATE
 SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
     user_agent = excluded.user_agent, app = excluded.app, session_id = excluded.session_id, last_seen_at = now();
 
+-- name: DeleteOldPushSubscriptions :exec
+-- This phone signed up again: what it had before in this app goes, and what no session is known for
+-- and no phone has used for a week (saved before sessions were kept).
+DELETE FROM push_subscriptions
+WHERE user_id = @user_id AND app = @app AND endpoint <> @endpoint
+  AND (session_id = @session_id OR (session_id IS NULL AND last_seen_at < now() - interval '7 days'));
+
 -- name: DeletePushSubscription :exec
 DELETE FROM push_subscriptions WHERE endpoint = @endpoint AND user_id = @user_id;
 
@@ -56,7 +63,7 @@ WITH phones AS (
         WHERE s.expires_at > now() AND s.user_id = ps.user_id AND s.app = ps.app
           AND (ps.session_id IS NULL OR s.id = ps.session_id))
 )
-SELECT ps.user_id, ps.preferred_language, ps.app::text AS app, ps.endpoint, ps.p256dh, ps.auth
+SELECT ps.id, ps.user_id, ps.preferred_language, ps.app::text AS app, ps.endpoint, ps.p256dh, ps.auth
 FROM phones ps
 JOIN chat_channels c ON c.id = @channel_id
 JOIN tenants t ON t.id = c.tenant_id
@@ -94,6 +101,44 @@ WHERE (t.owner_id = ps.user_id OR x.access IS NOT NULL OR c.kind = 'personal')
 UPDATE chat_channels SET last_pushed_message_id = @message_id
 WHERE id = @channel_id AND last_pushed_message_id IS DISTINCT FROM @message_id
 RETURNING id;
+
+-- name: ClaimPushSend :one
+-- One phone's send, written down before it starts; no row when it got this message already, or is
+-- getting it now. A failed one is tried again, and one the worker stopped in the middle of.
+INSERT INTO push_sends AS p (tenant_id, message_id, user_id, subscription_id, app, result)
+VALUES (@tenant_id, @message_id, @user_id, @subscription_id, @app, 'sending')
+ON CONFLICT (message_id, user_id, subscription_id) DO UPDATE
+SET result = 'sending', tries = p.tries + 1, updated_at = now()
+WHERE p.result = 'failed' OR (p.result = 'sending' AND p.updated_at < now() - interval '2 minutes')
+RETURNING id;
+
+-- name: FinishPushSend :exec
+UPDATE push_sends SET result = @result, detail = @detail, updated_at = now() WHERE id = @id;
+
+-- name: SavePushSkips :execrows
+-- Of a chat's members, who got nothing and why; in a thread, only of those in it (as ChatPushTargets).
+INSERT INTO push_sends (tenant_id, message_id, user_id, result, detail)
+SELECT c.tenant_id, @message_id, u.id, 'skipped', CASE
+    WHEN r.notify_level = 'none' OR (r.notify_level = 'humans' AND @system::bool) THEN 'muted'
+    WHEN sqlc.narg(root_id)::uuid IS NULL AND r.last_read_at >= @at::timestamptz THEN 'read'
+    WHEN NOT EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.user_id = u.id) THEN 'never_on'
+    WHEN NOT EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.user_id = u.id
+        AND NOT EXISTS (SELECT 1 FROM push_off o WHERE o.tenant_id = c.tenant_id AND o.user_id = u.id AND o.app = ps.app)) THEN 'off_in_office'
+    WHEN NOT EXISTS (SELECT 1 FROM push_subscriptions ps JOIN sessions s ON s.user_id = ps.user_id AND s.app = ps.app
+        WHERE ps.user_id = u.id AND s.expires_at > now() AND (ps.session_id IS NULL OR s.id = ps.session_id)) THEN 'signed_out'
+    ELSE 'no_access' END
+FROM unnest(@members::uuid[]) AS u (id)
+JOIN chat_channels c ON c.id = @channel_id
+LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = u.id
+WHERE u.id IS DISTINCT FROM @author_id::uuid
+  AND NOT EXISTS (SELECT 1 FROM push_sends p WHERE p.message_id = @message_id AND p.user_id = u.id)
+  AND (sqlc.narg(root_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM chat_messages tm
+    WHERE (tm.id = sqlc.narg(root_id)::uuid OR (tm.thread_root_id = sqlc.narg(root_id)::uuid AND tm.in_thread)) AND tm.deleted_at IS NULL
+      AND (tm.author_id = u.id OR tm.mention_everyone OR u.id = ANY(tm.mentioned))))
+ON CONFLICT DO NOTHING;
+
+-- name: DeleteOldPushSends :execrows
+DELETE FROM push_sends WHERE created_at < now() - interval '30 days';
 
 -- name: ChatUnreadTotal :one
 -- A person's unread messages across their chats (stops at 100), carried in each push so the
@@ -133,7 +178,9 @@ SELECT m.id, m.author_type, m.author_id, m.body, m.created_at,
     coalesce(m.event_type, '')::text AS event_type, m.metadata,
     coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
     (SELECT count(*) FROM chat_message_photos p WHERE p.message_id = m.id)::int AS photos,
-    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id
+    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id,
+    EXISTS (SELECT 1 FROM chat_messages n WHERE n.thread_root_id = m.thread_root_id AND n.in_thread
+        AND n.deleted_at IS NULL AND (n.created_at, n.id) > (m.created_at, m.id)) AS newer
 FROM chat_messages m
 JOIN chat_channels c ON c.id = m.channel_id
 JOIN tenants t ON t.id = c.tenant_id

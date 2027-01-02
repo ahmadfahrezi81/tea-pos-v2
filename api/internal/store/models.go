@@ -399,6 +399,20 @@ type PushOff struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type PushSend struct {
+	ID             pgtype.UUID
+	TenantID       pgtype.UUID
+	MessageID      pgtype.UUID
+	UserID         pgtype.UUID
+	SubscriptionID pgtype.UUID
+	App            pgtype.Text
+	Result         string
+	Detail         string
+	Tries          int16
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+}
+
 type PushSubscription struct {
 	ID         pgtype.UUID
 	UserID     pgtype.UUID

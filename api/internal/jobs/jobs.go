@@ -23,6 +23,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/push"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/supply"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/telemetry"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/weather"
 )
 
@@ -87,6 +88,8 @@ type Deps struct {
 	Files *files.Storage
 	// Push sends chat's notifications; nil (no VAPID keys) sends none.
 	Push *push.Sender
+	// Telemetry gets how many phones each message reached; nil sends nothing.
+	Telemetry *telemetry.Client
 	// Assistant runs the Assistant's turns; nil (no OpenRouter key) runs none.
 	Assistant TurnRunner
 	// SupplyReader reads Supply's receipts; nil runs none.
@@ -153,8 +156,12 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 	}
 	river.AddWorker(workers, release)
 	river.AddWorker(workers, &CleanupWorker{Queries: d.Queries, Files: d.Files})
-	river.AddWorker(workers, &ChatPushWorker{Queries: d.Queries, Push: d.Push})
-	river.AddWorker(workers, &ChatThreadPushWorker{Queries: d.Queries, Push: d.Push})
+	pushes := Pushes{Queries: d.Queries, Push: d.Push, Telemetry: d.Telemetry}
+	river.AddWorker(workers, &ChatPushWorker{Pushes: pushes, Again: func(ctx context.Context, args ChatPushRetryArgs) error {
+		return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error { return Insert(ctx, river.ClientFromContext[pgx.Tx](ctx), tx, args) })
+	}})
+	river.AddWorker(workers, &ChatPushRetryWorker{Pushes: pushes})
+	river.AddWorker(workers, &ChatThreadPushWorker{Pushes: pushes})
 	queues := map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 5}}
 	if d.Assistant != nil {
 		river.AddWorker(workers, &AssistantTurnWorker{Runner: d.Assistant})
@@ -251,7 +258,8 @@ func (w *MoveDeveloperWorker) Work(ctx context.Context, _ *river.Job[MoveDevelop
 }
 
 // CleanupArgs drops what is only kept for a while: Idempotency-Keys after 24 hours (017e), the
-// Assistant's chats after 30 days (135), what was read on a receipt (158), the schedules' runs (173).
+// Assistant's chats after 30 days (135), what was read on a receipt (158), the schedules' runs (173),
+// who got each notification (176).
 type CleanupArgs struct{}
 
 func (CleanupArgs) Kind() string { return "cleanup" }
@@ -282,6 +290,9 @@ func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 		return err
 	}
 	if _, err := w.Queries.DeleteOldScheduleRuns(ctx); err != nil {
+		return err
+	}
+	if _, err := w.Queries.DeleteOldPushSends(ctx); err != nil {
 		return err
 	}
 	messages, err := w.Queries.DeleteOldAssistantMessages(ctx)
