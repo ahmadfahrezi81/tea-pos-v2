@@ -12,8 +12,11 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/supply"
 )
 
-// SupplyWarningArgs tells VIP in the morning what runs out soon (task 151).
-type SupplyWarningArgs struct{}
+// SupplyWarningArgs tells VIP in the morning what runs out soon (task 151), and through the day only what got
+// low since (task 171).
+type SupplyWarningArgs struct {
+	LowOnly bool `json:"low_only,omitempty"`
+}
 
 func (SupplyWarningArgs) Kind() string { return "supply_warning" }
 
@@ -23,7 +26,10 @@ type SupplyWarningWorker struct {
 	Events chatevent.Poster
 }
 
-func (w *SupplyWarningWorker) Work(ctx context.Context, _ *river.Job[SupplyWarningArgs]) error {
+func (w *SupplyWarningWorker) Work(ctx context.Context, j *river.Job[SupplyWarningArgs]) error {
+	if j.Args.LowOnly {
+		return w.Events.SupplyGotLow(ctx, time.Now())
+	}
 	return SupplyWarning(ctx, w.Market, w.Events, time.Now())
 }
 

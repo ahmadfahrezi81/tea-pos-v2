@@ -6,17 +6,17 @@
         "lines": {
             "en": [
                 "You can now talk to the Assistant instead of typing: tap the microphone.",
-                "VIP now gets a message when a new Supply item runs low, unless you turn it off.",
+                "VIP now hears the same day when something in Supply runs low, new items too.",
                 "When you ask the Assistant for more than five changes at once, it now says which ones are still to do.",
                 "The Assistant now counts an item you add with a number, instead of writing it down as bought.",
-                "The Assistant now keeps to your language when you answer with only a name, like Tunai."
+                "You can now count something in Supply in grams, like loose tea."
             ],
             "id": [
                 "Kamu sekarang bisa bicara ke Asisten, tidak perlu mengetik: ketuk mikrofon.",
-                "VIP sekarang dikabari kalau barang baru di Supply hampir habis, kecuali kamu matikan.",
+                "VIP sekarang dikabari di hari yang sama kalau ada barang di Supply yang hampir habis, barang baru juga.",
                 "Kalau kamu minta lebih dari lima perubahan sekaligus, Asisten sekarang bilang mana yang belum dibuat.",
                 "Barang yang kamu tambahkan dengan jumlahnya sekarang dicatat Asisten sebagai hitungan, bukan pembelian.",
-                "Asisten sekarang tetap memakai bahasamu saat kamu hanya menjawab dengan nama, misalnya Tunai."
+                "Kamu sekarang bisa menghitung barang di Supply per gram, misalnya teh."
             ]
         }
     },
@@ -27,11 +27,15 @@
         "lines": {
             "en": [
                 "You can now talk to the Assistant instead of typing: tap the microphone.",
-                "VIP now gets a message when a new Supply item runs low, unless you turn it off."
+                "VIP now hears the same day when something in Supply runs low, new items too.",
+                "You can now count something in Supply in grams, like loose tea.",
+                "Typing and selecting text in chats is smoother."
             ],
             "id": [
                 "Kamu sekarang bisa bicara ke Asisten, tidak perlu mengetik: ketuk mikrofon.",
-                "VIP sekarang dikabari kalau barang baru di Supply hampir habis, kecuali kamu matikan."
+                "VIP sekarang dikabari di hari yang sama kalau ada barang di Supply yang hampir habis, barang baru juga.",
+                "Kamu sekarang bisa menghitung barang di Supply per gram, misalnya teh.",
+                "Mengetik dan memilih teks di chat sekarang lebih lancar."
             ]
         }
     },
@@ -40,8 +44,14 @@
         "date": "2027-01-02",
         "apps": ["seller"],
         "lines": {
-            "en": ["You can now talk to the Assistant instead of typing: tap the microphone."],
-            "id": ["Kamu sekarang bisa bicara ke Asisten, tidak perlu mengetik: ketuk mikrofon."]
+            "en": [
+                "You can now talk to the Assistant instead of typing: tap the microphone.",
+                "Typing and selecting text in chats is smoother."
+            ],
+            "id": [
+                "Kamu sekarang bisa bicara ke Asisten, tidak perlu mengetik: ketuk mikrofon.",
+                "Mengetik dan memilih teks di chat sekarang lebih lancar."
+            ]
         }
     },
     {

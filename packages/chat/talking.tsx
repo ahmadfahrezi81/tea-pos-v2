@@ -117,7 +117,7 @@ export function Talking({ dictation }: { dictation: ReturnType<typeof useDictati
         );
     return (
         <div data-hold-update className="flex min-w-0 flex-1 items-center gap-3 pl-1">
-            <Bars level={level} />
+            <Bars level={level} moving={state === "talking"} />
             <button
                 onPointerDown={(e) => e.preventDefault()}
                 onClick={stop}
@@ -131,34 +131,73 @@ export function Talking({ dictation }: { dictation: ReturnType<typeof useDictati
     );
 }
 
-const BARS = 38;
+/** One round of the row: wider than any phone shows. */
+const BARS = 64;
 const BAR_MS = 100;
+const BAR_STEP = 6;
+const ROUND = BARS * BAR_STEP;
+const QUIET = "scaleY(0.12)";
 
-/** How loud it was, newest on the right. Drawn by transform alone, past React, for older phones. */
-function Bars({ level }: { level: () => number }) {
+/**
+ * How loud it was, gliding left, newest on the right. The phone's GPU moves the row by itself, so it
+ * never waits for the words. The bars stand still in the row, twice over, so a round ends where it
+ * began; a bar gets its new height just outside the right edge.
+ */
+function Bars({ level, moving }: { level: () => number; moving: boolean }) {
     const row = useRef<HTMLDivElement>(null);
     const read = useEffectEvent(level);
     useEffect(() => {
-        const heard = Array<number>(BARS).fill(0);
+        const el = row.current;
+        if (!el || !moving) return;
+        const glide = el.animate(
+            [{ transform: "translateX(0)" }, { transform: `translateX(${-ROUND}px)` }],
+            { duration: BARS * BAR_MS, iterations: Infinity },
+        );
+        let drawn = 0;
         const timer = setInterval(() => {
-            heard.shift();
-            heard.push(read());
-            heard.forEach((v, i) => {
-                const bar = row.current?.children[i] as HTMLElement | undefined;
-                if (bar) bar.style.transform = `scaleY(${Math.max(0.12, v)})`;
-            });
-        }, BAR_MS);
-        return () => clearInterval(timer);
-    }, []);
+            const next = Math.floor(Number(glide.currentTime ?? 0) / BAR_MS) + 1;
+            if (drawn >= next) return;
+            const height = `scaleY(${Math.max(0.12, read())})`;
+            // A late tick fills in what it missed.
+            for (drawn = Math.max(drawn, next - BARS); drawn < next;) {
+                drawn++;
+                for (const at of [drawn % BARS, (drawn % BARS) + BARS])
+                    (el.children[at] as HTMLElement).style.transform = height;
+            }
+        }, BAR_MS / 2);
+        return () => {
+            clearInterval(timer);
+            glide.pause();
+        };
+    }, [moving]);
     return (
-        <div ref={row} aria-hidden className="flex h-7 min-w-0 flex-1 items-center justify-between">
-            {Array.from({ length: BARS }, (_, i) => (
-                <span
-                    key={i}
-                    className="h-full w-[3px] rounded-full bg-violet-600"
-                    style={{ transform: "scaleY(0.12)" }}
-                />
-            ))}
+        <div aria-hidden className="relative h-7 min-w-0 flex-1 overflow-hidden">
+            <div
+                ref={row}
+                className="absolute inset-y-0 will-change-transform"
+                style={{ left: `calc(100% - ${ROUND}px)`, width: ROUND * 2 }}
+            >
+                {Array.from({ length: BARS * 2 }, (_, i) => (
+                    <span
+                        key={i}
+                        className="absolute inset-y-0 w-[3px] rounded-full bg-violet-600"
+                        style={{ left: i * BAR_STEP, transform: QUIET }}
+                    />
+                ))}
+            </div>
         </div>
+    );
+}
+
+/** What is being said: each new word fades in, so words that come in bursts still read calmly. */
+export function Said({ text }: { text: string }) {
+    return (
+        <span className="text-gray-600">
+            {text.match(/\s*\S+/g)?.map((word, i) => (
+                <span key={i} className="animate-fade-in [animation-duration:300ms]">
+                    {word}
+                </span>
+            ))}
+        </span>
     );
 }

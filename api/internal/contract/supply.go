@@ -3,7 +3,7 @@ package contract
 // SupplyItemFields is what a person says about an item: only a name and a unit are needed.
 type SupplyItemFields struct {
 	Name    string `json:"name" minLength:"1" maxLength:"60"`
-	Unit    string `json:"unit" enum:"pack,bottle,box,sack,pcs" doc:"What is counted, in whole ones"`
+	Unit    string `json:"unit" enum:"pack,bottle,box,sack,pcs,gram" doc:"What is counted, in whole ones"`
 	Watched bool   `json:"watched,omitempty" doc:"Warn before it runs out"`
 	Icon    string `json:"icon,omitempty" maxLength:"20" doc:"Its picture, by the apps' own names; none: guessed from its name"`
 	// Products left out of a change: they stay as they are.
@@ -106,7 +106,7 @@ type SupplyEntry struct {
 	ID           string `json:"id" format:"uuid"`
 	ItemID       string `json:"itemId" format:"uuid"`
 	Item         string `json:"item"`
-	Unit         string `json:"unit" enum:"pack,bottle,box,sack,pcs"`
+	Unit         string `json:"unit" enum:"pack,bottle,box,sack,pcs,gram"`
 	Amount       int    `json:"amount"`
 	AmountBefore int    `json:"amountBefore,omitempty" doc:"Before its latest change"`
 	Date         string `json:"date" format:"date" doc:"The day it was bought"`
@@ -160,7 +160,7 @@ type SupplyLine struct {
 	ID           string `json:"id" format:"uuid"`
 	ItemID       string `json:"itemId" format:"uuid"`
 	Item         string `json:"item"`
-	Unit         string `json:"unit" enum:"pack,bottle,box,sack,pcs"`
+	Unit         string `json:"unit" enum:"pack,bottle,box,sack,pcs,gram"`
 	Date         string `json:"date" format:"date"`
 	At           string `json:"at" format:"date-time"`
 	Amount       int    `json:"amount"`
@@ -226,7 +226,7 @@ type SupplyBoughtLine struct {
 	EntryID   string `json:"entryId,omitempty" format:"uuid" doc:"None in a preview"`
 	ItemID    string `json:"itemId,omitempty" format:"uuid" doc:"None for a new item in a preview"`
 	Name      string `json:"name"`
-	Unit      string `json:"unit" enum:"pack,bottle,box,sack,pcs"`
+	Unit      string `json:"unit" enum:"pack,bottle,box,sack,pcs,gram"`
 	Amount    int    `json:"amount"`
 	Price     int64  `json:"price,omitempty"`
 	Left      *int   `json:"left,omitempty" doc:"After this; none: never counted"`
@@ -305,7 +305,7 @@ type SupplyCountedLine struct {
 	CheckID  string `json:"checkId,omitempty" format:"uuid" doc:"None in a preview"`
 	ItemID   string `json:"itemId,omitempty" format:"uuid"`
 	Name     string `json:"name"`
-	Unit     string `json:"unit" enum:"pack,bottle,box,sack,pcs"`
+	Unit     string `json:"unit" enum:"pack,bottle,box,sack,pcs,gram"`
 	Counted  int    `json:"counted"`
 	Expected *int   `json:"expected,omitempty" doc:"What the app thought; none at the first count"`
 	DaysLeft *int   `json:"daysLeft,omitempty"`
@@ -344,7 +344,7 @@ type SupplyReceipt struct {
 type SupplyReceiptLine struct {
 	ItemID string `json:"itemId,omitempty" format:"uuid" doc:"The item it is; none: not on our list"`
 	Name   string `json:"name" doc:"As the receipt has it"`
-	Unit   string `json:"unit" enum:"pack,bottle,box,sack,pcs"`
+	Unit   string `json:"unit" enum:"pack,bottle,box,sack,pcs,gram"`
 	Amount int    `json:"amount"`
 }
 
@@ -366,8 +366,9 @@ type SupplyRecipeGroup struct {
 
 type SupplyRecipeLine struct {
 	SupplyRecipeLineFields
-	Cups  int  `json:"cups,omitempty" doc:"How many cups one is enough for, by this; none: not known"`
-	Again bool `json:"again,omitempty" doc:"A line above already says it for these items: this one is not used"`
+	Cups  int     `json:"cups,omitempty" doc:"How many cups one is enough for, by this; none: not known"`
+	Grams float64 `json:"grams,omitempty" doc:"What a cup takes of its items counted in grams"`
+	Again bool    `json:"again,omitempty" doc:"A line above already says it for these items: this one is not used"`
 }
 
 // SupplyRecipeLineFields is a line as typed; it is also how it is kept.

@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { mentionsOf, namedIn } from "./asking";
 import { withEmoji } from "./emoji/Twemoji";
 
-const LIT_IN_BOX = "text-brand [-webkit-text-stroke:0.7px_currentColor]";
+/** A name in the box: a tint behind the phone's own letters, so none moves away from the caret. */
+export const LIT_IN_BOX = "rounded bg-brand/20";
 
 function withStores(text: string, stores: string[], inBox: boolean, from: number): ReactNode {
     const words = (s: string, at: number) => (inBox ? s : withEmoji(s, `t${from + at}`));
@@ -23,6 +24,7 @@ function withStores(text: string, stores: string[], inBox: boolean, from: number
         );
         last = hit.index + hit[0].length;
     }
+    if (!last) return words(text, 0);
     if (last < text.length) out.push(words(text.slice(last), last));
     return out;
 }
@@ -30,7 +32,8 @@ function withStores(text: string, stores: string[], inBox: boolean, from: number
 /**
  * A message's text with its @mentions lit (RFC: mentions are highlighted on the phone only):
  * `@` and a member's full name, or `@everyone`, as it looked typed in the box. Outside the box,
- * emoji are drawn from our set; in it they stay the phone's own, so the caret lines up.
+ * emoji are drawn from our set; in it they stay the phone's own, so the caret lines up. Plain text
+ * when the box has nothing to light.
  */
 export function withMentions(
     text: string,
@@ -52,8 +55,6 @@ export function withMentions(
         out.push(
             <span
                 key={at}
-                // The name in the brand green, bold. In the box a stroke instead of weight, so
-                // no letter moves away from the caret.
                 className={
                     inBox
                         ? LIT_IN_BOX
@@ -68,6 +69,7 @@ export function withMentions(
         );
         last = at + hit[0].length;
     }
+    if (!last) return plain(text, 0);
     if (last < text.length) out.push(plain(text.slice(last), last));
     return out;
 }

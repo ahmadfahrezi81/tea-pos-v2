@@ -90,6 +90,14 @@
             "prompt": "Ditanyakan saat kamu mengambil foto",
             "denied": "Diblokir: ketuk untuk lihat cara mengizinkannya",
             "unsupported": "HP ini tidak bisa memakainya di sini"
+        },
+        "microphone": "Mikrofon",
+        "microphoneEachTime": "iPhone bertanya lagi setiap kali aplikasi dibuka",
+        "microphoneState": {
+            "granted": "Diizinkan",
+            "prompt": "Ditanyakan saat kamu bicara ke Asisten",
+            "denied": "Diblokir: ketuk untuk lihat cara mengizinkannya",
+            "unsupported": "HP ini tidak bisa memakainya di sini"
         }
     },
     "more": {

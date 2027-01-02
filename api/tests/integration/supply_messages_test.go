@@ -127,6 +127,38 @@ func TestSupplyWarning(t *testing.T) {
 	}
 }
 
+// TestSupplyGotLow: what gets low in the day is told that day, once; a second time only in the morning.
+func TestSupplyGotLow(t *testing.T) {
+	k := newSupply(t)
+	giveChat(t, k.pool, testkit.AdminA, "admin")
+	k.hundredADay(tenantA, storeACentral, testkit.SellerA, "2026-09-20", "2026-11-20") // at 14:00
+	sugar := k.stock(tenantA, "Sugar", "2026-10-01 08:00", true)
+	k.enough(tenantA, sugar, 20)
+	k.counted(tenantA, sugar, "2026-10-10 20:00", 40)
+
+	p := chatevent.Poster{Pool: k.pool}
+	told := func(say func(context.Context, time.Time) error, when, want string) {
+		t.Helper()
+		before := len(k.vip("backoffice", chatevent.SupplyLow))
+		if err := say(t.Context(), clockAt(when)); err != nil {
+			t.Fatal(err)
+		}
+		got := k.vip("backoffice", chatevent.SupplyLow)[before:]
+		if want == "" && len(got) == 0 || len(got) == 1 && got[0].Body == want {
+			return
+		}
+		t.Errorf("%s: %+v, want %q", when, got, want)
+	}
+	told(p.SupplyWarning, "2026-10-16 08:00", "")
+	told(p.SupplyGotLow, "2026-10-16 13:00", "")
+	told(p.SupplyGotLow, "2026-10-16 15:00", "Sugar: about 10 packs left, 2 days.")
+	told(p.SupplyGotLow, "2026-10-16 16:00", "")
+	told(p.SupplyWarning, "2026-10-17 08:00", "")
+	k.bought(tenantA, sugar, "2026-10-17 10:00", 2)
+	told(p.SupplyGotLow, "2026-10-17 11:00", "")
+	told(p.SupplyWarning, "2026-10-18 08:00", "Sugar: about 7 packs left, 1 day.")
+}
+
 // TestSupplyLowDays: one number for every item, an Office admin's; the list and VIP's message both go by it.
 func TestSupplyLowDays(t *testing.T) {
 	k := newSupply(t)

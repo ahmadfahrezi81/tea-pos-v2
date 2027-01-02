@@ -279,7 +279,7 @@
                     "Stop menyimpan kata-katanya, supaya bisa dibaca dan dibetulkan sebelum dikirim.",
                     "Berhenti sendiri setelah satu menit."
                 ],
-                "if": "Kalau HP tidak mengizinkannya mendengar: izinkan mikrofon untuk situs ini di setelan HP, lalu coba lagi."
+                "if": "Kalau HP tidak mengizinkannya mendengar: cek Akun → Izin → Mikrofon. iPhone bertanya lagi setiap kali aplikasi dibuka."
             }
         ]
     },
@@ -309,7 +309,8 @@
                 "points": [
                     "Akun → Izin menampilkan apa yang diizinkan HP ini.",
                     "Notifikasi chat: nyalakan di sini; di iPhone, pasang aplikasinya dulu.",
-                    "Kamera: dipakai untuk foto opening, closing dan struk; kalau diblokir, ketuk untuk lihat cara mengizinkannya."
+                    "Kamera: dipakai untuk foto opening, closing dan struk; kalau diblokir, ketuk untuk lihat cara mengizinkannya.",
+                    "Mikrofon: dipakai untuk bicara ke Asisten."
                 ],
                 "if": "Kalau tetap diblokir: izinkan di pengaturan HP untuk situs ini, lalu kembali."
             }

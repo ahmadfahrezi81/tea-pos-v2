@@ -374,7 +374,7 @@ type ChangeStockInput struct {
 	Action string   `json:"action" jsonschema:"add_item, change_item, delete_item, change_purchase, delete_purchase, delete_count (take an item's latest count back) or low_days"`
 	Item   string   `json:"item,omitempty" jsonschema:"the item's name on their list; add_item: the new one's"`
 	Name   string   `json:"name,omitempty" jsonschema:"change_item: its new name"`
-	Unit   string   `json:"unit,omitempty" jsonschema:"add_item and change_item: pack, bottle, box, sack or pcs; it can't change once the item has purchases or counts"`
+	Unit   string   `json:"unit,omitempty" jsonschema:"add_item and change_item: pack, bottle, box, sack, pcs, or gram for what is weighed; it can't change once the item has purchases or counts"`
 	Tell   string   `json:"tellVip,omitempty" jsonschema:"yes or no: tell VIP when it runs low. A new item has it on: pass no only when they said so"`
 	In     []string `json:"goesIn,omitempty" jsonschema:"products to add to the ones it goes in, by name, or every"`
 	NotIn  []string `json:"notIn,omitempty" jsonschema:"products it no longer goes in, by name, or every"`
@@ -388,7 +388,7 @@ type ChangeStockInput struct {
 
 func (in ChangeStockInput) action() string { return in.Action }
 
-var unitWords = map[string][2]string{"pack": {"pack", "pak"}, "bottle": {"bottle", "botol"}, "box": {"box", "dus"}, "sack": {"sack", "karung"}, "pcs": {"pcs", "pcs"}}
+var unitWords = map[string][2]string{"pack": {"pack", "pak"}, "bottle": {"bottle", "botol"}, "box": {"box", "dus"}, "sack": {"sack", "karung"}, "pcs": {"pcs", "pcs"}, domain.Gram: {"gram", "gram"}}
 
 var changeStockTool = changes(Tool{
 	Name: "change_stock",
@@ -524,6 +524,9 @@ func (s *Session) days(n int) string {
 }
 
 func (s *Session) units(n int, unit string) string {
+	if unit == domain.Gram {
+		return fmt.Sprintf("%d g", n)
+	}
 	w := s.say(unitWords[unit][0], unitWords[unit][1])
 	if s.Language != "id" && n != 1 && unit != "pcs" {
 		w += map[bool]string{true: "es", false: "s"}[unit == "box"]
@@ -559,7 +562,7 @@ func (s *Session) stockItem(in ChangeStockInput, was contract.SupplyItemFields, 
 	}
 	if in.Unit != "" {
 		if it.Unit = domain.SupplyUnit(in.Unit); it.Unit == "" {
-			return errors.New("unit: pack, bottle, box, sack or pcs")
+			return errors.New("unit: pack, bottle, box, sack, pcs or gram")
 		}
 	}
 	if tell := yesNo(in.Tell); tell != nil {

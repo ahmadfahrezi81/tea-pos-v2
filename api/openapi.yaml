@@ -328,6 +328,7 @@ components:
             - box
             - sack
             - pcs
+            - gram
           type: string
       required:
         - name
@@ -5110,6 +5111,7 @@ components:
             - box
             - sack
             - pcs
+            - gram
           type: string
       required:
         - name
@@ -5398,6 +5400,7 @@ components:
             - box
             - sack
             - pcs
+            - gram
           type: string
       required:
         - name
@@ -5480,6 +5483,7 @@ components:
             - box
             - sack
             - pcs
+            - gram
           type: string
       required:
         - id
@@ -5564,6 +5568,7 @@ components:
             - box
             - sack
             - pcs
+            - gram
           type: string
         watched:
           description: Warn before it runs out
@@ -5600,6 +5605,7 @@ components:
             - box
             - sack
             - pcs
+            - gram
           type: string
         watched:
           description: Warn before it runs out
@@ -5674,6 +5680,7 @@ components:
             - box
             - sack
             - pcs
+            - gram
           type: string
       required:
         - kind
@@ -5839,6 +5846,7 @@ components:
             - box
             - sack
             - pcs
+            - gram
           type: string
       required:
         - name
@@ -5903,6 +5911,10 @@ components:
           description: "How many cups one is enough for, by this; none: not known"
           format: int64
           type: integer
+        grams:
+          description: What a cup takes of its items counted in grams
+          format: double
+          type: number
         holds:
           description: "What one pack or bottle holds: 1 kg, 25 cups"
           maxLength: 40

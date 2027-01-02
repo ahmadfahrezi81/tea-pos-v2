@@ -125,7 +125,7 @@
                 "title": "Stok menipis",
                 "points": [
                     "Merah artinya menipis: cukup untuk kurang dari 3 hari. Admin bisa mengubah angkanya: Supply, tombol ⋮ di samping pencarian, lalu Stok menipis. Angkanya sama untuk semua barang.",
-                    "VIP dikabari di pagi hari kalau ada barang yang hampir habis. Barang baru langsung dikabari. Untuk menyalakan atau mematikannya: tekan barangnya, ⋯ di atas, Ubah barang, Kabari VIP kalau hampir habis.",
+                    "VIP dikabari di hari yang sama, antara jam 8:00 dan 20:00, kalau ada barang yang hampir habis. Barang baru langsung dikabari. Untuk menyalakan atau mematikannya: tekan barangnya, ⋯ di atas, Ubah barang, Kabari VIP kalau hampir habis.",
                     "VIP juga dikabari kalau sebelum hari libur sisanya kurang dari seminggu, dan kalau harganya naik."
                 ],
                 "if": "Kalau tertulis Hanya kalau harganya naik: tidak ada minuman yang memakainya, atau belum pernah dihitung, jadi aplikasi tidak tahu cukup untuk berapa lama."
@@ -172,7 +172,7 @@
                 "title": "Resep",
                 "points": [
                     "Supply, tombol ⋮ di samping pencarian, lalu Resep. Tambah satu baris untuk tiap isi satu cup, dengan kata-kata sendiri: Gula, 40 g, satu pak isi 1 kg.",
-                    "Centang barangnya, satu atau beberapa. Lalu baris itu menunjukkan satu pak kira-kira cukup untuk berapa cups.",
+                    "Centang barangnya, satu atau beberapa. Lalu baris itu menunjukkan satu pak kira-kira cukup untuk berapa cups. Barang yang dihitung per gram cukup gramnya saja, misalnya 2 g.",
                     "\"Secukupnya\" atau catatan juga boleh. Baris dikelompokkan, dan nama kelompoknya bebas.",
                     "Supply mulai dari resep; lalu cek stok yang membetulkannya. Tea-Center tidak pernah melihatnya."
                 ]
@@ -311,7 +311,7 @@
                     "Stop menyimpan kata-katanya, supaya bisa dibaca dan dibetulkan sebelum dikirim.",
                     "Berhenti sendiri setelah satu menit."
                 ],
-                "if": "Kalau HP tidak mengizinkannya mendengar: izinkan mikrofon untuk situs ini di setelan HP, lalu coba lagi."
+                "if": "Kalau HP tidak mengizinkannya mendengar: cek Akun → Izin → Mikrofon. iPhone bertanya lagi setiap kali aplikasi dibuka."
             }
         ]
     }

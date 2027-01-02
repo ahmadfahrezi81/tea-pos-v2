@@ -116,9 +116,11 @@ var Schedules = []Schedule{
 		Args: func(string) river.JobArgs { return DaySummaryArgs{} }},
 	{ID: "pay_total", Production: At{8, 0}, Staging: At{8, 0},
 		Args: func(string) river.JobArgs { return PayTotalArgs{} }},
-	// Supply in VIP (tasks 151, 158): what runs out soon, and Mondays the stock check.
+	// Supply in VIP (tasks 151, 158, 171): what runs out soon, what got low since, and Mondays the stock check.
 	{ID: "supply_warning", Production: At{8, 0}, Staging: At{8, 0},
 		Args: func(string) river.JobArgs { return SupplyWarningArgs{} }},
+	{ID: "supply_low", Production: Hours{10, 20, 2}, Staging: Hours{10, 20, 2},
+		Args: func(string) river.JobArgs { return SupplyWarningArgs{LowOnly: true} }},
 	{ID: "supply_reminder", Production: At{8, 0}, Staging: At{8, 0},
 		Args: func(string) river.JobArgs { return SupplyReminderArgs{} }},
 	// The owner's Developer cards (task 123): the morning's checks, Mondays the usage.
@@ -374,6 +376,17 @@ func (h DailyAt) Next(now time.Time) time.Time {
 	next := time.Date(now.Year(), now.Month(), now.Day(), int(h), 0, 0, 0, domain.WIB)
 	if !next.After(now) {
 		next = next.AddDate(0, 0, 1)
+	}
+	return next
+}
+
+// Hours runs from From to To o'clock (WIB), every Step hours.
+type Hours struct{ From, To, Step int }
+
+func (h Hours) Next(now time.Time) time.Time {
+	next := now.In(domain.WIB).Truncate(time.Hour).Add(time.Hour)
+	for next.Hour() < h.From || next.Hour() > h.To || (next.Hour()-h.From)%h.Step != 0 {
+		next = next.Add(time.Hour)
 	}
 	return next
 }

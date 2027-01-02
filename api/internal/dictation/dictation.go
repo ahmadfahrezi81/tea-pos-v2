@@ -28,11 +28,7 @@ const (
 	maxSeconds = 65
 )
 
-var (
-	Languages = []string{"id", "en"}
-	// Words people say here that are heard wrong without help, beside the stores' and drinks' names.
-	Words = []string{"VIP", "cups", "opening", "closing", "stock check", "sedotan", "karung"}
-)
+var Languages = []string{"id", "en"}
 
 type Client struct {
 	SonioxKey, OpenRouterKey string

@@ -9,7 +9,8 @@ import { createHeard, type Answer } from "./heard";
 const SOCKET = "wss://stt-rt.soniox.com/transcribe-websocket";
 /** Live takes this; the older iPhones record only the other, for after Stop. */
 const LIVE_TYPES = ["audio/webm;codecs=opus", "audio/webm"];
-const PIECE_MS = 250;
+/** Small pieces: the words come sooner and more evenly. */
+const PIECE_MS = 100;
 const MAX_MS = 60_000;
 /** After Stop, this long without a word from Soniox and the recording goes the other way. */
 const QUIET_MS = 4000;
@@ -46,14 +47,15 @@ function createMeter(stream: MediaStream) {
         const context = new AudioContext();
         void context.resume().catch(() => {});
         const analyser = context.createAnalyser();
-        analyser.fftSize = 256;
+        analyser.fftSize = 4096; // the last 85 ms, about one bar
         context.createMediaStreamSource(stream).connect(analyser);
-        const wave = new Uint8Array(analyser.fftSize);
+        const wave = new Float32Array(analyser.fftSize);
         return {
             level: () => {
-                analyser.getByteTimeDomainData(wave);
-                const loudest = wave.reduce((most, v) => Math.max(most, Math.abs(v - 128)), 0);
-                return Math.min(1, loudest / 64);
+                analyser.getFloatTimeDomainData(wave);
+                // The average, not the peak: a voice then fills the bars without hitting the top.
+                const loud = Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length);
+                return Math.min(1, loud * 4);
             },
             close: () => void context.close().catch(() => {}),
         };

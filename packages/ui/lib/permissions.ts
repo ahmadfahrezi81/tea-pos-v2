@@ -58,11 +58,13 @@ export async function permissionState(kind: PermissionKind): Promise<PermissionS
 
 const ASK_TIMEOUT_MS = 15_000;
 
-/** Asks for the camera with the phone's own question; false when it did not say yes in time. */
-export async function askCamera(): Promise<boolean> {
+/** Asks with the phone's own question; false when it did not say yes in time. */
+export async function askFor(kind: "camera" | "microphone"): Promise<boolean> {
     try {
         const stream = await Promise.race([
-            navigator.mediaDevices.getUserMedia({ video: true }),
+            navigator.mediaDevices.getUserMedia(
+                kind === "camera" ? { video: true } : { audio: true },
+            ),
             new Promise<null>((done) => setTimeout(() => done(null), ASK_TIMEOUT_MS)),
         ]);
         stream?.getTracks().forEach((t) => t.stop());

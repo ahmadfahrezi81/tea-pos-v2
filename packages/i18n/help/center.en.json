@@ -37,7 +37,7 @@
                     "Stop keeps the words, to read and fix before you send them.",
                     "It stops by itself after a minute."
                 ],
-                "if": "If the phone doesn't let it listen: allow the microphone for this site in the phone's settings, then try again."
+                "if": "If the phone doesn't let it listen: check Account → Permissions → Microphone. An iPhone asks again each time you open the app."
             }
         ]
     },
@@ -60,7 +60,7 @@
                 "title": "Low stock",
                 "points": [
                     "Red means low: less than 3 days left, unless an admin in the Office set another number.",
-                    "VIP gets a message in the morning when an item is low. New items have this on. To turn it on or off: tap the item, ⋯ at the top, Edit item, Tell VIP when it's low.",
+                    "VIP gets a message when an item gets low, the same day between 8:00 and 20:00. New items have this on. To turn it on or off: tap the item, ⋯ at the top, Edit item, Tell VIP when it's low.",
                     "VIP then also hears when less than a week is left before a holiday, and when its price goes up."
                 ],
                 "if": "If the button says Only when its price goes up: no drink uses the item, or it was never counted, so the app can't tell how long it lasts."

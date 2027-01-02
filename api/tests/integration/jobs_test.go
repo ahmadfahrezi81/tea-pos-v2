@@ -189,6 +189,19 @@ func TestDailySchedule(t *testing.T) {
 	}
 }
 
+func TestHoursSchedule(t *testing.T) {
+	h := jobs.Hours{From: 10, To: 20, Step: 2}
+	for _, c := range []struct{ now, want string }{
+		{"2026-10-24 08:00", "2026-10-24 10:00"}, {"2026-10-24 10:00", "2026-10-24 12:00"}, {"2026-10-24 14:30", "2026-10-24 16:00"},
+		{"2026-10-24 20:00", "2026-10-25 10:00"}, {"2026-10-24 23:59", "2026-10-25 10:00"},
+	} {
+		now, _ := time.ParseInLocation("2006-01-02 15:04", c.now, domain.WIB)
+		if got := h.Next(now).In(domain.WIB).Format("2006-01-02 15:04"); got != c.want {
+			t.Errorf("after %s: %s, want %s", c.now, got, c.want)
+		}
+	}
+}
+
 // Every schedule builds in both environments (River refuses a bad one at start).
 func TestSchedulesBuild(t *testing.T) {
 	pool := testkit.DB(t)

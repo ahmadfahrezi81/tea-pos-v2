@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { askedEmoji, askedName, storesIn, taggedIn } from "./asking";
+import { askedEmoji, askedName, askingAt, storesIn, taggedIn } from "./asking";
 
 const names = ["Zaki Abd", "everyone"];
 
@@ -60,5 +60,14 @@ describe("storesIn", () => {
         expect(storesIn("North and North Mall", [north, mall])).toEqual([north, mall]);
         expect(storesIn("How is it", [north])).toEqual([]);
         expect(storesIn("North", [])).toEqual([]);
+    });
+});
+
+describe("askingAt", () => {
+    it("is the piece at the caret that could ask for a name or an emoji", () => {
+        expect(askedName(askingAt("Hi @Za and more", 6), [])).toBe("Za");
+        expect(askedEmoji(askingAt("Hi @Zaki Abd :smi", 17))).toBe("smi");
+        expect(askingAt("Hi there", 8)).toBe("");
+        expect(askingAt("mail@shop", 9)).toBe("");
     });
 });

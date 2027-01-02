@@ -88,13 +88,17 @@ func States(ctx context.Context, q *store.Queries, tenant, id pgtype.UUID, until
 	if err != nil {
 		return nil, err
 	}
+	units := make(map[string]string, len(rows))
+	for _, r := range rows {
+		units[r.ID.String()] = r.Unit
+	}
 	recipe := map[string]float64{}
 	switch r, err := q.GetSupplyRecipe(ctx, tenant); {
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		return nil, err
 	default:
-		if _, recipe, err = ReadRecipe(r.Groups, nil); err != nil {
+		if _, recipe, err = ReadRecipe(r.Groups, func(id string) string { return units[id] }); err != nil {
 			return nil, err
 		}
 	}
@@ -138,7 +142,7 @@ func States(ctx context.Context, q *store.Queries, tenant, id pgtype.UUID, until
 	for i := range out {
 		s := &out[i]
 		if len(s.Products) > 0 {
-			s.Cup = domain.SupplyPerCup(recipe[s.ID.String()], counts[s.ID])
+			s.Cup = domain.SupplyPerCup(recipe[s.ID.String()], s.Unit, counts[s.ID])
 			if days > 0 {
 				s.CupsADay = float64(sold.between(s.Products, from, today)) / float64(days)
 			}
