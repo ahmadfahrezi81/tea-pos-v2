@@ -250,6 +250,7 @@ function Fields({ form, set }: { form: Form; set: (f: Form) => void }) {
                     locale={locale}
                 />
                 <TimeInput
+                    done={t("common.done")}
                     rowIcon={Clock}
                     title={t("tasks.pickTime")}
                     value={form.at}

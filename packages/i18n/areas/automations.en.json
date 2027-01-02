@@ -1,0 +1,100 @@
+{
+    "automations": {
+        "messages": "Messages",
+        "system": "System",
+        "systemNote": "The app's own work, the same for everyone. View only.",
+        "adminsOnly": "Only an Office admin can change this.",
+        "on": "On",
+        "off": "Off",
+        "sendsTo": "Sends to",
+        "time": "Time",
+        "from": "From",
+        "until": "Until",
+        "every": "Every",
+        "days": "Days",
+        "next": "Next run",
+        "everyHour": "every hour",
+        "everyHours": "every {n} hours",
+        "everyMinutes": "every {n} min",
+        "hour": "1 hour",
+        "hours": "{n} hours",
+        "minutes": "{n} min",
+        "runs": "Last runs",
+        "noRuns": "Not run yet",
+        "ran": "Done",
+        "sentOne": "1 sent",
+        "sent": "{n} sent",
+        "nothing": "Nothing to send",
+        "sentAbout": "Sent: {names}",
+        "failed": "Failed",
+        "running": "Running",
+        "failedHelp": "It tries again by itself, 3 times at most.",
+        "to": {
+            "vip": "VIP",
+            "stores": "Each store's chat",
+            "inbox": "The owner's Inbox",
+            "general": "General"
+        },
+        "name": {
+            "day_summary": "Day summary",
+            "pay_total": "Pay total",
+            "supply_warning": "Supply news",
+            "supply_low": "Low stock",
+            "supply_reminder": "Stock check",
+            "weather": "Weather",
+            "cleanup": "Cleanup",
+            "developer": "Morning checks",
+            "release": "What's new",
+            "backup": "Backup"
+        },
+        "about": {
+            "day_summary": "Each store's cups and sales of the day.",
+            "pay_total": "What is owed in all, the morning after a pay period ends.",
+            "supply_warning": "What runs out soon, holidays coming, and prices that went up.",
+            "supply_low": "What ran low since the morning. Each item once.",
+            "supply_reminder": "Count the stock on Monday, and once more on Tuesday if nobody did.",
+            "weather": "Reads the forecast for the stores and keeps it up to date in their chats.",
+            "cleanup": "Removes what is only kept for a while, like the Assistant's old chats.",
+            "developer": "Looks for days left open and totals that don't add up.",
+            "release": "Tells everyone when a new version is out.",
+            "backup": "Saves a copy of all the data, every night."
+        },
+        "happens": "When something happens",
+        "starts": "Starts when",
+        "notifies": "Notifies",
+        "lastSent": "Last sent",
+        "notSent": "Not sent yet",
+        "alwaysOn": "Always on. Someone who muted the chat gets no notification.",
+        "trigger": {
+            "payout_paid": {
+                "name": "Someone is paid",
+                "short": "Inbox, VIP",
+                "starts": "You pay someone",
+                "to": "Their Inbox, and VIP",
+                "notifies": "Them, and everyone in VIP",
+                "note": "In VIP it goes under that period's Pay total. VIP also hears there when a paid amount is corrected, and when everyone is paid."
+            },
+            "day_fixed": {
+                "name": "A day is fixed",
+                "short": "Store chat",
+                "starts": "Someone fixes a day or an order in the Office",
+                "to": "That store's chat",
+                "notifies": "Everyone in that chat"
+            },
+            "weather_line": {
+                "name": "Rain is coming",
+                "short": "Store chat",
+                "starts": "Rain is coming, moves or stops",
+                "to": "That store's chat, under the day's weather",
+                "notifies": "Everyone in that chat"
+            },
+            "dev_join": {
+                "name": "Someone wants in",
+                "short": "Inbox",
+                "starts": "Someone new signs in and waits to be let in",
+                "to": "The owner's Inbox",
+                "notifies": "The owner"
+            }
+        }
+    }
+}

@@ -29,19 +29,15 @@ ON CONFLICT (channel_id, event_key) WHERE event_key IS NOT NULL DO NOTHING
 RETURNING id, created_at;
 
 -- name: StoreDayTotals :many
--- Every store day from from_date to to_date, its cups and sales from its orders (a day still open
+-- A business's store days from from_date to to_date, each with its cups and sales from its orders (a day still open
 -- has no totals written yet), for the nightly summary.
-SELECT d.id, d.tenant_id, d.store_id, d.date,
+SELECT d.id, d.store_id, s.name AS store, d.date,
     COALESCE((SELECT sum(i.quantity) FROM store_orders o JOIN store_order_items i ON i.order_id = o.id
         WHERE o.daily_summary_id = d.id AND o.deleted_at IS NULL), 0)::bigint AS cups,
     COALESCE((SELECT sum(o.total_amount) FROM store_orders o WHERE o.daily_summary_id = d.id AND o.deleted_at IS NULL), 0)::bigint AS sales
-FROM store_daily_summaries d
-WHERE d.date BETWEEN @from_date::date AND @to_date::date
+FROM store_daily_summaries d JOIN stores s ON s.id = d.store_id
+WHERE d.tenant_id = @tenant_id AND d.date BETWEEN @from_date::date AND @to_date::date
 ORDER BY d.store_id, d.date;
-
--- name: ListPayTenants :many
--- Every tenant and its pay schedule, for the pay total.
-SELECT id, pay_frequency FROM tenants;
 
 -- name: ListChatTenants :many
 -- Tenants that use chat (General exists): where a release is announced.

@@ -455,6 +455,30 @@ type RiverRiverQueue struct {
 	UpdatedAt pgtype.Timestamptz
 }
 
+type ScheduleRun struct {
+	ID         pgtype.UUID
+	TenantID   pgtype.UUID
+	Schedule   string
+	DueAt      pgtype.Timestamptz
+	StartedAt  pgtype.Timestamptz
+	FinishedAt pgtype.Timestamptz
+	Ok         bool
+	Tries      int16
+	Sent       int32
+	Names      []string
+}
+
+type ScheduleSetting struct {
+	TenantID     pgtype.UUID
+	Schedule     string
+	IsOn         bool
+	FromMinute   int16
+	UntilMinute  int16
+	EveryMinutes int16
+	UpdatedBy    pgtype.UUID
+	UpdatedAt    pgtype.Timestamptz
+}
+
 type Session struct {
 	ID         pgtype.UUID
 	TokenHash  []byte

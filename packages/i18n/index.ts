@@ -10,6 +10,7 @@ import type financeArea from "./areas/finance.en.json";
 import type supplyArea from "./areas/supply.en.json";
 import type productsArea from "./areas/products.en.json";
 import type installArea from "./areas/install.en.json";
+import type automationsArea from "./areas/automations.en.json";
 
 export type Locale = "en" | "id";
 
@@ -29,7 +30,8 @@ export type Messages = typeof en &
     typeof financeArea &
     typeof supplyArea &
     typeof productsArea &
-    typeof installArea;
+    typeof installArea &
+    typeof automationsArea;
 export type Area =
     | "store"
     | "pay"
@@ -41,7 +43,8 @@ export type Area =
     | "finance"
     | "supply"
     | "products"
-    | "install";
+    | "install"
+    | "automations";
 
 type Leaves<T, P extends string = ""> = {
     [K in keyof T & string]: T[K] extends string ? `${P}${K}` : Leaves<T[K], `${P}${K}.`>;
@@ -94,6 +97,11 @@ const areas: Record<Area, Record<Locale, () => Promise<{ default: object }>>> = 
     install: {
         en: () => import("./areas/install.en.json"),
         id: (): Promise<{ default: typeof installArea }> => import("./areas/install.id.json"),
+    },
+    automations: {
+        en: () => import("./areas/automations.en.json"),
+        id: (): Promise<{ default: typeof automationsArea }> =>
+            import("./areas/automations.id.json"),
     },
 };
 

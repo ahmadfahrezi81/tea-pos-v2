@@ -1,0 +1,100 @@
+{
+    "automations": {
+        "messages": "Pesan",
+        "system": "Sistem",
+        "systemNote": "Pekerjaan aplikasi sendiri, sama untuk semua. Hanya bisa dilihat.",
+        "adminsOnly": "Hanya admin Office yang bisa mengubah ini.",
+        "on": "Nyala",
+        "off": "Mati",
+        "sendsTo": "Dikirim ke",
+        "time": "Jam",
+        "from": "Dari",
+        "until": "Sampai",
+        "every": "Setiap",
+        "days": "Hari",
+        "next": "Berikutnya",
+        "everyHour": "setiap jam",
+        "everyHours": "setiap {n} jam",
+        "everyMinutes": "setiap {n} menit",
+        "hour": "1 jam",
+        "hours": "{n} jam",
+        "minutes": "{n} menit",
+        "runs": "Terakhir jalan",
+        "noRuns": "Belum pernah jalan",
+        "ran": "Selesai",
+        "sentOne": "1 terkirim",
+        "sent": "{n} terkirim",
+        "nothing": "Tidak ada yang dikirim",
+        "sentAbout": "Terkirim: {names}",
+        "failed": "Gagal",
+        "running": "Sedang jalan",
+        "failedHelp": "Dicoba lagi sendiri, paling banyak 3 kali.",
+        "to": {
+            "vip": "VIP",
+            "stores": "Chat setiap toko",
+            "inbox": "Inbox pemilik",
+            "general": "General"
+        },
+        "name": {
+            "day_summary": "Ringkasan hari",
+            "pay_total": "Total gaji",
+            "supply_warning": "Kabar Supply",
+            "supply_low": "Stok menipis",
+            "supply_reminder": "Cek stok",
+            "weather": "Cuaca",
+            "cleanup": "Bersih-bersih",
+            "developer": "Cek pagi",
+            "release": "Yang baru",
+            "backup": "Backup"
+        },
+        "about": {
+            "day_summary": "Cups dan penjualan setiap toko hari itu.",
+            "pay_total": "Total yang harus dibayar, pagi setelah periode gaji selesai.",
+            "supply_warning": "Yang sebentar lagi habis, hari raya yang dekat, dan harga yang naik.",
+            "supply_low": "Yang menipis sejak pagi. Setiap barang sekali saja.",
+            "supply_reminder": "Hitung stok hari Senin, dan sekali lagi hari Selasa kalau belum ada yang menghitung.",
+            "weather": "Membaca prakiraan cuaca untuk toko dan memperbaruinya di chat mereka.",
+            "cleanup": "Menghapus yang hanya disimpan sebentar, seperti chat lama Asisten.",
+            "developer": "Mencari hari yang belum ditutup dan total yang tidak cocok.",
+            "release": "Memberi tahu semua orang kalau ada versi baru.",
+            "backup": "Menyimpan salinan semua data, setiap malam."
+        },
+        "happens": "Kalau ada kejadian",
+        "starts": "Dikirim saat",
+        "notifies": "Notifikasi ke",
+        "lastSent": "Terakhir dikirim",
+        "notSent": "Belum pernah dikirim",
+        "alwaysOn": "Selalu nyala. Yang membisukan chat tidak dapat notifikasi.",
+        "trigger": {
+            "payout_paid": {
+                "name": "Seseorang digaji",
+                "short": "Inbox, VIP",
+                "starts": "Kamu membayar seseorang",
+                "to": "Inbox mereka, dan VIP",
+                "notifies": "Mereka, dan semua orang di VIP",
+                "note": "Di VIP masuk di bawah Total gaji periode itu. VIP juga dikabari di sana kalau jumlah yang sudah dibayar dikoreksi, dan kalau semua sudah dibayar."
+            },
+            "day_fixed": {
+                "name": "Hari diperbaiki",
+                "short": "Chat toko",
+                "starts": "Seseorang memperbaiki hari atau pesanan di Office",
+                "to": "Chat toko itu",
+                "notifies": "Semua orang di chat itu"
+            },
+            "weather_line": {
+                "name": "Hujan akan turun",
+                "short": "Chat toko",
+                "starts": "Hujan akan turun, bergeser, atau berhenti",
+                "to": "Chat toko itu, di bawah cuaca hari itu",
+                "notifies": "Semua orang di chat itu"
+            },
+            "dev_join": {
+                "name": "Ada yang mau masuk",
+                "short": "Inbox",
+                "starts": "Orang baru masuk dan menunggu diizinkan",
+                "to": "Inbox pemilik",
+                "notifies": "Pemilik"
+            }
+        }
+    }
+}

@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
@@ -94,7 +96,7 @@ func TestSupplyWarning(t *testing.T) {
 	morning := func(day, want string) {
 		t.Helper()
 		before := len(k.vip("backoffice", chatevent.SupplyLow))
-		if err := p.SupplyWarning(context.Background(), clockAt(day+" 08:00")); err != nil {
+		if _, err := p.SupplyWarning(context.Background(), uuid(t, tenantA), clockAt(day+" 08:00")); err != nil {
 			t.Fatal(err)
 		}
 		got := k.vip("backoffice", chatevent.SupplyLow)[before:]
@@ -137,11 +139,23 @@ func TestSupplyGotLow(t *testing.T) {
 	k.counted(tenantA, sugar, "2026-10-10 20:00", 40)
 
 	p := chatevent.Poster{Pool: k.pool}
-	told := func(say func(context.Context, time.Time) error, when, want string) {
+	morning := func(ctx context.Context, tenant pgtype.UUID, now time.Time) (chatevent.Said, error) {
+		return p.SupplyWarning(ctx, tenant, now)
+	}
+	day := func(news bool) func(context.Context, pgtype.UUID, time.Time) (chatevent.Said, error) {
+		return func(ctx context.Context, tenant pgtype.UUID, now time.Time) (chatevent.Said, error) {
+			return p.SupplyGotLow(ctx, tenant, now, news)
+		}
+	}
+	told := func(say func(context.Context, pgtype.UUID, time.Time) (chatevent.Said, error), when, want string) {
 		t.Helper()
 		before := len(k.vip("backoffice", chatevent.SupplyLow))
-		if err := say(t.Context(), clockAt(when)); err != nil {
+		said, err := say(t.Context(), uuid(t, tenantA), clockAt(when))
+		if err != nil {
 			t.Fatal(err)
+		}
+		if said.Sent != min(len(want), 1) || want != "" && !slices.Equal(said.Names, []string{"Sugar"}) {
+			t.Errorf("%s: its run says %+v, want %q", when, said, want)
 		}
 		got := k.vip("backoffice", chatevent.SupplyLow)[before:]
 		if want == "" && len(got) == 0 || len(got) == 1 && got[0].Body == want {
@@ -149,14 +163,19 @@ func TestSupplyGotLow(t *testing.T) {
 		}
 		t.Errorf("%s: %+v, want %q", when, got, want)
 	}
-	told(p.SupplyWarning, "2026-10-16 08:00", "")
-	told(p.SupplyGotLow, "2026-10-16 13:00", "")
-	told(p.SupplyGotLow, "2026-10-16 15:00", "Sugar: about 10 packs left, 2 days.")
-	told(p.SupplyGotLow, "2026-10-16 16:00", "")
-	told(p.SupplyWarning, "2026-10-17 08:00", "")
+	told(morning, "2026-10-16 08:00", "")
+	told(day(true), "2026-10-16 13:00", "")
+	told(day(true), "2026-10-16 15:00", "Sugar: about 10 packs left, 2 days.")
+	told(day(true), "2026-10-16 16:00", "")
+	told(morning, "2026-10-17 08:00", "")
 	k.bought(tenantA, sugar, "2026-10-17 10:00", 2)
-	told(p.SupplyGotLow, "2026-10-17 11:00", "")
-	told(p.SupplyWarning, "2026-10-18 08:00", "Sugar: about 7 packs left, 1 day.")
+	told(day(true), "2026-10-17 11:00", "")
+	told(morning, "2026-10-18 08:00", "Sugar: about 7 packs left, 1 day.")
+	// The morning's news turned off: a day later the day's own message says it again, once.
+	k.bought(tenantA, sugar, "2026-10-18 09:00", 1)
+	told(day(false), "2026-10-18 10:00", "")
+	told(day(false), "2026-10-19 10:00", "Sugar: about 3 packs left, less than a day.")
+	told(day(false), "2026-10-19 12:00", "")
 }
 
 // TestSupplyLowDays: one number for every item, an Office admin's; the list and VIP's message both go by it.
@@ -179,7 +198,7 @@ func TestSupplyLowDays(t *testing.T) {
 	}
 	told := func(want int) {
 		t.Helper()
-		if err := (chatevent.Poster{Pool: k.pool}).SupplyWarning(t.Context(), now); err != nil {
+		if _, err := (chatevent.Poster{Pool: k.pool}).SupplyWarning(t.Context(), uuid(t, tenantA), now); err != nil {
 			t.Fatal(err)
 		}
 		if got := k.vip("backoffice", chatevent.SupplyLow); len(got) != want {
@@ -211,7 +230,7 @@ func TestSupplyHoliday(t *testing.T) {
 	k.counted(tenantA, sugar, "2027-02-20 20:00", 65)
 	p := chatevent.Poster{Pool: k.pool}
 	for _, day := range []string{"2027-02-27", "2027-02-28", "2027-03-01"} {
-		if err := p.SupplyWarning(context.Background(), clockAt(day+" 08:00")); err != nil {
+		if _, err := p.SupplyWarning(context.Background(), uuid(t, tenantA), clockAt(day+" 08:00")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -247,7 +266,8 @@ func TestSupplyMarket(t *testing.T) {
 	p := chatevent.Poster{Pool: k.pool}
 	run := func(when string) {
 		t.Helper()
-		if err := jobs.SupplyWarning(context.Background(), m, p, clockAt(when)); err != nil {
+		jobs.ReadMarket(context.Background(), m, clockAt(when))
+		if _, err := p.SupplyWarning(context.Background(), uuid(t, tenantA), clockAt(when)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -288,7 +308,7 @@ func TestSupplyPriceUp(t *testing.T) {
 	p := chatevent.Poster{Pool: k.pool}
 	run := func(want int) {
 		t.Helper()
-		if err := p.SupplyWarning(context.Background(), time.Now()); err != nil {
+		if _, err := p.SupplyWarning(context.Background(), uuid(t, tenantA), time.Now()); err != nil {
 			t.Fatal(err)
 		}
 		got := k.vip("backoffice", chatevent.SupplyLow)
@@ -326,7 +346,7 @@ func TestSupplyReminder(t *testing.T) {
 		before := len(k.vip("backoffice", chatevent.SupplyCheck))
 		for d := range 7 {
 			for range 2 {
-				if err := p.SupplyReminder(context.Background(), clockAt(monday+" 08:00").AddDate(0, 0, d)); err != nil {
+				if _, err := p.SupplyReminder(context.Background(), uuid(t, tenantA), clockAt(monday+" 08:00").AddDate(0, 0, d)); err != nil {
 					t.Fatal(err)
 				}
 			}

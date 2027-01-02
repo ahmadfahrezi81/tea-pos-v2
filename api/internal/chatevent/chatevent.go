@@ -39,6 +39,10 @@ const (
 	SupplyCheck = "supply_check"
 )
 
+// Triggered are the messages something that happens sends, as the Office's Automations page lists
+// them (task 173); those sent at a time are domain.MessageSchedules.
+var Triggered = []string{PayoutPaid, DayFixed, WeatherLine, DevJoin}
+
 // What a weather line says (its data's "kind").
 const (
 	LineComing   = "coming"

@@ -4,6 +4,7 @@
         "claimTypes": "Claim Types",
         "schedule": "Pay Schedule",
         "chatChannels": "Chat channels",
+        "automations": "Automations",
         "newCommissionType": "New Commission Type",
         "editCommissionType": "Edit Commission Type",
         "newClaimType": "New Claim Type",
