@@ -23,19 +23,19 @@ import (
 
 var errRecipeChanged = httpx.New(http.StatusConflict, "supply_recipe_changed", "Someone else just changed the recipe: look at it again")
 
-// registerSupplyRecipe is what goes in a cup, in people's own lines (task 159). Never the Tea-Center's.
+// registerSupplyRecipe is what goes in a cup, in people's own lines (task 159). Only an Office admin's (task 182).
 func registerSupplyRecipe(api huma.API, d Deps) {
 	op := func(id, method, summary string) huma.Operation {
 		return huma.Operation{OperationID: id, Method: method, Path: "/tenants/{tenant}/supply/recipe", Summary: summary, Tags: []string{"supply"}}
 	}
 
-	route(api, op("getSupplyRecipe", http.MethodGet, "What goes in a cup, and how many cups one of each item is enough for by it"), auth.App("backoffice", auth.Guest),
+	route(api, op("getSupplyRecipe", http.MethodGet, "What goes in a cup, and how many cups one of each item is enough for by it"), auth.App("backoffice", auth.Admin),
 		func(ctx context.Context, in *contract.SupplyInput) (*contract.SupplyRecipeOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			return supplyRecipe(ctx, d.Queries, caller)
 		})
 
-	route(api, op("updateSupplyRecipe", http.MethodPut, "Change the recipe, all of it at once"), auth.App("backoffice", auth.Member).Idempotent(),
+	route(api, op("updateSupplyRecipe", http.MethodPut, "Change the recipe, all of it at once"), auth.App("backoffice", auth.Admin).Idempotent(),
 		func(ctx context.Context, in *contract.UpdateSupplyRecipeInput) (*contract.SupplyRecipeOutput, error) {
 			caller, _ := auth.CallerFrom(ctx)
 			q := idem.Queries(ctx, d.Queries)

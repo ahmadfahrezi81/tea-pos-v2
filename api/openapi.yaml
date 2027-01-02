@@ -12256,7 +12256,7 @@ paths:
         - supply
       x-access:
         app: backoffice
-        level: guest
+        level: admin
         tenant: true
         signedIn: true
     put:
@@ -12291,7 +12291,7 @@ paths:
         - supply
       x-access:
         app: backoffice
-        level: member
+        level: admin
         tenant: true
         idempotent: true
         signedIn: true

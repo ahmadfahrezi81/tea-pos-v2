@@ -727,8 +727,8 @@ func accessWords(s *tools.Session) string {
 	}
 	words := map[string]string{
 		"":       "none to the Office. Sales, days, orders, anyone's pay, the business's money, people and stores are not open to them.",
-		"guest":  "Office guest: they see everything in the Office and change nothing there. Approving, rejecting and paying are not open to them.",
-		"member": "Office member: they see everything in the Office and do its daily work (Finance, Tasks, Supply and its recipe, fixing a day). Approving, rejecting, paying, how pay is set up, products, stores and people's access are not open to them to change.",
+		"guest":  "Office guest: they see everything in the Office but the recipe, and change nothing there. The recipe (what goes in one cup), approving, rejecting and paying are not open to them.",
+		"member": "Office member: they see everything in the Office but the recipe, and do its daily work (Finance, Tasks, Supply, fixing a day). The recipe (what goes in one cup) is not open to them at all. Approving, rejecting, paying, how pay is set up, products, stores and people's access are not open to them to change.",
 		"admin":  "Office admin: they see and change everything in the Office.",
 	}[level]
 	if a.Center == "member" && level != "member" && level != "admin" {

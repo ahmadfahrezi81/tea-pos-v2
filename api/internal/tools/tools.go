@@ -203,6 +203,8 @@ type Tool struct {
 	Routes []string
 	// OfficeRoutes are called only for someone with an Office level (post's cards): the tool checks.
 	OfficeRoutes []string
+	// AdminRoutes are called only for an Office admin: the tool checks.
+	AdminRoutes []string
 	// Write saves a change; only confirm does, from a preview another tool signed.
 	Write bool
 	// Saves is the route confirm calls with this tool's preview (approve, post).

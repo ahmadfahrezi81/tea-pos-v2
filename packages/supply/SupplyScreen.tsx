@@ -139,10 +139,10 @@ function More() {
     const slug = useSlug();
     const navigate = useNavigate();
     const { canWrite, admin } = useAccess();
-    const inOffice = useSeesPrices();
+    const officeAdmin = useSeesPrices() && admin;
     const [open, setOpen] = useState(false);
     const go = (page: string) => () => void navigate({ to: `/${slug}/supply/${page}` });
-    if (!canWrite && !inOffice) return null;
+    if (!canWrite) return null;
     return (
         <>
             <button
@@ -158,18 +158,17 @@ function More() {
                 onClose={() => setOpen(false)}
                 label={t("supply.moreActions")}
                 rows={[
-                    canWrite && { icon: Plus, label: t("supply.newItem"), onClick: go("new") },
-                    inOffice && {
+                    { icon: Plus, label: t("supply.newItem"), onClick: go("new") },
+                    officeAdmin && {
                         icon: ClipboardList,
                         label: t("supply.recipe"),
                         onClick: go("recipe"),
                     },
-                    inOffice &&
-                        admin && {
-                            icon: BatteryLow,
-                            label: t("supply.lowStock"),
-                            onClick: go("low"),
-                        },
+                    officeAdmin && {
+                        icon: BatteryLow,
+                        label: t("supply.lowStock"),
+                        onClick: go("low"),
+                    },
                 ]}
             />
         </>

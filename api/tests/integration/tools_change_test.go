@@ -442,7 +442,7 @@ func TestToolsChangeGuards(t *testing.T) {
 		{"change_money", "spend", []string{"member"}},
 		{"change_stock", "add_item", []string{"member"}},
 		{"change_stock", "low_days", nil},
-		{"change_recipe", "add_group", []string{"member"}},
+		{"change_recipe", "add_group", nil},
 		{"change_pay", "paid", nil},
 		{"change_products", "add", nil},
 		{"change_stores", "delete", nil},

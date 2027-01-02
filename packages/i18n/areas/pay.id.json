@@ -3,6 +3,7 @@
         "commissionTypes": "Jenis Komisi",
         "claimTypes": "Jenis Klaim",
         "schedule": "Jadwal Gaji",
+        "lowStock": "Stok menipis",
         "chatChannels": "Channel chat",
         "newCommissionType": "Jenis Komisi Baru",
         "editCommissionType": "Ubah Jenis Komisi",

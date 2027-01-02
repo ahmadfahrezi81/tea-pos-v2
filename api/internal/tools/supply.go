@@ -36,7 +36,7 @@ type SupplyInput struct {
 	WithoutPrice bool   `json:"withoutPrice,omitempty" jsonschema:"true: also the purchases nobody gave a price, with their ids for cost"`
 	History      bool   `json:"history,omitempty" jsonschema:"true: also purchases and counts together, newest first, with their ids: to change, delete or take one back"`
 	Month        string `json:"month,omitempty" jsonschema:"with history: all of that month, as 2026-12; empty is the latest"`
-	Recipe       bool   `json:"recipe,omitempty" jsonschema:"true, only for the Office: also what goes in one cup, as they wrote it"`
+	Recipe       bool   `json:"recipe,omitempty" jsonschema:"true, only for an Office admin: also what goes in one cup, as they wrote it"`
 }
 
 type SupplyOutput struct {
@@ -103,9 +103,9 @@ var supplyTool = define(Tool{
 	Name: "supply",
 	Description: "The business's stock (Supply): what is left of each item (sugar, tea, cups) and for how many days, when it was last counted, " +
 		"and on request the last purchases and the ones without a price. Everything is counted in whole packs, bottles, boxes, sacks or pieces, never in kg. One stock for the whole business, never one per store.",
-	Access:       supplyRead,
-	Routes:       []string{"getSupply", "listSupplyEntries", "listSupplyHistory"},
-	OfficeRoutes: []string{"getSupplyRecipe"},
+	Access:      supplyRead,
+	Routes:      []string{"getSupply", "listSupplyEntries", "listSupplyHistory"},
+	AdminRoutes: []string{"getSupplyRecipe"},
 }, func(ctx context.Context, s *Session, in SupplyInput) (SupplyOutput, error) {
 	s = s.in(supplyRead)
 	list, err := s.supplyList(ctx)
@@ -181,8 +181,8 @@ var supplyTool = define(Tool{
 		}
 	}
 	if in.Recipe {
-		if s.as != office {
-			return SupplyOutput{}, errors.New("the recipe is only for the Office: they don't have access to it")
+		if s.as != office || !s.may(officeAdmin) {
+			return SupplyOutput{}, errors.New("the recipe is only for Office admins: they don't have access to it")
 		}
 		var r contract.SupplyRecipeOutput
 		if err := s.get(ctx, "/supply/recipe", nil, &r.Body); err != nil {

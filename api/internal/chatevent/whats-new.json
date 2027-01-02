@@ -6,11 +6,15 @@
         "lines": {
             "en": [
                 "Notifications about Supply, pay or a store's day now open in Tea-Office.",
-                "Archived groups now leave Chats; find them in Settings, Chat channels."
+                "Archived groups now leave Chats; find them in Settings, Chat channels.",
+                "Admins now find the recipe in More; only they can see it.",
+                "Admins can now also set Low stock in Settings."
             ],
             "id": [
                 "Notifikasi tentang Supply, gaji atau hari toko sekarang terbuka di Tea-Office.",
-                "Grup yang diarsipkan sekarang hilang dari Chat; cari di Settings, Chat channels."
+                "Grup yang diarsipkan sekarang hilang dari Chat; cari di Settings, Chat channels.",
+                "Admin sekarang menemukan resep di Lainnya; hanya admin yang bisa melihatnya.",
+                "Admin sekarang juga bisa mengatur Stok menipis di Settings."
             ]
         }
     },

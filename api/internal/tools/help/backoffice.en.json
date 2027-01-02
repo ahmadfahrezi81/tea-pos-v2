@@ -124,7 +124,7 @@
                 "id": "supply-low",
                 "title": "Low stock",
                 "points": [
-                    "Red means low: less than 3 days left. An admin can change the number: Supply, the ⋮ button next to the search, then Low stock. It is the same for every item.",
+                    "Red means low: less than 3 days left. An admin can change the number: More, Settings, Low stock. It is the same for every item.",
                     "VIP gets a message when an item gets low, the same day. New items have this on. To turn it on or off: tap the item, ⋯ at the top, Edit item, Tell VIP when it's low.",
                     "VIP then also hears when less than a week is left before a holiday, and when its price goes up."
                 ],
@@ -171,10 +171,10 @@
                 "id": "supply-recipe",
                 "title": "The recipe",
                 "points": [
-                    "Supply, the ⋮ button next to the search, then Recipe. Add a line for what goes in one cup, in your own words: Sugar, 40 g, one pack holds 1 kg.",
+                    "For admins: More, then Recipe, or Supply, the ⋮ button next to the search. Add a line for what goes in one cup, in your own words: Sugar, 40 g, one pack holds 1 kg.",
                     "Tick which supply it is, one or several. The line then says how many cups one pack is about enough for. Something counted in grams needs only its grams, like 2 g.",
                     "\"To taste\" or a note is fine too. Lines go in groups you name yourself.",
-                    "Supply starts from the recipe; the stock checks then correct it. The Tea-Center never sees it."
+                    "Supply starts from the recipe; the stock checks then correct it. Only an admin sees it."
                 ]
             }
         ]

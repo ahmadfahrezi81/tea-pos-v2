@@ -6,7 +6,7 @@ import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { MenuSheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
@@ -29,14 +29,15 @@ export function useGroups(recipe: SupplyRecipe | undefined): SupplyRecipeGroup[]
     return recipe?.groups.length ? recipe.groups : [{ title: t("supply.everyCup"), lines: [] }];
 }
 
-/** What goes in a cup, in people's own lines and groups. Only in the Office. */
+/** What goes in a cup, in people's own lines and groups. Only for an Office admin. */
 export function RecipeScreen() {
     const t = useT();
     const locale = useLocale();
     const slug = useSlug();
-    const { canWrite } = useAccess();
+    const { admin } = useAccess();
     const { data, error } = useRecipe();
     const groups = useGroups(data);
+    if (!admin) return <Navigate to={`/${slug}/supply` as string} replace />;
     if (error && !data) return <LoadFailed error={error} />;
     if (!data) return <Skeleton className="h-96 rounded-2xl" />;
     return (
@@ -46,29 +47,24 @@ export function RecipeScreen() {
                 <section key={g} className="space-y-2">
                     <div className="flex items-center justify-between">
                         <SectionLabel>{group.title}</SectionLabel>
-                        {canWrite && data.groups.length > 0 && <GroupMenu recipe={data} at={g} />}
+                        {data.groups.length > 0 && <GroupMenu recipe={data} at={g} />}
                     </div>
                     <Card>
                         {group.lines.map((line, l) => (
                             <LineRow key={l} line={line} at={{ group: g, line: l }} />
                         ))}
-                        {canWrite && (
-                            <Link
-                                to={`/${slug}/supply/recipe/line` as string}
-                                search={{ group: g } as never}
-                                className="flex min-h-14 items-center gap-2.5 text-[16px] font-semibold text-brand active:opacity-60"
-                            >
-                                <Plus size={20} strokeWidth={2.5} />
-                                {t("supply.addLine")}
-                            </Link>
-                        )}
-                        {!canWrite && group.lines.length === 0 && (
-                            <p className="py-4 text-[15px] text-gray-700">{t("supply.noLines")}</p>
-                        )}
+                        <Link
+                            to={`/${slug}/supply/recipe/line` as string}
+                            search={{ group: g } as never}
+                            className="flex min-h-14 items-center gap-2.5 text-[16px] font-semibold text-brand active:opacity-60"
+                        >
+                            <Plus size={20} strokeWidth={2.5} />
+                            {t("supply.addLine")}
+                        </Link>
                     </Card>
                 </section>
             ))}
-            {canWrite && data.groups.length > 0 && (
+            {data.groups.length > 0 && (
                 <Link
                     to={`/${slug}/supply/recipe/group` as string}
                     className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white text-base font-semibold text-gray-900 active:bg-slate-50"
@@ -91,11 +87,14 @@ export function RecipeScreen() {
 /** A line as typed, and under it what the app makes of it; a tap changes it. */
 function LineRow({ line, at }: { line: SupplyRecipeLine; at: { group: number; line: number } }) {
     const slug = useSlug();
-    const { canWrite } = useAccess();
     const { names, says } = useLineWords(line);
     const note = !line.amount && !line.holds && !line.items?.length;
-    const body = (
-        <>
+    return (
+        <Link
+            to={`/${slug}/supply/recipe/line` as string}
+            search={at as never}
+            className="flex min-h-14 items-center gap-2 py-3 active:opacity-60"
+        >
             <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-3 text-[16px] text-gray-900">
                     <span className={`min-w-0 wrap-anywhere ${note ? "" : "font-semibold"}`}>
@@ -106,20 +105,8 @@ function LineRow({ line, at }: { line: SupplyRecipeLine; at: { group: number; li
                 {names && <SubLine>{names}</SubLine>}
                 {says && <SubLine>{says}</SubLine>}
             </span>
-            {canWrite && <ChevronRight size={20} className="shrink-0 text-gray-600" />}
-        </>
-    );
-    const row = "flex min-h-14 items-center gap-2 py-3";
-    return canWrite ? (
-        <Link
-            to={`/${slug}/supply/recipe/line` as string}
-            search={at as never}
-            className={`${row} active:opacity-60`}
-        >
-            {body}
+            <ChevronRight size={20} className="shrink-0 text-gray-600" />
         </Link>
-    ) : (
-        <div className={row}>{body}</div>
     );
 }
 
