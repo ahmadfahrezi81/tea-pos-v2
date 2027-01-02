@@ -308,7 +308,7 @@
                 "title": "Talk to the Assistant",
                 "points": [
                     "Tap the microphone in the Assistant's box and talk: your words show while you talk.",
-                    "Stop keeps the words, to read and fix before you send them. The x throws away what you just said.",
+                    "Stop keeps the words, to read and fix before you send them.",
                     "It stops by itself after a minute."
                 ],
                 "if": "If the phone doesn't let it listen: allow the microphone for this site in the phone's settings, then try again."

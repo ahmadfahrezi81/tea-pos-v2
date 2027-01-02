@@ -3,7 +3,7 @@ import { showFailure } from "@tea-pos/shell/failed";
 import { useSlug } from "@tea-pos/shell/tenant";
 import { showPermissionHelp } from "@tea-pos/ui/permissions";
 import { toast } from "@tea-pos/ui/toast";
-import { Mic, Square, X } from "lucide-react";
+import { Mic, Square } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { TOOL } from "./box";
@@ -21,34 +21,24 @@ export const canRecord = () => typeof MediaRecorder !== "undefined" && !!navigat
  * Talking into a box (task 170): what is said goes after what is typed, as it is heard, so the box's
  * own draft keeps it whatever happens.
  */
-export function useDictation({
-    text,
-    setText,
-    onSend,
-}: {
-    text: string;
-    setText: (text: string) => void;
-    /** The box's Send, with the text as it ended. */
-    onSend: (text: string) => void;
-}) {
+export function useDictation({ text, setText }: { text: string; setText: (text: string) => void }) {
     const t = useT();
     const tenant = useSlug();
     const [state, setState] = useState<State>("off");
     const running = useRef<Dictation>(null);
-    const sending = useRef(false);
+    const endedAt = useRef(-Infinity);
     const gone = useRef(false);
     /** What was in the box before. */
     const [typed, setTyped] = useState("");
     const end = ({ text: said, error }: Outcome) => {
         running.current = null;
+        endedAt.current = performance.now();
         setState("off");
-        const all = joined(typed, said);
-        setText(all);
+        setText(joined(typed, said));
         if (error) {
             if ((error as { status?: number }).status === 429) showFailure(t, error);
             else toast(t("errors.dictation_unavailable"), { kind: "error" });
         } else if (!said) toast(t("chat.heardNothing"));
-        else if (sending.current) onSend(all);
     };
     // It ends long after it started: with the box as it is by then.
     const latest = useRef(end);
@@ -66,7 +56,6 @@ export function useDictation({
         if (state !== "off") return;
         setState("starting");
         setTyped(text);
-        sending.current = false;
         try {
             const dictation = await startDictation(tenant, {
                 words: (said) => setText(joined(text, said)),
@@ -94,16 +83,8 @@ export function useDictation({
         typed: typed.length,
         start,
         stop,
-        send: () => {
-            sending.current = true;
-            stop();
-        },
-        drop: () => {
-            running.current?.cancel();
-            running.current = null;
-            setState("off");
-            setText(typed);
-        },
+        /** Send comes back where Stop was: a second tap on Stop is not a Send. */
+        justEnded: () => performance.now() - endedAt.current < 500,
         level: () => running.current?.level() ?? 0,
     };
 }
@@ -123,43 +104,34 @@ export function MicButton({ onClick, disabled }: { onClick: () => void; disabled
     );
 }
 
-/** In place of the box's tools while talking: throw it away, how loud, how long, and Stop. */
+/** In place of the box's buttons while talking: how loud, how long, and Stop. */
 export function Talking({ dictation }: { dictation: ReturnType<typeof useDictation> }) {
     const t = useT();
-    const { state, drop, stop, level } = dictation;
+    const { state, stop, level } = dictation;
+    if (state === "writing")
+        return (
+            <p data-hold-update className="h-9 px-1 text-[15px] leading-9 text-gray-700">
+                {t("chat.writingDown")}
+            </p>
+        );
     return (
-        <>
+        <div data-hold-update className="flex min-w-0 flex-1 items-center gap-1.5 pl-1">
+            <Bars level={level} />
+            <Time running={state === "talking"} />
             <button
-                data-hold-update
                 onPointerDown={(e) => e.preventDefault()}
-                onClick={drop}
-                aria-label={t("chat.dropTalking")}
-                className={TOOL}
+                onClick={stop}
+                disabled={state !== "talking"}
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-slate-100 px-4 text-[15px] font-semibold text-gray-900 active:opacity-60 disabled:opacity-40"
             >
-                <X size={19} />
+                <Square size={13} fill="currentColor" />
+                {t("chat.stopTalking")}
             </button>
-            {state === "writing" ? (
-                <p className="flex-1 px-1 text-[15px] text-gray-700">{t("chat.writingDown")}</p>
-            ) : (
-                <>
-                    <Bars level={level} />
-                    <Time running={state === "talking"} />
-                    <button
-                        onPointerDown={(e) => e.preventDefault()}
-                        onClick={stop}
-                        disabled={state !== "talking"}
-                        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-slate-100 px-3 text-[15px] font-semibold text-gray-900 active:opacity-60 disabled:opacity-40"
-                    >
-                        <Square size={13} fill="currentColor" />
-                        {t("chat.stopTalking")}
-                    </button>
-                </>
-            )}
-        </>
+        </div>
     );
 }
 
-const BARS = 22;
+const BARS = 32;
 const BAR_MS = 100;
 
 /** How loud it was, newest on the right. Drawn by transform alone, past React, for older phones. */

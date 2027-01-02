@@ -13,6 +13,8 @@ const PIECE_MS = 250;
 const MAX_MS = 60_000;
 /** After Stop, this long without a word from Soniox and the recording goes the other way. */
 const QUIET_MS = 4000;
+/** The other way gives up after this long: a weak signal never holds the box. */
+const WRITE_MS = 20_000;
 
 export interface Outcome {
     /** All that was heard; what was heard live stays even when the rest failed. */
@@ -107,12 +109,15 @@ export async function startDictation(
     };
     const writeDown = async () => {
         on.writing();
+        const late = new AbortController();
+        const timer = setTimeout(() => late.abort(), WRITE_MS);
         try {
             const sound = new Blob(pieces, { type: recorder.mimeType });
             const { data, error } = await api.POST(
                 "/tenants/{tenant}/assistant/dictation/recording",
                 {
                     ...path,
+                    signal: late.signal,
                     body: {
                         audio: await base64(sound),
                         format: recorder.mimeType.includes("webm") ? "webm" : "m4a",
@@ -123,6 +128,8 @@ export async function startDictation(
             end(data ? { text: data.text } : { text: heard.text(), error });
         } catch (error) {
             end({ text: heard.text(), error });
+        } finally {
+            clearTimeout(timer);
         }
     };
     const notLive = (reason: string) => {

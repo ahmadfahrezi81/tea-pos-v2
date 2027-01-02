@@ -308,7 +308,7 @@
                 "title": "Bicara ke Asisten",
                 "points": [
                     "Ketuk mikrofon di kotak Asisten lalu bicara: kata-katamu muncul selagi kamu bicara.",
-                    "Stop menyimpan kata-katanya, supaya bisa dibaca dan dibetulkan sebelum dikirim. Tanda x membuang yang baru diucapkan.",
+                    "Stop menyimpan kata-katanya, supaya bisa dibaca dan dibetulkan sebelum dikirim.",
                     "Berhenti sendiri setelah satu menit."
                 ],
                 "if": "Kalau HP tidak mengizinkannya mendengar: izinkan mikrofon untuk situs ini di setelan HP, lalu coba lagi."

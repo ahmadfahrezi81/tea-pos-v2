@@ -514,13 +514,18 @@ function AskBox({
         }),
         [setText],
     );
-    const send = (words: string) => {
+    const dictation = useDictation({
+        text,
+        setText: (words) => setText(words.slice(0, MAX_LENGTH)),
+    });
+    const send = () => {
+        if (dictation.justEnded()) return;
         onSend({
-            text: words.trim(),
+            text: text.trim(),
             photos,
             tagged: [
-                ...storesIn(words, stores),
-                ...taggedIn<Tagged>(words, everyone, picked).map(({ id, name }) => ({ id, name })),
+                ...storesIn(text, stores),
+                ...taggedIn<Tagged>(text, everyone, picked).map(({ id, name }) => ({ id, name })),
             ].slice(0, MAX_TAGGED),
         });
         setText("");
@@ -528,11 +533,6 @@ function AskBox({
         setPicked([]);
         setStores([]);
     };
-    const dictation = useDictation({
-        text,
-        setText: (words) => setText(words.slice(0, MAX_LENGTH)),
-        onSend: send,
-    });
     const typedText = dictation.on ? text.slice(0, dictation.typed) : text;
     // What waits to be saved is kept too, so closing the app right after Send loses nothing.
     const unsaved = text || saving;
@@ -622,19 +622,14 @@ function AskBox({
                                                 }
                                             />
                                         )}
+                                        <SendButton
+                                            box={box}
+                                            disabled={working || !(text.trim() || photos.length)}
+                                            onSend={send}
+                                            className={`${mic ? "" : "ml-auto"} bg-violet-600`}
+                                        />
                                     </>
                                 )}
-                                <SendButton
-                                    box={box}
-                                    disabled={
-                                        working ||
-                                        (dictation.on
-                                            ? dictation.state !== "talking"
-                                            : !(text.trim() || photos.length))
-                                    }
-                                    onSend={() => (dictation.on ? dictation.send() : send(text))}
-                                    className={`${mic || dictation.on ? "" : "ml-auto"} bg-violet-600`}
-                                />
                             </div>
                         </>
                     )}
