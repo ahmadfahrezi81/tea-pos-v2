@@ -5346,7 +5346,10 @@ export interface components {
             photo: string;
         };
         SupplyReceiptLine: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description 0: of something weighed, without its weight
+             */
             amount: number;
             /**
              * Format: uuid

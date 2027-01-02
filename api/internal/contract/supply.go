@@ -345,7 +345,7 @@ type SupplyReceiptLine struct {
 	ItemID string `json:"itemId,omitempty" format:"uuid" doc:"The item it is; none: not on our list"`
 	Name   string `json:"name" doc:"As the receipt has it"`
 	Unit   string `json:"unit" enum:"pack,bottle,box,sack,pcs,gram"`
-	Amount int    `json:"amount"`
+	Amount int    `json:"amount" doc:"0: of something weighed, without its weight"`
 }
 
 type SupplyRecipeOutput struct {

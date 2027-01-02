@@ -6048,6 +6048,7 @@ components:
       additionalProperties: false
       properties:
         amount:
+          description: "0: of something weighed, without its weight"
           format: int64
           type: integer
         itemId:

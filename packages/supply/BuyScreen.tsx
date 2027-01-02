@@ -97,7 +97,7 @@ function BuyForm({ items }: { items: SupplyItem[] }) {
                 ...some.filter((x) => !all.some((l) => l.key === x.key)),
             ].filter((l) => l.amount !== 0),
         );
-    const line = (i: SupplyItem, amount: number): Line => ({
+    const line = (i: SupplyItem, amount: number | null): Line => ({
         key: i.id,
         name: i.name,
         unit: i.unit as Unit,
@@ -114,7 +114,7 @@ function BuyForm({ items }: { items: SupplyItem[] }) {
     const fill = (r: SupplyReceipt, photo: string) => {
         const ours = r.lines.filter((l) => l.itemId && order.includes(l.itemId));
         const read = new Map(ours.map((l) => [l.itemId!, l.amount]));
-        put(rows.flatMap((i) => (read.has(i.id) ? [line(i, read.get(i.id)!)] : [])));
+        put(rows.flatMap((i) => (read.has(i.id) ? [line(i, read.get(i.id) || null)] : [])));
         setUnknown(
             r.lines.filter((l) => !ours.includes(l)).map((l, n) => ({ key: `${r.id}:${n}`, ...l })),
         );
