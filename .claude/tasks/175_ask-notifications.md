@@ -1,6 +1,6 @@
 # Task 175 — Ask people to turn notifications on, once a day
 
-**Status: on staging since 2027-01-02 (PR #321). The owner found Turn on stuck in the iPhone simulator: fixed in task 176. Left: a real phone, and production with release 2027.01.2.**
+**Status: done, released 2027-01-02 (2027.01.2).**
 
 ## The goal
 

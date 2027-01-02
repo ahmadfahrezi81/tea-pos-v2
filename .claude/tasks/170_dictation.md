@@ -1,6 +1,6 @@
 # Task 170 — Dictation in the Assistant
 
-**Status: built 2027-01-02 on `feat/dictation` (on top of PR 315); PR 316 merged into `staging` 2027-01-02. Checked with a recorded voice in Chrome and on the iPhone simulator (local copy): live, Stop, a double tap on Stop, Soniox blocked, dropped midway, both failing, microphone refused. Left: the Android emulator, staging, and the owner's own voice on a real phone.**
+**Status: done, released 2027-01-02 (2027.01.2). Left: dictation on an old Android.**
 
 ## The goal
 
