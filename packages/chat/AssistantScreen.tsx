@@ -71,7 +71,7 @@ import { PhotoGrid, Photos } from "./photos";
 import { ScreenCard } from "./screens";
 import { takePlace, useChannelScroll, useEarlier, useLeaveAtTop } from "./scroll";
 import { Working } from "./steps";
-import { canRecord, MicButton, Talking, useDictation } from "./talking";
+import { canRecord, MicButton, Said, Talking, useDictation } from "./talking";
 import { groupTurns, type Turn } from "./turns";
 
 const MAX_LENGTH = 2000;
@@ -486,7 +486,7 @@ function AskBox({
 }) {
     const t = useT();
     const typed = useTyped(() => readDraft(draft));
-    const { text, setText, caret, box } = typed;
+    const { text, setText, asking, box } = typed;
     const [photos, setPhotos] = useState<OutPhoto[]>([]);
     // Whom the list's taps meant: two people can have one name.
     const [picked, setPicked] = useState<Tagged[]>([]);
@@ -495,7 +495,7 @@ function AskBox({
     const askable = useAskableStores(office);
     const everyone = useEveryone(office && text.includes("@"));
     const names = [...everyone, ...picked].map((p) => p.name);
-    const asked = askedName(text.slice(0, caret), names);
+    const asked = askedName(asking, names);
     const found =
         asked === undefined
             ? []
@@ -534,6 +534,13 @@ function AskBox({
         setStores([]);
     };
     const typedText = dictation.on ? text.slice(0, dictation.typed) : text;
+    const lit = withMentions(
+        typedText,
+        names,
+        true,
+        "",
+        stores.map((s) => s.name),
+    );
     // What waits to be saved is kept too, so closing the app right after Send loses nothing.
     const unsaved = text || saving;
     useEffect(() => saveDraft(draft, unsaved), [draft, unsaved]);
@@ -573,18 +580,14 @@ function AskBox({
                             <BoxText
                                 typed={typed}
                                 lit={
-                                    <>
-                                        {withMentions(
-                                            typedText,
-                                            names,
-                                            true,
-                                            "",
-                                            stores.map((s) => s.name),
-                                        )}
-                                        <span className="text-gray-600">
-                                            {text.slice(typedText.length)}
-                                        </span>
-                                    </>
+                                    dictation.on ? (
+                                        <>
+                                            {lit}
+                                            <Said text={text.slice(typedText.length)} />
+                                        </>
+                                    ) : (
+                                        lit
+                                    )
                                 }
                                 readOnly={dictation.on}
                                 maxLength={MAX_LENGTH}

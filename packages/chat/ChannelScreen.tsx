@@ -74,7 +74,7 @@ import {
 import { FailedMenu, MessageMenu, useHold } from "./menu";
 import { ForwardCard, LinkPreview, messageLinkIn } from "./forward";
 import ShareSheet from "./ShareSheet";
-import { withMentions } from "./mentions";
+import { LIT_IN_BOX, withMentions } from "./mentions";
 import { ThreadThumbs, useThreadRating } from "./Thumbs";
 import { PhotoGrid, Photos } from "./photos";
 import { Reactions, toggleReaction } from "./reactions";
@@ -1109,7 +1109,7 @@ function Composer({
         return m.authorId !== me && members.some((x) => x.id === m.authorId) ? `@${m.author} ` : "";
     };
     const typed = useTyped(() => readDraft(draft));
-    const { text, setText, caret, box, insert, mention } = typed;
+    const { text, setText, asking, caret, box, insert, mention } = typed;
     // A pasted message link shows as "Name in Chat" in the text, as Slack's, its card above
     // (task 124); sent as the link.
     const [linked, setLinked] = useState<{ url: string; label: string } | null>(null);
@@ -1154,7 +1154,7 @@ function Composer({
         ? body !== "" && body.length <= MAX_LENGTH
         : (body !== "" || photos.length > 0) && withLink(body).length <= MAX_LENGTH;
     const lit = [...members.map((x) => x.name), ...(kind === "admin" ? ASSISTANT_TAGS : [])];
-    const asked = askedName(text.slice(0, caret), [...lit, "everyone"]);
+    const asked = askedName(asking, [...lit, "everyone"]);
     const suggestions: { name: string; avatar?: string; label?: string }[] =
         asked === undefined
             ? []
@@ -1170,7 +1170,7 @@ function Composer({
                       [x.name, x.label].some((n) => n?.toLowerCase().includes(asked.toLowerCase())),
                   )
                   .slice(0, 5);
-    const colon = askedEmoji(text.slice(0, caret));
+    const colon = askedEmoji(asking);
     useEffect(() => {
         if (colon !== undefined && !names) void import("./emoji/names").then(setNames);
     }, [colon, names]);
@@ -1265,7 +1265,9 @@ function Composer({
                         })),
                     ]}
                     onPick={(key) =>
-                        asked !== undefined ? mention(key) : putEmoji(key, caret, colon!.length + 1)
+                        asked !== undefined
+                            ? mention(key)
+                            : putEmoji(key, caret.current, colon!.length + 1)
                     }
                 />
                 {down && <DownArrow {...down} />}
@@ -1344,7 +1346,7 @@ function Composer({
                                                       ? [
                                                             <span
                                                                 key={`l${i}`}
-                                                                className="text-brand [-webkit-text-stroke:0.7px_currentColor]"
+                                                                className={LIT_IN_BOX}
                                                             >
                                                                 {named.label}
                                                             </span>,
@@ -1379,7 +1381,7 @@ function Composer({
                                         onClick={() => {
                                             pickAt.current =
                                                 document.activeElement === box.current
-                                                    ? caret
+                                                    ? caret.current
                                                     : text.length;
                                             setPicking(true);
                                         }}
