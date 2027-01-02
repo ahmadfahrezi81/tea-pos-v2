@@ -26,6 +26,8 @@ export function useTyped(initial: () => string) {
     const setText: typeof setTyped = (next) => {
         setTyped(next);
         setAsking("");
+        // Words that come by themselves: what is put in next goes after them.
+        caret.current = Infinity;
     };
     /** The caret moved; the text stays as it is. */
     const moved = (now: string, at: number) => {
@@ -37,7 +39,8 @@ export function useTyped(initial: () => string) {
         moved(now, at);
     };
     // Puts `add` at `at`, in place of the `cut` characters before it, and the caret after it.
-    const insert = (add: string, at: number, cut = 0) => {
+    const insert = (add: string, where: number, cut = 0) => {
+        const at = Math.min(where, text.length);
         const next = text.slice(0, at - cut) + add + text.slice(at);
         const to = at - cut + add.length;
         type(next, to);

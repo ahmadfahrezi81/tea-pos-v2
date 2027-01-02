@@ -33,6 +33,7 @@ export function useDictation({ text, setText }: { text: string; setText: (text: 
     const gone = useRef<AbortController>(null);
     /** What was in the box before. */
     const [typed, setTyped] = useState("");
+    const box = useRef(text);
     const over = () => {
         endedAt.current = performance.now();
         setState("off");
@@ -60,6 +61,7 @@ export function useDictation({ text, setText }: { text: string; setText: (text: 
     const latest = useRef(end);
     useEffect(() => {
         latest.current = end;
+        box.current = text;
     });
     useEffect(() => {
         const leaving = new AbortController();
@@ -72,16 +74,19 @@ export function useDictation({ text, setText }: { text: string; setText: (text: 
     const start = async () => {
         if (state !== "off") return;
         setState("starting");
-        setTyped(text);
+        let before = text;
         try {
             const dictation = await startDictation(tenant, {
-                words: (said) => setText(joined(text, said)),
+                words: (said) => setText(joined(before, said)),
                 full: () => toast(t("chat.talkedAMinute")),
                 writing: () => setState("writing"),
                 end: (outcome) => latest.current(outcome),
             });
             if (gone.current?.signal.aborted) return dictation.cancel();
             running.current = dictation;
+            // Typed or sent while the phone opened its microphone.
+            before = box.current;
+            setTyped(before);
             setState("talking");
         } catch (error) {
             setState("off");
