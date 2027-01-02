@@ -34,7 +34,7 @@ export function useTurnPushOn(onState?: (s: PushState) => void) {
                     },
                 });
         }
-        onState?.(await pushState().catch(() => "off" as const));
+        onState?.(await pushState());
         setBusy(false);
     };
     return { turnOn, busy };
