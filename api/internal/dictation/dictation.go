@@ -32,17 +32,19 @@ var Languages = []string{"id", "en"}
 
 type Client struct {
 	SonioxKey, OpenRouterKey string
+	// Models and Hosts are the Assistant's own, for Recap.
+	Models, Hosts []string
 	// The services' addresses; tests pass their own.
-	SonioxURL, WriteURL string
-	HTTP                *http.Client
+	SonioxURL, WriteURL, ChatURL string
+	HTTP                         *http.Client
 }
 
 // New is nil without Soniox's key: dictation is off.
-func New(sonioxKey, openRouterKey string) *Client {
+func New(sonioxKey, openRouterKey string, models, hosts []string) *Client {
 	if sonioxKey == "" {
 		return nil
 	}
-	return &Client{SonioxKey: sonioxKey, OpenRouterKey: openRouterKey, HTTP: &http.Client{}}
+	return &Client{SonioxKey: sonioxKey, OpenRouterKey: openRouterKey, Models: models, Hosts: hosts, HTTP: &http.Client{}}
 }
 
 // Key is a phone's own: one stream, started within a minute.

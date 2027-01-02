@@ -276,7 +276,8 @@
                 "title": "Bicara ke Asisten",
                 "points": [
                     "Ketuk mikrofon di kotak Asisten lalu bicara: kata-katamu muncul selagi kamu bicara.",
-                    "Stop menyimpan kata-katanya, supaya bisa dibaca dan dibetulkan sebelum dikirim.",
+                    "Setelah Stop, kata-katamu dirapikan: tanpa eh dan tanpa pengulangan.",
+                    "Tidak ada yang terkirim sendiri: baca, betulkan, lalu kirim.",
                     "Berhenti sendiri setelah satu menit."
                 ],
                 "if": "Kalau HP tidak mengizinkannya mendengar: cek Akun → Izin → Mikrofon. iPhone bertanya lagi setiap kali aplikasi dibuka."

@@ -16,6 +16,8 @@ const MAX_MS = 60_000;
 const QUIET_MS = 4000;
 /** The other way gives up after this long: a weak signal never holds the box. */
 const WRITE_MS = 20_000;
+/** A clean version takes this long at most, or the words stay as they were said. */
+const RECAP_MS = 3000;
 
 export interface Outcome {
     /** All that was heard; what was heard live stays even when the rest failed. */
@@ -221,4 +223,25 @@ export async function startDictation(
         },
         level: meter.level,
     };
+}
+
+/** What was said, once and clean (task 174); undefined when that did not work or came too late. */
+export async function recap(tenant: string, said: string, gone: AbortSignal) {
+    const late = new AbortController();
+    const abort = () => late.abort();
+    const timer = setTimeout(abort, RECAP_MS);
+    gone.addEventListener("abort", abort);
+    try {
+        const { data } = await api.POST("/tenants/{tenant}/assistant/dictation/recap", {
+            params: { path: { tenant } },
+            signal: late.signal,
+            body: { text: said },
+        });
+        return data?.text;
+    } catch {
+        return undefined;
+    } finally {
+        clearTimeout(timer);
+        gone.removeEventListener("abort", abort);
+    }
 }
