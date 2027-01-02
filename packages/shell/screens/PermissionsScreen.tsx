@@ -35,7 +35,7 @@ export function PermissionsScreen() {
     const [busy, setBusy] = useState(false);
     const on = useTurnPushOn(setPush);
     useEffect(() => {
-        void pushState().then(setPush);
+        void pushState().then(setPush, () => {});
     }, []);
     return (
         <div className="bg-white rounded-2xl px-4 py-1">
