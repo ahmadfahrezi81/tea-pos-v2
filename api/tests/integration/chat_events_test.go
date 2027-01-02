@@ -447,6 +447,14 @@ func TestChatUnreadTotal(t *testing.T) {
 	if n := total(testkit.SellerA); n != 0 {
 		t.Errorf("Seller A (the author): %d unread, want 0", n)
 	}
+	// An archived group is not in Chats, so not in its number either (task 181).
+	execT(t, pool, `WITH c AS (INSERT INTO chat_channels (tenant_id, kind, name, archived_at) VALUES ($1, 'group', 'Lama', now()) RETURNING id),
+		g AS (INSERT INTO chat_channel_members (channel_id, user_id) SELECT id, $2 FROM c)
+		INSERT INTO chat_messages (tenant_id, channel_id, author_type, author_id, body) SELECT $1, id, 'user', $3, 'hi' FROM c`,
+		tenantA, testkit.AdminA, testkit.SellerA)
+	if n := total(testkit.AdminA); n != 2 {
+		t.Errorf("Admin A with an archived group: %d unread, want 2", n)
+	}
 	execT(t, pool, `INSERT INTO chat_reads (user_id, channel_id, last_read_at) VALUES ($1, $2, now())
 		ON CONFLICT (user_id, channel_id) DO UPDATE SET last_read_at = now()`, testkit.AdminA, general)
 	if n := total(testkit.AdminA); n != 0 {

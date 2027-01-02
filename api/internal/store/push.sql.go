@@ -208,7 +208,7 @@ SELECT (count(*) + (SELECT count(*) FROM (
     LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = $1 AND x.app = 'chat'
     LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = $1
     LEFT JOIN stores s ON s.id = c.store_id
-    WHERE c.tenant_id = $2 AND s.status IS DISTINCT FROM 'fake'
+    WHERE c.tenant_id = $2 AND s.status IS DISTINCT FROM 'fake' AND c.archived_at IS NULL
       AND (t.owner_id = $1 OR x.access IS NOT NULL OR c.kind = 'personal')
       AND (CASE c.kind
         WHEN 'general' THEN true
@@ -231,7 +231,7 @@ type ChatUnreadTotalParams struct {
 
 // A person's unread messages across their chats (stops at 100), carried in each push so the
 // phone's app badge is right even with the app closed (task 079); as the Chats tab counts them,
-// with the Assistant's unread answers. Without a chat level only the Inbox's count.
+// with the Assistant's unread answers, without archived groups. Without a chat level only the Inbox's count.
 func (q *Queries) ChatUnreadTotal(ctx context.Context, arg ChatUnreadTotalParams) (int32, error) {
 	row := q.db.QueryRow(ctx, chatUnreadTotal, arg.UserID, arg.TenantID)
 	var column_1 int32

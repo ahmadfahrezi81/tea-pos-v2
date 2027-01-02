@@ -4,8 +4,14 @@
         "date": "2027-01-03",
         "apps": ["backoffice"],
         "lines": {
-            "en": ["Notifications about Supply, pay or a store's day now open in Tea-Office."],
-            "id": ["Notifikasi tentang Supply, gaji atau hari toko sekarang terbuka di Tea-Office."]
+            "en": [
+                "Notifications about Supply, pay or a store's day now open in Tea-Office.",
+                "Archived groups now leave Chats; find them in Settings, Chat channels."
+            ],
+            "id": [
+                "Notifikasi tentang Supply, gaji atau hari toko sekarang terbuka di Tea-Office.",
+                "Grup yang diarsipkan sekarang hilang dari Chat; cari di Settings, Chat channels."
+            ]
         }
     },
     {

@@ -23,14 +23,15 @@ export function useChatChannels(tenant: string, enabled = true) {
 }
 
 /**
- * Unread across the caller's channels (not a chat admin's Other ones) and the Assistant's answers,
+ * Unread across the caller's channels (not a chat admin's Other ones, nor archived groups, which Chats
+ * leaves out) and the Assistant's answers,
  * as the tab and the app icon show it.
  */
 export function unreadTotal(
     data: components["schemas"]["ChatChannelsOutputBody"] | undefined,
 ): number {
     return (data?.channels ?? []).reduce(
-        (n, c) => n + (c.mine ? c.unread : 0),
+        (n, c) => n + (c.mine && !c.archived ? c.unread : 0),
         data?.assistant?.unread ?? 0,
     );
 }

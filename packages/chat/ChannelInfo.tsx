@@ -16,6 +16,7 @@ import { SearchBox } from "@tea-pos/ui/SearchBox";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
+import { toast } from "@tea-pos/ui/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
@@ -411,7 +412,12 @@ function InfoActions({ channel }: { channel: Channel }) {
                       icon: channel.archived ? ArchiveRestore : Archive,
                       label: (channel.archived ? "chat.unarchive" : "chat.archive") as MessageKey,
                       onClick: () => {
-                          update.mutate({ archived: !channel.archived });
+                          const archived = !channel.archived;
+                          update.mutate(
+                              { archived },
+                              // It leaves Chats: say where it went.
+                              { onSuccess: () => void (archived && toast(t("chat.archivedTo"))) },
+                          );
                           close();
                       },
                   },

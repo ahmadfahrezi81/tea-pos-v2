@@ -146,7 +146,7 @@ DELETE FROM push_sends WHERE created_at < now() - interval '30 days';
 -- name: ChatUnreadTotal :one
 -- A person's unread messages across their chats (stops at 100), carried in each push so the
 -- phone's app badge is right even with the app closed (task 079); as the Chats tab counts them,
--- with the Assistant's unread answers. Without a chat level only the Inbox's count.
+-- with the Assistant's unread answers, without archived groups. Without a chat level only the Inbox's count.
 SELECT (count(*) + (SELECT count(*) FROM (
     SELECT 1 FROM assistant_messages am
     JOIN assistant_chats ac ON ac.id = am.chat_id
@@ -160,7 +160,7 @@ SELECT (count(*) + (SELECT count(*) FROM (
     LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = @user_id AND x.app = 'chat'
     LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = @user_id
     LEFT JOIN stores s ON s.id = c.store_id
-    WHERE c.tenant_id = @tenant_id AND s.status IS DISTINCT FROM 'fake'
+    WHERE c.tenant_id = @tenant_id AND s.status IS DISTINCT FROM 'fake' AND c.archived_at IS NULL
       AND (t.owner_id = @user_id OR x.access IS NOT NULL OR c.kind = 'personal')
       AND (CASE c.kind
         WHEN 'general' THEN true
