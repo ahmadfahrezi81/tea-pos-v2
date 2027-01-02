@@ -1,6 +1,6 @@
 # Task 178 — Dictation hears better, and a weekly balance check reminder
 
-**Status: built 2027-01-02 on `feat/clearer-dictation`; all checks pass. Not tried with a real voice or phone yet. Left: staging, then the owner's phone.**
+**Status: on staging 2027-01-02 (PR #325), tried by the owner on their phone; goes out with release 2027.01.3.**
 
 ## The goal
 

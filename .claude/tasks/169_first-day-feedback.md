@@ -1,6 +1,6 @@
 # Task 169 — The first day's feedback
 
-**Status: built 2027-01-01, PR open 2027-01-02. Format, lint, typecheck, unit and integration tests pass. On the real model: the 6 new questions, and 59 older ones on Supply, several things at once and threads, all pass (about 9 cents). Not seen on a phone yet.**
+**Status: done, released 2027-01-02 (2027.01.2).**
 
 ## The goal
 

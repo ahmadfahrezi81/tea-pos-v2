@@ -1,6 +1,6 @@
 # Task 177 — Voice bars that move, no recap, Automations out of Settings
 
-**Status: on staging 2027-01-02, PR #324. Left: the owner's phone.**
+**Status: on staging 2027-01-02 (PR #324), tried by the owner on their phone; goes out with release 2027.01.3.**
 
 ## The goal
 
