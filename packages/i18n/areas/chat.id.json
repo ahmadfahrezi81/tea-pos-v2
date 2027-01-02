@@ -30,6 +30,7 @@
         "add": "Tambah",
         "dictate": "Bicara, tidak perlu mengetik",
         "stopTalking": "Stop",
+        "talkedAMinute": "Sudah satu menit, paling lama untuk sekali bicara. Ketuk mikrofon untuk lanjut.",
         "listening": "Mendengarkan…",
         "writingDown": "Sedang ditulis…",
         "heardNothing": "Tidak ada suara yang terdengar. Coba lagi, lebih dekat ke HP.",

@@ -16,7 +16,7 @@ Ready        ┌─────────────────────�
 
 Talking      ┌──────────────────────────────────────────┐
              │ Berapa cups kemarin di Ci…      (grey)   │
-             │ ··ıIıı·ıIIı··ıı·ıIı··ıIı·  0:07 (■ Stop) │
+             │ ··ıIıı·ıIIı··ıı·ıIı··ıIı·ıIı··  (■ Stop) │
              └──────────────────────────────────────────┘
 
 Done         ┌──────────────────────────────────────────┐
@@ -32,7 +32,7 @@ Weak signal  ┌─────────────────────�
 - **Mic:** starts. The first time, the phone asks for the microphone
 - **■ Stop:** the words stay in the box, to fix or add to. Nothing is sent
 - Only Stop while talking, no Send and no x (the owner, 2027-01-02): simpler, and the words are always seen before they are sent. Send ignores taps for half a second after it comes back in Stop's place
-- New words go after what is already in the box. At most 60 seconds, then it stops by itself and keeps the words
+- New words go after what is already in the box. At most 60 seconds: it stops by itself, keeps the words, and a short pop-up says so
 - Leaving the app or a phone call stops it and keeps the words
 
 ## The plan
@@ -41,7 +41,7 @@ Weak signal  ┌─────────────────────�
 2. **Our words:** the store names the person may see, the drinks' names, and a fixed list (VIP, cups, opening, closing, stock check, sedotan, karung). No people's names, no amounts
 3. **The phone talks to Soniox directly** (`packages/chat/dictation.ts`): the browser's own recorder, small pieces of compressed sound, final words kept, the rest redrawn with every answer. No new package. Part of the chat's own code, which loads only when Chats opens, so the first screen stays as it is
 4. **When live does not work** (no connection to Soniox, it drops out, no money left there, or a phone that cannot record this way): the phone kept the whole recording, and after Stop sends it to `POST .../assistant/dictation/recording`, which has Voxtral write it down through OpenRouter. If that fails too: a message, and what was already heard stays in the box. It gives up after 20 seconds
-5. **The box** (`packages/chat/box.tsx`, `AssistantScreen.tsx`): the mic, the bars (transform only, for old phones), the time and Stop
+5. **The box** (`packages/chat/box.tsx`, `AssistantScreen.tsx`): the mic, the bars (transform only, for old phones), and Stop; no time (the owner, 2027-01-02)
 6. **The cost** counts toward the Assistant's daily limit: a small table (`assistant_dictations`: business, person, when, cost), each start counted as a full minute. No sound and no words are saved there; rows are logs, removed after 30 days with the others
 7. **The mic shows only where the key exists,** so production stays without it until its key is added
 8. `SONIOX_API_KEY` declared in `.railway/railway.ts` and the config; Help and What's new in both languages

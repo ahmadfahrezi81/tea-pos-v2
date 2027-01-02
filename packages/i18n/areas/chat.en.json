@@ -30,6 +30,7 @@
         "add": "Add",
         "dictate": "Talk instead of typing",
         "stopTalking": "Stop",
+        "talkedAMinute": "That's one minute, the most at a time. Tap the microphone to go on.",
         "listening": "Listening…",
         "writingDown": "Writing it down…",
         "heardNothing": "Nothing was heard. Try again, closer to the phone.",

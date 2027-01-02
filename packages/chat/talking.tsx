@@ -59,6 +59,7 @@ export function useDictation({ text, setText }: { text: string; setText: (text: 
         try {
             const dictation = await startDictation(tenant, {
                 words: (said) => setText(joined(text, said)),
+                full: () => toast(t("chat.talkedAMinute")),
                 writing: () => setState("writing"),
                 end: (outcome) => latest.current(outcome),
             });
@@ -104,7 +105,7 @@ export function MicButton({ onClick, disabled }: { onClick: () => void; disabled
     );
 }
 
-/** In place of the box's buttons while talking: how loud, how long, and Stop. */
+/** In place of the box's buttons while talking: how loud, and Stop. */
 export function Talking({ dictation }: { dictation: ReturnType<typeof useDictation> }) {
     const t = useT();
     const { state, stop, level } = dictation;
@@ -115,9 +116,8 @@ export function Talking({ dictation }: { dictation: ReturnType<typeof useDictati
             </p>
         );
     return (
-        <div data-hold-update className="flex min-w-0 flex-1 items-center gap-1.5 pl-1">
+        <div data-hold-update className="flex min-w-0 flex-1 items-center gap-3 pl-1">
             <Bars level={level} />
-            <Time running={state === "talking"} />
             <button
                 onPointerDown={(e) => e.preventDefault()}
                 onClick={stop}
@@ -131,7 +131,7 @@ export function Talking({ dictation }: { dictation: ReturnType<typeof useDictati
     );
 }
 
-const BARS = 32;
+const BARS = 38;
 const BAR_MS = 100;
 
 /** How loud it was, newest on the right. Drawn by transform alone, past React, for older phones. */
@@ -160,19 +160,5 @@ function Bars({ level }: { level: () => number }) {
                 />
             ))}
         </div>
-    );
-}
-
-function Time({ running }: { running: boolean }) {
-    const [seconds, setSeconds] = useState(0);
-    useEffect(() => {
-        if (!running) return;
-        const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
-        return () => clearInterval(timer);
-    }, [running]);
-    return (
-        <span className="px-1 text-[15px] tabular-nums text-gray-700">
-            {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-        </span>
     );
 }

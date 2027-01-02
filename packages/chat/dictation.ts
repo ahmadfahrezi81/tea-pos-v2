@@ -67,6 +67,8 @@ export async function startDictation(
     tenant: string,
     on: {
         words: (text: string) => void;
+        /** A minute is the most at once: it stopped by itself. */
+        full: () => void;
         /** Live did not work: the recording is being written down. */
         writing: () => void;
         end: (outcome: Outcome) => void;
@@ -198,7 +200,10 @@ export async function startDictation(
     const hidden = () => document.hidden && stop();
     document.addEventListener("visibilitychange", hidden);
     stream.getAudioTracks().forEach((track) => (track.onended = stop));
-    const longest = setTimeout(stop, MAX_MS);
+    const longest = setTimeout(() => {
+        stop();
+        on.full();
+    }, MAX_MS);
 
     // Old Safari's recording is whole only in one piece.
     recorder.start(liveType ? PIECE_MS : undefined);
