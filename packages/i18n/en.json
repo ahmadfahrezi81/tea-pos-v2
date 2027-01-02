@@ -90,6 +90,14 @@
             "prompt": "Asks when you take a photo",
             "denied": "Blocked: tap to see how to allow it",
             "unsupported": "This phone can't use it here"
+        },
+        "microphone": "Microphone",
+        "microphoneEachTime": "iPhone asks again each time you open the app",
+        "microphoneState": {
+            "granted": "Allowed",
+            "prompt": "Asks when you talk to the Assistant",
+            "denied": "Blocked: tap to see how to allow it",
+            "unsupported": "This phone can't use it here"
         }
     },
     "more": {

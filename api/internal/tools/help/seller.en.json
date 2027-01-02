@@ -279,7 +279,7 @@
                     "Stop keeps the words, to read and fix before you send them.",
                     "It stops by itself after a minute."
                 ],
-                "if": "If the phone doesn't let it listen: allow the microphone for this site in the phone's settings, then try again."
+                "if": "If the phone doesn't let it listen: check Account → Permissions → Microphone. An iPhone asks again each time you open the app."
             }
         ]
     },
@@ -309,7 +309,8 @@
                 "points": [
                     "Account → Permissions shows what this phone allows.",
                     "Chat notifications: turn them on here; on an iPhone, install the app first.",
-                    "Camera: needed for opening, closing and receipt photos; when blocked, tap it to see how to allow it."
+                    "Camera: needed for opening, closing and receipt photos; when blocked, tap it to see how to allow it.",
+                    "Microphone: needed for talking to the Assistant."
                 ],
                 "if": "If something stays blocked: allow it in the phone's settings for this site, then come back."
             }

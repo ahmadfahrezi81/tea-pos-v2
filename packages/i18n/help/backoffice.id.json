@@ -311,7 +311,7 @@
                     "Stop menyimpan kata-katanya, supaya bisa dibaca dan dibetulkan sebelum dikirim.",
                     "Berhenti sendiri setelah satu menit."
                 ],
-                "if": "Kalau HP tidak mengizinkannya mendengar: izinkan mikrofon untuk situs ini di setelan HP, lalu coba lagi."
+                "if": "Kalau HP tidak mengizinkannya mendengar: cek Akun → Izin → Mikrofon. iPhone bertanya lagi setiap kali aplikasi dibuka."
             }
         ]
     }

@@ -311,7 +311,7 @@
                     "Stop keeps the words, to read and fix before you send them.",
                     "It stops by itself after a minute."
                 ],
-                "if": "If the phone doesn't let it listen: allow the microphone for this site in the phone's settings, then try again."
+                "if": "If the phone doesn't let it listen: check Account → Permissions → Microphone. An iPhone asks again each time you open the app."
             }
         ]
     }
