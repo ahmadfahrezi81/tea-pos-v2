@@ -447,5 +447,15 @@
         "today": "Today",
         "nothing": "Nothing for you today",
         "nothingBody": "Your tasks for the day show here."
+    },
+    "pushAsk": {
+        "title": "Turn on notifications",
+        "body": "Know when someone writes to you, rain is coming, or you are paid.",
+        "turnOn": "Turn on",
+        "notNow": "Not now",
+        "done": "Notifications are on",
+        "blockedTitle": "Your phone blocks notifications",
+        "blockedBody": "You don't hear about messages, rain or your pay. Allow them once in your phone's settings.",
+        "how": "Show me how"
     }
 }

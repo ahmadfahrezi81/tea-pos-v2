@@ -447,5 +447,15 @@
         "today": "Hari ini",
         "nothing": "Tidak ada tugas hari ini",
         "nothingBody": "Tugasmu hari ini muncul di sini."
+    },
+    "pushAsk": {
+        "title": "Nyalakan notifikasi",
+        "body": "Langsung tahu kalau ada pesan, hujan akan turun, atau gajimu dibayar.",
+        "turnOn": "Nyalakan",
+        "notNow": "Nanti saja",
+        "done": "Notifikasi sudah nyala",
+        "blockedTitle": "HP kamu memblokir notifikasi",
+        "blockedBody": "Kamu tidak dikabari soal pesan, hujan, atau gajimu. Izinkan sekali di pengaturan HP.",
+        "how": "Lihat caranya"
     }
 }

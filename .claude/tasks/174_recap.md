@@ -1,6 +1,6 @@
 # Task 174 — A clean version after talking
 
-**Status: built 2027-01-02 on `feat/dictation-recap`. All checks and the recap evals pass (29 sentences, three times). Tried in Chrome on the local copy with a recorded messy voice: clean about 0.9 s after the last word, too slow, and down. Left: staging, and the owner's own voice on a real phone.**
+**Status: on staging since 2027-01-02 (PR #319); the owner tried the mic there and it seems fine. The three fixes below are built on `feat/ask-notifications`, tried in the local Office. Left: production, with release 2027.01.2.**
 
 ## The goal
 
@@ -49,6 +49,12 @@ Invented sentences in Indonesian, English, both mixed, Javanese and Sundanese: f
 | Mistral Small | 18: dropped "I'm not sure", turned Javanese into Indonesian | 1.0 s | $0.00007 |
 
 DeepSeek then got 40 sentences three times on our own hosts, and nothing changed meaning in the 120 answers. The slowest took 11 s, hence the 3 seconds. The whole test cost $0.013. GPT and Mistral nano always think, and Gemini 2.5 has no host that keeps nothing.
+
+## Found in the review before release 2027.01.2
+
+- After talking, @ or a picked store goes after the words, not where the caret once was
+- What is typed or sent while the phone opens its microphone stays typed or sent
+- A receipt with no weight for something counted in grams leaves its number empty (it said 2 g for 2 packs; task 171)
 
 ## Done when
 
