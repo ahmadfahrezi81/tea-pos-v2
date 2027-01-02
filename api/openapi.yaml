@@ -1291,6 +1291,7 @@ components:
             - whats_new
             - waiting
             - supply
+            - permissions
           type: string
         notes:
           items:
@@ -4710,6 +4711,7 @@ components:
             - supply_warning
             - supply_low
             - supply_reminder
+            - push_reminder
             - weather
             - cleanup
             - developer
@@ -4793,6 +4795,7 @@ components:
             - supply_warning
             - supply_low
             - supply_reminder
+            - push_reminder
             - weather
             - cleanup
             - developer
@@ -4845,7 +4848,7 @@ components:
           format: int64
           type: integer
         names:
-          description: "What they were about: items, stores"
+          description: "What they were about: items, stores, people"
           items:
             type: string
           type: array

@@ -383,6 +383,10 @@
         "holidayFitr": "Eid al-Fitr",
         "holidayAdha": "Eid al-Adha",
         "holidayChristmas": "Christmas",
-        "evSupplyCheckAgain": "The stock check is not done yet. How many are left?"
+        "evSupplyCheckAgain": "The stock check is not done yet. How many are left?",
+        "linkPermissions": "Notifications",
+        "permissionsLine": "Takes a few seconds",
+        "openPermissions": "Turn on notifications",
+        "evPushReminder": "Your notifications are off. You won't hear about messages, rain or your pay until you open the app."
     }
 }

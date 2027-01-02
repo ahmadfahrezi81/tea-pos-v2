@@ -414,6 +414,45 @@ func (q *Queries) LatestChatMessage(ctx context.Context, channelID pgtype.UUID) 
 	return i, err
 }
 
+const peopleWithoutPush = `-- name: PeopleWithoutPush :many
+SELECT u.id, u.full_name
+FROM user_tenant_assignments a
+JOIN users u ON u.id = a.user_id
+WHERE a.tenant_id = $1 AND a.status = 'active'
+  AND EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id AND s.expires_at > now())
+  AND NOT EXISTS (
+    SELECT 1 FROM push_subscriptions ps JOIN sessions s ON s.user_id = ps.user_id AND s.app = ps.app
+    WHERE ps.user_id = u.id AND s.expires_at > now() AND (ps.session_id IS NULL OR s.id = ps.session_id))
+  AND NOT EXISTS (SELECT 1 FROM push_off o WHERE o.tenant_id = a.tenant_id AND o.user_id = u.id)
+ORDER BY u.full_name
+`
+
+type PeopleWithoutPushRow struct {
+	ID       pgtype.UUID
+	FullName string
+}
+
+// Who works here and is signed in, with notifications on in no app: not those an admin turned off.
+func (q *Queries) PeopleWithoutPush(ctx context.Context, tenantID pgtype.UUID) ([]PeopleWithoutPushRow, error) {
+	rows, err := q.db.Query(ctx, peopleWithoutPush, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PeopleWithoutPushRow
+	for rows.Next() {
+		var i PeopleWithoutPushRow
+		if err := rows.Scan(&i.ID, &i.FullName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const personPush = `-- name: PersonPush :many
 SELECT ps.app::text AS app, max(ps.last_seen_at)::timestamptz AS seen_at
 FROM push_subscriptions ps

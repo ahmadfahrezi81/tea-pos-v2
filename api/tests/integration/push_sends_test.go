@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/push"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
@@ -283,5 +285,51 @@ func TestPushOldSignUpsGo(t *testing.T) {
 		if n := count(t, k.db, `SELECT count(*) FROM push_subscriptions WHERE endpoint = $1`, k.url+path); n != want {
 			t.Errorf("%s: %d, want %d", path, n, want)
 		}
+	}
+}
+
+// TestPushReminder: in the Inbox of who has notifications on nowhere, once a day at most, its card opens Permissions.
+func TestPushReminder(t *testing.T) {
+	k := newPushKit(t)
+	tenant, p := uuid(t, tenantA), chatevent.Poster{Pool: k.db}
+	remind := func(day string) []string {
+		t.Helper()
+		said, err := p.PushReminders(t.Context(), tenant, clockAt(day+" 10:00"))
+		if err != nil || said.Sent != len(said.Names) {
+			t.Fatalf("%+v %v", said, err)
+		}
+		return said.Names
+	}
+	seller := testkit.Session(k.api.SignIn(t, testkit.SellerA, "seller"))
+	k.phone(testkit.AdminA, "backoffice", "/admin")
+	// The others of A never signed in; B's seller is another business's.
+	testkit.Session(k.api.SignIn(t, testkit.SellerB, "seller"))
+
+	if got := remind("2026-10-05"); !slices.Equal(got, []string{"Seller A"}) {
+		t.Fatalf("reminded %v, want only Seller A", got)
+	}
+	inbox := channelOf(t, k.api, testkit.SellerA, "seller", "personal", "")
+	got := events(messages(t, k.api, testkit.SellerA, "seller", inbox, ""), chatevent.PushReminder)
+	if len(got) != 1 || got[0].Link == nil || got[0].Link.Kind != chatevent.LinkPermissions || !got[0].Link.Open {
+		t.Fatalf("their Inbox: %+v", got)
+	}
+	if got := remind("2026-10-05"); len(got) != 0 {
+		t.Errorf("twice the same day: %v", got)
+	}
+	if got := remind("2026-10-12"); !slices.Equal(got, []string{"Seller A"}) {
+		t.Errorf("still off: %v", got)
+	}
+	execT(t, k.db, `INSERT INTO push_off (tenant_id, user_id, app, off_by) VALUES ($1, $2, 'seller', $3)`, tenantA, testkit.SellerA, testkit.AdminA)
+	if got := remind("2026-10-19"); len(got) != 0 {
+		t.Errorf("an admin turned them off: %v", got)
+	}
+	execT(t, k.db, `DELETE FROM push_off`)
+	k.subscribe(seller, "seller", "/seller")
+	if got := remind("2026-10-26"); len(got) != 0 {
+		t.Errorf("they are on: %v", got)
+	}
+	execT(t, k.db, `UPDATE sessions SET expires_at = now() - interval '1 minute' WHERE user_id = $1`, testkit.SellerA)
+	if got := remind("2026-11-02"); len(got) != 0 {
+		t.Errorf("signed out: %v", got)
 	}
 }

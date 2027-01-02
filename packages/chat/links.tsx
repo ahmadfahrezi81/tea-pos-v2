@@ -6,6 +6,7 @@ import { useSlug } from "@tea-pos/shell/tenant";
 import { useNavigate } from "@tanstack/react-router";
 import {
     Banknote,
+    BellOff,
     CalendarDays,
     ChevronRight,
     ClipboardCheck,
@@ -30,6 +31,7 @@ const KINDS: Record<ChatLink["kind"], { icon: LucideIcon; label: MessageKey }> =
     whats_new: { icon: Sparkles, label: "chat.linkWhatsNew" },
     waiting: { icon: ClipboardCheck, label: "chat.linkWaiting" },
     supply: { icon: Package, label: "chat.linkSupply" },
+    permissions: { icon: BellOff, label: "chat.linkPermissions" },
 };
 
 /** A link's kind as an icon. */
@@ -44,6 +46,7 @@ export const linkLabel = (kind: ChatLink["kind"]): MessageKey => (KINDS[kind] ??
 export function linkTo(l: ChatLink, slug: string, app: string): string | null {
     if (!l.open) return null;
     if (l.kind === "whats_new") return `/${slug}/whats-new`;
+    if (l.kind === "permissions") return `/${slug}/account/permissions`;
     if (l.kind === "supply") return `/${slug}/supply${l.id === "check" ? "/check" : ""}`;
     if (app !== "backoffice")
         return app === "seller" && l.kind === "payout" ? `/${slug}/more/earnings/${l.id}` : null;

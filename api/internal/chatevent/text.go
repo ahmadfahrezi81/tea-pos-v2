@@ -100,6 +100,9 @@ func Text(event string, d map[string]any, lang string) string {
 			return pick("The stock check is not done yet. How many are left?", "Cek stok belum dilakukan. Sisa berapa?")
 		}
 		return pick("Stock check today: how many are left?", "Hari ini cek stok: sisa berapa?")
+	case PushReminder:
+		return pick("Your notifications are off. You won't hear about messages, rain or your pay until you open the app.",
+			"Notifikasi kamu mati. Kamu baru tahu ada pesan, hujan atau gaji setelah membuka aplikasi.")
 	case DevJoin:
 		return pick("New person waiting to join: ", "Orang baru menunggu masuk: ") + str(d["name"]) + " (" + str(d["email"]) + ")"
 	case DevBackup:

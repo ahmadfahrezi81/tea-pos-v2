@@ -12,6 +12,7 @@ import { isNight, weatherOf } from "@tea-pos/ui/weather";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
+    BellOff,
     ChevronRight,
     ClipboardCheck,
     CloudRain,
@@ -388,7 +389,7 @@ export const hasScreen = (link: ChatLink) =>
         link.payslip ||
         link.waiting ||
         (link.kind === "whats_new" && link.notes?.length) ||
-        (link.kind === "supply" && link.open)
+        ((link.kind === "supply" || link.kind === "permissions") && link.open)
     );
 
 const OPEN: Partial<Record<ChatLink["kind"], MessageKey>> = {
@@ -398,6 +399,7 @@ const OPEN: Partial<Record<ChatLink["kind"], MessageKey>> = {
     whats_new: "chat.openWhatsNew",
     waiting: "chat.openPay",
     supply: "chat.openSupply",
+    permissions: "chat.openPermissions",
 };
 
 /**
@@ -473,6 +475,12 @@ export function ScreenCard({ link }: { link: ChatLink }) {
         head = check
             ? { icon: ListChecks, title: t("chat.stockCheck"), line: t("chat.stockCheckLine") }
             : { icon: Package, title: t("chat.linkSupply"), line: t("chat.supplyLine") };
+    } else if (link.kind === "permissions") {
+        head = {
+            icon: BellOff,
+            title: t("chat.linkPermissions"),
+            line: t("chat.permissionsLine"),
+        };
     }
     if (!head) return null;
     return (

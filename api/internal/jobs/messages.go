@@ -111,6 +111,8 @@ func (m Messages) say(ctx context.Context, tenant pgtype.UUID, id string, due, n
 		return m.Events.SupplyGotLow(ctx, tenant, now, news)
 	case domain.SupplyCheckMessage:
 		return m.Events.SupplyReminder(ctx, tenant, now)
+	case domain.PushReminderMessage:
+		return m.Events.PushReminders(ctx, tenant, now)
 	}
 	return chatevent.Said{}, fmt.Errorf("no such message: %s", id)
 }

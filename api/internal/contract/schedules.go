@@ -2,7 +2,7 @@ package contract
 
 // Schedule is something the worker does by itself at a time (task 173).
 type Schedule struct {
-	ID     string `json:"id" enum:"day_summary,pay_total,supply_warning,supply_low,supply_reminder,weather,cleanup,developer,release,backup"`
+	ID     string `json:"id" enum:"day_summary,pay_total,supply_warning,supply_low,supply_reminder,push_reminder,weather,cleanup,developer,release,backup"`
 	System bool   `json:"system" doc:"The app's own, the same for every business: nobody changes it"`
 	On     bool   `json:"on"`
 	From   string `json:"from" doc:"When it runs, WIB: 08:00"`
@@ -23,7 +23,7 @@ type ScheduleRun struct {
 	State string   `json:"state" enum:"ok,failed,running"`
 	Ms    *int     `json:"ms,omitempty" doc:"How long it took"`
 	Sent  int      `json:"sent" doc:"How many messages it sent"`
-	Names []string `json:"names" nullable:"false" doc:"What they were about: items, stores"`
+	Names []string `json:"names" nullable:"false" doc:"What they were about: items, stores, people"`
 }
 
 type SchedulesOutput struct {
