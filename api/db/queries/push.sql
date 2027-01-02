@@ -87,13 +87,16 @@ WHERE (t.owner_id = ps.user_id OR x.access IS NOT NULL OR c.kind = 'personal')
         AND (tm.author_id = ps.user_id OR tm.mention_everyone OR ps.user_id = ANY(tm.mentioned)))
   END)
   -- One app per phone (task 068d): with Tea-POS and Tea-Office both subscribed on one phone (the
-  -- same user agent), only the app this person used last gets it.
+  -- same user agent), only one gets it: an app that can open what it is about (@opens_in, task 180),
+  -- then the app this person used last.
   AND NOT EXISTS (
     SELECT 1 FROM phones other
     WHERE other.user_id = ps.user_id AND other.user_agent = ps.user_agent
       AND other.app <> ps.app
-      AND (SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = other.app)
-        > coalesce((SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = ps.app), '-infinity')
+      AND (other.app::text = ANY(coalesce(@opens_in::text[], '{}')),
+          coalesce((SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = other.app), '-infinity'))
+        > (ps.app::text = ANY(coalesce(@opens_in::text[], '{}')),
+          coalesce((SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = ps.user_id AND s.app = ps.app), '-infinity'))
   );
 
 -- name: ClaimChatPush :one
@@ -143,7 +146,7 @@ DELETE FROM push_sends WHERE created_at < now() - interval '30 days';
 -- name: ChatUnreadTotal :one
 -- A person's unread messages across their chats (stops at 100), carried in each push so the
 -- phone's app badge is right even with the app closed (task 079); as the Chats tab counts them,
--- with the Assistant's unread answers. Without a chat level only the Inbox's count.
+-- with the Assistant's unread answers, without archived groups. Without a chat level only the Inbox's count.
 SELECT (count(*) + (SELECT count(*) FROM (
     SELECT 1 FROM assistant_messages am
     JOIN assistant_chats ac ON ac.id = am.chat_id
@@ -157,7 +160,7 @@ SELECT (count(*) + (SELECT count(*) FROM (
     LEFT JOIN user_app_access x ON x.tenant_id = c.tenant_id AND x.user_id = @user_id AND x.app = 'chat'
     LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = @user_id
     LEFT JOIN stores s ON s.id = c.store_id
-    WHERE c.tenant_id = @tenant_id AND s.status IS DISTINCT FROM 'fake'
+    WHERE c.tenant_id = @tenant_id AND s.status IS DISTINCT FROM 'fake' AND c.archived_at IS NULL
       AND (t.owner_id = @user_id OR x.access IS NOT NULL OR c.kind = 'personal')
       AND (CASE c.kind
         WHEN 'general' THEN true
@@ -179,6 +182,7 @@ SELECT m.id, m.author_type, m.author_id, m.body, m.created_at,
     coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
     (SELECT count(*) FROM chat_message_photos p WHERE p.message_id = m.id)::int AS photos,
     c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id,
+    coalesce((SELECT r.metadata->'link'->>'kind' FROM chat_messages r WHERE r.id = m.thread_root_id), '')::text AS root_link,
     EXISTS (SELECT 1 FROM chat_messages n WHERE n.thread_root_id = m.thread_root_id AND n.in_thread
         AND n.deleted_at IS NULL AND (n.created_at, n.id) > (m.created_at, m.id)) AS newer
 FROM chat_messages m

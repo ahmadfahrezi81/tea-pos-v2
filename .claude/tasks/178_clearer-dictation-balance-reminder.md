@@ -1,6 +1,6 @@
 # Task 178 — Dictation hears better, and a weekly balance check reminder
 
-**Status: on staging 2027-01-02 (PR #325), tried by the owner on their phone; goes out with release 2027.01.3.**
+**Status: done, released 2027-01-02 (2027.01.3).**
 
 ## The goal
 

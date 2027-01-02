@@ -1,6 +1,6 @@
 # Task 179 — An update never stays on the splash
 
-**Status: built 2027-01-02 on `fix/update-stuck-splash`; `pnpm update-test` 27 of 27. Goes out with release 2027.01.3.**
+**Status: done, released 2027-01-02 (2027.01.3).**
 
 ## The goal
 

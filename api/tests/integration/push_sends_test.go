@@ -270,6 +270,46 @@ func TestPushThreadSentAgain(t *testing.T) {
 	k.want("an older reply", "/seller", 3)
 }
 
+// One phone with Tea-POS and Tea-Office: what opens only in the Office rings there, in its thread too,
+// though Tea-POS was used last; anything else rings in the last one, and a phone without the Office still rings.
+func TestPushRingsWhereItOpens(t *testing.T) {
+	k := newPushKit(t)
+	for _, u := range []string{testkit.SellerA, testkit.AdminA} {
+		giveChat(t, k.db, u, "member")
+	}
+	general := channelOf(t, k.api, testkit.SellerA, "seller", "general", "")
+	k.phone(testkit.SellerA, "seller", "/only-pos")
+	k.phone(testkit.AdminA, "backoffice", "/office")
+	k.phone(testkit.AdminA, "seller", "/pos")
+	execT(t, k.db, `UPDATE sessions SET last_seen_at = now() - interval '1 hour' WHERE user_id = $1 AND app = 'backoffice'`, testkit.AdminA)
+
+	var low string
+	if err := k.db.QueryRow(t.Context(), `INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, body, metadata)
+		VALUES ($1, $2, 'system', 'supply_low', 'Low', '{"link": {"kind": "supply", "id": "all"}}') RETURNING id::text`, tenantA, general).Scan(&low); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.channel(general); err != nil {
+		t.Fatal(err)
+	}
+	k.want("low stock", "/office", 1)
+	k.want("low stock", "/pos", 0)
+	k.want("low stock, no Office", "/only-pos", 1)
+
+	reply := threadReply(t, k.api, testkit.SellerA, "seller", general, low, "@Admin A lihat ini", "push-opens-key-1")
+	if err := k.thread(reply.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	k.want("a reply under it", "/office", 2)
+	k.want("a reply under it", "/pos", 0)
+
+	post(t, k.api, testkit.SellerA, "seller", general, "Halo", "push-opens-key-2")
+	if err := k.channel(general); err != nil {
+		t.Fatal(err)
+	}
+	k.want("a plain message", "/office", 2)
+	k.want("a plain message", "/pos", 1)
+}
+
 // A phone that signs up again replaces its old sign-up; another phone of theirs keeps its own, and one
 // from before sessions were kept goes only once unused for a week.
 func TestPushOldSignUpsGo(t *testing.T) {

@@ -50,7 +50,7 @@ export function ChannelRow({ channel: c }: { channel: ChatChannel }) {
     const typers = useTyping(c.id);
     const typing = typers.length > 0;
     const locale = useLocale();
-    const unread = c.mine && c.unread > 0;
+    const unread = c.mine && !c.archived && c.unread > 0;
     return (
         <ListRow
             top
@@ -64,7 +64,7 @@ export function ChannelRow({ channel: c }: { channel: ChatChannel }) {
                         {channelName(c, t)}
                     </span>
                     <span className="flex h-5 items-center justify-end">
-                        {!c.mine ? (
+                        {!c.mine && !c.archived ? (
                             <FollowButton id={c.id} />
                         ) : (
                             c.lastAt && (
@@ -89,11 +89,6 @@ export function ChannelRow({ channel: c }: { channel: ChatChannel }) {
                     <span className="flex h-5 justify-end self-start">
                         {unread && <Unread n={c.unread} />}
                     </span>
-                    {c.archived && (
-                        <span className="truncate text-sm font-normal text-gray-600">
-                            {t("chat.archived")}
-                        </span>
-                    )}
                 </span>
             }
             onClick={() => void navigate({ to: `/${slug}/chats/${c.id}` })}

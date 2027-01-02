@@ -18,3 +18,14 @@ const (
 	LinkBalance     = "balance_check" // Finance's balance check ("all")
 	LinkSupply      = "supply"        // the Supply screen ("all"), or its counting ("check")
 )
+
+// LinkApps are the apps whose screens hold a link's kind, as resolveLinks opens them; nil when any will do.
+func LinkApps(kind string) []string {
+	switch kind {
+	case LinkSupply:
+		return []string{"backoffice", "center"}
+	case LinkDay, LinkPayPeriod, LinkWaiting, LinkBalance:
+		return []string{"backoffice"}
+	}
+	return nil
+}

@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -96,7 +97,7 @@ func (w *ChatPushWorker) pushNewest(ctx context.Context, channel pgtype.UUID, ag
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return false, err
 	}
-	failed, err := w.send(ctx, m, channel, pgtype.UUID{})
+	failed, err := w.send(ctx, m, channel, pgtype.UUID{}, linkKind(m.Metadata))
 	if err == nil && failed > 0 {
 		err = w.Again(ctx, ChatPushRetryArgs{ChannelID: channel.String(), MessageID: m.ID.String()})
 	}
@@ -139,7 +140,7 @@ func (w *ChatPushRetryWorker) Work(ctx context.Context, j *river.Job[ChatPushRet
 	if err != nil {
 		return err
 	}
-	failed, err := w.send(ctx, m, channel, pgtype.UUID{})
+	failed, err := w.send(ctx, m, channel, pgtype.UUID{}, linkKind(m.Metadata))
 	return tryAgain(ctx, j.JobRow, m.ID, failed, err)
 }
 
@@ -194,16 +195,17 @@ func (w *ChatThreadPushWorker) Work(ctx context.Context, j *river.Job[ChatThread
 		ID: m.ID, AuthorType: m.AuthorType, AuthorID: m.AuthorID, Body: m.Body, CreatedAt: m.CreatedAt,
 		EventType: m.EventType, Metadata: m.Metadata, AuthorName: m.AuthorName, AuthorAvatar: m.AuthorAvatar,
 		Photos: m.Photos, Kind: m.Kind, ChannelName: m.ChannelName, Slug: m.Slug, TenantID: m.TenantID,
-	}, m.ChannelID, m.ThreadRootID)
+	}, m.ChannelID, m.ThreadRootID, cmp.Or(linkKind(m.Metadata), m.RootLink))
 	return tryAgain(ctx, j.JobRow, m.ID, failed, err)
 }
 
 // send pushes m to each phone that has not got it yet, root being its thread, if it is in one; how
-// many failed but may work later.
-func (p Pushes) send(ctx context.Context, m store.LatestChatMessageRow, channel, root pgtype.UUID) (int, error) {
+// many failed but may work later. about is the kind of screen it links to: an app that has it rings.
+func (p Pushes) send(ctx context.Context, m store.LatestChatMessageRow, channel, root pgtype.UUID, about string) (int, error) {
 	system := m.AuthorType == "system"
 	targets, err := p.Queries.ChatPushTargets(ctx, store.ChatPushTargetsParams{
 		ChannelID: channel, AuthorID: m.AuthorID, System: system, At: m.CreatedAt, RootID: root,
+		OpensIn: chatevent.LinkApps(about),
 	})
 	if err != nil {
 		return 0, err
@@ -272,6 +274,15 @@ func (p Pushes) send(ctx context.Context, m store.LatestChatMessageRow, channel,
 		}, time.Now())
 	}
 	return results["failed"], nil
+}
+
+// linkKind is what a message links to, empty for none.
+func linkKind(metadata []byte) string {
+	var d struct {
+		Link chatevent.Link `json:"link"`
+	}
+	_ = json.Unmarshal(metadata, &d)
+	return d.Link.Kind
 }
 
 func (p Pushes) saveSkips(ctx context.Context, m store.LatestChatMessageRow, channel, root pgtype.UUID) (int64, error) {

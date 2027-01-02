@@ -63,7 +63,7 @@ function Chats() {
 
 /**
  * Messages: what only this person sees first (the Assistant, their Inbox), then their channels. The
- * ones that aren't theirs are in the Office's Settings (task 155).
+ * ones that aren't theirs are in the Office's Settings (task 155), and so are archived groups (task 181).
  */
 function Channels() {
     const t = useT();
@@ -79,7 +79,7 @@ function Channels() {
         );
     const inbox = data.channels.find((c) => c.kind === "personal");
     const personal = !!data.assistant || !!inbox;
-    const mine = data.channels.filter((c) => c.mine && c.kind !== "personal");
+    const mine = data.channels.filter((c) => c.mine && !c.archived && c.kind !== "personal");
     if (mine.length === 0 && !personal)
         return <EmptyState title={t("chat.noChats")} icon={MessagesSquare} />;
     return (
