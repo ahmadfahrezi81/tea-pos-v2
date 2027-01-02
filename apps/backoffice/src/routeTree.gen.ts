@@ -24,6 +24,8 @@ import { Route as ShellTenantAccountIndexRouteImport } from './routes/_shell/$te
 import { Route as ShellTenantAccountDetailsRouteImport } from './routes/_shell/$tenant/account/details'
 import { Route as ShellTenantAccountLanguageRouteImport } from './routes/_shell/$tenant/account/language'
 import { Route as ShellTenantAccountPermissionsRouteImport } from './routes/_shell/$tenant/account/permissions'
+import { Route as ShellTenantAutomationsIndexRouteImport } from './routes/_shell/$tenant/automations/index'
+import { Route as ShellTenantAutomationsIdRouteImport } from './routes/_shell/$tenant/automations/$id'
 import { Route as ShellTenantChatsIndexRouteImport } from './routes/_shell/$tenant/chats/index'
 import { Route as ShellTenantChatsChannelIdRouteImport } from './routes/_shell/$tenant/chats/$channelId'
 import { Route as ShellTenantChatsAssistantRouteImport } from './routes/_shell/$tenant/chats/assistant'
@@ -42,7 +44,6 @@ import { Route as ShellTenantProductsNewRouteImport } from './routes/_shell/$ten
 import { Route as ShellTenantScreenLabIndexRouteImport } from './routes/_shell/$tenant/screen-lab/index'
 import { Route as ShellTenantScreenLabCaseRouteImport } from './routes/_shell/$tenant/screen-lab/$case'
 import { Route as ShellTenantSettingsIndexRouteImport } from './routes/_shell/$tenant/settings/index'
-import { Route as ShellTenantSettingsAutomationsRouteImport } from './routes/_shell/$tenant/settings/automations'
 import { Route as ShellTenantSettingsChannelsRouteImport } from './routes/_shell/$tenant/settings/channels'
 import { Route as ShellTenantSettingsScheduleRouteImport } from './routes/_shell/$tenant/settings/schedule'
 import { Route as ShellTenantStoreIndexRouteImport } from './routes/_shell/$tenant/store/index'
@@ -75,7 +76,6 @@ import { Route as ShellTenantPayStartIndexRouteImport } from './routes/_shell/$t
 import { Route as ShellTenantPaySettingsIndexRouteImport } from './routes/_shell/$tenant/pay/settings/index'
 import { Route as ShellTenantProductsProductEditRouteImport } from './routes/_shell/$tenant/products/$product_.edit'
 import { Route as ShellTenantProductsProductItemsRouteImport } from './routes/_shell/$tenant/products/$product_.items'
-import { Route as ShellTenantSettingsAutomationsIdRouteImport } from './routes/_shell/$tenant/settings/automations_.$id'
 import { Route as ShellTenantSettingsChannelsNewGroupRouteImport } from './routes/_shell/$tenant/settings/channels_.new-group'
 import { Route as ShellTenantStoreStoreIdIndexRouteImport } from './routes/_shell/$tenant/store/$storeId/index'
 import { Route as ShellTenantStoreSettingsIndexRouteImport } from './routes/_shell/$tenant/store/settings/index'
@@ -201,6 +201,18 @@ const ShellTenantAccountPermissionsRoute =
     path: '/account/permissions',
     getParentRoute: () => ShellTenantRoute,
   } as any)
+const ShellTenantAutomationsIndexRoute =
+  ShellTenantAutomationsIndexRouteImport.update({
+    id: '/automations/',
+    path: '/automations/',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
+const ShellTenantAutomationsIdRoute =
+  ShellTenantAutomationsIdRouteImport.update({
+    id: '/automations/$id',
+    path: '/automations/$id',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
 const ShellTenantChatsIndexRoute = ShellTenantChatsIndexRouteImport.update({
   id: '/chats/',
   path: '/chats/',
@@ -299,12 +311,6 @@ const ShellTenantSettingsIndexRoute =
   ShellTenantSettingsIndexRouteImport.update({
     id: '/settings/',
     path: '/settings/',
-    getParentRoute: () => ShellTenantRoute,
-  } as any)
-const ShellTenantSettingsAutomationsRoute =
-  ShellTenantSettingsAutomationsRouteImport.update({
-    id: '/settings/automations',
-    path: '/settings/automations',
     getParentRoute: () => ShellTenantRoute,
   } as any)
 const ShellTenantSettingsChannelsRoute =
@@ -481,12 +487,6 @@ const ShellTenantProductsProductItemsRoute =
   ShellTenantProductsProductItemsRouteImport.update({
     id: '/products/$product_/items',
     path: '/products/$product/items',
-    getParentRoute: () => ShellTenantRoute,
-  } as any)
-const ShellTenantSettingsAutomationsIdRoute =
-  ShellTenantSettingsAutomationsIdRouteImport.update({
-    id: '/settings/automations_/$id',
-    path: '/settings/automations/$id',
     getParentRoute: () => ShellTenantRoute,
   } as any)
 const ShellTenantSettingsChannelsNewGroupRoute =
@@ -785,6 +785,7 @@ export interface FileRoutesByFullPath {
   '/$tenant/account/details': typeof ShellTenantAccountDetailsRoute
   '/$tenant/account/language': typeof ShellTenantAccountLanguageRoute
   '/$tenant/account/permissions': typeof ShellTenantAccountPermissionsRoute
+  '/$tenant/automations/$id': typeof ShellTenantAutomationsIdRoute
   '/$tenant/chats/$channelId': typeof ShellTenantChatsChannelIdRoute
   '/$tenant/chats/assistant': typeof ShellTenantChatsAssistantRoute
   '/$tenant/finance/$pocket': typeof ShellTenantFinancePocketRoute
@@ -796,7 +797,6 @@ export interface FileRoutesByFullPath {
   '/$tenant/products/$product': typeof ShellTenantProductsProductRoute
   '/$tenant/products/new': typeof ShellTenantProductsNewRoute
   '/$tenant/screen-lab/$case': typeof ShellTenantScreenLabCaseRoute
-  '/$tenant/settings/automations': typeof ShellTenantSettingsAutomationsRoute
   '/$tenant/settings/channels': typeof ShellTenantSettingsChannelsRoute
   '/$tenant/settings/schedule': typeof ShellTenantSettingsScheduleRoute
   '/$tenant/stores/add': typeof ShellTenantStoresAddRoute
@@ -813,6 +813,7 @@ export interface FileRoutesByFullPath {
   '/$tenant/tasks/all': typeof ShellTenantTasksAllRoute
   '/$tenant/uac/add': typeof ShellTenantUacAddRoute
   '/$tenant/account/': typeof ShellTenantAccountIndexRoute
+  '/$tenant/automations/': typeof ShellTenantAutomationsIndexRoute
   '/$tenant/chats/': typeof ShellTenantChatsIndexRoute
   '/$tenant/finance/': typeof ShellTenantFinanceIndexRoute
   '/$tenant/help/': typeof ShellTenantHelpIndexRoute
@@ -835,7 +836,6 @@ export interface FileRoutesByFullPath {
   '/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/$tenant/products/$product/edit': typeof ShellTenantProductsProductEditRoute
   '/$tenant/products/$product/items': typeof ShellTenantProductsProductItemsRoute
-  '/$tenant/settings/automations/$id': typeof ShellTenantSettingsAutomationsIdRoute
   '/$tenant/settings/channels/new-group': typeof ShellTenantSettingsChannelsNewGroupRoute
   '/$tenant/store/settings/$storeId': typeof ShellTenantStoreSettingsStoreIdRoute
   '/$tenant/stores/$storeId/edit': typeof ShellTenantStoresStoreIdEditRoute
@@ -899,6 +899,7 @@ export interface FileRoutesByTo {
   '/$tenant/account/details': typeof ShellTenantAccountDetailsRoute
   '/$tenant/account/language': typeof ShellTenantAccountLanguageRoute
   '/$tenant/account/permissions': typeof ShellTenantAccountPermissionsRoute
+  '/$tenant/automations/$id': typeof ShellTenantAutomationsIdRoute
   '/$tenant/chats/$channelId': typeof ShellTenantChatsChannelIdRoute
   '/$tenant/chats/assistant': typeof ShellTenantChatsAssistantRoute
   '/$tenant/finance/$pocket': typeof ShellTenantFinancePocketRoute
@@ -910,7 +911,6 @@ export interface FileRoutesByTo {
   '/$tenant/products/$product': typeof ShellTenantProductsProductRoute
   '/$tenant/products/new': typeof ShellTenantProductsNewRoute
   '/$tenant/screen-lab/$case': typeof ShellTenantScreenLabCaseRoute
-  '/$tenant/settings/automations': typeof ShellTenantSettingsAutomationsRoute
   '/$tenant/settings/channels': typeof ShellTenantSettingsChannelsRoute
   '/$tenant/settings/schedule': typeof ShellTenantSettingsScheduleRoute
   '/$tenant/stores/add': typeof ShellTenantStoresAddRoute
@@ -927,6 +927,7 @@ export interface FileRoutesByTo {
   '/$tenant/tasks/all': typeof ShellTenantTasksAllRoute
   '/$tenant/uac/add': typeof ShellTenantUacAddRoute
   '/$tenant/account': typeof ShellTenantAccountIndexRoute
+  '/$tenant/automations': typeof ShellTenantAutomationsIndexRoute
   '/$tenant/chats': typeof ShellTenantChatsIndexRoute
   '/$tenant/finance': typeof ShellTenantFinanceIndexRoute
   '/$tenant/help': typeof ShellTenantHelpIndexRoute
@@ -949,7 +950,6 @@ export interface FileRoutesByTo {
   '/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/$tenant/products/$product/edit': typeof ShellTenantProductsProductEditRoute
   '/$tenant/products/$product/items': typeof ShellTenantProductsProductItemsRoute
-  '/$tenant/settings/automations/$id': typeof ShellTenantSettingsAutomationsIdRoute
   '/$tenant/settings/channels/new-group': typeof ShellTenantSettingsChannelsNewGroupRoute
   '/$tenant/store/settings/$storeId': typeof ShellTenantStoreSettingsStoreIdRoute
   '/$tenant/stores/$storeId/edit': typeof ShellTenantStoresStoreIdEditRoute
@@ -1016,6 +1016,7 @@ export interface FileRoutesById {
   '/_shell/$tenant/account/details': typeof ShellTenantAccountDetailsRoute
   '/_shell/$tenant/account/language': typeof ShellTenantAccountLanguageRoute
   '/_shell/$tenant/account/permissions': typeof ShellTenantAccountPermissionsRoute
+  '/_shell/$tenant/automations/$id': typeof ShellTenantAutomationsIdRoute
   '/_shell/$tenant/chats/$channelId': typeof ShellTenantChatsChannelIdRoute
   '/_shell/$tenant/chats/assistant': typeof ShellTenantChatsAssistantRoute
   '/_shell/$tenant/finance/$pocket': typeof ShellTenantFinancePocketRoute
@@ -1027,7 +1028,6 @@ export interface FileRoutesById {
   '/_shell/$tenant/products/$product': typeof ShellTenantProductsProductRoute
   '/_shell/$tenant/products/new': typeof ShellTenantProductsNewRoute
   '/_shell/$tenant/screen-lab/$case': typeof ShellTenantScreenLabCaseRoute
-  '/_shell/$tenant/settings/automations': typeof ShellTenantSettingsAutomationsRoute
   '/_shell/$tenant/settings/channels': typeof ShellTenantSettingsChannelsRoute
   '/_shell/$tenant/settings/schedule': typeof ShellTenantSettingsScheduleRoute
   '/_shell/$tenant/stores/add': typeof ShellTenantStoresAddRoute
@@ -1044,6 +1044,7 @@ export interface FileRoutesById {
   '/_shell/$tenant/tasks/all': typeof ShellTenantTasksAllRoute
   '/_shell/$tenant/uac/add': typeof ShellTenantUacAddRoute
   '/_shell/$tenant/account/': typeof ShellTenantAccountIndexRoute
+  '/_shell/$tenant/automations/': typeof ShellTenantAutomationsIndexRoute
   '/_shell/$tenant/chats/': typeof ShellTenantChatsIndexRoute
   '/_shell/$tenant/finance/': typeof ShellTenantFinanceIndexRoute
   '/_shell/$tenant/help/': typeof ShellTenantHelpIndexRoute
@@ -1066,7 +1067,6 @@ export interface FileRoutesById {
   '/_shell/$tenant/help/$page/$topic': typeof ShellTenantHelpPageTopicRoute
   '/_shell/$tenant/products/$product_/edit': typeof ShellTenantProductsProductEditRoute
   '/_shell/$tenant/products/$product_/items': typeof ShellTenantProductsProductItemsRoute
-  '/_shell/$tenant/settings/automations_/$id': typeof ShellTenantSettingsAutomationsIdRoute
   '/_shell/$tenant/settings/channels_/new-group': typeof ShellTenantSettingsChannelsNewGroupRoute
   '/_shell/$tenant/store/settings/$storeId': typeof ShellTenantStoreSettingsStoreIdRoute
   '/_shell/$tenant/stores/$storeId/edit': typeof ShellTenantStoresStoreIdEditRoute
@@ -1133,6 +1133,7 @@ export interface FileRouteTypes {
     | '/$tenant/account/details'
     | '/$tenant/account/language'
     | '/$tenant/account/permissions'
+    | '/$tenant/automations/$id'
     | '/$tenant/chats/$channelId'
     | '/$tenant/chats/assistant'
     | '/$tenant/finance/$pocket'
@@ -1144,7 +1145,6 @@ export interface FileRouteTypes {
     | '/$tenant/products/$product'
     | '/$tenant/products/new'
     | '/$tenant/screen-lab/$case'
-    | '/$tenant/settings/automations'
     | '/$tenant/settings/channels'
     | '/$tenant/settings/schedule'
     | '/$tenant/stores/add'
@@ -1161,6 +1161,7 @@ export interface FileRouteTypes {
     | '/$tenant/tasks/all'
     | '/$tenant/uac/add'
     | '/$tenant/account/'
+    | '/$tenant/automations/'
     | '/$tenant/chats/'
     | '/$tenant/finance/'
     | '/$tenant/help/'
@@ -1183,7 +1184,6 @@ export interface FileRouteTypes {
     | '/$tenant/help/$page/$topic'
     | '/$tenant/products/$product/edit'
     | '/$tenant/products/$product/items'
-    | '/$tenant/settings/automations/$id'
     | '/$tenant/settings/channels/new-group'
     | '/$tenant/store/settings/$storeId'
     | '/$tenant/stores/$storeId/edit'
@@ -1247,6 +1247,7 @@ export interface FileRouteTypes {
     | '/$tenant/account/details'
     | '/$tenant/account/language'
     | '/$tenant/account/permissions'
+    | '/$tenant/automations/$id'
     | '/$tenant/chats/$channelId'
     | '/$tenant/chats/assistant'
     | '/$tenant/finance/$pocket'
@@ -1258,7 +1259,6 @@ export interface FileRouteTypes {
     | '/$tenant/products/$product'
     | '/$tenant/products/new'
     | '/$tenant/screen-lab/$case'
-    | '/$tenant/settings/automations'
     | '/$tenant/settings/channels'
     | '/$tenant/settings/schedule'
     | '/$tenant/stores/add'
@@ -1275,6 +1275,7 @@ export interface FileRouteTypes {
     | '/$tenant/tasks/all'
     | '/$tenant/uac/add'
     | '/$tenant/account'
+    | '/$tenant/automations'
     | '/$tenant/chats'
     | '/$tenant/finance'
     | '/$tenant/help'
@@ -1297,7 +1298,6 @@ export interface FileRouteTypes {
     | '/$tenant/help/$page/$topic'
     | '/$tenant/products/$product/edit'
     | '/$tenant/products/$product/items'
-    | '/$tenant/settings/automations/$id'
     | '/$tenant/settings/channels/new-group'
     | '/$tenant/store/settings/$storeId'
     | '/$tenant/stores/$storeId/edit'
@@ -1363,6 +1363,7 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/account/details'
     | '/_shell/$tenant/account/language'
     | '/_shell/$tenant/account/permissions'
+    | '/_shell/$tenant/automations/$id'
     | '/_shell/$tenant/chats/$channelId'
     | '/_shell/$tenant/chats/assistant'
     | '/_shell/$tenant/finance/$pocket'
@@ -1374,7 +1375,6 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/products/$product'
     | '/_shell/$tenant/products/new'
     | '/_shell/$tenant/screen-lab/$case'
-    | '/_shell/$tenant/settings/automations'
     | '/_shell/$tenant/settings/channels'
     | '/_shell/$tenant/settings/schedule'
     | '/_shell/$tenant/stores/add'
@@ -1391,6 +1391,7 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/tasks/all'
     | '/_shell/$tenant/uac/add'
     | '/_shell/$tenant/account/'
+    | '/_shell/$tenant/automations/'
     | '/_shell/$tenant/chats/'
     | '/_shell/$tenant/finance/'
     | '/_shell/$tenant/help/'
@@ -1413,7 +1414,6 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/help/$page/$topic'
     | '/_shell/$tenant/products/$product_/edit'
     | '/_shell/$tenant/products/$product_/items'
-    | '/_shell/$tenant/settings/automations_/$id'
     | '/_shell/$tenant/settings/channels_/new-group'
     | '/_shell/$tenant/store/settings/$storeId'
     | '/_shell/$tenant/stores/$storeId/edit'
@@ -1578,6 +1578,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellTenantAccountPermissionsRouteImport
       parentRoute: typeof ShellTenantRoute
     }
+    '/_shell/$tenant/automations/': {
+      id: '/_shell/$tenant/automations/'
+      path: '/automations'
+      fullPath: '/$tenant/automations/'
+      preLoaderRoute: typeof ShellTenantAutomationsIndexRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
+    '/_shell/$tenant/automations/$id': {
+      id: '/_shell/$tenant/automations/$id'
+      path: '/automations/$id'
+      fullPath: '/$tenant/automations/$id'
+      preLoaderRoute: typeof ShellTenantAutomationsIdRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
     '/_shell/$tenant/chats/': {
       id: '/_shell/$tenant/chats/'
       path: '/chats'
@@ -1702,13 +1716,6 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/$tenant/settings/'
       preLoaderRoute: typeof ShellTenantSettingsIndexRouteImport
-      parentRoute: typeof ShellTenantRoute
-    }
-    '/_shell/$tenant/settings/automations': {
-      id: '/_shell/$tenant/settings/automations'
-      path: '/settings/automations'
-      fullPath: '/$tenant/settings/automations'
-      preLoaderRoute: typeof ShellTenantSettingsAutomationsRouteImport
       parentRoute: typeof ShellTenantRoute
     }
     '/_shell/$tenant/settings/channels': {
@@ -1933,13 +1940,6 @@ declare module '@tanstack/react-router' {
       path: '/products/$product/items'
       fullPath: '/$tenant/products/$product/items'
       preLoaderRoute: typeof ShellTenantProductsProductItemsRouteImport
-      parentRoute: typeof ShellTenantRoute
-    }
-    '/_shell/$tenant/settings/automations_/$id': {
-      id: '/_shell/$tenant/settings/automations_/$id'
-      path: '/settings/automations/$id'
-      fullPath: '/$tenant/settings/automations/$id'
-      preLoaderRoute: typeof ShellTenantSettingsAutomationsIdRouteImport
       parentRoute: typeof ShellTenantRoute
     }
     '/_shell/$tenant/settings/channels_/new-group': {
@@ -2284,6 +2284,7 @@ interface ShellTenantRouteChildren {
   ShellTenantAccountDetailsRoute: typeof ShellTenantAccountDetailsRoute
   ShellTenantAccountLanguageRoute: typeof ShellTenantAccountLanguageRoute
   ShellTenantAccountPermissionsRoute: typeof ShellTenantAccountPermissionsRoute
+  ShellTenantAutomationsIdRoute: typeof ShellTenantAutomationsIdRoute
   ShellTenantChatsChannelIdRoute: typeof ShellTenantChatsChannelIdRoute
   ShellTenantChatsAssistantRoute: typeof ShellTenantChatsAssistantRoute
   ShellTenantFinancePocketRoute: typeof ShellTenantFinancePocketRoute
@@ -2295,7 +2296,6 @@ interface ShellTenantRouteChildren {
   ShellTenantProductsProductRoute: typeof ShellTenantProductsProductRoute
   ShellTenantProductsNewRoute: typeof ShellTenantProductsNewRoute
   ShellTenantScreenLabCaseRoute: typeof ShellTenantScreenLabCaseRoute
-  ShellTenantSettingsAutomationsRoute: typeof ShellTenantSettingsAutomationsRoute
   ShellTenantSettingsChannelsRoute: typeof ShellTenantSettingsChannelsRoute
   ShellTenantSettingsScheduleRoute: typeof ShellTenantSettingsScheduleRoute
   ShellTenantStoresAddRoute: typeof ShellTenantStoresAddRoute
@@ -2312,6 +2312,7 @@ interface ShellTenantRouteChildren {
   ShellTenantTasksAllRoute: typeof ShellTenantTasksAllRoute
   ShellTenantUacAddRoute: typeof ShellTenantUacAddRoute
   ShellTenantAccountIndexRoute: typeof ShellTenantAccountIndexRoute
+  ShellTenantAutomationsIndexRoute: typeof ShellTenantAutomationsIndexRoute
   ShellTenantChatsIndexRoute: typeof ShellTenantChatsIndexRoute
   ShellTenantFinanceIndexRoute: typeof ShellTenantFinanceIndexRoute
   ShellTenantHelpIndexRoute: typeof ShellTenantHelpIndexRoute
@@ -2334,7 +2335,6 @@ interface ShellTenantRouteChildren {
   ShellTenantHelpPageTopicRoute: typeof ShellTenantHelpPageTopicRoute
   ShellTenantProductsProductEditRoute: typeof ShellTenantProductsProductEditRoute
   ShellTenantProductsProductItemsRoute: typeof ShellTenantProductsProductItemsRoute
-  ShellTenantSettingsAutomationsIdRoute: typeof ShellTenantSettingsAutomationsIdRoute
   ShellTenantSettingsChannelsNewGroupRoute: typeof ShellTenantSettingsChannelsNewGroupRoute
   ShellTenantStoreSettingsStoreIdRoute: typeof ShellTenantStoreSettingsStoreIdRoute
   ShellTenantStoresStoreIdEditRoute: typeof ShellTenantStoresStoreIdEditRoute
@@ -2396,6 +2396,7 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantAccountDetailsRoute: ShellTenantAccountDetailsRoute,
   ShellTenantAccountLanguageRoute: ShellTenantAccountLanguageRoute,
   ShellTenantAccountPermissionsRoute: ShellTenantAccountPermissionsRoute,
+  ShellTenantAutomationsIdRoute: ShellTenantAutomationsIdRoute,
   ShellTenantChatsChannelIdRoute: ShellTenantChatsChannelIdRoute,
   ShellTenantChatsAssistantRoute: ShellTenantChatsAssistantRoute,
   ShellTenantFinancePocketRoute: ShellTenantFinancePocketRoute,
@@ -2407,7 +2408,6 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantProductsProductRoute: ShellTenantProductsProductRoute,
   ShellTenantProductsNewRoute: ShellTenantProductsNewRoute,
   ShellTenantScreenLabCaseRoute: ShellTenantScreenLabCaseRoute,
-  ShellTenantSettingsAutomationsRoute: ShellTenantSettingsAutomationsRoute,
   ShellTenantSettingsChannelsRoute: ShellTenantSettingsChannelsRoute,
   ShellTenantSettingsScheduleRoute: ShellTenantSettingsScheduleRoute,
   ShellTenantStoresAddRoute: ShellTenantStoresAddRoute,
@@ -2424,6 +2424,7 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantTasksAllRoute: ShellTenantTasksAllRoute,
   ShellTenantUacAddRoute: ShellTenantUacAddRoute,
   ShellTenantAccountIndexRoute: ShellTenantAccountIndexRoute,
+  ShellTenantAutomationsIndexRoute: ShellTenantAutomationsIndexRoute,
   ShellTenantChatsIndexRoute: ShellTenantChatsIndexRoute,
   ShellTenantFinanceIndexRoute: ShellTenantFinanceIndexRoute,
   ShellTenantHelpIndexRoute: ShellTenantHelpIndexRoute,
@@ -2446,7 +2447,6 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantHelpPageTopicRoute: ShellTenantHelpPageTopicRoute,
   ShellTenantProductsProductEditRoute: ShellTenantProductsProductEditRoute,
   ShellTenantProductsProductItemsRoute: ShellTenantProductsProductItemsRoute,
-  ShellTenantSettingsAutomationsIdRoute: ShellTenantSettingsAutomationsIdRoute,
   ShellTenantSettingsChannelsNewGroupRoute:
     ShellTenantSettingsChannelsNewGroupRoute,
   ShellTenantStoreSettingsStoreIdRoute: ShellTenantStoreSettingsStoreIdRoute,

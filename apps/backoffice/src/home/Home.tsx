@@ -3,7 +3,7 @@ import { useAccess, useSlug } from "@tea-pos/shell/tenant";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Link } from "@tanstack/react-router";
 
-import { AREAS } from "../areas";
+import { AREAS, AUTOMATIONS } from "../areas";
 import { usePayPending } from "../pay/pay";
 import { SalesSummary } from "../store/SalesSummary";
 
@@ -11,14 +11,14 @@ import { SalesSummary } from "../store/SalesSummary";
 export function Home() {
     const t = useT();
     const slug = useSlug();
-    // Only those who approve see what waits for them.
+    // Only admins see what waits for their approval, and Automations up here.
     const { admin } = useAccess();
     const pending = usePayPending(admin).data?.count ?? 0;
     return (
         <div className="space-y-3">
             {/* Wider than the phone: it scrolls sideways, edge to edge. */}
             <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar">
-                {AREAS.map(({ path, labelKey, icon: Icon }) => (
+                {(admin ? [AUTOMATIONS, ...AREAS] : AREAS).map(({ path, labelKey, icon: Icon }) => (
                     <Link
                         key={path}
                         to={`/$tenant/${path}`}
