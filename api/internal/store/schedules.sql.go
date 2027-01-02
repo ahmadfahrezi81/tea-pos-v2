@@ -46,6 +46,45 @@ func (q *Queries) FinishScheduleRun(ctx context.Context, arg FinishScheduleRunPa
 	return err
 }
 
+const lastChatEvents = `-- name: LastChatEvents :many
+SELECT e.name::text AS event, m.created_at FROM unnest($1::text[]) AS e (name)
+CROSS JOIN LATERAL (
+    SELECT created_at FROM chat_messages m WHERE m.tenant_id = $2 AND m.event_type = e.name
+    ORDER BY m.created_at DESC LIMIT 1
+) m
+`
+
+type LastChatEventsParams struct {
+	Events   []string
+	TenantID pgtype.UUID
+}
+
+type LastChatEventsRow struct {
+	Event     string
+	CreatedAt pgtype.Timestamptz
+}
+
+// When each kind of the app's own messages was last sent, a deleted one too.
+func (q *Queries) LastChatEvents(ctx context.Context, arg LastChatEventsParams) ([]LastChatEventsRow, error) {
+	rows, err := q.db.Query(ctx, lastChatEvents, arg.Events, arg.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LastChatEventsRow
+	for rows.Next() {
+		var i LastChatEventsRow
+		if err := rows.Scan(&i.Event, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lastScheduleRuns = `-- name: LastScheduleRuns :many
 SELECT r.id, r.tenant_id, r.schedule, r.due_at, r.started_at, r.finished_at, r.ok, r.tries, r.sent, r.names FROM unnest($1::text[]) AS s (name)
 CROSS JOIN LATERAL (

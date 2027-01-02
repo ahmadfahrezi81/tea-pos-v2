@@ -4,15 +4,13 @@ import { HeaderTitle } from "@tea-pos/shell/HeaderActions";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
 import { useAccess } from "@tea-pos/shell/tenant";
 import { ChoiceList } from "@tea-pos/ui/ChoiceList";
-import { ICON } from "@tea-pos/ui/icon";
 import { ListCard } from "@tea-pos/ui/ListRow";
 import { SectionLabel } from "@tea-pos/ui/SectionLabel";
 import { Sheet } from "@tea-pos/ui/Sheet";
 import { Skeleton } from "@tea-pos/ui/Skeleton";
 import { Switch } from "@tea-pos/ui/form/Switch";
 import { TimeSheet } from "@tea-pos/ui/form/TimeInput";
-import { ChevronRight } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import {
     TO,
@@ -23,6 +21,7 @@ import {
     type ScheduleChange,
     type ScheduleRun,
 } from "./data";
+import { Row } from "./Row";
 import { StateMark } from "./StateMark";
 
 /** One schedule: what it does, when (an admin changes a message's), and how its last runs went. */
@@ -59,48 +58,48 @@ function When({ schedule }: { schedule: Schedule }) {
     const pick = (what: typeof picking) => (edits ? () => setPicking(what) : undefined);
     return (
         <section className="space-y-2">
-            <p className="px-3 text-[15px] text-gray-900">{t(`schedules.about.${s.id}`)}</p>
+            <p className="px-3 text-[15px] text-gray-900">{t(`automations.about.${s.id}`)}</p>
             <div className="rounded-2xl bg-white px-4 py-1">
                 {edits ? (
-                    <Row label={t(s.on ? "schedules.on" : "schedules.off")}>
+                    <Row label={t(s.on ? "automations.on" : "automations.off")}>
                         <Switch
                             on={s.on}
                             onChange={(on) => change({ on })}
-                            label={t("schedules.on")}
+                            label={t("automations.on")}
                         />
                     </Row>
                 ) : (
-                    !s.on && <Row label={t("schedules.off")} />
+                    !s.on && <Row label={t("automations.off")} />
                 )}
-                {to && <Row label={t("schedules.sendsTo")}>{t(to)}</Row>}
-                {s.days.length > 0 && <Row label={t("schedules.days")}>{words.days(s)}</Row>}
+                {to && <Row label={t("automations.sendsTo")}>{t(to)}</Row>}
+                {s.days.length > 0 && <Row label={t("automations.days")}>{words.days(s)}</Row>}
                 {(daily || !s.system) && (
                     <Row
-                        label={t(daily ? "schedules.time" : "schedules.from")}
+                        label={t(daily ? "automations.time" : "automations.from")}
                         onClick={pick("from")}
                     >
                         {s.from}
                     </Row>
                 )}
                 {!daily && !s.system && (
-                    <Row label={t("schedules.until")} onClick={pick("until")}>
+                    <Row label={t("automations.until")} onClick={pick("until")}>
                         {s.until}
                     </Row>
                 )}
                 {!daily && (
-                    <Row label={t("schedules.every")} onClick={pick("every")}>
+                    <Row label={t("automations.every")} onClick={pick("every")}>
                         {words.step(s.every)}
                     </Row>
                 )}
                 {s.on && schedule.next && !save.isPending && (
-                    <Row label={t("schedules.next")}>
+                    <Row label={t("automations.next")}>
                         {formatDay(schedule.next, locale)} {formatTime(schedule.next, locale)}
                     </Row>
                 )}
             </div>
             {!edits && (
                 <p className="px-3 text-sm text-gray-700">
-                    {t(s.system ? "schedules.systemNote" : "schedules.adminsOnly")}
+                    {t(s.system ? "automations.systemNote" : "automations.adminsOnly")}
                 </p>
             )}
             {edits && (
@@ -108,7 +107,7 @@ function When({ schedule }: { schedule: Schedule }) {
                     <TimeSheet
                         open={picking === "from"}
                         onClose={() => setPicking(undefined)}
-                        title={t(daily ? "schedules.time" : "schedules.from")}
+                        title={t(daily ? "automations.time" : "automations.from")}
                         value={s.from}
                         from={s.earliest}
                         to={daily ? s.latest : s.until}
@@ -117,7 +116,7 @@ function When({ schedule }: { schedule: Schedule }) {
                     <TimeSheet
                         open={picking === "until"}
                         onClose={() => setPicking(undefined)}
-                        title={t("schedules.until")}
+                        title={t("automations.until")}
                         value={s.until}
                         from={s.from}
                         to={s.latest}
@@ -126,7 +125,7 @@ function When({ schedule }: { schedule: Schedule }) {
                     <Sheet
                         open={picking === "every"}
                         onClose={() => setPicking(undefined)}
-                        title={t("schedules.every")}
+                        title={t("automations.every")}
                     >
                         <ChoiceList
                             choices={EVERY.map((m) => ({
@@ -146,52 +145,16 @@ function When({ schedule }: { schedule: Schedule }) {
     );
 }
 
-/** A label and its value on one line; with `onClick`, one to change. */
-function Row({
-    label,
-    children,
-    onClick,
-}: {
-    label: string;
-    children?: ReactNode;
-    onClick?: () => void;
-}) {
-    const inner = (
-        <>
-            <span className="shrink-0 text-gray-900">{label}</span>
-            <span className="flex min-w-0 items-center gap-1.5 text-right font-medium text-gray-900 tabular-nums">
-                {children}
-                {onClick && (
-                    <ChevronRight
-                        size={ICON}
-                        strokeWidth={2.5}
-                        className="shrink-0 text-brand/90"
-                    />
-                )}
-            </span>
-        </>
-    );
-    const className =
-        "flex min-h-14 w-full items-center justify-between gap-4 border-b-2 border-slate-100 text-left text-[17px] last:border-b-0";
-    return onClick ? (
-        <button onClick={onClick} className={`${className} active:bg-gray-50`}>
-            {inner}
-        </button>
-    ) : (
-        <div className={className}>{inner}</div>
-    );
-}
-
 function Runs({ schedule, runs }: { schedule: Schedule; runs: ScheduleRun[] }) {
     const t = useT();
     const locale = useLocale();
     const words = useScheduleWords();
     return (
         <section className="space-y-2">
-            <SectionLabel>{t("schedules.runs")}</SectionLabel>
+            <SectionLabel>{t("automations.runs")}</SectionLabel>
             <ListCard>
                 {runs.length === 0 && (
-                    <p className="py-4 text-[17px] text-gray-700">{t("schedules.noRuns")}</p>
+                    <p className="py-4 text-[17px] text-gray-700">{t("automations.noRuns")}</p>
                 )}
                 {runs.map((r) => {
                     const did = words.did(schedule, r);
@@ -206,7 +169,7 @@ function Runs({ schedule, runs }: { schedule: Schedule; runs: ScheduleRun[] }) {
                             <div className="min-w-0 flex-1">
                                 <p className="text-base text-gray-900">
                                     {r.names.length > 0
-                                        ? t("schedules.sentAbout").replace(
+                                        ? t("automations.sentAbout").replace(
                                               "{names}",
                                               r.names.join(", "),
                                           )
@@ -222,7 +185,7 @@ function Runs({ schedule, runs }: { schedule: Schedule; runs: ScheduleRun[] }) {
                 })}
             </ListCard>
             {runs[0]?.state === "failed" && !schedule.system && (
-                <p className="px-3 text-sm text-gray-700">{t("schedules.failedHelp")}</p>
+                <p className="px-3 text-sm text-gray-700">{t("automations.failedHelp")}</p>
             )}
         </section>
     );

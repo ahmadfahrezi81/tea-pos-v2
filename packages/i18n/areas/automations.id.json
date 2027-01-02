@@ -1,5 +1,5 @@
 {
-    "schedules": {
+    "automations": {
         "messages": "Pesan",
         "system": "Sistem",
         "systemNote": "Pekerjaan aplikasi sendiri, sama untuk semua. Hanya bisa dilihat.",
@@ -58,6 +58,43 @@
             "developer": "Mencari hari yang belum ditutup dan total yang tidak cocok.",
             "release": "Memberi tahu semua orang kalau ada versi baru.",
             "backup": "Menyimpan salinan semua data, setiap malam."
+        },
+        "happens": "Kalau ada kejadian",
+        "starts": "Dikirim saat",
+        "notifies": "Notifikasi ke",
+        "lastSent": "Terakhir dikirim",
+        "notSent": "Belum pernah dikirim",
+        "alwaysOn": "Selalu nyala. Yang membisukan chat tidak dapat notifikasi.",
+        "trigger": {
+            "payout_paid": {
+                "name": "Seseorang digaji",
+                "short": "Inbox, VIP",
+                "starts": "Kamu membayar seseorang",
+                "to": "Inbox mereka, dan VIP",
+                "notifies": "Mereka, dan semua orang di VIP",
+                "note": "Di VIP masuk di bawah Total gaji periode itu. VIP juga dikabari di sana kalau jumlah yang sudah dibayar dikoreksi, dan kalau semua sudah dibayar."
+            },
+            "day_fixed": {
+                "name": "Hari diperbaiki",
+                "short": "Chat toko",
+                "starts": "Seseorang memperbaiki hari atau pesanan di Office",
+                "to": "Chat toko itu",
+                "notifies": "Semua orang di chat itu"
+            },
+            "weather_line": {
+                "name": "Hujan akan turun",
+                "short": "Chat toko",
+                "starts": "Hujan akan turun, bergeser, atau berhenti",
+                "to": "Chat toko itu, di bawah cuaca hari itu",
+                "notifies": "Semua orang di chat itu"
+            },
+            "dev_join": {
+                "name": "Ada yang mau masuk",
+                "short": "Inbox",
+                "starts": "Orang baru masuk dan menunggu diizinkan",
+                "to": "Inbox pemilik",
+                "notifies": "Pemilik"
+            }
         }
     }
 }

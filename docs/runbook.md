@@ -65,7 +65,7 @@ Migrations only add, so older code runs against the newer schema.
 
 ## Background jobs and schedules
 
-v2's cron is the `worker` service (River, its tables in schema `river`): every schedule is a line in `jobs.Schedules` (`api/internal/jobs`), with its timing for production and for staging; they run on Railway (`JOBS_SCHEDULE: "on"`), never on a laptop. Each run is in Railway's worker logs; a job that fails for good is an error in PostHog. The messages chat sends at a time (`domain.MessageSchedules`) run from one job, `messages`, every 5 minutes. All of them, with their last runs: the Office, More → Settings → Schedules.
+v2's cron is the `worker` service (River, its tables in schema `river`): every schedule is a line in `jobs.Schedules` (`api/internal/jobs`), with its timing for production and for staging; they run on Railway (`JOBS_SCHEDULE: "on"`), never on a laptop. Each run is in Railway's worker logs; a job that fails for good is an error in PostHog. The messages chat sends at a time (`domain.MessageSchedules`) run from one job, `messages`, every 5 minutes. All of them, with their last runs: the Office, More → Settings → Automations.
 
 - **Weather:** production every 20 minutes while a store in its area (a weather cell of about 5 km) is open, one call per area to Tomorrow.io; staging once a day at 21:00 WIB, every area. Off on both until Step 45, while the old cron website still fetches: switch both in the same hour
 - **Run the weather once by hand:** `infisical run --env=prod --path=/app -- sh -c 'cd api && go run ./cmd/worker -once weather'` (every area, open or not)

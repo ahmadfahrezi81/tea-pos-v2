@@ -100,7 +100,7 @@ type Schedule struct {
 	Args                func(env string) river.JobArgs
 	// OnStart also runs it as the worker starts (after each deploy).
 	OnStart bool
-	// Shown in the Office's Schedules, view only (task 173); its ID is then its job's kind.
+	// Shown in the Office's Automations, view only (task 173); its ID is then its job's kind.
 	Shown bool
 }
 

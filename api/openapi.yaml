@@ -4854,8 +4854,13 @@ components:
           items:
             $ref: "#/components/schemas/Schedule"
           type: array
+        triggers:
+          items:
+            $ref: "#/components/schemas/Trigger"
+          type: array
       required:
         - schedules
+        - triggers
       type: object
     SetChatGroupMembersInputBody:
       additionalProperties: false
@@ -6372,6 +6377,23 @@ components:
           type: string
       required:
         - claimCode
+      type: object
+    Trigger:
+      additionalProperties: false
+      properties:
+        id:
+          enum:
+            - payout_paid
+            - day_fixed
+            - weather_line
+            - dev_join
+          type: string
+        last:
+          description: When it was last sent
+          format: date-time
+          type: string
+      required:
+        - id
       type: object
     UacOutputBody:
       additionalProperties: false

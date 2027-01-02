@@ -1048,3 +1048,6 @@ CREATE INDEX IF NOT EXISTS schedule_runs_newest ON public.schedule_runs (schedul
 -- Go is the only way in.
 ALTER TABLE public.schedule_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.schedule_runs ENABLE ROW LEVEL SECURITY;
+
+-- When each kind of the app's own messages was last sent.
+CREATE INDEX IF NOT EXISTS chat_messages_event ON public.chat_messages (tenant_id, event_type, created_at DESC) WHERE event_type IS NOT NULL;

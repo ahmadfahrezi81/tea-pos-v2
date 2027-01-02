@@ -29,7 +29,14 @@ type ScheduleRun struct {
 type SchedulesOutput struct {
 	Body struct {
 		Schedules []Schedule `json:"schedules" nullable:"false"`
+		Triggers  []Trigger  `json:"triggers" nullable:"false"`
 	}
+}
+
+// Trigger is a message something that happens sends; nobody changes it.
+type Trigger struct {
+	ID   string `json:"id" enum:"payout_paid,day_fixed,weather_line,dev_join"`
+	Last string `json:"last,omitempty" format:"date-time" doc:"When it was last sent"`
 }
 
 type ScheduleInput struct {

@@ -44,3 +44,11 @@ SELECT at, ok FROM backup_runs ORDER BY at DESC LIMIT 50;
 
 -- name: DeleteOldScheduleRuns :execrows
 DELETE FROM schedule_runs WHERE started_at < now() - interval '30 days';
+
+-- name: LastChatEvents :many
+-- When each kind of the app's own messages was last sent, a deleted one too.
+SELECT e.name::text AS event, m.created_at FROM unnest(@events::text[]) AS e (name)
+CROSS JOIN LATERAL (
+    SELECT created_at FROM chat_messages m WHERE m.tenant_id = @tenant_id AND m.event_type = e.name
+    ORDER BY m.created_at DESC LIMIT 1
+) m;

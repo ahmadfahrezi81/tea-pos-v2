@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/domain"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
@@ -24,8 +25,8 @@ var (
 	errScheduleTimes    = httpx.New(http.StatusBadRequest, "schedule_times", "Those times are outside what this message allows")
 )
 
-// registerSchedules: what the worker does by itself, seen by everyone in the Office, its messages
-// changed by an admin (task 173).
+// registerSchedules: what the app does by itself, seen by everyone in the Office; an admin changes
+// the messages sent at a time (task 173).
 func registerSchedules(api huma.API, d Deps) {
 	op := func(id, method, path, summary string) huma.Operation {
 		return huma.Operation{OperationID: id, Method: method, Path: "/tenants/{tenant}/schedules" + path, Summary: summary, Tags: []string{"schedules"}}
@@ -37,7 +38,11 @@ func registerSchedules(api huma.API, d Deps) {
 			caller, _ := auth.CallerFrom(ctx)
 			out := &contract.SchedulesOutput{}
 			list, err := schedules(ctx, d, d.Queries, caller.TenantID)
+			if err != nil {
+				return nil, err
+			}
 			out.Body.Schedules = list
+			out.Body.Triggers, err = triggers(ctx, d.Queries, caller.TenantID)
 			return out, err
 		})
 
@@ -133,6 +138,22 @@ func schedules(ctx context.Context, d Deps, q *store.Queries, tenant pgtype.UUID
 		if n := slices.IndexFunc(last, func(r store.ScheduleRun) bool { return r.Schedule == out[i].ID }); n >= 0 {
 			run := scheduleRun(last[n])
 			out[i].Last = &run
+		}
+	}
+	return out, nil
+}
+
+// triggers are the messages something that happens sends, each with its last time.
+func triggers(ctx context.Context, q *store.Queries, tenant pgtype.UUID) ([]contract.Trigger, error) {
+	last, err := q.LastChatEvents(ctx, store.LastChatEventsParams{Events: chatevent.Triggered, TenantID: tenant})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]contract.Trigger, len(chatevent.Triggered))
+	for i, id := range chatevent.Triggered {
+		out[i].ID = id
+		if n := slices.IndexFunc(last, func(r store.LastChatEventsRow) bool { return r.Event == id }); n >= 0 {
+			out[i].Last = tsz(last[n].CreatedAt)
 		}
 	}
 	return out, nil

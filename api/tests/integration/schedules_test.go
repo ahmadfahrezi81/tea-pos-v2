@@ -142,6 +142,17 @@ func TestSchedules(t *testing.T) {
 		t.Errorf("%v, want %v", ids, want)
 	}
 
+	// What a change sends, with its last time in this business only.
+	k.exec(`INSERT INTO chat_channels (tenant_id, kind) VALUES ($1, 'general'), ($2, 'general') ON CONFLICT DO NOTHING`, tenantA, supplyTenantB)
+	k.exec(`INSERT INTO chat_messages (tenant_id, channel_id, author_type, event_type, created_at)
+		SELECT c.tenant_id, c.id, 'system', e.type, e.at::timestamptz FROM chat_channels c JOIN (VALUES
+			($1::uuid, 'payout_paid', '2026-10-01T01:00:00Z'), ($1, 'payout_paid', '2026-10-02T01:00:00Z'), ($2, 'day_fixed', '2026-10-03T01:00:00Z')
+		) e (tenant, type, at) ON e.tenant = c.tenant_id WHERE c.kind = 'general'`, tenantA, supplyTenantB)
+	guest.must(http.MethodGet, "/schedules", "", &list.Body)
+	if got, want := list.Body.Triggers, []contract.Trigger{{ID: "payout_paid", Last: "2026-10-02T01:00:00Z"}, {ID: "day_fixed"}, {ID: "weather_line"}, {ID: "dev_join"}}; !slices.Equal(got, want) {
+		t.Errorf("triggers %+v, want %+v", got, want)
+	}
+
 	low := `{"on":true,"from":"09:00","until":"18:00","every":180}`
 	guest.refused("not_allowed", http.MethodPut, "/schedules/supply_low", low)
 	seller.refused("not_allowed", http.MethodGet, "/schedules", "")

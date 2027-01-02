@@ -301,7 +301,8 @@
                 "points": [
                     "System posts what the app sees by itself: each store's weather for the day, pay, and what's new.",
                     "Its cards keep themselves up to date; what changes goes in their thread, and that notifies the chat.",
-                    "What it sends and when: More, Settings, Schedules. There you see if each one was sent, and an admin can turn one off or pick another time."
+                    "What it sends, when and where to: More, Settings, Automations. There you see if each one was sent, and an admin can turn one off or pick another time.",
+                    "What something that happens sends, like a payout, is listed there too. Those are always on."
                 ]
             },
             {

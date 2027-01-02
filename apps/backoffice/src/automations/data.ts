@@ -11,6 +11,7 @@ type Schemas = components["schemas"];
 export type Schedule = Schemas["Schedule"];
 export type ScheduleRun = Schemas["ScheduleRun"];
 export type ScheduleChange = Schemas["ScheduleChange"];
+export type Trigger = Schemas["Trigger"];
 
 const LIST = "/tenants/{tenant}/schedules";
 const ONE = "/tenants/{tenant}/schedules/{id}";
@@ -50,16 +51,25 @@ export function useSaveSchedule(id: string) {
     );
 }
 
+/** Messages something that happens sends; a list, so a page knows one from its address. */
+const TRIGGERS: Record<Trigger["id"], true> = {
+    payout_paid: true,
+    day_fixed: true,
+    weather_line: true,
+    dev_join: true,
+};
+export const isTrigger = (id: string): id is Trigger["id"] => Object.hasOwn(TRIGGERS, id);
+
 /** Who reads each one; none: nobody, it is the app's own work. */
 export const TO: Record<Schedule["id"], MessageKey | undefined> = {
-    day_summary: "schedules.to.stores",
-    pay_total: "schedules.to.vip",
-    supply_warning: "schedules.to.vip",
-    supply_low: "schedules.to.vip",
-    supply_reminder: "schedules.to.vip",
-    weather: "schedules.to.stores",
-    developer: "schedules.to.inbox",
-    release: "schedules.to.general",
+    day_summary: "automations.to.stores",
+    pay_total: "automations.to.vip",
+    supply_warning: "automations.to.vip",
+    supply_low: "automations.to.vip",
+    supply_reminder: "automations.to.vip",
+    weather: "automations.to.stores",
+    developer: "automations.to.inbox",
+    release: "automations.to.general",
     cleanup: undefined,
     backup: undefined,
 };
@@ -74,33 +84,33 @@ export function useScheduleWords() {
         s.days.map((d) => formatCalendarDay(`2027-01-0${3 + d}`, locale, "weekday")).join(", ");
     return {
         days,
-        name: (s: Schedule) => t(`schedules.name.${s.id}`),
+        name: (s: Schedule) => t(`automations.name.${s.id}`),
         /** As the list says it: `23:30`, `Mon, Tue 08:00`, `every 2 hours`. */
         when: (s: Schedule) =>
             s.every === 0
                 ? `${days(s)} ${s.from}`.trim()
                 : s.every === 60
-                  ? t("schedules.everyHour")
+                  ? t("automations.everyHour")
                   : s.every % 60 === 0
-                    ? fill("schedules.everyHours", s.every / 60)
-                    : fill("schedules.everyMinutes", s.every),
+                    ? fill("automations.everyHours", s.every / 60)
+                    : fill("automations.everyMinutes", s.every),
         /** How long between two: `2 hours`. */
         step: (minutes: number) =>
             minutes === 60
-                ? t("schedules.hour")
+                ? t("automations.hour")
                 : minutes % 60 === 0
-                  ? fill("schedules.hours", minutes / 60)
-                  : fill("schedules.minutes", minutes),
+                  ? fill("automations.hours", minutes / 60)
+                  : fill("automations.minutes", minutes),
         /** What a run did, short: `2 sent`. */
         did: (s: Schedule, r: ScheduleRun) =>
             r.state !== "ok"
-                ? t(`schedules.${r.state}`)
+                ? t(`automations.${r.state}`)
                 : s.system
-                  ? t("schedules.ran")
+                  ? t("automations.ran")
                   : r.sent === 0
-                    ? t("schedules.nothing")
+                    ? t("automations.nothing")
                     : r.sent === 1
-                      ? t("schedules.sentOne")
-                      : fill("schedules.sent", r.sent),
+                      ? t("automations.sentOne")
+                      : fill("automations.sent", r.sent),
     };
 }

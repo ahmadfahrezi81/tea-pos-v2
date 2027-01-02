@@ -1,5 +1,5 @@
 {
-    "schedules": {
+    "automations": {
         "messages": "Messages",
         "system": "System",
         "systemNote": "The app's own work, the same for everyone. View only.",
@@ -58,6 +58,43 @@
             "developer": "Looks for days left open and totals that don't add up.",
             "release": "Tells everyone when a new version is out.",
             "backup": "Saves a copy of all the data, every night."
+        },
+        "happens": "When something happens",
+        "starts": "Starts when",
+        "notifies": "Notifies",
+        "lastSent": "Last sent",
+        "notSent": "Not sent yet",
+        "alwaysOn": "Always on. Someone who muted the chat gets no notification.",
+        "trigger": {
+            "payout_paid": {
+                "name": "Someone is paid",
+                "short": "Inbox, VIP",
+                "starts": "You pay someone",
+                "to": "Their Inbox, and VIP",
+                "notifies": "Them, and everyone in VIP",
+                "note": "In VIP it goes under that period's Pay total. VIP also hears there when a paid amount is corrected, and when everyone is paid."
+            },
+            "day_fixed": {
+                "name": "A day is fixed",
+                "short": "Store chat",
+                "starts": "Someone fixes a day or an order in the Office",
+                "to": "That store's chat",
+                "notifies": "Everyone in that chat"
+            },
+            "weather_line": {
+                "name": "Rain is coming",
+                "short": "Store chat",
+                "starts": "Rain is coming, moves or stops",
+                "to": "That store's chat, under the day's weather",
+                "notifies": "Everyone in that chat"
+            },
+            "dev_join": {
+                "name": "Someone wants in",
+                "short": "Inbox",
+                "starts": "Someone new signs in and waits to be let in",
+                "to": "The owner's Inbox",
+                "notifies": "The owner"
+            }
         }
     }
 }

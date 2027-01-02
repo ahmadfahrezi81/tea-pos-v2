@@ -4644,6 +4644,7 @@ export interface components {
         };
         SchedulesOutputBody: {
             schedules: components["schemas"]["Schedule"][];
+            triggers: components["schemas"]["Trigger"][];
         };
         SetChatGroupMembersInputBody: {
             /** @description Everyone in it, the whole list */
@@ -5494,6 +5495,15 @@ export interface components {
         };
         TransferSessionInputBody: {
             claimCode: string;
+        };
+        Trigger: {
+            /** @enum {string} */
+            id: "payout_paid" | "day_fixed" | "weather_line" | "dev_join";
+            /**
+             * Format: date-time
+             * @description When it was last sent
+             */
+            last?: string;
         };
         UacOutputBody: {
             /** @description Active first, then by name */
