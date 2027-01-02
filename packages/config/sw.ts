@@ -122,6 +122,23 @@ registerRoute(
     },
 );
 
+// A page of the version before, opened just as this one went in: its own code is gone, so it would wait
+// on the splash for good (task 179). Its main file answers with a reload, which opens this version.
+const RELOAD = `var s=document.getElementById("splash"),k="tea-pos:old-page",t=+(sessionStorage.getItem(k)||0);
+if(s&&s.dataset.leaving===undefined&&Date.now()-t>10000){sessionStorage.setItem(k,Date.now());location.reload()}
+else throw new TypeError("Failed to fetch the app's code")`;
+registerRoute(
+    ({ url }) =>
+        url.origin === self.location.origin &&
+        /^\/assets\/index-[^/]+\.js$/.test(url.pathname) &&
+        !files.has(url.href),
+    async ({ request }) => {
+        const response = await fetch(request);
+        if (response.ok && !isPage(response)) return response;
+        return new Response(RELOAD, { headers: { "Content-Type": "text/javascript" } });
+    },
+);
+
 // Chat's emoji (task 110): fetched the first time a phone shows one, then always from here. Their
 // address holds the set's version, so a newer set is fetched anew.
 const EMOJI_CACHE = "emoji";
