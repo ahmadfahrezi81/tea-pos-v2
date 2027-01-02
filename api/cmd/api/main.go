@@ -72,7 +72,7 @@ func main() {
 		TestLoginKey:      cfg.TestLoginKey,
 		AssistantKey:      cfg.AssistantSigningKey,
 		AssistantDailyCap: cfg.AssistantDailyCap,
-		Dictation:         dictation.New(cfg.SonioxKey, cfg.OpenRouterKey, cfg.AssistantModels, cfg.AssistantHosts),
+		Dictation:         dictation.New(cfg.SonioxKey, cfg.OpenRouterKey),
 		Telemetry:         tel,
 		Files:             files.NewStorage(cfg.SupabaseURL, cfg.SupabaseSecretKey),
 		Jobs:              inserter,

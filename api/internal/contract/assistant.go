@@ -60,20 +60,6 @@ type AssistantRecordingOutput struct {
 	}
 }
 
-// AssistantRecapInput is what dictation heard, to be tidied up (task 174).
-type AssistantRecapInput struct {
-	Tenant string `path:"tenant"`
-	Body   struct {
-		Text string `json:"text" minLength:"1" maxLength:"2000"`
-	}
-}
-
-type AssistantRecapOutput struct {
-	Body struct {
-		Text string `json:"text" doc:"The same, without fillers and repeats; as it was said when that could not be trusted"`
-	}
-}
-
 // AssistantMessage is a question, an answer or a card, as the phone shows it.
 type AssistantMessage struct {
 	ID     string           `json:"id" format:"uuid"`

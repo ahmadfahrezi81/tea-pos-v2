@@ -7,13 +7,10 @@ import { Mic, Square } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { TOOL } from "./box";
-import { recap, startDictation, type Dictation, type Outcome } from "./dictation";
+import { startDictation, type Dictation, type Outcome } from "./dictation";
 
-/** off; asking the phone; talking; its last words on their way; the whole recording being written down; the words being tidied. */
-type State = "off" | "starting" | "talking" | "finishing" | "writing" | "tidying";
-
-/** Fewer words than this have nothing to tidy. */
-const FEW = 3;
+/** off; asking the phone; talking; its last words on their way; the whole recording being written down. */
+type State = "off" | "starting" | "talking" | "finishing" | "writing";
 
 const joined = (typed: string, said: string) =>
     typed + (said && typed && !/\s$/.test(typed) ? " " : "") + said;
@@ -30,28 +27,15 @@ export function useDictation({ text, setText }: { text: string; setText: (text: 
     const [state, setState] = useState<State>("off");
     const running = useRef<Dictation>(null);
     const endedAt = useRef(-Infinity);
-    const gone = useRef<AbortController>(null);
+    const gone = useRef(false);
     /** What was in the box before. */
     const [typed, setTyped] = useState("");
     const box = useRef(text);
-    const over = () => {
-        endedAt.current = performance.now();
-        setState("off");
-    };
-    const tidy = async (said: string) => {
-        const leaving = gone.current;
-        if (!leaving || leaving.signal.aborted) return;
-        setState("tidying");
-        const clean = await recap(tenant, said, leaving.signal);
-        if (leaving.signal.aborted) return;
-        over();
-        if (clean) setText(joined(typed, clean));
-    };
     const end = ({ text: said, error }: Outcome) => {
         running.current = null;
+        endedAt.current = performance.now();
+        setState("off");
         setText(joined(typed, said));
-        if (said.split(/\s+/).length < FEW) over();
-        else void tidy(said);
         if (error) {
             if ((error as { status?: number }).status === 429) showFailure(t, error);
             else toast(t("errors.dictation_unavailable"), { kind: "error" });
@@ -64,10 +48,9 @@ export function useDictation({ text, setText }: { text: string; setText: (text: 
         box.current = text;
     });
     useEffect(() => {
-        const leaving = new AbortController();
-        gone.current = leaving;
+        gone.current = false;
         return () => {
-            leaving.abort();
+            gone.current = true;
             running.current?.cancel();
         };
     }, []);
@@ -82,7 +65,7 @@ export function useDictation({ text, setText }: { text: string; setText: (text: 
                 writing: () => setState("writing"),
                 end: (outcome) => latest.current(outcome),
             });
-            if (gone.current?.signal.aborted) return dictation.cancel();
+            if (gone.current) return dictation.cancel();
             running.current = dictation;
             // Typed or sent while the phone opened its microphone.
             before = box.current;
@@ -131,10 +114,10 @@ export function MicButton({ onClick, disabled }: { onClick: () => void; disabled
 export function Talking({ dictation }: { dictation: ReturnType<typeof useDictation> }) {
     const t = useT();
     const { state, stop, level } = dictation;
-    if (state === "writing" || state === "tidying")
+    if (state === "writing")
         return (
             <p data-hold-update className="h-9 px-1 text-[15px] leading-9 text-gray-700">
-                {t(state === "writing" ? "chat.writingDown" : "chat.tidyingUp")}
+                {t("chat.writingDown")}
             </p>
         );
     return (
@@ -211,11 +194,10 @@ function Bars({ level, moving }: { level: () => number; moving: boolean }) {
     );
 }
 
-/** What is being said: each new word fades in, so words that come in bursts still read calmly.
- * They breathe while they are tidied. */
-export function Said({ text, tidying }: { text: string; tidying: boolean }) {
+/** What is being said: each new word fades in, so words that come in bursts still read calmly. */
+export function Said({ text }: { text: string }) {
     return (
-        <span className={`text-gray-600 ${tidying ? "animate-breathe" : ""}`}>
+        <span className="text-gray-600">
             {text.match(/\s*\S+/g)?.map((word, i) => (
                 <span key={i} className="animate-fade-in [animation-duration:300ms]">
                     {word}

@@ -583,10 +583,7 @@ function AskBox({
                                     dictation.on ? (
                                         <>
                                             {lit}
-                                            <Said
-                                                text={text.slice(typedText.length)}
-                                                tidying={dictation.state === "tidying"}
-                                            />
+                                            <Said text={text.slice(typedText.length)} />
                                         </>
                                     ) : (
                                         lit

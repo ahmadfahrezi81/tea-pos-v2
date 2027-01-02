@@ -1,5 +1,52 @@
 [
     {
+        "version": "2027.01.3",
+        "date": "2027-01-03",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "The bars now clearly move while you talk to the Assistant.",
+                "What you say is ready as soon as you tap Stop, in your own words.",
+                "Automations is now in More, under Products, and on Home for admins."
+            ],
+            "id": [
+                "Garisnya sekarang jelas bergerak saat kamu bicara ke Asisten.",
+                "Yang kamu ucapkan langsung siap begitu kamu ketuk Stop, dengan kata-katamu sendiri.",
+                "Otomatis sekarang ada di Lainnya, di bawah Produk, dan di Home untuk admin."
+            ]
+        }
+    },
+    {
+        "version": "2027.01.3",
+        "date": "2027-01-03",
+        "apps": ["center"],
+        "lines": {
+            "en": [
+                "The bars now clearly move while you talk to the Assistant.",
+                "What you say is ready as soon as you tap Stop, in your own words."
+            ],
+            "id": [
+                "Garisnya sekarang jelas bergerak saat kamu bicara ke Asisten.",
+                "Yang kamu ucapkan langsung siap begitu kamu ketuk Stop, dengan kata-katamu sendiri."
+            ]
+        }
+    },
+    {
+        "version": "2027.01.3",
+        "date": "2027-01-03",
+        "apps": ["seller"],
+        "lines": {
+            "en": [
+                "The bars now clearly move while you talk to the Assistant.",
+                "What you say is ready as soon as you tap Stop, in your own words."
+            ],
+            "id": [
+                "Garisnya sekarang jelas bergerak saat kamu bicara ke Asisten.",
+                "Yang kamu ucapkan langsung siap begitu kamu ketuk Stop, dengan kata-katamu sendiri."
+            ]
+        }
+    },
+    {
         "version": "2027.01.2",
         "date": "2027-01-02",
         "apps": ["backoffice"],
