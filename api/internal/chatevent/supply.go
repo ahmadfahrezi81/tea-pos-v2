@@ -35,17 +35,25 @@ func (p Poster) SupplyWarning(ctx context.Context, now time.Time) error {
 	if now.Weekday() == time.Monday && domain.HolidaysRunOut(now) {
 		slog.ErrorContext(ctx, "supply: the list of holidays ends within 90 days, add the next year (internal/domain/holidays.go)")
 	}
-	q := store.New(p.Pool)
-	tenants, err := q.ListSupplyTenants(ctx)
+	market, err := supply.MarketUp(ctx, store.New(p.Pool), now)
 	if err != nil {
 		return err
 	}
-	market, err := supply.MarketUp(ctx, q, now)
+	return p.supplyWarnings(ctx, now, market, false)
+}
+
+// SupplyGotLow tells VIP through the day what got low since the morning, and nothing else (task 171).
+func (p Poster) SupplyGotLow(ctx context.Context, now time.Time) error {
+	return p.supplyWarnings(ctx, now.In(domain.WIB), 0, true)
+}
+
+func (p Poster) supplyWarnings(ctx context.Context, now time.Time, market int, lowOnly bool) error {
+	tenants, err := store.New(p.Pool).ListSupplyTenants(ctx)
 	if err != nil {
 		return err
 	}
 	for _, t := range tenants {
-		err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error { return p.supplyWarning(ctx, tx, t, now, market) })
+		err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error { return p.supplyWarning(ctx, tx, t, now, market, lowOnly) })
 		if err != nil {
 			return fmt.Errorf("supply warning %s: %w", t, err)
 		}
@@ -53,7 +61,7 @@ func (p Poster) SupplyWarning(ctx context.Context, now time.Time) error {
 	return nil
 }
 
-func (p Poster) supplyWarning(ctx context.Context, tx pgx.Tx, tenant pgtype.UUID, now time.Time, market int) error {
+func (p Poster) supplyWarning(ctx context.Context, tx pgx.Tx, tenant pgtype.UUID, now time.Time, market int, lowOnly bool) error {
 	q := store.New(tx)
 	states, err := supply.States(ctx, q, tenant, pgtype.UUID{}, now.Add(time.Minute))
 	if err != nil {
@@ -82,10 +90,13 @@ func (p Poster) supplyWarning(ctx context.Context, tx pgx.Tx, tenant pgtype.UUID
 			enough = append(enough, s.ID)
 		}
 	}
-	if err := q.EndSupplyTold(ctx, store.EndSupplyToldParams{TenantID: tenant, Enough: enough, Now: at}); err != nil {
-		return err
+	// Through the day nothing ends, so nothing is said twice in one day.
+	if !lowOnly {
+		if err := q.EndSupplyTold(ctx, store.EndSupplyToldParams{TenantID: tenant, Enough: enough, Now: at}); err != nil {
+			return err
+		}
 	}
-	if market == 0 {
+	if market == 0 && !lowOnly {
 		if err := q.EndSupplyMarketTold(ctx, store.EndSupplyMarketToldParams{TenantID: tenant, Now: at}); err != nil {
 			return err
 		}
@@ -107,7 +118,7 @@ func (p Poster) supplyWarning(ctx context.Context, tx pgx.Tx, tenant pgtype.UUID
 				return err
 			}
 		}
-		if n.LowForMore() {
+		if n.LowForMore() && !lowOnly {
 			if _, err := tell(toldHoliday + holiday.Day); err != nil {
 				return err
 			}
@@ -119,7 +130,7 @@ func (p Poster) supplyWarning(ctx context.Context, tx pgx.Tx, tenant pgtype.UUID
 			}
 			item["market"] = market
 		}
-		if up, id := lastPriceUp(prices, s.ID, now); up > 0 {
+		if up, id := lastPriceUp(prices, s.ID, now); up > 0 && !lowOnly {
 			fresh, err := tell(toldPrice + id)
 			if err != nil {
 				return err
@@ -250,6 +261,9 @@ func holidayName(name, lang string) string {
 
 // supplyAmount is "4 packs" or "4 pak", in the reader's language.
 func supplyAmount(n float64, unit, lang string) string {
+	if unit == domain.Gram {
+		return count(n) + " g"
+	}
 	words := map[string][3]string{
 		"pack": {"pack", "packs", "pak"}, "bottle": {"bottle", "bottles", "botol"}, "box": {"box", "boxes", "dus"},
 		"sack": {"sack", "sacks", "karung"}, "pcs": {"pcs", "pcs", "pcs"},

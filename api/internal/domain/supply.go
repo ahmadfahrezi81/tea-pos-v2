@@ -14,12 +14,16 @@ import (
 // Round3 is an amount as it is kept.
 func Round3(v float64) float64 { return math.Round(v*1000) / 1000 }
 
+// Gram is the one unit that is weighed, for loose things (task 171); the others are counted.
+const Gram = "gram"
+
 var unitWords = map[string]string{
 	"pcs": "pcs", "pc": "pcs", "piece": "pcs", "pieces": "pcs", "buah": "pcs", "biji": "pcs",
 	"bottle": "bottle", "bottles": "bottle", "botol": "bottle", "btl": "bottle",
 	"pack": "pack", "packs": "pack", "pak": "pack", "bungkus": "pack", "bag": "pack", "bags": "pack",
 	"sack": "sack", "sacks": "sack", "karung": "sack", "sak": "sack",
 	"box": "box", "boxes": "box", "carton": "box", "cartons": "box", "dus": "box", "kardus": "box", "karton": "box",
+	Gram: Gram, "g": Gram, "gr": Gram, "grams": Gram,
 }
 
 // SupplyUnit is a unit by its short name; empty: not one we count in (kg, a cup).
@@ -30,7 +34,7 @@ func SupplyUnit(s string) string { return unitWords[strings.ToLower(strings.Trim
 func SupplyUnitMeant(said, own string) bool {
 	said = SupplyUnit(said)
 	each := func(u string) bool { return u == "pack" || u == "bottle" }
-	return said != own && own != "pcs" && (said == "pcs" || each(said) && each(own))
+	return said != own && own != "pcs" && own != Gram && (said == "pcs" || each(said) && each(own))
 }
 
 // SupplyName is a name off a receipt: receipts shout, our list doesn't.
@@ -113,6 +117,7 @@ type SupplyCount struct {
 const (
 	supplyLessons = 4   // the last counts that say how much a cup takes, together
 	supplyEnough  = 5.0 // packs or bottles gone before the counts replace the recipe
+	gramsEnough   = 500.0
 	supplyApart   = 1.25
 )
 
@@ -136,7 +141,7 @@ func (c SupplyCup) Apart() bool {
 // SupplyPerCup starts from the recipe (0: none) and is put right by the counts, the oldest first. Nothing is
 // learned from a count that agreed with the app, from one higher than there could be, or from any but the
 // last of a day (a typo and its fix).
-func SupplyPerCup(recipe float64, counts []SupplyCount) SupplyCup {
+func SupplyPerCup(recipe float64, unit string, counts []SupplyCount) SupplyCup {
 	type lesson struct {
 		gone float64
 		cups int64
@@ -169,7 +174,11 @@ func SupplyPerCup(recipe float64, counts []SupplyCount) SupplyCup {
 		sold += l.cups
 	}
 	out := SupplyCup{Takes: recipe, Recipe: recipe}
-	if recipe > 0 && gone >= supplyEnough || recipe <= 0 && len(lessons) >= 2 && gone > 0 {
+	enough := supplyEnough
+	if unit == Gram {
+		enough = gramsEnough
+	}
+	if recipe > 0 && gone >= enough || recipe <= 0 && len(lessons) >= 2 && gone > 0 {
 		out.Counts = gone / float64(sold)
 		out.Takes = out.Counts
 	}

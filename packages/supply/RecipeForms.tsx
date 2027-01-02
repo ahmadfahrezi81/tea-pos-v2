@@ -55,6 +55,9 @@ function LineForm({
     const old = line === undefined ? undefined : groups[group]?.lines[line];
     const [form, setForm] = useState<SupplyRecipeLine>(old ?? { what: "", items: [] });
     const set = (change: Partial<SupplyRecipeLine>) => setForm((f) => ({ ...f, ...change }));
+    const ticked = items.filter((i) => form.items?.includes(i.id));
+    /** All counted in grams: a cup's own grams say it, not what one pack holds. */
+    const weighed = ticked.length > 0 && ticked.every((i) => i.unit === "gram");
     const put = async (now?: SupplyRecipeLine) => {
         await save(
             seen,
@@ -111,13 +114,15 @@ function LineForm({
                     placeholder={t("supply.lineAmountHint")}
                     maxLength={40}
                 />
-                <TextRow
-                    label={t("supply.lineHolds")}
-                    value={form.holds ?? ""}
-                    onChange={(holds) => set({ holds })}
-                    placeholder={t("supply.lineHoldsHint")}
-                    maxLength={40}
-                />
+                {!weighed && (
+                    <TextRow
+                        label={t("supply.lineHolds")}
+                        value={form.holds ?? ""}
+                        onChange={(holds) => set({ holds })}
+                        placeholder={t("supply.lineHoldsHint")}
+                        maxLength={40}
+                    />
+                )}
             </Card>
             <section className="space-y-2">
                 <SectionLabel>{t("supply.lineItems")}</SectionLabel>

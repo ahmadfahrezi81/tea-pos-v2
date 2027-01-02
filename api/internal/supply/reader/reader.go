@@ -60,8 +60,8 @@ var receiptTool = model.NewTool("receipt", "Everything on the receipt.", json.Ra
 	"lines":{"type":"array","items":{"type":"object","properties":{
 		"name":{"type":"string","description":"as the receipt has it"},
 		"item":{"type":"string","description":"the same thing's name on our list, exactly as it is there; empty when it is not on it"},
-		"unit":{"type":"string","enum":["pack","bottle","box","sack","pcs"],"description":"what is counted"},
-		"amount":{"type":"integer","description":"how many of them, whole ones"}},
+		"unit":{"type":"string","enum":["pack","bottle","box","sack","pcs","gram"],"description":"what is counted"},
+		"amount":{"type":"integer","description":"how many of them, whole ones; for gram the whole weight"}},
 		"required":["name","item","unit","amount"]}}},"required":["date","total","lines"]}`))
 
 // ask makes the one call and reads the tool's answer into out. Words instead of the tool are a failure.

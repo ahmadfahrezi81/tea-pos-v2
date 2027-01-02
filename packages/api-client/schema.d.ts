@@ -2431,7 +2431,7 @@ export interface components {
             /** @description buy: the same item, amount and day is saved already */
             same?: boolean;
             /** @enum {string} */
-            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs" | "gram";
         };
         AssistantCardOutputBody: {
             /** @enum {string} */
@@ -4768,7 +4768,7 @@ export interface components {
              */
             unclear?: "unit";
             /** @enum {string} */
-            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs" | "gram";
         };
         SupplyBuyInputBody: {
             /** @description Only from the Office */
@@ -4940,7 +4940,7 @@ export interface components {
             /** @enum {string} */
             unclear?: "unit";
             /** @enum {string} */
-            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs" | "gram";
         };
         SupplyEntriesOutputBody: {
             items: components["schemas"]["SupplyEntry"][];
@@ -4999,7 +4999,7 @@ export interface components {
              */
             spendingItems?: number;
             /** @enum {string} */
-            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs" | "gram";
         };
         SupplyHistoryOutputBody: {
             items: components["schemas"]["SupplyLine"][];
@@ -5049,7 +5049,7 @@ export interface components {
              * @description What is counted, in whole ones
              * @enum {string}
              */
-            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs" | "gram";
             /** @description Warn before it runs out */
             watched?: boolean;
         };
@@ -5063,7 +5063,7 @@ export interface components {
              * @description What is counted, in whole ones
              * @enum {string}
              */
-            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs" | "gram";
             /** @description Warn before it runs out */
             watched?: boolean;
         };
@@ -5118,7 +5118,7 @@ export interface components {
              */
             stockCheckId?: string;
             /** @enum {string} */
-            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs" | "gram";
         };
         SupplyLow: {
             /** Format: int64 */
@@ -5203,7 +5203,7 @@ export interface components {
             /** @description As the receipt has it */
             name: string;
             /** @enum {string} */
-            unit: "pack" | "bottle" | "box" | "sack" | "pcs";
+            unit: "pack" | "bottle" | "box" | "sack" | "pcs" | "gram";
         };
         SupplyRecipe: {
             groups: components["schemas"]["SupplyRecipeGroup"][];
@@ -5229,6 +5229,11 @@ export interface components {
              * @description How many cups one is enough for, by this; none: not known
              */
             cups?: number;
+            /**
+             * Format: double
+             * @description What a cup takes of its items counted in grams
+             */
+            grams?: number;
             /** @description What one pack or bottle holds: 1 kg, 25 cups */
             holds?: string;
             /** @description The items it is; none: not kept in Supply */

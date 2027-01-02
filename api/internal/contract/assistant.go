@@ -167,7 +167,7 @@ type AssistantCardExtra struct {
 type AssistantCardLine struct {
 	Name      string `json:"name"`
 	Amount    int    `json:"amount" doc:"check: what is really there"`
-	Unit      string `json:"unit" enum:"pack,bottle,box,sack,pcs"`
+	Unit      string `json:"unit" enum:"pack,bottle,box,sack,pcs,gram"`
 	New       bool   `json:"new,omitempty" doc:"Added to the list with this"`
 	Price     int64  `json:"price,omitempty"`
 	Date      string `json:"date,omitempty" format:"date" doc:"cost: the day it was bought"`

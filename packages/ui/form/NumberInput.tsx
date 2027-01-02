@@ -20,6 +20,7 @@ export function NumberInput({
     raw = false,
     bare = false,
     small = false,
+    wide = false,
     overwrite = false,
     label,
 }: {
@@ -33,6 +34,8 @@ export function NumberInput({
     raw?: boolean;
     /** A small box in a list's row, the number in its middle, between a − and a +. */
     small?: boolean;
+    /** Small, with room for thousands. */
+    wide?: boolean;
     /** No box: the first line of a form card, as a task's title. */
     bare?: boolean;
     /** A tap selects the number, so typing replaces it. */
@@ -60,7 +63,7 @@ export function NumberInput({
         <label
             className={
                 small
-                    ? "flex h-11 w-14 shrink-0 items-center rounded-xl border-2 border-gray-100 bg-gray-50 px-1 focus-within:border-brand"
+                    ? `flex h-11 ${wide ? "w-20" : "w-14"} shrink-0 items-center rounded-xl border-2 border-gray-100 bg-gray-50 px-1 focus-within:border-brand`
                     : bare
                       ? "group flex items-center gap-2 py-1"
                       : "group flex items-center gap-2 p-4 px-3 border-2 border-gray-100 rounded-2xl bg-gray-50 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20"

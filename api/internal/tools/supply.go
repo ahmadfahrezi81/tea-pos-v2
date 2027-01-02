@@ -219,7 +219,7 @@ var supplyTool = define(Tool{
 // SupplyLineIn is an item and an amount, as the person said them.
 type SupplyLineIn struct {
 	Item string `json:"item" jsonschema:"its name on the business's list, whatever word they used for it"`
-	Unit string `json:"unit" jsonschema:"the word they said after the amount: pak, botol, dus, karung, pcs, or kg when that is what they said; an empty string only when they said none"`
+	Unit string `json:"unit" jsonschema:"the word they said after the amount: pak, botol, dus, karung, pcs, gram, or kg when that is what they said (but gram, with the amount in grams, for what is counted in grams); an empty string only when they said none"`
 	New  bool   `json:"new,omitempty" jsonschema:"true: it is not on the list and must be added. Only when they said it is for the business; unit is then needed"`
 }
 
@@ -735,7 +735,7 @@ func supplyWhat(l SupplyLineIn, items []contract.SupplyItem) (contract.SupplyWha
 	}
 	unit := domain.SupplyUnit(what.Unit)
 	if unit == "" {
-		return what, []string{name + " is new, and stock is counted in whole packs, bottles, boxes, sacks or pieces: which one, and how many?"}, nil
+		return what, []string{name + " is new, and stock is counted in whole packs, bottles, boxes, sacks or pieces, or weighed in grams: which one, and how many?"}, nil
 	}
 	what.New = &contract.SupplyItemFields{Name: name, Unit: unit, Watched: true}
 	return what, nil, nil
@@ -750,6 +750,9 @@ func saidAs(l SupplyLineIn, amount int, taken string) string {
 }
 
 func unclear(l SupplyLineIn, own string) string {
+	if own == domain.Gram {
+		return fmt.Sprintf("%s is counted in grams, not by the %s. A weight: call again without asking, with the grams as the amount (1 kg is 1000) and unit gram. Else ask how many grams it is", l.Item, l.Unit)
+	}
 	return fmt.Sprintf("%s is counted by the %s, not by the %s: how many is it, in %s? Pass that as the amount, with unit %s", l.Item, own, l.Unit, own, own)
 }
 

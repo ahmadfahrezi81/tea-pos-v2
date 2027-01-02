@@ -77,14 +77,16 @@
             "bottle": "botol",
             "box": "dus",
             "sack": "karung",
-            "pcs": "pcs"
+            "pcs": "pcs",
+            "gram": "gram"
         },
         "unitsMany": {
             "pack": "pak",
             "bottle": "botol",
             "box": "dus",
             "sack": "karung",
-            "pcs": "pcs"
+            "pcs": "pcs",
+            "gram": "gram"
         },
         "lessButton": "Kurangi",
         "moreButton": "Tambah",
@@ -141,7 +143,7 @@
         "actions": "Tambah pembelian atau cek stok",
         "lowStock": "Stok menipis",
         "lowUnder": "Menipis artinya cukup untuk kurang dari",
-        "lowHelp": "Barang yang habis lebih cepat dari ini menjadi merah. VIP juga dikabari di pagi hari, untuk barang yang kabarnya dinyalakan. Angkanya sama untuk semua barang.",
+        "lowHelp": "Barang yang habis lebih cepat dari ini menjadi merah. VIP juga dikabari di hari yang sama, untuk barang yang kabarnya dinyalakan. Angkanya sama untuk semua barang.",
         "dayWord": "hari",
         "daysWord": "hari",
         "lowWhen": "Kurang dari {n} hari lagi",
@@ -175,6 +177,7 @@
         "oneOf": "Satu",
         "aboutCup": "{one} kira-kira untuk 1 cup",
         "aboutCups": "{one} kira-kira untuk {n} cups",
+        "cupTakes": "Setiap cup memakai {n} g",
         "lineAgain": "Tidak dipakai: sudah ada di baris di atas",
         "lineLoose": "Belum dipakai: tekan untuk memilih barangnya",
         "lineLearned": "Dihitung dari cek stok",
