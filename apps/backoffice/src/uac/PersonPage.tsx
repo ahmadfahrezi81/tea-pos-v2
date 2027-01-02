@@ -243,11 +243,7 @@ export function PersonPage({ userId }: { userId: string }) {
             {p.push && (
                 <section className="space-y-2">
                     <SectionLabel>{t("uac.push")}</SectionLabel>
-                    <div className="rounded-2xl bg-white px-4 py-1">
-                        {p.push.map((x) => (
-                            <PushRow key={x.app} person={p} push={x} editable={canEdit} />
-                        ))}
-                    </div>
+                    <PushCard person={p} editable={canEdit} />
                 </section>
             )}
 
@@ -256,7 +252,30 @@ export function PersonPage({ userId }: { userId: string }) {
     );
 }
 
-/** One app's notifications: the switch is ours, the line under the name says what their phone does. */
+const PUSH_COLUMNS = "grid grid-cols-[minmax(0,1fr)_4.5rem_5.5rem] items-center gap-x-3";
+
+/** Each app's notifications: our switch beside what their phone does. */
+function PushCard({ person, editable }: { person: Person; editable: boolean }) {
+    const t = useT();
+    return (
+        <div className="rounded-2xl bg-white px-4 pt-3 pb-3.5">
+            <div
+                className={`${PUSH_COLUMNS} pb-1.5 text-center text-[14px] font-medium text-gray-700`}
+            >
+                <span />
+                <span>{t("uac.pushFromUs")}</span>
+                <span>{t("uac.pushTheirPhone")}</span>
+            </div>
+            {person.push?.map((x) => (
+                <PushRow key={x.app} person={person} push={x} editable={editable} />
+            ))}
+            <p className="border-t-2 border-slate-100 pt-3 text-[14px] text-gray-700">
+                {t("uac.pushBoth")}
+            </p>
+        </div>
+    );
+}
+
 function PushRow({ person, push, editable }: { person: Person; push: Push; editable: boolean }) {
     const t = useT();
     const locale = useLocale();
@@ -264,26 +283,38 @@ function PushRow({ person, push, editable }: { person: Person; push: Push; edita
     // Where the tap put it, until it is saved.
     const off = save.isPending ? save.variables.off : push.off;
     const app = t(APP_LABEL[push.app]);
-    let line = t("uac.pushPhoneOff");
-    if (off) line = t("uac.pushOff");
-    else if (push.on)
-        line = t("uac.pushOn").replace(
-            "{day}",
-            push.seenAt ? midSentence(formatDay(push.seenAt, locale)) : "",
-        );
+    const word = (on: boolean) => (
+        <span className={`text-[16px] font-semibold ${on ? "text-green-700" : "text-gray-700"}`}>
+            {t(on ? "uac.pushPhoneOn" : "uac.pushPhoneOff")}
+        </span>
+    );
     return (
-        <div className="flex items-center gap-3 border-b-2 border-slate-100 py-3.5 last:border-b-0">
-            <div className="min-w-0 flex-1">
-                <p className="text-[17px] font-medium text-gray-800">{app}</p>
-                <p className="text-[14px] text-gray-700">{line}</p>
+        <div className={`${PUSH_COLUMNS} min-h-16 border-t-2 border-slate-100 py-2`}>
+            <p className="truncate text-[17px] font-medium text-gray-800">{app}</p>
+            <div className="flex justify-center">
+                {editable ? (
+                    <Switch
+                        on={!off}
+                        label={`${t("uac.push")}, ${app}`}
+                        onChange={(on) =>
+                            !save.isPending && save.mutate({ app: push.app, off: !on })
+                        }
+                    />
+                ) : (
+                    word(!off)
+                )}
             </div>
-            {editable && (
-                <Switch
-                    on={!off}
-                    label={`${t("uac.push")}, ${app}`}
-                    onChange={(on) => !save.isPending && save.mutate({ app: push.app, off: !on })}
-                />
-            )}
+            <div className="flex flex-col items-center text-center">
+                {word(push.on)}
+                {push.on && push.seenAt && (
+                    <span className="text-[13px] text-gray-700">
+                        {t("uac.pushSeen").replace(
+                            "{day}",
+                            midSentence(formatDay(push.seenAt, locale)),
+                        )}
+                    </span>
+                )}
+            </div>
         </div>
     );
 }
