@@ -105,6 +105,7 @@ function When({ schedule }: { schedule: Schedule }) {
             {edits && (
                 <>
                     <TimeSheet
+                        done={t("common.done")}
                         open={picking === "from"}
                         onClose={() => setPicking(undefined)}
                         title={t(daily ? "automations.time" : "automations.from")}
@@ -114,6 +115,7 @@ function When({ schedule }: { schedule: Schedule }) {
                         onChange={(from) => from !== s.from && change({ from })}
                     />
                     <TimeSheet
+                        done={t("common.done")}
                         open={picking === "until"}
                         onClose={() => setPicking(undefined)}
                         title={t("automations.until")}

@@ -245,6 +245,7 @@ function Fields({
             <div className="grid grid-cols-2 gap-3">
                 <Field label={t("storeSettings.opens")} required>
                     <TimeInput
+                        done={t("common.done")}
                         value={form.openTime}
                         onChange={field("openTime")}
                         text={form.openTime || "—"}
@@ -253,6 +254,7 @@ function Fields({
                 </Field>
                 <Field label={t("storeSettings.closes")} required>
                     <TimeInput
+                        done={t("common.done")}
                         value={form.closeTime}
                         onChange={field("closeTime")}
                         text={form.closeTime || "—"}

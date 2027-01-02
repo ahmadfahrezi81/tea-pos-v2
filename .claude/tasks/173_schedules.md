@@ -48,6 +48,7 @@ The owner: also show the messages something triggers (a payout), and where each 
 - **Per business,** so one business's admin never changes another's
 - **Day summary stays in the evening** (18:00–23:30), or it would count half a day. The rest: 5:00–21:00
 - **The days of the stock check** (Monday, and Tuesday when it was not done) are view only
+- **Times are picked on two wheels** (hours, half hours) with a Done button, not a grid of every half hour; the same picker in Tasks and a store's opening hours (`packages/ui/form/Wheel.tsx`)
 - **No "Run now"**: it could tell VIP the same thing twice
 - **Why a run failed is not shown,** only that it did; the reason goes to the logs, as today
 
