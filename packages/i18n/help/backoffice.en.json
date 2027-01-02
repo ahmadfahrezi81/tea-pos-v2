@@ -125,7 +125,7 @@
                 "title": "Low stock",
                 "points": [
                     "Red means low: less than 3 days left. An admin can change the number: Supply, the ⋮ button next to the search, then Low stock. It is the same for every item.",
-                    "VIP gets a message when an item gets low, the same day between 8:00 and 20:00. New items have this on. To turn it on or off: tap the item, ⋯ at the top, Edit item, Tell VIP when it's low.",
+                    "VIP gets a message when an item gets low, the same day. New items have this on. To turn it on or off: tap the item, ⋯ at the top, Edit item, Tell VIP when it's low.",
                     "VIP then also hears when less than a week is left before a holiday, and when its price goes up."
                 ],
                 "if": "If the button says Only when its price goes up: no drink uses the item, or it was never counted, so the app can't tell how long it lasts."
@@ -300,7 +300,8 @@
                 "title": "System",
                 "points": [
                     "System posts what the app sees by itself: each store's weather for the day, pay, and what's new.",
-                    "Its cards keep themselves up to date; what changes goes in their thread, and that notifies the chat."
+                    "Its cards keep themselves up to date; what changes goes in their thread, and that notifies the chat.",
+                    "What it sends and when: More, Settings, Schedules. There you see if each one was sent, and an admin can turn one off or pick another time."
                 ]
             },
             {

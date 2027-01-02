@@ -91,7 +91,7 @@ func TestSupplyGrams(t *testing.T) {
 	k.exec(`INSERT INTO supply_item_products (item_id, product_id, tenant_id) VALUES ($1, $2, $3)`, tea, k.drink(tenantA), tenantA)
 	k.hundredADay(tenantA, storeACentral, testkit.SellerA, "2026-09-20", "2026-10-20")
 	k.counted(tenantA, tea, "2026-10-10 20:00", 1500)
-	if err := (chatevent.Poster{Pool: k.pool}).SupplyWarning(t.Context(), clockAt("2026-10-16 08:00")); err != nil {
+	if _, err := (chatevent.Poster{Pool: k.pool}).SupplyWarning(t.Context(), uuid(t, tenantA), clockAt("2026-10-16 08:00")); err != nil {
 		t.Fatal(err)
 	}
 	if got := k.vip("backoffice", chatevent.SupplyLow); len(got) != 1 || got[0].Body != "Loose tea: about 500 g left, 2 days." {

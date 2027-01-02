@@ -2,7 +2,7 @@ import { useT } from "@tea-pos/i18n/react";
 import { rowIcon, SettingsGroup, SettingsRow } from "@tea-pos/shell/Settings";
 import { useSlug, useTenant } from "@tea-pos/shell/tenant";
 import { Callout } from "@tea-pos/ui/Callout";
-import { CalendarClock, Hash } from "lucide-react";
+import { CalendarClock, Hash, Timer } from "lucide-react";
 
 /** Rare settings with wide effects, out of everyday screens' way. */
 export function Settings() {
@@ -17,6 +17,11 @@ export function Settings() {
                     to={`/${slug}/settings/schedule`}
                     icon={<CalendarClock {...rowIcon} />}
                     label={t("pay.schedule")}
+                />
+                <SettingsRow
+                    to={`/${slug}/settings/schedules`}
+                    icon={<Timer {...rowIcon} />}
+                    label={t("pay.schedules")}
                 />
                 {chatAdmin && (
                     <SettingsRow

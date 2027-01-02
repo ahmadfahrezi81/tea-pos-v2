@@ -254,6 +254,8 @@
         "task_not_due": "Tugas ini tidak ada di daftar hari ini.",
         "bad_days": "Pilih paling banyak 62 hari, yang awal sebelum yang akhir.",
         "tick_closed": "Hanya centang hari ini yang bisa dibatalkan.",
+        "schedule_not_found": "Jadwal ini tidak bisa diubah.",
+        "schedule_times": "Pilih jam yang boleh untuk pesan ini, yang terakhir setelah yang pertama.",
         "store_required": "Pilih toko dulu.",
         "too_large": "Ini terlalu besar untuk dikirim.",
         "too_many_requests": "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.",

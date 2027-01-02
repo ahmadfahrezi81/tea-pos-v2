@@ -87,7 +87,15 @@ func main() {
 		return
 	case "supply":
 		events := chatevent.Poster{Pool: db}
-		if err := errors.Join(jobs.SupplyWarning(ctx, supply.Market{Queries: q}, events, time.Now()), events.SupplyReminder(ctx, time.Now())); err != nil {
+		now := time.Now()
+		jobs.ReadMarket(ctx, supply.Market{Queries: q}, now)
+		tenants, err := q.ListSupplyTenants(ctx)
+		for _, t := range tenants {
+			_, warned := events.SupplyWarning(ctx, t, now)
+			_, reminded := events.SupplyReminder(ctx, t, now)
+			err = errors.Join(err, warned, reminded)
+		}
+		if err != nil {
 			slog.Error("supply", "err", err)
 			os.Exit(1)
 		}

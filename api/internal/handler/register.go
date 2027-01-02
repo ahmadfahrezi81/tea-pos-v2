@@ -23,6 +23,8 @@ import (
 type Deps struct {
 	// Docs serves /docs and /openapi.yaml: on a laptop only.
 	Docs bool
+	// Env is config.Env: which of the system's schedules run here, and when.
+	Env string
 	// DB runs Idempotent writes in their own transaction (internal/idem).
 	DB       *pgxpool.Pool
 	Queries  *store.Queries
@@ -93,6 +95,7 @@ func NewAPI(mux *http.ServeMux, d Deps) huma.API {
 	registerFinance(api, d)
 	registerCatalog(api, d)
 	registerSupply(api, d)
+	registerSchedules(api, d)
 	registerTestLogin(api, d)
 	registerAssistant(api, mux, d)
 	registerMCP(mux, d)

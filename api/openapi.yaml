@@ -2510,6 +2510,8 @@ components:
             - product_not_sold
             - proof_required
             - route_not_found
+            - schedule_not_found
+            - schedule_times
             - session_not_found
             - session_taken
             - staff_not_found
@@ -4662,6 +4664,198 @@ components:
           description: The address from POST /files (purpose daily_photo); empty keeps the photo and changes the quantity
           maxLength: 1000
           type: string
+      type: object
+    Schedule:
+      additionalProperties: false
+      properties:
+        days:
+          description: The days it runs on, 0 is Sunday; none is every day
+          items:
+            format: int64
+            type: integer
+          type: array
+        earliest:
+          description: It can be moved from here; only a message
+          type: string
+        every:
+          description: Minutes between two of a day; 0 is once a day
+          format: int64
+          type: integer
+        from:
+          description: "When it runs, WIB: 08:00"
+          type: string
+        id:
+          enum:
+            - day_summary
+            - pay_total
+            - supply_warning
+            - supply_low
+            - supply_reminder
+            - weather
+            - cleanup
+            - developer
+            - release
+            - backup
+          type: string
+        last:
+          $ref: "#/components/schemas/ScheduleRun"
+          description: Its newest run, of the last 30 days
+        latest:
+          description: It can be moved up to here; only a message
+          type: string
+        next:
+          description: When it runs next; none while off
+          format: date-time
+          type: string
+        "on":
+          type: boolean
+        system:
+          description: "The app's own, the same for every business: nobody changes it"
+          type: boolean
+        until:
+          description: Its last time of the day; once a day, the same as from
+          type: string
+      required:
+        - id
+        - system
+        - "on"
+        - from
+        - until
+        - every
+        - days
+      type: object
+    ScheduleChange:
+      additionalProperties: false
+      properties:
+        every:
+          description: Minutes, whole hours; read only for one that runs through the day
+          format: int64
+          maximum: 720
+          minimum: 0
+          type: integer
+        from:
+          pattern: ^([01][0-9]|2[0-3]):(00|30)$
+          type: string
+        "on":
+          type: boolean
+        until:
+          description: Read only for one that runs through the day
+          pattern: ^([01][0-9]|2[0-3]):(00|30)$
+          type: string
+      required:
+        - "on"
+        - from
+        - until
+        - every
+      type: object
+    ScheduleOutputBody:
+      additionalProperties: false
+      properties:
+        days:
+          description: The days it runs on, 0 is Sunday; none is every day
+          items:
+            format: int64
+            type: integer
+          type: array
+        earliest:
+          description: It can be moved from here; only a message
+          type: string
+        every:
+          description: Minutes between two of a day; 0 is once a day
+          format: int64
+          type: integer
+        from:
+          description: "When it runs, WIB: 08:00"
+          type: string
+        id:
+          enum:
+            - day_summary
+            - pay_total
+            - supply_warning
+            - supply_low
+            - supply_reminder
+            - weather
+            - cleanup
+            - developer
+            - release
+            - backup
+          type: string
+        last:
+          $ref: "#/components/schemas/ScheduleRun"
+          description: Its newest run, of the last 30 days
+        latest:
+          description: It can be moved up to here; only a message
+          type: string
+        next:
+          description: When it runs next; none while off
+          format: date-time
+          type: string
+        "on":
+          type: boolean
+        runs:
+          description: The newest 50, of the last 30 days
+          items:
+            $ref: "#/components/schemas/ScheduleRun"
+          type: array
+        system:
+          description: "The app's own, the same for every business: nobody changes it"
+          type: boolean
+        until:
+          description: Its last time of the day; once a day, the same as from
+          type: string
+      required:
+        - runs
+        - id
+        - system
+        - "on"
+        - from
+        - until
+        - every
+        - days
+      type: object
+    ScheduleRun:
+      additionalProperties: false
+      properties:
+        at:
+          format: date-time
+          type: string
+        id:
+          type: string
+        ms:
+          description: How long it took
+          format: int64
+          type: integer
+        names:
+          description: "What they were about: items, stores"
+          items:
+            type: string
+          type: array
+        sent:
+          description: How many messages it sent
+          format: int64
+          type: integer
+        state:
+          enum:
+            - ok
+            - failed
+            - running
+          type: string
+      required:
+        - id
+        - at
+        - state
+        - sent
+        - names
+      type: object
+    SchedulesOutputBody:
+      additionalProperties: false
+      properties:
+        schedules:
+          items:
+            $ref: "#/components/schemas/Schedule"
+          type: array
+      required:
+        - schedules
       type: object
     SetChatGroupMembersInputBody:
       additionalProperties: false
@@ -10552,6 +10746,114 @@ paths:
         - store
       x-access:
         tenant: true
+        signedIn: true
+  /tenants/{tenant}/schedules:
+    get:
+      operationId: listSchedules
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchedulesOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: What the app does by itself, and when
+      tags:
+        - schedules
+      x-access:
+        app: backoffice
+        level: guest
+        tenant: true
+        signedIn: true
+  /tenants/{tenant}/schedules/{id}:
+    get:
+      operationId: getSchedule
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 40
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: One schedule and its last runs
+      tags:
+        - schedules
+      x-access:
+        app: backoffice
+        level: guest
+        tenant: true
+        signedIn: true
+    put:
+      operationId: updateSchedule
+      parameters:
+        - in: path
+          name: tenant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 40
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Error
+      summary: Turn a message on or off, or move it
+      tags:
+        - schedules
+      x-access:
+        app: backoffice
+        level: admin
+        tenant: true
+        idempotent: true
         signedIn: true
   /tenants/{tenant}/store-settings:
     get:

@@ -54,7 +54,7 @@ func TestChatDaySummary(t *testing.T) {
 	p := chatevent.Poster{Pool: pool}
 	day := time.Date(2026, 10, 1, 23, 30, 0, 0, domain.WIB)
 	for range 2 {
-		if err := p.DaySummaries(context.Background(), day); err != nil {
+		if _, err := p.DaySummaries(context.Background(), uuid(t, tenantA), day); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -156,7 +156,7 @@ func TestChatPayTotal(t *testing.T) {
 		time.Date(2026, 10, 12, 8, 0, 0, 0, domain.WIB),
 		time.Date(2026, 10, 12, 8, 0, 0, 0, domain.WIB), // run twice
 	} {
-		if err := p.PayTotals(ctx, at); err != nil {
+		if _, err := p.PayTotal(ctx, uuid(t, tenantA), at); err != nil {
 			t.Fatal(err)
 		}
 	}

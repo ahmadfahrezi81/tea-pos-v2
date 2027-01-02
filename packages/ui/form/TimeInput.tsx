@@ -33,8 +33,6 @@ export function TimeInput({
     clearLabel?: string;
 }) {
     const [open, setOpen] = useState(false);
-    const times = value && !TIMES.includes(value) ? [...TIMES, value].sort() : TIMES;
-    const start = value || "06:00";
     return (
         <>
             <PickRow
@@ -46,35 +44,67 @@ export function TimeInput({
             >
                 <span className="truncate">{text}</span>
             </PickRow>
-            <Sheet open={open} onClose={() => setOpen(false)} title={title}>
-                <div
-                    // Opens at the time picked, else the morning, not at midnight.
-                    ref={(el) => {
-                        const b = el?.querySelector<HTMLElement>("[data-start]");
-                        // After the sheet's first layout, or its height is not known yet.
-                        if (el && b)
-                            requestAnimationFrame(() => {
-                                el.scrollTop = b.offsetTop - el.clientHeight / 2;
-                            });
-                    }}
-                    className="relative grid max-h-[50vh] grid-cols-4 gap-2 overflow-y-auto pb-2"
-                >
-                    {times.map((x) => (
-                        <button
-                            key={x}
-                            type="button"
-                            data-start={x === start || undefined}
-                            onClick={() => {
-                                onChange(x);
-                                setOpen(false);
-                            }}
-                            className={`h-12 rounded-xl text-[16px] font-semibold ${x === value ? "bg-brand text-white" : "bg-slate-100 text-gray-900"}`}
-                        >
-                            {x}
-                        </button>
-                    ))}
-                </div>
-            </Sheet>
+            <TimeSheet
+                open={open}
+                onClose={() => setOpen(false)}
+                title={title}
+                value={value}
+                onChange={onChange}
+            />
         </>
+    );
+}
+
+/** TimeInput's sheet by itself; `from` and `to` leave out the times before and after. */
+export function TimeSheet({
+    open,
+    onClose,
+    title,
+    value,
+    onChange,
+    from = "00:00",
+    to = "23:59",
+}: {
+    open: boolean;
+    onClose: () => void;
+    title: string;
+    value: string;
+    onChange: (time: string) => void;
+    from?: string;
+    to?: string;
+}) {
+    const all = value && !TIMES.includes(value) ? [...TIMES, value].sort() : TIMES;
+    const times = all.filter((x) => x >= from && x <= to);
+    const start = value || "06:00";
+    return (
+        <Sheet open={open} onClose={onClose} title={title}>
+            <div
+                // Opens at the time picked, else the morning, not at midnight.
+                ref={(el) => {
+                    const b = el?.querySelector<HTMLElement>("[data-start]");
+                    // After the sheet's first layout, or its height is not known yet.
+                    if (el && b)
+                        requestAnimationFrame(() => {
+                            el.scrollTop = b.offsetTop - el.clientHeight / 2;
+                        });
+                }}
+                className="relative grid max-h-[50vh] grid-cols-4 gap-2 overflow-y-auto pb-2"
+            >
+                {times.map((x) => (
+                    <button
+                        key={x}
+                        type="button"
+                        data-start={x === start || undefined}
+                        onClick={() => {
+                            onChange(x);
+                            onClose();
+                        }}
+                        className={`h-12 rounded-xl text-[16px] font-semibold ${x === value ? "bg-brand text-white" : "bg-slate-100 text-gray-900"}`}
+                    >
+                        {x}
+                    </button>
+                ))}
+            </div>
+        </Sheet>
     );
 }

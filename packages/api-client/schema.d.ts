@@ -1484,6 +1484,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenant}/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the app does by itself, and when */
+        get: operations["listSchedules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenant}/schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One schedule and its last runs */
+        get: operations["getSchedule"];
+        /** Turn a message on or off, or move it */
+        put: operations["updateSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/store-settings": {
         parameters: {
             query?: never;
@@ -3431,7 +3466,7 @@ export interface components {
              * @example day_already_closed
              * @enum {string}
              */
-            code: "admin_kept" | "already_member" | "app_too_old" | "assistant_busy" | "assistant_daily_limit" | "assistant_not_found" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "check_not_found" | "check_not_latest" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "code_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_closed" | "day_not_found" | "day_not_in_payout" | "day_too_old" | "dictation_unavailable" | "edit_closed" | "entry_not_found" | "error" | "expense_not_found" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "note_needed" | "old_day_open" | "order_not_found" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_not_paid" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "preview_changed" | "preview_expired" | "product_changed" | "product_not_found" | "product_not_sold" | "proof_required" | "route_not_found" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "supply_bad_cost" | "supply_bad_date" | "supply_bad_item" | "supply_bad_line" | "supply_bad_unit" | "supply_check_late" | "supply_check_not_found" | "supply_check_not_latest" | "supply_entry_not_found" | "supply_entry_type" | "supply_has_cost" | "supply_item_not_found" | "supply_name_taken" | "supply_receipt_not_found" | "supply_recipe_changed" | "supply_unit_locked" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app" | "unknown_emoji";
+            code: "admin_kept" | "already_member" | "app_too_old" | "assistant_busy" | "assistant_daily_limit" | "assistant_not_found" | "auto_needs_hours" | "bad_claim_code" | "bad_cursor" | "bad_days" | "bad_entry" | "bad_hours" | "bad_level" | "bad_month" | "bad_photo" | "bad_proof" | "bad_range" | "bad_receipt" | "bad_request" | "bad_task" | "blank_group_name" | "blank_message" | "blank_name" | "channel_not_found" | "channel_read_only" | "chat_too_fast" | "check_not_found" | "check_not_latest" | "claim_done" | "claim_not_eligible" | "claim_not_found" | "claim_too_old" | "claim_type_not_found" | "code_not_found" | "commission_not_found" | "commission_type_not_found" | "conflict" | "day_closed" | "day_not_closed" | "day_not_found" | "day_not_in_payout" | "day_too_old" | "dictation_unavailable" | "edit_closed" | "entry_not_found" | "error" | "expense_not_found" | "files_unavailable" | "forbidden" | "idempotency_key_required" | "idempotency_key_reused" | "internal" | "link_not_found" | "maintenance" | "message_not_found" | "no_session" | "no_work_that_day" | "not_allowed" | "not_author" | "not_found" | "not_in_tenant" | "not_signed_in" | "not_your_message" | "not_your_store" | "not_yourself" | "note_needed" | "old_day_open" | "order_not_found" | "owner_kept" | "owner_only" | "payout_not_due" | "payout_not_found" | "payout_not_paid" | "payout_pending_review" | "payout_settled" | "period_closed" | "period_not_found" | "person_not_found" | "place_not_found" | "preview_changed" | "preview_expired" | "product_changed" | "product_not_found" | "product_not_sold" | "proof_required" | "route_not_found" | "schedule_not_found" | "schedule_times" | "session_not_found" | "session_taken" | "staff_not_found" | "store_already_opened" | "store_not_found" | "store_not_open" | "store_required" | "supply_bad_cost" | "supply_bad_date" | "supply_bad_item" | "supply_bad_line" | "supply_bad_unit" | "supply_check_late" | "supply_check_not_found" | "supply_check_not_latest" | "supply_entry_not_found" | "supply_entry_type" | "supply_has_cost" | "supply_item_not_found" | "supply_name_taken" | "supply_receipt_not_found" | "supply_recipe_changed" | "supply_unit_locked" | "task_not_due" | "task_not_found" | "tick_closed" | "too_far_back" | "too_large" | "too_many_requests" | "too_much_explained" | "unauthorized" | "unknown_app" | "unknown_emoji";
             details?: string[] | null;
             /** @example The day is already closed */
             message: string;
@@ -4516,6 +4551,99 @@ export interface components {
             quantity?: components["schemas"]["DayQuantity"];
             /** @description The address from POST /files (purpose daily_photo); empty keeps the photo and changes the quantity */
             url?: string;
+        };
+        Schedule: {
+            /** @description The days it runs on, 0 is Sunday; none is every day */
+            days: number[];
+            /** @description It can be moved from here; only a message */
+            earliest?: string;
+            /**
+             * Format: int64
+             * @description Minutes between two of a day; 0 is once a day
+             */
+            every: number;
+            /** @description When it runs, WIB: 08:00 */
+            from: string;
+            /** @enum {string} */
+            id: "day_summary" | "pay_total" | "supply_warning" | "supply_low" | "supply_reminder" | "weather" | "cleanup" | "developer" | "release" | "backup";
+            /** @description Its newest run, of the last 30 days */
+            last?: components["schemas"]["ScheduleRun"];
+            /** @description It can be moved up to here; only a message */
+            latest?: string;
+            /**
+             * Format: date-time
+             * @description When it runs next; none while off
+             */
+            next?: string;
+            on: boolean;
+            /** @description The app's own, the same for every business: nobody changes it */
+            system: boolean;
+            /** @description Its last time of the day; once a day, the same as from */
+            until: string;
+        };
+        ScheduleChange: {
+            /**
+             * Format: int64
+             * @description Minutes, whole hours; read only for one that runs through the day
+             */
+            every: number;
+            from: string;
+            on: boolean;
+            /** @description Read only for one that runs through the day */
+            until: string;
+        };
+        ScheduleOutputBody: {
+            /** @description The days it runs on, 0 is Sunday; none is every day */
+            days: number[];
+            /** @description It can be moved from here; only a message */
+            earliest?: string;
+            /**
+             * Format: int64
+             * @description Minutes between two of a day; 0 is once a day
+             */
+            every: number;
+            /** @description When it runs, WIB: 08:00 */
+            from: string;
+            /** @enum {string} */
+            id: "day_summary" | "pay_total" | "supply_warning" | "supply_low" | "supply_reminder" | "weather" | "cleanup" | "developer" | "release" | "backup";
+            /** @description Its newest run, of the last 30 days */
+            last?: components["schemas"]["ScheduleRun"];
+            /** @description It can be moved up to here; only a message */
+            latest?: string;
+            /**
+             * Format: date-time
+             * @description When it runs next; none while off
+             */
+            next?: string;
+            on: boolean;
+            /** @description The newest 50, of the last 30 days */
+            runs: components["schemas"]["ScheduleRun"][];
+            /** @description The app's own, the same for every business: nobody changes it */
+            system: boolean;
+            /** @description Its last time of the day; once a day, the same as from */
+            until: string;
+        };
+        ScheduleRun: {
+            /** Format: date-time */
+            at: string;
+            id: string;
+            /**
+             * Format: int64
+             * @description How long it took
+             */
+            ms?: number;
+            /** @description What they were about: items, stores */
+            names: string[];
+            /**
+             * Format: int64
+             * @description How many messages it sent
+             */
+            sent: number;
+            /** @enum {string} */
+            state: "ok" | "failed" | "running";
+        };
+        SchedulesOutputBody: {
+            schedules: components["schemas"]["Schedule"][];
         };
         SetChatGroupMembersInputBody: {
             /** @description Everyone in it, the whole list */
@@ -9040,6 +9168,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesProductsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOutputBody"];
                 };
             };
             /** @description Error */

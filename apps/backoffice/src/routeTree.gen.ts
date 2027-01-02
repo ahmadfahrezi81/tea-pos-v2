@@ -44,6 +44,7 @@ import { Route as ShellTenantScreenLabCaseRouteImport } from './routes/_shell/$t
 import { Route as ShellTenantSettingsIndexRouteImport } from './routes/_shell/$tenant/settings/index'
 import { Route as ShellTenantSettingsChannelsRouteImport } from './routes/_shell/$tenant/settings/channels'
 import { Route as ShellTenantSettingsScheduleRouteImport } from './routes/_shell/$tenant/settings/schedule'
+import { Route as ShellTenantSettingsSchedulesRouteImport } from './routes/_shell/$tenant/settings/schedules'
 import { Route as ShellTenantStoreIndexRouteImport } from './routes/_shell/$tenant/store/index'
 import { Route as ShellTenantStoresIndexRouteImport } from './routes/_shell/$tenant/stores/index'
 import { Route as ShellTenantStoresAddRouteImport } from './routes/_shell/$tenant/stores/add'
@@ -75,6 +76,7 @@ import { Route as ShellTenantPaySettingsIndexRouteImport } from './routes/_shell
 import { Route as ShellTenantProductsProductEditRouteImport } from './routes/_shell/$tenant/products/$product_.edit'
 import { Route as ShellTenantProductsProductItemsRouteImport } from './routes/_shell/$tenant/products/$product_.items'
 import { Route as ShellTenantSettingsChannelsNewGroupRouteImport } from './routes/_shell/$tenant/settings/channels_.new-group'
+import { Route as ShellTenantSettingsSchedulesIdRouteImport } from './routes/_shell/$tenant/settings/schedules_.$id'
 import { Route as ShellTenantStoreStoreIdIndexRouteImport } from './routes/_shell/$tenant/store/$storeId/index'
 import { Route as ShellTenantStoreSettingsIndexRouteImport } from './routes/_shell/$tenant/store/settings/index'
 import { Route as ShellTenantStoreSettingsStoreIdRouteImport } from './routes/_shell/$tenant/store/settings/$storeId'
@@ -311,6 +313,12 @@ const ShellTenantSettingsScheduleRoute =
     path: '/settings/schedule',
     getParentRoute: () => ShellTenantRoute,
   } as any)
+const ShellTenantSettingsSchedulesRoute =
+  ShellTenantSettingsSchedulesRouteImport.update({
+    id: '/settings/schedules',
+    path: '/settings/schedules',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
 const ShellTenantStoreIndexRoute = ShellTenantStoreIndexRouteImport.update({
   id: '/store/',
   path: '/store/',
@@ -479,6 +487,12 @@ const ShellTenantSettingsChannelsNewGroupRoute =
   ShellTenantSettingsChannelsNewGroupRouteImport.update({
     id: '/settings/channels_/new-group',
     path: '/settings/channels/new-group',
+    getParentRoute: () => ShellTenantRoute,
+  } as any)
+const ShellTenantSettingsSchedulesIdRoute =
+  ShellTenantSettingsSchedulesIdRouteImport.update({
+    id: '/settings/schedules_/$id',
+    path: '/settings/schedules/$id',
     getParentRoute: () => ShellTenantRoute,
   } as any)
 const ShellTenantStoreStoreIdIndexRoute =
@@ -784,6 +798,7 @@ export interface FileRoutesByFullPath {
   '/$tenant/screen-lab/$case': typeof ShellTenantScreenLabCaseRoute
   '/$tenant/settings/channels': typeof ShellTenantSettingsChannelsRoute
   '/$tenant/settings/schedule': typeof ShellTenantSettingsScheduleRoute
+  '/$tenant/settings/schedules': typeof ShellTenantSettingsSchedulesRoute
   '/$tenant/stores/add': typeof ShellTenantStoresAddRoute
   '/$tenant/stores/routine': typeof ShellTenantStoresRoutineRoute
   '/$tenant/supply/$item': typeof ShellTenantSupplyItemRoute
@@ -821,6 +836,7 @@ export interface FileRoutesByFullPath {
   '/$tenant/products/$product/edit': typeof ShellTenantProductsProductEditRoute
   '/$tenant/products/$product/items': typeof ShellTenantProductsProductItemsRoute
   '/$tenant/settings/channels/new-group': typeof ShellTenantSettingsChannelsNewGroupRoute
+  '/$tenant/settings/schedules/$id': typeof ShellTenantSettingsSchedulesIdRoute
   '/$tenant/store/settings/$storeId': typeof ShellTenantStoreSettingsStoreIdRoute
   '/$tenant/stores/$storeId/edit': typeof ShellTenantStoresStoreIdEditRoute
   '/$tenant/supply/$item/adjust': typeof ShellTenantSupplyItemAdjustRoute
@@ -896,6 +912,7 @@ export interface FileRoutesByTo {
   '/$tenant/screen-lab/$case': typeof ShellTenantScreenLabCaseRoute
   '/$tenant/settings/channels': typeof ShellTenantSettingsChannelsRoute
   '/$tenant/settings/schedule': typeof ShellTenantSettingsScheduleRoute
+  '/$tenant/settings/schedules': typeof ShellTenantSettingsSchedulesRoute
   '/$tenant/stores/add': typeof ShellTenantStoresAddRoute
   '/$tenant/stores/routine': typeof ShellTenantStoresRoutineRoute
   '/$tenant/supply/$item': typeof ShellTenantSupplyItemRoute
@@ -933,6 +950,7 @@ export interface FileRoutesByTo {
   '/$tenant/products/$product/edit': typeof ShellTenantProductsProductEditRoute
   '/$tenant/products/$product/items': typeof ShellTenantProductsProductItemsRoute
   '/$tenant/settings/channels/new-group': typeof ShellTenantSettingsChannelsNewGroupRoute
+  '/$tenant/settings/schedules/$id': typeof ShellTenantSettingsSchedulesIdRoute
   '/$tenant/store/settings/$storeId': typeof ShellTenantStoreSettingsStoreIdRoute
   '/$tenant/stores/$storeId/edit': typeof ShellTenantStoresStoreIdEditRoute
   '/$tenant/supply/$item/adjust': typeof ShellTenantSupplyItemAdjustRoute
@@ -1011,6 +1029,7 @@ export interface FileRoutesById {
   '/_shell/$tenant/screen-lab/$case': typeof ShellTenantScreenLabCaseRoute
   '/_shell/$tenant/settings/channels': typeof ShellTenantSettingsChannelsRoute
   '/_shell/$tenant/settings/schedule': typeof ShellTenantSettingsScheduleRoute
+  '/_shell/$tenant/settings/schedules': typeof ShellTenantSettingsSchedulesRoute
   '/_shell/$tenant/stores/add': typeof ShellTenantStoresAddRoute
   '/_shell/$tenant/stores/routine': typeof ShellTenantStoresRoutineRoute
   '/_shell/$tenant/supply/$item': typeof ShellTenantSupplyItemRoute
@@ -1048,6 +1067,7 @@ export interface FileRoutesById {
   '/_shell/$tenant/products/$product_/edit': typeof ShellTenantProductsProductEditRoute
   '/_shell/$tenant/products/$product_/items': typeof ShellTenantProductsProductItemsRoute
   '/_shell/$tenant/settings/channels_/new-group': typeof ShellTenantSettingsChannelsNewGroupRoute
+  '/_shell/$tenant/settings/schedules_/$id': typeof ShellTenantSettingsSchedulesIdRoute
   '/_shell/$tenant/store/settings/$storeId': typeof ShellTenantStoreSettingsStoreIdRoute
   '/_shell/$tenant/stores/$storeId/edit': typeof ShellTenantStoresStoreIdEditRoute
   '/_shell/$tenant/supply/$item_/adjust': typeof ShellTenantSupplyItemAdjustRoute
@@ -1126,6 +1146,7 @@ export interface FileRouteTypes {
     | '/$tenant/screen-lab/$case'
     | '/$tenant/settings/channels'
     | '/$tenant/settings/schedule'
+    | '/$tenant/settings/schedules'
     | '/$tenant/stores/add'
     | '/$tenant/stores/routine'
     | '/$tenant/supply/$item'
@@ -1163,6 +1184,7 @@ export interface FileRouteTypes {
     | '/$tenant/products/$product/edit'
     | '/$tenant/products/$product/items'
     | '/$tenant/settings/channels/new-group'
+    | '/$tenant/settings/schedules/$id'
     | '/$tenant/store/settings/$storeId'
     | '/$tenant/stores/$storeId/edit'
     | '/$tenant/supply/$item/adjust'
@@ -1238,6 +1260,7 @@ export interface FileRouteTypes {
     | '/$tenant/screen-lab/$case'
     | '/$tenant/settings/channels'
     | '/$tenant/settings/schedule'
+    | '/$tenant/settings/schedules'
     | '/$tenant/stores/add'
     | '/$tenant/stores/routine'
     | '/$tenant/supply/$item'
@@ -1275,6 +1298,7 @@ export interface FileRouteTypes {
     | '/$tenant/products/$product/edit'
     | '/$tenant/products/$product/items'
     | '/$tenant/settings/channels/new-group'
+    | '/$tenant/settings/schedules/$id'
     | '/$tenant/store/settings/$storeId'
     | '/$tenant/stores/$storeId/edit'
     | '/$tenant/supply/$item/adjust'
@@ -1352,6 +1376,7 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/screen-lab/$case'
     | '/_shell/$tenant/settings/channels'
     | '/_shell/$tenant/settings/schedule'
+    | '/_shell/$tenant/settings/schedules'
     | '/_shell/$tenant/stores/add'
     | '/_shell/$tenant/stores/routine'
     | '/_shell/$tenant/supply/$item'
@@ -1389,6 +1414,7 @@ export interface FileRouteTypes {
     | '/_shell/$tenant/products/$product_/edit'
     | '/_shell/$tenant/products/$product_/items'
     | '/_shell/$tenant/settings/channels_/new-group'
+    | '/_shell/$tenant/settings/schedules_/$id'
     | '/_shell/$tenant/store/settings/$storeId'
     | '/_shell/$tenant/stores/$storeId/edit'
     | '/_shell/$tenant/supply/$item_/adjust'
@@ -1692,6 +1718,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellTenantSettingsScheduleRouteImport
       parentRoute: typeof ShellTenantRoute
     }
+    '/_shell/$tenant/settings/schedules': {
+      id: '/_shell/$tenant/settings/schedules'
+      path: '/settings/schedules'
+      fullPath: '/$tenant/settings/schedules'
+      preLoaderRoute: typeof ShellTenantSettingsSchedulesRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
     '/_shell/$tenant/store/': {
       id: '/_shell/$tenant/store/'
       path: '/store'
@@ -1907,6 +1940,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/channels/new-group'
       fullPath: '/$tenant/settings/channels/new-group'
       preLoaderRoute: typeof ShellTenantSettingsChannelsNewGroupRouteImport
+      parentRoute: typeof ShellTenantRoute
+    }
+    '/_shell/$tenant/settings/schedules_/$id': {
+      id: '/_shell/$tenant/settings/schedules_/$id'
+      path: '/settings/schedules/$id'
+      fullPath: '/$tenant/settings/schedules/$id'
+      preLoaderRoute: typeof ShellTenantSettingsSchedulesIdRouteImport
       parentRoute: typeof ShellTenantRoute
     }
     '/_shell/$tenant/store/$storeId/': {
@@ -2257,6 +2297,7 @@ interface ShellTenantRouteChildren {
   ShellTenantScreenLabCaseRoute: typeof ShellTenantScreenLabCaseRoute
   ShellTenantSettingsChannelsRoute: typeof ShellTenantSettingsChannelsRoute
   ShellTenantSettingsScheduleRoute: typeof ShellTenantSettingsScheduleRoute
+  ShellTenantSettingsSchedulesRoute: typeof ShellTenantSettingsSchedulesRoute
   ShellTenantStoresAddRoute: typeof ShellTenantStoresAddRoute
   ShellTenantStoresRoutineRoute: typeof ShellTenantStoresRoutineRoute
   ShellTenantSupplyItemRoute: typeof ShellTenantSupplyItemRoute
@@ -2294,6 +2335,7 @@ interface ShellTenantRouteChildren {
   ShellTenantProductsProductEditRoute: typeof ShellTenantProductsProductEditRoute
   ShellTenantProductsProductItemsRoute: typeof ShellTenantProductsProductItemsRoute
   ShellTenantSettingsChannelsNewGroupRoute: typeof ShellTenantSettingsChannelsNewGroupRoute
+  ShellTenantSettingsSchedulesIdRoute: typeof ShellTenantSettingsSchedulesIdRoute
   ShellTenantStoreSettingsStoreIdRoute: typeof ShellTenantStoreSettingsStoreIdRoute
   ShellTenantStoresStoreIdEditRoute: typeof ShellTenantStoresStoreIdEditRoute
   ShellTenantSupplyItemAdjustRoute: typeof ShellTenantSupplyItemAdjustRoute
@@ -2367,6 +2409,7 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantScreenLabCaseRoute: ShellTenantScreenLabCaseRoute,
   ShellTenantSettingsChannelsRoute: ShellTenantSettingsChannelsRoute,
   ShellTenantSettingsScheduleRoute: ShellTenantSettingsScheduleRoute,
+  ShellTenantSettingsSchedulesRoute: ShellTenantSettingsSchedulesRoute,
   ShellTenantStoresAddRoute: ShellTenantStoresAddRoute,
   ShellTenantStoresRoutineRoute: ShellTenantStoresRoutineRoute,
   ShellTenantSupplyItemRoute: ShellTenantSupplyItemRoute,
@@ -2405,6 +2448,7 @@ const ShellTenantRouteChildren: ShellTenantRouteChildren = {
   ShellTenantProductsProductItemsRoute: ShellTenantProductsProductItemsRoute,
   ShellTenantSettingsChannelsNewGroupRoute:
     ShellTenantSettingsChannelsNewGroupRoute,
+  ShellTenantSettingsSchedulesIdRoute: ShellTenantSettingsSchedulesIdRoute,
   ShellTenantStoreSettingsStoreIdRoute: ShellTenantStoreSettingsStoreIdRoute,
   ShellTenantStoresStoreIdEditRoute: ShellTenantStoresStoreIdEditRoute,
   ShellTenantSupplyItemAdjustRoute: ShellTenantSupplyItemAdjustRoute,

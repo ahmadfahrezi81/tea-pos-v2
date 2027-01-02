@@ -254,6 +254,8 @@
         "task_not_due": "This task is not on today's list.",
         "bad_days": "Pick at most 62 days, the first before the last.",
         "tick_closed": "Only today's ticks can be undone.",
+        "schedule_not_found": "This schedule can't be changed.",
+        "schedule_times": "Pick a time this message allows, the last one after the first.",
         "store_required": "Choose a store first.",
         "too_large": "This is too large to send.",
         "too_many_requests": "Too many tries. Wait a minute and try again.",

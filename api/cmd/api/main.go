@@ -64,6 +64,7 @@ func main() {
 	mux := http.NewServeMux()
 	handler.NewAPI(mux, handler.Deps{
 		Docs:              cfg.Env == "local",
+		Env:               cfg.Env,
 		DB:                db,
 		Queries:           q,
 		Sessions:          auth.NewSessions(q),
