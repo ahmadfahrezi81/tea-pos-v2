@@ -219,7 +219,7 @@ var supplyTool = define(Tool{
 // SupplyLineIn is an item and an amount, as the person said them.
 type SupplyLineIn struct {
 	Item string `json:"item" jsonschema:"its name on the business's list, whatever word they used for it"`
-	Unit string `json:"unit" jsonschema:"the word they said after the amount: pak, botol, dus, karung, pcs, or kg when that is what they said; an empty string only when they said none"`
+	Unit string `json:"unit" jsonschema:"the word they said after the amount: pak, botol, dus, karung, pcs, gram, or kg when that is what they said (but gram, with the amount in grams, for what is counted in grams); an empty string only when they said none"`
 	New  bool   `json:"new,omitempty" jsonschema:"true: it is not on the list and must be added. Only when they said it is for the business; unit is then needed"`
 }
 
@@ -266,7 +266,7 @@ var buyTool = define(Tool{
 	Name: "buy",
 	Description: "Prepares what was bought for the stock (Supply): the whole shopping trip in one call, every line together, with the price if they said it. " +
 		"Saves nothing: it returns a preview to show the person; only after they say yes, call confirm with the preview. " +
-		"A price is never needed. It says so when something must be asked first.",
+		"A price is never needed. It says so when something must be asked first. Adding an item with how many there are, without a word of buying, a price or a shop, is check.",
 	Access: supplyWrite,
 	Routes: []string{"getSupply", "previewBuySupply"},
 	// Where it was paid from.
@@ -381,7 +381,7 @@ type CheckInput struct {
 var checkTool = define(Tool{
 	Name: "check",
 	Description: "Prepares a count of the stock (Supply): how many are really there now, several items at once. It replaces what the app thinks is left, higher or lower, and never adds a purchase, " +
-		"so use buy for something bought and check only for what is there. Also the first count of an item, new ones too. " +
+		"so use buy for something bought and check only for what is there. Also the first count of an item, new ones too: \"add 300 lids\" for an item nobody counted yet. " +
 		"Saves nothing: it returns a preview to show the person; only after they say yes, call confirm with the preview.",
 	Access: supplyWrite,
 	Routes: []string{"getSupply", "previewCheckSupply"},
@@ -735,9 +735,9 @@ func supplyWhat(l SupplyLineIn, items []contract.SupplyItem) (contract.SupplyWha
 	}
 	unit := domain.SupplyUnit(what.Unit)
 	if unit == "" {
-		return what, []string{name + " is new, and stock is counted in whole packs, bottles, boxes, sacks or pieces: which one, and how many?"}, nil
+		return what, []string{name + " is new, and stock is counted in whole packs, bottles, boxes, sacks or pieces, or weighed in grams: which one, and how many?"}, nil
 	}
-	what.New = &contract.SupplyItemFields{Name: name, Unit: unit}
+	what.New = &contract.SupplyItemFields{Name: name, Unit: unit, Watched: true}
 	return what, nil, nil
 }
 
@@ -750,6 +750,9 @@ func saidAs(l SupplyLineIn, amount int, taken string) string {
 }
 
 func unclear(l SupplyLineIn, own string) string {
+	if own == domain.Gram {
+		return fmt.Sprintf("%s is counted in grams, not by the %s. A weight: call again without asking, with the grams as the amount (1 kg is 1000) and unit gram. Else ask how many grams it is", l.Item, l.Unit)
+	}
 	return fmt.Sprintf("%s is counted by the %s, not by the %s: how many is it, in %s? Pass that as the amount, with unit %s", l.Item, own, l.Unit, own, own)
 }
 

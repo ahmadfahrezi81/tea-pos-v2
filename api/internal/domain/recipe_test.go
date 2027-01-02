@@ -37,3 +37,11 @@ func TestRecipeCups(t *testing.T) {
 		}
 	}
 }
+
+func TestRecipeGrams(t *testing.T) {
+	for amount, want := range map[string]float64{"2 g": 2, "about 2,5 gram": 2.5, "3": 3, "2-3 g": 2.5, "0.01 kg": 10, "20 ml": 0, "to taste": 0, "": 0} {
+		if got := RecipeGrams(amount); math.Abs(got-want) > 1e-9 {
+			t.Errorf("%q: %v, want %v", amount, got, want)
+		}
+	}
+}

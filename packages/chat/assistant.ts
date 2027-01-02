@@ -20,6 +20,8 @@ interface Held {
     next?: string;
     /** The day's limit is reached: the box is closed until tomorrow. */
     closed: boolean;
+    /** The box has a mic. */
+    dictation?: boolean;
 }
 
 const PAGE = 30;
@@ -62,6 +64,7 @@ export function useAssistantChat() {
                 items: merge(joined ? held!.items : [], page.items),
                 next: joined ? held!.next : page.next,
                 closed: !!page.closed,
+                dictation: !!page.dictation,
             };
         },
     });

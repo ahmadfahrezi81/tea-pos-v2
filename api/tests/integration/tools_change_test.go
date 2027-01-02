@@ -209,7 +209,8 @@ func TestToolsChanges(t *testing.T) {
 	k.refused("check", `{"lines":[{"item":"White sugar","unit":"pack","counted":9},{"item":"Lemon"}]}`, "in line 2")
 
 	// --- Supply ---
-	k.save("change_stock", `{"action":"add_item","item":"Sugar","unit":"pack","goesIn":["Tea"]}`, `SELECT count(*) FROM supply_items WHERE name = 'Sugar'`, "1", `"now":"Tea"`)
+	k.save("change_stock", `{"action":"add_item","item":"Sugar","unit":"pack","goesIn":["Tea"]}`, `SELECT count(*) FROM supply_items WHERE name = 'Sugar' AND watched`, "1", `"now":"Tea"`, `"Tell VIP when it's low","now":"Yes"`)
+	k.card("change_stock", `{"action":"add_item","item":"Lids","unit":"pcs","tellVip":"no"}`, `"Tell VIP when it's low","now":"No"`)
 	k.save("change_stock", `{"action":"change_item","item":"Sugar","name":"White sugar","tellVip":"yes","goesIn":["every"]}`, `SELECT i.name || i.watched || (SELECT count(*) FROM supply_item_products p WHERE p.item_id = i.id) FROM supply_items i`, "White sugartrue2")
 	buy, err := tools.Run(t.Context(), k.s, "buy", `{"lines":[{"item":"White sugar","unit":"pack","amount":5}]}`)
 	if err != nil {

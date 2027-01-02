@@ -1,3 +1,4 @@
+import { formatCount } from "@tea-pos/format";
 import { useT } from "@tea-pos/i18n/react";
 import { FormFooter } from "@tea-pos/shell/FormFooter";
 import { LoadFailed } from "@tea-pos/shell/LoadFailed";
@@ -62,7 +63,7 @@ function CheckForm({ items }: { items: SupplyItem[] }) {
                             sub={
                                 guess !== null && value !== guess ? (
                                     <SubLine tone="brand">
-                                        {t("supply.guessed").replace("{n}", String(guess))}
+                                        {t("supply.guessed").replace("{n}", formatCount(guess))}
                                     </SubLine>
                                 ) : value === null && isBelow(i) ? (
                                     <SubLine tone="brand">{t("supply.countIt")}</SubLine>

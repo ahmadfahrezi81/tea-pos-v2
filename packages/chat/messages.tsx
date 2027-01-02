@@ -494,14 +494,19 @@ export function DownArrow({ fresh, go }: { fresh: number; go: () => void }) {
     );
 }
 
+/** Newer phones grow the box by themselves (`field-sizing`); measuring it on every letter is for the others. */
+const GROWS = typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
+
 /** The box grows with its text, up to about five lines: as typed, a kept draft, a link taken out or put back. */
 export function useGrowingBox(text: string) {
     const box = useRef<HTMLTextAreaElement>(null);
     useLayoutEffect(() => {
         const el = box.current;
         if (!el) return;
-        el.style.height = "";
-        if (el.value) el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+        if (!GROWS) el.style.height = "";
+        if (!GROWS && el.value) el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+        // Words that come by themselves (dictation): the newest in sight.
+        if (el.readOnly) el.scrollTop = el.scrollHeight;
     }, [text]);
     return box;
 }

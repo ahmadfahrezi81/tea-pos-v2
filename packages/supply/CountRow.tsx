@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ItemIcon } from "./icons";
 import { Stepper } from "./Stepper";
 import type { SupplyItem } from "./supply";
+import { stepOf } from "./words";
 
 /** An item in a list to fill in: its picture, its name over a line, its number between − and +. */
 export function CountRow({
@@ -11,7 +12,7 @@ export function CountRow({
     value,
     onChange,
 }: {
-    item: Pick<SupplyItem, "name" | "icon">;
+    item: Pick<SupplyItem, "name" | "icon" | "unit">;
     sub: ReactNode;
     value: number | null;
     onChange: (v: number | null) => void;
@@ -25,7 +26,13 @@ export function CountRow({
                 </span>
                 {sub}
             </span>
-            <Stepper small label={item.name} value={value} onChange={onChange} />
+            <Stepper
+                small
+                step={stepOf(item.unit)}
+                label={item.name}
+                value={value}
+                onChange={onChange}
+            />
         </div>
     );
 }

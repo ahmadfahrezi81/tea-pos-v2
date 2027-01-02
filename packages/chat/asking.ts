@@ -2,6 +2,10 @@
  * What the words before the caret ask for: a name after an @, or an emoji after a :.
  */
 
+/** The piece just before the caret that could be asking for a name or an emoji; "" when none. */
+export const askingAt = (text: string, caret: number) =>
+    /(?:^|\s)[@:][^@\n]{0,30}$/.exec(text.slice(0, caret))?.[0] ?? "";
+
 /** The name being typed after an @, up to the caret; undefined once a full name and a space follow it. */
 export function askedName(before: string, names: string[]): string | undefined {
     const asked = /(?:^|\s)@([^@\n]{0,30})$/.exec(before)?.[1];

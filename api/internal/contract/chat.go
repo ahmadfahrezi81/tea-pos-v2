@@ -164,7 +164,7 @@ type ChatThreadSum struct {
 // ChatLink is a shared screen (Step 75). With Open, the reader may open it and the card's
 // details are filled; without, the phone shows a plain chip.
 type ChatLink struct {
-	Kind    string `json:"kind" enum:"day,pay_period,payout,whats_new,waiting,supply"`
+	Kind    string `json:"kind" enum:"day,pay_period,payout,whats_new,waiting,supply,permissions"`
 	ID      string `json:"id" doc:"A day's or a payout's id, a pay period's first day, a version"`
 	Open    bool   `json:"open,omitempty"`
 	Store   string `json:"store,omitempty"`

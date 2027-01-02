@@ -32,7 +32,7 @@ WITH phones AS (
         WHERE s.expires_at > now() AND s.user_id = ps.user_id AND s.app = ps.app
           AND (ps.session_id IS NULL OR s.id = ps.session_id))
 )
-SELECT ps.user_id, ps.preferred_language, ps.app::text AS app, ps.endpoint, ps.p256dh, ps.auth
+SELECT ps.id, ps.user_id, ps.preferred_language, ps.app::text AS app, ps.endpoint, ps.p256dh, ps.auth
 FROM phones ps
 JOIN chat_channels c ON c.id = $1
 JOIN tenants t ON t.id = c.tenant_id
@@ -75,6 +75,7 @@ type ChatPushTargetsParams struct {
 }
 
 type ChatPushTargetsRow struct {
+	ID                pgtype.UUID
 	UserID            pgtype.UUID
 	PreferredLanguage string
 	App               string
@@ -105,6 +106,7 @@ func (q *Queries) ChatPushTargets(ctx context.Context, arg ChatPushTargetsParams
 	for rows.Next() {
 		var i ChatPushTargetsRow
 		if err := rows.Scan(
+			&i.ID,
 			&i.UserID,
 			&i.PreferredLanguage,
 			&i.App,
@@ -127,7 +129,9 @@ SELECT m.id, m.author_type, m.author_id, m.body, m.created_at,
     coalesce(m.event_type, '')::text AS event_type, m.metadata,
     coalesce(u.full_name, '')::text AS author_name, coalesce(u.avatar_url, '')::text AS author_avatar,
     (SELECT count(*) FROM chat_message_photos p WHERE p.message_id = m.id)::int AS photos,
-    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id
+    c.kind, coalesce(s.name, c.name, '')::text AS channel_name, t.slug, c.tenant_id, m.channel_id, m.thread_root_id,
+    EXISTS (SELECT 1 FROM chat_messages n WHERE n.thread_root_id = m.thread_root_id AND n.in_thread
+        AND n.deleted_at IS NULL AND (n.created_at, n.id) > (m.created_at, m.id)) AS newer
 FROM chat_messages m
 JOIN chat_channels c ON c.id = m.channel_id
 JOIN tenants t ON t.id = c.tenant_id
@@ -153,6 +157,7 @@ type ChatThreadMessageRow struct {
 	TenantID     pgtype.UUID
 	ChannelID    pgtype.UUID
 	ThreadRootID pgtype.UUID
+	Newer        bool
 }
 
 // A thread reply, as its push says it (task 079).
@@ -176,6 +181,7 @@ func (q *Queries) ChatThreadMessage(ctx context.Context, id pgtype.UUID) (ChatTh
 		&i.TenantID,
 		&i.ChannelID,
 		&i.ThreadRootID,
+		&i.Newer,
 	)
 	return i, err
 }
@@ -244,6 +250,38 @@ func (q *Queries) ClaimChatPush(ctx context.Context, arg ClaimChatPushParams) (p
 	return id, err
 }
 
+const claimPushSend = `-- name: ClaimPushSend :one
+INSERT INTO push_sends AS p (tenant_id, message_id, user_id, subscription_id, app, result)
+VALUES ($1, $2, $3, $4, $5, 'sending')
+ON CONFLICT (message_id, user_id, subscription_id) DO UPDATE
+SET result = 'sending', tries = p.tries + 1, updated_at = now()
+WHERE p.result = 'failed' OR (p.result = 'sending' AND p.updated_at < now() - interval '2 minutes')
+RETURNING id
+`
+
+type ClaimPushSendParams struct {
+	TenantID       pgtype.UUID
+	MessageID      pgtype.UUID
+	UserID         pgtype.UUID
+	SubscriptionID pgtype.UUID
+	App            pgtype.Text
+}
+
+// One phone's send, written down before it starts; no row when it got this message already, or is
+// getting it now. A failed one is tried again, and one the worker stopped in the middle of.
+func (q *Queries) ClaimPushSend(ctx context.Context, arg ClaimPushSendParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, claimPushSend,
+		arg.TenantID,
+		arg.MessageID,
+		arg.UserID,
+		arg.SubscriptionID,
+		arg.App,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const deleteGonePushSubscription = `-- name: DeleteGonePushSubscription :exec
 DELETE FROM push_subscriptions WHERE endpoint = $1
 `
@@ -251,6 +289,43 @@ DELETE FROM push_subscriptions WHERE endpoint = $1
 // The push service answered 404 or 410: the phone dropped it.
 func (q *Queries) DeleteGonePushSubscription(ctx context.Context, endpoint string) error {
 	_, err := q.db.Exec(ctx, deleteGonePushSubscription, endpoint)
+	return err
+}
+
+const deleteOldPushSends = `-- name: DeleteOldPushSends :execrows
+DELETE FROM push_sends WHERE created_at < now() - interval '30 days'
+`
+
+func (q *Queries) DeleteOldPushSends(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldPushSends)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteOldPushSubscriptions = `-- name: DeleteOldPushSubscriptions :exec
+DELETE FROM push_subscriptions
+WHERE user_id = $1 AND app = $2 AND endpoint <> $3
+  AND (session_id = $4 OR (session_id IS NULL AND last_seen_at < now() - interval '7 days'))
+`
+
+type DeleteOldPushSubscriptionsParams struct {
+	UserID    pgtype.UUID
+	App       pgtype.Text
+	Endpoint  string
+	SessionID pgtype.UUID
+}
+
+// This phone signed up again: what it had before in this app goes, and what no session is known for
+// and no phone has used for a week (saved before sessions were kept).
+func (q *Queries) DeleteOldPushSubscriptions(ctx context.Context, arg DeleteOldPushSubscriptionsParams) error {
+	_, err := q.db.Exec(ctx, deleteOldPushSubscriptions,
+		arg.UserID,
+		arg.App,
+		arg.Endpoint,
+		arg.SessionID,
+	)
 	return err
 }
 
@@ -265,6 +340,21 @@ type DeletePushSubscriptionParams struct {
 
 func (q *Queries) DeletePushSubscription(ctx context.Context, arg DeletePushSubscriptionParams) error {
 	_, err := q.db.Exec(ctx, deletePushSubscription, arg.Endpoint, arg.UserID)
+	return err
+}
+
+const finishPushSend = `-- name: FinishPushSend :exec
+UPDATE push_sends SET result = $1, detail = $2, updated_at = now() WHERE id = $3
+`
+
+type FinishPushSendParams struct {
+	Result string
+	Detail string
+	ID     pgtype.UUID
+}
+
+func (q *Queries) FinishPushSend(ctx context.Context, arg FinishPushSendParams) error {
+	_, err := q.db.Exec(ctx, finishPushSend, arg.Result, arg.Detail, arg.ID)
 	return err
 }
 
@@ -322,6 +412,45 @@ func (q *Queries) LatestChatMessage(ctx context.Context, channelID pgtype.UUID) 
 		&i.TenantID,
 	)
 	return i, err
+}
+
+const peopleWithoutPush = `-- name: PeopleWithoutPush :many
+SELECT u.id, u.full_name
+FROM user_tenant_assignments a
+JOIN users u ON u.id = a.user_id
+WHERE a.tenant_id = $1 AND a.status = 'active'
+  AND EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id AND s.expires_at > now())
+  AND NOT EXISTS (
+    SELECT 1 FROM push_subscriptions ps JOIN sessions s ON s.user_id = ps.user_id AND s.app = ps.app
+    WHERE ps.user_id = u.id AND s.expires_at > now() AND (ps.session_id IS NULL OR s.id = ps.session_id))
+  AND NOT EXISTS (SELECT 1 FROM push_off o WHERE o.tenant_id = a.tenant_id AND o.user_id = u.id)
+ORDER BY u.full_name
+`
+
+type PeopleWithoutPushRow struct {
+	ID       pgtype.UUID
+	FullName string
+}
+
+// Who works here and is signed in, with notifications on in no app: not those an admin turned off.
+func (q *Queries) PeopleWithoutPush(ctx context.Context, tenantID pgtype.UUID) ([]PeopleWithoutPushRow, error) {
+	rows, err := q.db.Query(ctx, peopleWithoutPush, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PeopleWithoutPushRow
+	for rows.Next() {
+		var i PeopleWithoutPushRow
+		if err := rows.Scan(&i.ID, &i.FullName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const personPush = `-- name: PersonPush :many
@@ -388,6 +517,55 @@ func (q *Queries) PersonPushOff(ctx context.Context, arg PersonPushOffParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const savePushSkips = `-- name: SavePushSkips :execrows
+INSERT INTO push_sends (tenant_id, message_id, user_id, result, detail)
+SELECT c.tenant_id, $1, u.id, 'skipped', CASE
+    WHEN r.notify_level = 'none' OR (r.notify_level = 'humans' AND $2::bool) THEN 'muted'
+    WHEN $3::uuid IS NULL AND r.last_read_at >= $4::timestamptz THEN 'read'
+    WHEN NOT EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.user_id = u.id) THEN 'never_on'
+    WHEN NOT EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.user_id = u.id
+        AND NOT EXISTS (SELECT 1 FROM push_off o WHERE o.tenant_id = c.tenant_id AND o.user_id = u.id AND o.app = ps.app)) THEN 'off_in_office'
+    WHEN NOT EXISTS (SELECT 1 FROM push_subscriptions ps JOIN sessions s ON s.user_id = ps.user_id AND s.app = ps.app
+        WHERE ps.user_id = u.id AND s.expires_at > now() AND (ps.session_id IS NULL OR s.id = ps.session_id)) THEN 'signed_out'
+    ELSE 'no_access' END
+FROM unnest($5::uuid[]) AS u (id)
+JOIN chat_channels c ON c.id = $6
+LEFT JOIN chat_reads r ON r.channel_id = c.id AND r.user_id = u.id
+WHERE u.id IS DISTINCT FROM $7::uuid
+  AND NOT EXISTS (SELECT 1 FROM push_sends p WHERE p.message_id = $1 AND p.user_id = u.id)
+  AND ($3::uuid IS NULL OR EXISTS (SELECT 1 FROM chat_messages tm
+    WHERE (tm.id = $3::uuid OR (tm.thread_root_id = $3::uuid AND tm.in_thread)) AND tm.deleted_at IS NULL
+      AND (tm.author_id = u.id OR tm.mention_everyone OR u.id = ANY(tm.mentioned))))
+ON CONFLICT DO NOTHING
+`
+
+type SavePushSkipsParams struct {
+	MessageID pgtype.UUID
+	System    bool
+	RootID    pgtype.UUID
+	At        pgtype.Timestamptz
+	Members   []pgtype.UUID
+	ChannelID pgtype.UUID
+	AuthorID  pgtype.UUID
+}
+
+// Of a chat's members, who got nothing and why; in a thread, only of those in it (as ChatPushTargets).
+func (q *Queries) SavePushSkips(ctx context.Context, arg SavePushSkipsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, savePushSkips,
+		arg.MessageID,
+		arg.System,
+		arg.RootID,
+		arg.At,
+		arg.Members,
+		arg.ChannelID,
+		arg.AuthorID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const turnPushOff = `-- name: TurnPushOff :exec

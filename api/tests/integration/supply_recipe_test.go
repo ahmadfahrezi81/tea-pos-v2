@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/contract"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/tests/testkit"
 )
@@ -68,5 +69,32 @@ func TestSupplyRecipe(t *testing.T) {
 	k.must(http.MethodPut, "/supply/recipe", `{"groups":[],"seen":"`+r.UpdatedAt+`"}`, nil)
 	if len(get().Groups) != 0 {
 		t.Error("not emptied")
+	}
+}
+
+// TestSupplyGrams: something weighed takes a cup's own grams, whatever one pack holds.
+func TestSupplyGrams(t *testing.T) {
+	k := newSupply(t)
+	giveChat(t, k.pool, testkit.AdminA, "admin")
+	tea, sugar := k.add(`{"name":"Loose tea","unit":"gram","watched":true}`), k.add(`{"name":"Sugar","unit":"pack"}`)
+	k.must(http.MethodPut, "/supply/recipe", `{"groups":[{"title":"Every tea","lines":[
+		{"what":"Tea","amount":"2 g","items":["`+tea+`"]},{"what":"Both","amount":"4 g","holds":"100 g","items":["`+tea+`","`+sugar+`"]}]}]}`, nil)
+	var r contract.SupplyRecipeOutput
+	k.must(http.MethodGet, "/supply/recipe", "", &r.Body)
+	if l := r.Body.Groups[0].Lines[0]; l.Grams != 2 || l.Cups != 0 || l.Again {
+		t.Errorf("tea: %+v", l)
+	}
+	if l := r.Body.Groups[0].Lines[1]; l.Grams != 4 || l.Cups != 25 || l.Again {
+		t.Errorf("both: %+v", l)
+	}
+
+	k.exec(`INSERT INTO supply_item_products (item_id, product_id, tenant_id) VALUES ($1, $2, $3)`, tea, k.drink(tenantA), tenantA)
+	k.hundredADay(tenantA, storeACentral, testkit.SellerA, "2026-09-20", "2026-10-20")
+	k.counted(tenantA, tea, "2026-10-10 20:00", 1500)
+	if _, err := (chatevent.Poster{Pool: k.pool}).SupplyWarning(t.Context(), uuid(t, tenantA), clockAt("2026-10-16 08:00")); err != nil {
+		t.Fatal(err)
+	}
+	if got := k.vip("backoffice", chatevent.SupplyLow); len(got) != 1 || got[0].Body != "Loose tea: about 500 g left, 2 days." {
+		t.Errorf("told: %+v", got)
 	}
 }

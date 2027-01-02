@@ -98,6 +98,9 @@ func TestSupplyToolsBuy(t *testing.T) {
 	if again := x.save(c); !saved.Saved || len(saved.Purchases) != 3 || !again.AlreadySaved || len(again.Purchases) != 3 {
 		t.Errorf("saved %+v, again %+v", saved, again)
 	}
+	if n := count(t, k.pool, `SELECT count(*) FROM supply_items WHERE name = 'Lychee syrup' AND watched`); n != 1 {
+		t.Error("VIP is not told about a new item")
+	}
 	if n := count(t, k.pool, `SELECT count(*) FROM supply_entries`); n != 3 {
 		t.Errorf("%d purchases", n)
 	}

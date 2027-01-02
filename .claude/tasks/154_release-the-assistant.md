@@ -1,6 +1,6 @@
 # Task 154 — The Assistant, in production
 
-**Status: in progress. The owner said start 2027-01-01. Steps 1 to 4 done that day, on staging (PR 312), where the eight-part question now gets its whole answer (19 s, $0.007); 2027.01.1 goes without the Help guide's rewrite (task 146; the owner's choice: Help has Supply and the Office levels already, only the Assistant is missing).**
+**Status: released 2027-01-01 as 2027.01.1 (PR 314): all 19 migrations ran, production answers. Left: the first questions in production, and a look on days 1, 3 and 7 (cost, failed turns, thumbs). The Help guide's rewrite (task 146) waits; only the Assistant is missing from Help.**
 
 **Done 2027-01-01:**
 

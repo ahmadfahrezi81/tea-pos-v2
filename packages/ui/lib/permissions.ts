@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 // time limit, and when the phone says no (or never asks), the help sheet says what to do. The
 // sheet is mounted once by the shell (PermissionHelpHost), as the toast is.
 
-export type PermissionKind = "notifications" | "camera";
+export type PermissionKind = "notifications" | "camera" | "microphone";
 export type PermissionState = "granted" | "prompt" | "denied" | "unsupported";
 /** blocked: the phone said no; notAsked: it never showed the question; failed: anything else. */
 export type PermissionProblem = "blocked" | "notAsked" | "failed";
@@ -50,7 +50,7 @@ export async function permissionState(kind: PermissionKind): Promise<PermissionS
     }
     if (!navigator.mediaDevices?.getUserMedia) return "unsupported";
     try {
-        return (await navigator.permissions.query({ name: "camera" as PermissionName })).state;
+        return (await navigator.permissions.query({ name: kind as PermissionName })).state;
     } catch {
         return "prompt"; // Safari and older Chromes cannot say: the camera asks by itself
     }
@@ -58,11 +58,13 @@ export async function permissionState(kind: PermissionKind): Promise<PermissionS
 
 const ASK_TIMEOUT_MS = 15_000;
 
-/** Asks for the camera with the phone's own question; false when it did not say yes in time. */
-export async function askCamera(): Promise<boolean> {
+/** Asks with the phone's own question; false when it did not say yes in time. */
+export async function askFor(kind: "camera" | "microphone"): Promise<boolean> {
     try {
         const stream = await Promise.race([
-            navigator.mediaDevices.getUserMedia({ video: true }),
+            navigator.mediaDevices.getUserMedia(
+                kind === "camera" ? { video: true } : { audio: true },
+            ),
             new Promise<null>((done) => setTimeout(() => done(null), ASK_TIMEOUT_MS)),
         ]);
         stream?.getTracks().forEach((t) => t.stop());

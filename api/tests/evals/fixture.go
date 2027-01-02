@@ -287,6 +287,7 @@ func load(t *testing.T, pool *pgxpool.Pool, now time.Time) {
 	}{
 		{"Gula", "pack", "20", "40"}, {"Teh Gopek", "pack", "50", "12"}, {"Teh Tong Tji", "pack", "", ""},
 		{"Cup 16oz", "pack", "50", "60"}, {"Sirup Leci", "bottle", "", "4"}, {"Sedotan", "pack", "", "5"},
+		{"Bubuk Matcha", "gram", "", "1500"},
 	} {
 		id := fmt.Sprintf("e0000000-0000-0000-006%d-0000000000e1", i)
 		w(`INSERT INTO supply_items (id, tenant_id, name, unit, created_by) VALUES ('%s', '%s', '%s', '%s', '%s')`,

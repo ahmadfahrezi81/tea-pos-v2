@@ -270,6 +270,17 @@
                     "Sistem mengirim hal yang dilihat aplikasi sendiri: cuaca tiap toko hari itu, gaji, dan yang baru.",
                     "Kartunya selalu diperbarui sendiri; perubahannya masuk ke thread-nya, dan itu memberi tahu chat."
                 ]
+            },
+            {
+                "id": "talk",
+                "title": "Bicara ke Asisten",
+                "points": [
+                    "Ketuk mikrofon di kotak Asisten lalu bicara: kata-katamu muncul selagi kamu bicara.",
+                    "Setelah Stop, kata-katamu dirapikan: tanpa eh dan tanpa pengulangan.",
+                    "Tidak ada yang terkirim sendiri: baca, betulkan, lalu kirim.",
+                    "Berhenti sendiri setelah satu menit."
+                ],
+                "if": "Kalau HP tidak mengizinkannya mendengar: cek Akun → Izin → Mikrofon. iPhone bertanya lagi setiap kali aplikasi dibuka."
             }
         ]
     },
@@ -298,8 +309,9 @@
                 "title": "Izin",
                 "points": [
                     "Akun → Izin menampilkan apa yang diizinkan HP ini.",
-                    "Notifikasi chat: nyalakan di sini; di iPhone, pasang aplikasinya dulu.",
-                    "Kamera: dipakai untuk foto opening, closing dan struk; kalau diblokir, ketuk untuk lihat cara mengizinkannya."
+                    "Notifikasi chat: nyalakan di sini; di iPhone, pasang aplikasinya dulu. Selama masih mati, aplikasi mengingatkan sekali sehari, juga di Inbox kamu.",
+                    "Kamera: dipakai untuk foto opening, closing dan struk; kalau diblokir, ketuk untuk lihat cara mengizinkannya.",
+                    "Mikrofon: dipakai untuk bicara ke Asisten."
                 ],
                 "if": "Kalau tetap diblokir: izinkan di pengaturan HP untuk situs ini, lalu kembali."
             }

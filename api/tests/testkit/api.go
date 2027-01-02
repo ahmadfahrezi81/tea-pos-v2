@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/dictation"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
@@ -76,6 +77,8 @@ type Options struct {
 	SessionLimiter *auth.Limiter
 	// AssistantDailyCap is a business's daily Assistant spend in dollars; 0 is 1.
 	AssistantDailyCap float64
+	// Dictation is a fake of both services; nil has no mic.
+	Dictation *dictation.Client
 }
 
 func NewAPIWith(t *testing.T, pool *pgxpool.Pool, o Options) *API {
@@ -96,6 +99,7 @@ func NewAPIWith(t *testing.T, pool *pgxpool.Pool, o Options) *API {
 		TestLoginKey:      TestLoginKey,
 		AssistantKey:      AssistantKey,
 		AssistantDailyCap: o.AssistantDailyCap,
+		Dictation:         o.Dictation,
 		Flags:             o.Flags,
 		Files:             files.NewStorage(o.StorageURL, "test-secret-key"),
 		Jobs:              inserter(t, pool),

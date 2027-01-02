@@ -77,14 +77,16 @@
             "bottle": "bottle",
             "box": "box",
             "sack": "sack",
-            "pcs": "pcs"
+            "pcs": "pcs",
+            "gram": "gram"
         },
         "unitsMany": {
             "pack": "packs",
             "bottle": "bottles",
             "box": "boxes",
             "sack": "sacks",
-            "pcs": "pcs"
+            "pcs": "pcs",
+            "gram": "grams"
         },
         "lessButton": "Less",
         "moreButton": "More",
@@ -141,7 +143,7 @@
         "actions": "Add purchase or stock check",
         "lowStock": "Low stock",
         "lowUnder": "Low means it lasts less than",
-        "lowHelp": "An item that will run out sooner than this turns red. VIP also gets a message in the morning, for items where that is on. It is the same number for every item.",
+        "lowHelp": "An item that will run out sooner than this turns red. VIP also gets a message the same day, for items where that is on. It is the same number for every item.",
         "dayWord": "day",
         "daysWord": "days",
         "lowWhen": "Less than {n} days left",
@@ -175,6 +177,7 @@
         "oneOf": "One",
         "aboutCup": "{one} is about 1 cup",
         "aboutCups": "{one} is about {n} cups",
+        "cupTakes": "Every cup takes {n} g",
         "lineAgain": "Not used: a line above already says it",
         "lineLoose": "Not used yet: tap to pick which supply it is",
         "lineLearned": "The stock checks work this out",

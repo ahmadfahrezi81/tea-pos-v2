@@ -63,6 +63,8 @@ export default defineRailway((ctx) => {
             ASSISTANT_MODELS: preserve(),
             ASSISTANT_HOSTS: preserve(),
             ASSISTANT_DAILY_CAP_USD: preserve(),
+            // Dictation in the Assistant: Go asks Soniox for a phone's one-minute key with it.
+            SONIOX_API_KEY: preserve(),
             // The Developer chat's Monday cards (task 123): Railway's cost and PostHog's week; not read yet.
             ...(prod
                 ? { RAILWAY_API_TOKEN: preserve(), POSTHOG_PERSONAL_API_KEY: preserve() }

@@ -170,6 +170,7 @@ self.addEventListener("push", (event) => {
         url?: string;
         icon?: string;
         badge?: number;
+        renotify?: boolean;
     };
     // The app's icon shows the unread total even with the app closed (task 079).
     const nav = self.navigator as WorkerNavigator & {
@@ -182,8 +183,8 @@ self.addEventListener("push", (event) => {
         self.registration.showNotification(m.title ?? "", {
             body: m.body,
             tag: m.tag,
-            // An update to a channel's line does not buzz again.
-            renotify: false,
+            // A person's message rings again over the chat's earlier one; the app's own do not.
+            renotify: !!m.renotify && !!m.tag,
             // The sender's photo where the phone shows one (Android); iOS always shows the app's.
             icon: m.icon || "/icons/icon-192x192.png",
             badge: "/icons/badge-96x96.png",

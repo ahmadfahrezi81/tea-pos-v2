@@ -245,6 +245,9 @@ UPDATE supply_checks SET deleted_at = now(), deleted_by = @deleted_by WHERE id =
 -- Businesses that keep stock of something.
 SELECT DISTINCT tenant_id FROM supply_items WHERE deleted_at IS NULL;
 
+-- name: KeepsSupply :one
+SELECT EXISTS (SELECT 1 FROM supply_items WHERE tenant_id = @tenant_id AND deleted_at IS NULL);
+
 -- name: TellSupply :execrows
 -- 0 rows: it was told already.
 INSERT INTO supply_told (tenant_id, item_id, reason, told_at) VALUES (@tenant_id, @item_id, @reason, @now)
@@ -253,7 +256,7 @@ ON CONFLICT (item_id, reason) WHERE ended_at IS NULL DO NOTHING;
 -- name: EndSupplyTold :exec
 -- low and holiday end when the item was bought since, or counted since and enough is there.
 UPDATE supply_told t SET ended_at = @now
-WHERE t.tenant_id = @tenant_id AND t.ended_at IS NULL AND (t.reason = 'low' OR t.reason LIKE 'holiday:%')
+WHERE t.tenant_id = @tenant_id AND t.ended_at IS NULL AND t.told_at < @before AND (t.reason = 'low' OR t.reason LIKE 'holiday:%')
     AND (EXISTS (SELECT 1 FROM supply_entries e WHERE e.item_id = t.item_id AND e.deleted_at IS NULL AND e.created_at > t.told_at)
         OR (t.item_id = ANY(@enough::uuid[]) AND EXISTS (SELECT 1 FROM supply_checks k WHERE k.item_id = t.item_id AND k.deleted_at IS NULL AND k.at > t.told_at)));
 

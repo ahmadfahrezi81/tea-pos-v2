@@ -28,6 +28,13 @@
         "yesterday": "Yesterday",
         "earlier": "Earlier messages",
         "add": "Add",
+        "dictate": "Talk instead of typing",
+        "stopTalking": "Stop",
+        "talkedAMinute": "That's one minute, the most at a time. Tap the microphone to go on.",
+        "listening": "Listening…",
+        "writingDown": "Writing it down…",
+        "tidyingUp": "Tidying up…",
+        "heardNothing": "Nothing was heard. Try again, closer to the phone.",
         "camera": "Camera",
         "gallery": "Gallery",
         "messageTo": "Message {name}",
@@ -376,6 +383,10 @@
         "holidayFitr": "Eid al-Fitr",
         "holidayAdha": "Eid al-Adha",
         "holidayChristmas": "Christmas",
-        "evSupplyCheckAgain": "The stock check is not done yet. How many are left?"
+        "evSupplyCheckAgain": "The stock check is not done yet. How many are left?",
+        "linkPermissions": "Notifications",
+        "permissionsLine": "Takes a few seconds",
+        "openPermissions": "Turn on notifications",
+        "evPushReminder": "Your notifications are off. You won't hear about messages, rain or your pay until you open the app."
     }
 }

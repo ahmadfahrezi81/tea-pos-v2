@@ -2,52 +2,11 @@ package jobs
 
 import (
 	"context"
-	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riverqueue/river"
-
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/chatevent"
-	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/supply"
 )
-
-// SupplyWarningArgs tells VIP in the morning what runs out soon (task 151).
-type SupplyWarningArgs struct{}
-
-func (SupplyWarningArgs) Kind() string { return "supply_warning" }
-
-type SupplyWarningWorker struct {
-	river.WorkerDefaults[SupplyWarningArgs]
-	Market supply.Market
-	Events chatevent.Poster
-}
-
-func (w *SupplyWarningWorker) Work(ctx context.Context, _ *river.Job[SupplyWarningArgs]) error {
-	return SupplyWarning(ctx, w.Market, w.Events, time.Now())
-}
-
-// SupplyWarning reads the market's price first; without it, everything else is still said.
-func SupplyWarning(ctx context.Context, m supply.Market, events chatevent.Poster, now time.Time) error {
-	if err := m.Read(ctx, now); err != nil {
-		slog.WarnContext(ctx, "supply: the market price was not read", "err", err)
-	}
-	return events.SupplyWarning(ctx, now)
-}
-
-// SupplyReminderArgs tells VIP on Monday morning that the stock check is today, and once more on Tuesday.
-type SupplyReminderArgs struct{}
-
-func (SupplyReminderArgs) Kind() string { return "supply_reminder" }
-
-type SupplyReminderWorker struct {
-	river.WorkerDefaults[SupplyReminderArgs]
-	Events chatevent.Poster
-}
-
-func (w *SupplyReminderWorker) Work(ctx context.Context, _ *river.Job[SupplyReminderArgs]) error {
-	return w.Events.SupplyReminder(ctx, time.Now())
-}
 
 // SupplyReader is internal/supply/reader's, named here so the API never links the model.
 type SupplyReader interface {

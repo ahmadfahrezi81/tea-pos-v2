@@ -70,6 +70,14 @@ func TestSupplyReceipt(t *testing.T) {
 	if got := read(center, m); got.Total != 0 || len(got.Lines) != 2 {
 		t.Errorf("in the Tea-Center: %+v", got)
 	}
+	// Something weighed: its grams, and no number when the receipt has no weight.
+	k.add(`{"name":"Tea","unit":"gram"}`)
+	k.add(`{"name":"Jasmine","unit":"gram"}`)
+	weighed := use(`receipt {"date":"","total":0,"lines":[
+		{"name":"TEH 250G","item":"Tea","unit":"gram","amount":500},{"name":"MELATI","item":"Jasmine","unit":"pcs","amount":2}]}`)
+	if l := read(k, &script{steps: []func(int) (model.Answer, error){weighed}}).Lines; len(l) != 2 || l[0].Amount != 500 || l[1].Amount != 0 || l[1].Unit != "gram" {
+		t.Errorf("weighed: %+v", l)
+	}
 	// Someone else's is not found.
 	var id string
 	if err := k.pool.QueryRow(t.Context(), `SELECT id::text FROM supply_receipts WHERE created_by = $1`, testkit.AdminA).Scan(&id); err != nil {

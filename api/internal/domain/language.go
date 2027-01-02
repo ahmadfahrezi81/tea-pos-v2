@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -15,6 +16,8 @@ var (
 		it its just left make me morning my no not now of ok okay on one only out paid please post put record save say some
 		tell than that the them there these they this to today tomorrow total two update was we were what with yes yesterday
 		you your`)
+	// Said on their own these tell nothing: a pocket is called Tunai in an English chat too, and everyone says ok.
+	neutral = wordSet(`gula kas karung ok okay sedotan tunai`)
 )
 
 func wordSet(words string) map[string]bool {
@@ -25,10 +28,14 @@ func wordSet(words string) map[string]bool {
 	return set
 }
 
+func wordsIn(text string) []string {
+	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) })
+}
+
 // Language is what a short message is written in, "id" or "en", or "" when its words don't tell.
 func Language(text string) string {
 	var id, en int
-	for _, w := range strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) }) {
+	for _, w := range wordsIn(text) {
 		// kasnya, gajinya: no English word ends like that.
 		if indonesian[w] || len(w) > 5 && strings.HasSuffix(w, "nya") {
 			id++
@@ -44,4 +51,26 @@ func Language(text string) string {
 		return "en"
 	}
 	return ""
+}
+
+// LanguageAfter is Language for a message that carries on a chat, before being what was said there,
+// newest first: one that only names something (Tunai, Kedai Melati), or ok, is in the chat's language.
+func LanguageAfter(text string, before []string) string {
+	if !tellsNothing(text) {
+		return Language(text)
+	}
+	for _, b := range before {
+		if lang := Language(b); lang != "" && !tellsNothing(b) {
+			return lang
+		}
+	}
+	return Language(text)
+}
+
+// tellsNothing: at most three words, and none that tells a language.
+func tellsNothing(text string) bool {
+	words := wordsIn(text)
+	return len(words) <= 3 && !slices.ContainsFunc(words, func(w string) bool {
+		return !neutral[w] && Language(w) != ""
+	})
 }

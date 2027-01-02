@@ -28,6 +28,13 @@
         "yesterday": "Kemarin",
         "earlier": "Pesan sebelumnya",
         "add": "Tambah",
+        "dictate": "Bicara, tidak perlu mengetik",
+        "stopTalking": "Stop",
+        "talkedAMinute": "Sudah satu menit, paling lama untuk sekali bicara. Ketuk mikrofon untuk lanjut.",
+        "listening": "Mendengarkan…",
+        "writingDown": "Sedang ditulis…",
+        "tidyingUp": "Sedang dirapikan…",
+        "heardNothing": "Tidak ada suara yang terdengar. Coba lagi, lebih dekat ke HP.",
         "camera": "Kamera",
         "gallery": "Galeri",
         "messageTo": "Kirim pesan ke {name}",
@@ -376,6 +383,10 @@
         "holidayFitr": "Idulfitri",
         "holidayAdha": "Iduladha",
         "holidayChristmas": "Natal",
-        "evSupplyCheckAgain": "Cek stok belum dilakukan. Sisa berapa?"
+        "evSupplyCheckAgain": "Cek stok belum dilakukan. Sisa berapa?",
+        "linkPermissions": "Notifikasi",
+        "permissionsLine": "Hanya beberapa detik",
+        "openPermissions": "Nyalakan notifikasi",
+        "evPushReminder": "Notifikasi kamu mati. Kamu baru tahu ada pesan, hujan atau gaji setelah membuka aplikasi."
     }
 }

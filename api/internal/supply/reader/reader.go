@@ -60,8 +60,8 @@ var receiptTool = model.NewTool("receipt", "Everything on the receipt.", json.Ra
 	"lines":{"type":"array","items":{"type":"object","properties":{
 		"name":{"type":"string","description":"as the receipt has it"},
 		"item":{"type":"string","description":"the same thing's name on our list, exactly as it is there; empty when it is not on it"},
-		"unit":{"type":"string","enum":["pack","bottle","box","sack","pcs"],"description":"what is counted"},
-		"amount":{"type":"integer","description":"how many of them, whole ones"}},
+		"unit":{"type":"string","enum":["pack","bottle","box","sack","pcs","gram"],"description":"what is counted"},
+		"amount":{"type":"integer","description":"how many of them, whole ones; for gram the whole weight"}},
 		"required":["name","item","unit","amount"]}}},"required":["date","total","lines"]}`))
 
 // ask makes the one call and reads the tool's answer into out. Words instead of the tool are a failure.
@@ -145,10 +145,15 @@ func (r *Reader) receipt(ctx context.Context, q *store.Queries, row store.GetSup
 	out.Lines = []contract.SupplyReceiptLine{}
 	for _, l := range said.Lines {
 		line := contract.SupplyReceiptLine{Name: domain.SupplyName(l.Name), Unit: domain.SupplyUnit(l.Unit), Amount: l.Amount}
+		// Two packs of what we weigh, and no weight on the receipt: the person fills it in.
+		weightless := false
 		if i := items.named(l.Item); i != nil {
+			if i.Unit == domain.Gram && line.Unit != domain.Gram {
+				weightless, line.Amount = true, 0
+			}
 			line.ItemID, line.Unit = i.ID.String(), i.Unit
 		}
-		if line.Name == "" || line.Unit == "" || line.Amount < 1 || line.Amount > 9_999_999 {
+		if line.Name == "" || line.Unit == "" || line.Amount < 1 && !weightless || line.Amount > 9_999_999 {
 			continue
 		}
 		// The same thing twice on a receipt is one line of ours.

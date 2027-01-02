@@ -23,6 +23,7 @@ import (
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/push"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/store"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/supply"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/telemetry"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/weather"
 )
 
@@ -87,47 +88,52 @@ type Deps struct {
 	Files *files.Storage
 	// Push sends chat's notifications; nil (no VAPID keys) sends none.
 	Push *push.Sender
+	// Telemetry gets how many phones each message reached; nil sends nothing.
+	Telemetry *telemetry.Client
 	// Assistant runs the Assistant's turns; nil (no OpenRouter key) runs none.
 	Assistant TurnRunner
 	// SupplyReader reads Supply's receipts; nil runs none.
 	SupplyReader SupplyReader
 }
 
-// Schedule is one job on v2's cron, with when it runs in each environment; nil is never.
+// Schedule is one job on v2's cron, with when it runs in each environment.
 type Schedule struct {
 	ID                  string
-	Production, Staging river.PeriodicSchedule
+	Production, Staging domain.Timing
 	Args                func(env string) river.JobArgs
 	// OnStart also runs it as the worker starts (after each deploy).
 	OnStart bool
+	// Shown in the Office's Automations, view only (task 173); its ID is then its job's kind.
+	Shown bool
 }
 
-// Schedules is v2's whole cron, in one place: a new one is a line here. Railway runs them
-// (JOBS_SCHEDULE); a laptop's worker runs only what is queued.
+func (s Schedule) timing(env string) domain.Timing {
+	if env == "prod" {
+		return s.Production
+	}
+	return s.Staging
+}
+
+// Schedules is v2's whole cron, in one place: a new one is a line here, or in domain.MessageSchedules
+// when it is a message a business can move or turn off. Railway runs them (JOBS_SCHEDULE); a laptop's
+// worker runs only what is queued.
 var Schedules = []Schedule{
-	{ID: "cleanup", Production: Every(time.Hour), Staging: DailyAt(4),
-		Args: func(string) river.JobArgs { return CleanupArgs{} }},
+	// What chat says by itself, each at its business's own times. On start: what a deploy held up.
+	{ID: "messages", Production: domain.AllDayEvery(5), Staging: domain.AllDayEvery(5), OnStart: true,
+		Args: func(string) river.JobArgs { return MessagesArgs{} }},
 	// Every 20 minutes around store hours; it also fills v1's weather_hourly, so the old cron
 	// website is turned off once this runs (task 076). Staging: once a day, every area.
-	{ID: "weather", Production: Every(20 * time.Minute), Staging: DailyAt(21),
+	{ID: "weather", Production: domain.AllDayEvery(20), Staging: domain.DailyAt(21, 0), Shown: true,
 		Args: func(env string) river.JobArgs { return WeatherArgs{All: env != "prod"} }},
-	// What chat says by itself (Step 74).
-	{ID: "day_summary", Production: At{23, 30}, Staging: At{23, 30},
-		Args: func(string) river.JobArgs { return DaySummaryArgs{} }},
-	{ID: "pay_total", Production: At{8, 0}, Staging: At{8, 0},
-		Args: func(string) river.JobArgs { return PayTotalArgs{} }},
-	// Supply in VIP (tasks 151, 158): what runs out soon, and Mondays the stock check.
-	{ID: "supply_warning", Production: At{8, 0}, Staging: At{8, 0},
-		Args: func(string) river.JobArgs { return SupplyWarningArgs{} }},
-	{ID: "supply_reminder", Production: At{8, 0}, Staging: At{8, 0},
-		Args: func(string) river.JobArgs { return SupplyReminderArgs{} }},
+	{ID: "cleanup", Production: domain.AllDayEvery(60), Staging: domain.DailyAt(4, 0), Shown: true,
+		Args: func(string) river.JobArgs { return CleanupArgs{} }},
 	// The owner's Developer cards (task 123): the morning's checks, Mondays the usage.
-	{ID: "developer", Production: At{8, 0}, Staging: At{8, 0},
+	{ID: "developer", Production: domain.DailyAt(8, 0), Staging: domain.DailyAt(8, 0), Shown: true,
 		Args: func(env string) river.JobArgs { return DeveloperArgs{Backups: env == "prod"} }},
 	// The old Developer channel into the owner's Inbox (task 138). Gone once production ran it.
-	{ID: "move_developer", Production: At{8, 0}, Staging: At{8, 0}, OnStart: true,
+	{ID: "move_developer", Production: domain.DailyAt(8, 0), Staging: domain.DailyAt(8, 0), OnStart: true,
 		Args: func(string) river.JobArgs { return MoveDeveloperArgs{} }},
-	{ID: "release", Production: At{9, 0}, Staging: At{9, 0}, OnStart: true,
+	{ID: "release", Production: domain.DailyAt(9, 0), Staging: domain.DailyAt(9, 0), OnStart: true, Shown: true,
 		Args: func(string) river.JobArgs { return ReleaseArgs{} }},
 }
 
@@ -141,10 +147,7 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 		return ChatThreadPushQueue(river.ClientFromContext[pgx.Tx](ctx))
 	}}
 	river.AddWorker(workers, &WeatherWorker{Fetcher: d.Weather, Events: events})
-	river.AddWorker(workers, &DaySummaryWorker{Events: events})
-	river.AddWorker(workers, &PayTotalWorker{Events: events})
-	river.AddWorker(workers, &SupplyWarningWorker{Market: supply.Market{Queries: d.Queries}, Events: events})
-	river.AddWorker(workers, &SupplyReminderWorker{Events: events})
+	river.AddWorker(workers, &MessagesWorker{Messages: Messages{Queries: d.Queries, Market: supply.Market{Queries: d.Queries}, Events: events}})
 	river.AddWorker(workers, &DeveloperWorker{Events: events})
 	river.AddWorker(workers, &MoveDeveloperWorker{Events: events})
 	release := &ReleaseWorker{Events: events}
@@ -153,8 +156,12 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 	}
 	river.AddWorker(workers, release)
 	river.AddWorker(workers, &CleanupWorker{Queries: d.Queries, Files: d.Files})
-	river.AddWorker(workers, &ChatPushWorker{Queries: d.Queries, Push: d.Push})
-	river.AddWorker(workers, &ChatThreadPushWorker{Queries: d.Queries, Push: d.Push})
+	pushes := Pushes{Queries: d.Queries, Push: d.Push, Telemetry: d.Telemetry}
+	river.AddWorker(workers, &ChatPushWorker{Pushes: pushes, Again: func(ctx context.Context, args ChatPushRetryArgs) error {
+		return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error { return Insert(ctx, river.ClientFromContext[pgx.Tx](ctx), tx, args) })
+	}})
+	river.AddWorker(workers, &ChatPushRetryWorker{Pushes: pushes})
+	river.AddWorker(workers, &ChatThreadPushWorker{Pushes: pushes})
 	queues := map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 5}}
 	if d.Assistant != nil {
 		river.AddWorker(workers, &AssistantTurnWorker{Runner: d.Assistant})
@@ -169,20 +176,17 @@ func NewWorker(pool *pgxpool.Pool, d Deps, env string, schedule bool) (*Client, 
 
 	var periodic []*river.PeriodicJob
 	for _, s := range Schedules {
-		when := s.Staging
-		if env == "prod" {
-			when = s.Production
+		if !schedule {
+			break
 		}
-		if !schedule || when == nil {
-			continue
-		}
-		periodic = append(periodic, river.NewPeriodicJob(when,
+		periodic = append(periodic, river.NewPeriodicJob(s.timing(env),
 			func() (river.JobArgs, *river.InsertOpts) { return s.Args(env), nil },
 			&river.PeriodicJobOpts{ID: s.ID, RunOnStart: s.OnStart}))
 	}
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Schema:       Schema,
 		Hooks:        dueNow,
+		Middleware:   []rivertype.Middleware{newRunLog(d.Queries, env)},
 		Queues:       queues,
 		Workers:      workers,
 		PeriodicJobs: periodic,
@@ -223,34 +227,6 @@ func (w *WeatherWorker) Work(ctx context.Context, j *river.Job[WeatherArgs]) err
 	return err
 }
 
-// DaySummaryArgs posts each store's day to its chat, at night.
-type DaySummaryArgs struct{}
-
-func (DaySummaryArgs) Kind() string { return "day_summary" }
-
-type DaySummaryWorker struct {
-	river.WorkerDefaults[DaySummaryArgs]
-	Events chatevent.Poster
-}
-
-func (w *DaySummaryWorker) Work(ctx context.Context, _ *river.Job[DaySummaryArgs]) error {
-	return w.Events.DaySummaries(ctx, time.Now().In(domain.WIB))
-}
-
-// PayTotalArgs posts a pay period's total to VIP the morning after it ends.
-type PayTotalArgs struct{}
-
-func (PayTotalArgs) Kind() string { return "pay_total" }
-
-type PayTotalWorker struct {
-	river.WorkerDefaults[PayTotalArgs]
-	Events chatevent.Poster
-}
-
-func (w *PayTotalWorker) Work(ctx context.Context, _ *river.Job[PayTotalArgs]) error {
-	return w.Events.PayTotals(ctx, time.Now())
-}
-
 // DeveloperArgs posts the morning's checks to the owner's Inbox; Backups where there is one (prod).
 type DeveloperArgs struct {
 	Backups bool `json:"backups"`
@@ -282,7 +258,8 @@ func (w *MoveDeveloperWorker) Work(ctx context.Context, _ *river.Job[MoveDevelop
 }
 
 // CleanupArgs drops what is only kept for a while: Idempotency-Keys after 24 hours (017e), the
-// Assistant's chats after 30 days (135), what was read on a receipt (158).
+// Assistant's chats after 30 days (135), what was read on a receipt (158), the schedules' runs (173),
+// who got each notification (176).
 type CleanupArgs struct{}
 
 func (CleanupArgs) Kind() string { return "cleanup" }
@@ -307,6 +284,15 @@ func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 		return err
 	}
 	if _, err := w.Queries.DeleteOldSupplyReceipts(ctx); err != nil {
+		return err
+	}
+	if _, err := w.Queries.DeleteOldAssistantDictations(ctx); err != nil {
+		return err
+	}
+	if _, err := w.Queries.DeleteOldScheduleRuns(ctx); err != nil {
+		return err
+	}
+	if _, err := w.Queries.DeleteOldPushSends(ctx); err != nil {
 		return err
 	}
 	messages, err := w.Queries.DeleteOldAssistantMessages(ctx)
@@ -340,37 +326,4 @@ func (w *CleanupWorker) deleteOldPhotos(ctx context.Context) error {
 		}
 	}
 	return w.Files.Delete(ctx, files.Purposes["assistant_photo"].Bucket, paths)
-}
-
-// Every runs on the clock's own multiples (every 20 minutes: :00, :20, :40 WIB), not
-// counted from whenever the worker started.
-type Every time.Duration
-
-func (e Every) Next(now time.Time) time.Time {
-	d := time.Duration(e)
-	return now.In(domain.WIB).Truncate(d).Add(d)
-}
-
-// At runs once a day at Hour:Minute (WIB).
-type At struct{ Hour, Minute int }
-
-func (a At) Next(now time.Time) time.Time {
-	now = now.In(domain.WIB)
-	next := time.Date(now.Year(), now.Month(), now.Day(), a.Hour, a.Minute, 0, 0, domain.WIB)
-	if !next.After(now) {
-		next = next.AddDate(0, 0, 1)
-	}
-	return next
-}
-
-// DailyAt runs once a day at hour (WIB).
-type DailyAt int
-
-func (h DailyAt) Next(now time.Time) time.Time {
-	now = now.In(domain.WIB)
-	next := time.Date(now.Year(), now.Month(), now.Day(), int(h), 0, 0, 0, domain.WIB)
-	if !next.After(now) {
-		next = next.AddDate(0, 0, 1)
-	}
-	return next
 }

@@ -359,36 +359,6 @@ func (q *Queries) ListChatTenants(ctx context.Context) ([]pgtype.UUID, error) {
 	return items, nil
 }
 
-const listPayTenants = `-- name: ListPayTenants :many
-SELECT id, pay_frequency FROM tenants
-`
-
-type ListPayTenantsRow struct {
-	ID           pgtype.UUID
-	PayFrequency string
-}
-
-// Every tenant and its pay schedule, for the pay total.
-func (q *Queries) ListPayTenants(ctx context.Context) ([]ListPayTenantsRow, error) {
-	rows, err := q.db.Query(ctx, listPayTenants)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListPayTenantsRow
-	for rows.Next() {
-		var i ListPayTenantsRow
-		if err := rows.Scan(&i.ID, &i.PayFrequency); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const payoutTotal = `-- name: PayoutTotal :one
 SELECT payout_pay($1::uuid)::bigint AS total
 `
@@ -448,33 +418,34 @@ func (q *Queries) RainHours(ctx context.Context, arg RainHoursParams) ([]RainHou
 }
 
 const storeDayTotals = `-- name: StoreDayTotals :many
-SELECT d.id, d.tenant_id, d.store_id, d.date,
+SELECT d.id, d.store_id, s.name AS store, d.date,
     COALESCE((SELECT sum(i.quantity) FROM store_orders o JOIN store_order_items i ON i.order_id = o.id
         WHERE o.daily_summary_id = d.id AND o.deleted_at IS NULL), 0)::bigint AS cups,
     COALESCE((SELECT sum(o.total_amount) FROM store_orders o WHERE o.daily_summary_id = d.id AND o.deleted_at IS NULL), 0)::bigint AS sales
-FROM store_daily_summaries d
-WHERE d.date BETWEEN $1::date AND $2::date
+FROM store_daily_summaries d JOIN stores s ON s.id = d.store_id
+WHERE d.tenant_id = $1 AND d.date BETWEEN $2::date AND $3::date
 ORDER BY d.store_id, d.date
 `
 
 type StoreDayTotalsParams struct {
+	TenantID pgtype.UUID
 	FromDate pgtype.Date
 	ToDate   pgtype.Date
 }
 
 type StoreDayTotalsRow struct {
-	ID       pgtype.UUID
-	TenantID pgtype.UUID
-	StoreID  pgtype.UUID
-	Date     pgtype.Date
-	Cups     int64
-	Sales    int64
+	ID      pgtype.UUID
+	StoreID pgtype.UUID
+	Store   string
+	Date    pgtype.Date
+	Cups    int64
+	Sales   int64
 }
 
-// Every store day from from_date to to_date, its cups and sales from its orders (a day still open
+// A business's store days from from_date to to_date, each with its cups and sales from its orders (a day still open
 // has no totals written yet), for the nightly summary.
 func (q *Queries) StoreDayTotals(ctx context.Context, arg StoreDayTotalsParams) ([]StoreDayTotalsRow, error) {
-	rows, err := q.db.Query(ctx, storeDayTotals, arg.FromDate, arg.ToDate)
+	rows, err := q.db.Query(ctx, storeDayTotals, arg.TenantID, arg.FromDate, arg.ToDate)
 	if err != nil {
 		return nil, err
 	}
@@ -484,8 +455,8 @@ func (q *Queries) StoreDayTotals(ctx context.Context, arg StoreDayTotalsParams) 
 		var i StoreDayTotalsRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.TenantID,
 			&i.StoreID,
+			&i.Store,
 			&i.Date,
 			&i.Cups,
 			&i.Sales,

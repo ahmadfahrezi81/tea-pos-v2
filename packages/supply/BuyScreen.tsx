@@ -25,7 +25,7 @@ import {
     type SupplyItem,
     type SupplyReceipt,
 } from "./supply";
-import { useAmount, useLeftAmount, useUnitWord, type Unit } from "./words";
+import { stepOf, useAmount, useLeftAmount, useUnitWord, type Unit } from "./words";
 
 /** Something bought that is not on our list yet. */
 type NewLine = { key: string; name: string; unit: Unit; amount: number | null };
@@ -85,7 +85,9 @@ function BuyForm({ items }: { items: SupplyItem[] }) {
                 : undefined,
     };
     const lines: SupplyBuy["lines"] = bought.flatMap(({ key, name, unit, amount, ours }) =>
-        amount ? [ours ? { itemId: key, amount } : { new: { name, unit }, amount }] : [],
+        amount
+            ? [ours ? { itemId: key, amount } : { new: { name, unit, watched: true }, amount }]
+            : [],
     );
     /** Lines added, or their number changed; at 0 one goes back to the list. */
     const put = (some: Line[]) =>
@@ -95,7 +97,7 @@ function BuyForm({ items }: { items: SupplyItem[] }) {
                 ...some.filter((x) => !all.some((l) => l.key === x.key)),
             ].filter((l) => l.amount !== 0),
         );
-    const line = (i: SupplyItem, amount: number): Line => ({
+    const line = (i: SupplyItem, amount: number | null): Line => ({
         key: i.id,
         name: i.name,
         unit: i.unit as Unit,
@@ -106,13 +108,13 @@ function BuyForm({ items }: { items: SupplyItem[] }) {
         // The next item slides under the finger: a double tap must not add that one too.
         if (at - tapped.current < 400) return;
         tapped.current = at;
-        put([line(i, 1)]);
+        put([line(i, stepOf(i.unit))]);
         setTyped("");
     };
     const fill = (r: SupplyReceipt, photo: string) => {
         const ours = r.lines.filter((l) => l.itemId && order.includes(l.itemId));
         const read = new Map(ours.map((l) => [l.itemId!, l.amount]));
-        put(rows.flatMap((i) => (read.has(i.id) ? [line(i, read.get(i.id)!)] : [])));
+        put(rows.flatMap((i) => (read.has(i.id) ? [line(i, read.get(i.id) || null)] : [])));
         setUnknown(
             r.lines.filter((l) => !ours.includes(l)).map((l, n) => ({ key: `${r.id}:${n}`, ...l })),
         );
@@ -219,7 +221,9 @@ function BuyForm({ items }: { items: SupplyItem[] }) {
                 onClose={() => setNaming((s) => ({ ...s, open: false }))}
                 initial={typed.trim()}
                 onAdd={(name, unit) => {
-                    put([{ key: crypto.randomUUID(), name, unit, amount: 1, ours: false }]);
+                    put([
+                        { key: crypto.randomUUID(), name, unit, amount: stepOf(unit), ours: false },
+                    ]);
                     setTyped("");
                     setNaming((s) => ({ ...s, open: false }));
                 }}

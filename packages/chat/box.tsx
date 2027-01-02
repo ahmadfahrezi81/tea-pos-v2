@@ -4,6 +4,7 @@ import { Sheet, SheetChoice } from "@tea-pos/ui/Sheet";
 import { AtSign, Camera, Image as ImageIcon, Plus, Store, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
+import { askingAt } from "./asking";
 import { useGrowingBox } from "./messages";
 import type { OutPhoto } from "./outbox";
 
@@ -13,32 +14,57 @@ import type { OutPhoto } from "./outbox";
 export const TOOL =
     "flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-gray-700 active:opacity-60 disabled:opacity-40";
 
-/** The text, where its caret is, and putting things in at it. */
+/**
+ * The text, what it asks for at the caret, and putting things in there. The caret itself is no state:
+ * moving it, or dragging a selection, draws nothing again.
+ */
 export function useTyped(initial: () => string) {
-    const [text, setText] = useState(initial);
-    const [caret, setCaret] = useState(0);
+    const [text, setTyped] = useState(initial);
+    const [asking, setAsking] = useState("");
+    const caret = useRef(0);
     const box = useGrowingBox(text);
+    const setText: typeof setTyped = (next) => {
+        setTyped(next);
+        setAsking("");
+        // Words that come by themselves: what is put in next goes after them.
+        caret.current = Infinity;
+    };
+    /** The caret moved; the text stays as it is. */
+    const moved = (now: string, at: number) => {
+        caret.current = at;
+        setAsking(askingAt(now, at));
+    };
+    const type = (now: string, at: number) => {
+        setTyped(now);
+        moved(now, at);
+    };
     // Puts `add` at `at`, in place of the `cut` characters before it, and the caret after it.
-    const insert = (add: string, at: number, cut = 0) => {
+    const insert = (add: string, where: number, cut = 0) => {
+        const at = Math.min(where, text.length);
         const next = text.slice(0, at - cut) + add + text.slice(at);
         const to = at - cut + add.length;
-        setText(next);
-        setCaret(to);
+        type(next, to);
         box.current?.focus();
         requestAnimationFrame(() => box.current?.setSelectionRange(to, to));
     };
     return {
         text,
         setText,
+        asking,
         caret,
-        setCaret,
+        moved,
+        type,
         box,
         insert,
         mention: (name: string) =>
-            insert(`@${name} `, caret, caret - text.slice(0, caret).lastIndexOf("@")),
+            insert(
+                `@${name} `,
+                caret.current,
+                caret.current - text.slice(0, caret.current).lastIndexOf("@"),
+            ),
         /** A word of its own where the caret last was, a space on both sides. */
         word: (add: string) => {
-            const at = caret || text.length;
+            const at = caret.current || text.length;
             insert(`${/(^|\s)$/.test(text.slice(0, at)) ? "" : " "}${add} `, at);
         },
         // The @ button: an @ where the caret is (a space before it if needed), and the names show.
@@ -46,7 +72,7 @@ export function useTyped(initial: () => string) {
             const el = box.current;
             if (!el) return;
             el.focus();
-            const at = document.activeElement === el ? caret : text.length;
+            const at = document.activeElement === el ? caret.current : text.length;
             const before = text.slice(0, at);
             insert(before === "" || /\s$/.test(before) ? "@" : " @", at);
         },
@@ -54,50 +80,60 @@ export function useTyped(initial: () => string) {
 }
 
 /**
- * The box's own text is see-through; `lit` under it draws the same text with each @name lit (a
- * textarea cannot colour part of itself). Colour and background only, so every letter keeps its place.
+ * The phone's own text box, its letters drawn by the phone: typing, selecting and scrolling never wait
+ * for the app. `lit` is the same text with a tint behind each @name, drawn under it only when there is
+ * one (a textarea cannot colour part of itself); while talking it is the text itself, its new words
+ * fading in.
  */
 export function BoxText({
-    typed: { text, setText, setCaret, box },
+    typed: { text, moved, type, box },
     lit,
     placeholder,
     maxLength,
+    readOnly,
     onType,
 }: {
     typed: ReturnType<typeof useTyped>;
     lit: ReactNode;
     placeholder: string;
     maxLength: number;
+    /** While talking: the words come by themselves, the newest in sight. */
+    readOnly?: boolean;
     onType?: (text: string) => void;
 }) {
     const under = useRef<HTMLDivElement>(null);
     return (
         <div className="relative">
-            <div
-                ref={under}
-                aria-hidden
-                className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-1 py-2.5 text-[16px] leading-5 text-gray-900"
-            >
-                {lit}
-                {"\u200b"}
-            </div>
+            {(readOnly || typeof lit !== "string") && (
+                <div
+                    ref={(el) => {
+                        under.current = el;
+                        if (el && box.current) el.scrollTop = box.current.scrollTop;
+                    }}
+                    aria-hidden
+                    className={`pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-1 py-2.5 text-[16px] leading-5 ${readOnly ? "text-gray-900" : "text-transparent"}`}
+                >
+                    {lit}
+                    {"\u200b"}
+                </div>
+            )}
             <textarea
                 ref={box}
                 data-chat-box
                 rows={1}
                 value={text}
                 maxLength={maxLength}
-                onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+                readOnly={readOnly}
+                onSelect={(e) => moved(e.currentTarget.value, e.currentTarget.selectionStart)}
                 onScroll={(e) => {
                     if (under.current) under.current.scrollTop = e.currentTarget.scrollTop;
                 }}
                 onChange={(e) => {
-                    setText(e.target.value);
-                    setCaret(e.target.selectionStart);
+                    type(e.target.value, e.target.selectionStart);
                     onType?.(e.target.value);
                 }}
                 placeholder={placeholder}
-                className="relative block h-10 max-h-32 w-full resize-none bg-transparent px-1 py-2.5 text-[16px] leading-5 text-transparent caret-gray-900 outline-none placeholder:text-gray-600"
+                className={`relative block max-h-32 w-full resize-none bg-transparent px-1 py-2.5 text-[16px] leading-5 caret-gray-900 outline-none placeholder:text-gray-600 ${text ? "field-sizing-content min-h-10" : "h-10"} ${readOnly ? "text-transparent" : "text-gray-900"}`}
             />
         </div>
     );

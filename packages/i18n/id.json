@@ -14,6 +14,7 @@
         "disabled": "Nonaktif",
         "cancel": "Batal",
         "save": "Simpan",
+        "done": "Selesai",
         "back": "Kembali",
         "close": "Tutup",
         "logout": "Logout",
@@ -88,6 +89,14 @@
         "cameraState": {
             "granted": "Diizinkan",
             "prompt": "Ditanyakan saat kamu mengambil foto",
+            "denied": "Diblokir: ketuk untuk lihat cara mengizinkannya",
+            "unsupported": "HP ini tidak bisa memakainya di sini"
+        },
+        "microphone": "Mikrofon",
+        "microphoneEachTime": "iPhone bertanya lagi setiap kali aplikasi dibuka",
+        "microphoneState": {
+            "granted": "Diizinkan",
+            "prompt": "Ditanyakan saat kamu bicara ke Asisten",
             "denied": "Diblokir: ketuk untuk lihat cara mengizinkannya",
             "unsupported": "HP ini tidak bisa memakainya di sini"
         }
@@ -246,6 +255,8 @@
         "task_not_due": "Tugas ini tidak ada di daftar hari ini.",
         "bad_days": "Pilih paling banyak 62 hari, yang awal sebelum yang akhir.",
         "tick_closed": "Hanya centang hari ini yang bisa dibatalkan.",
+        "schedule_not_found": "Jadwal ini tidak bisa diubah.",
+        "schedule_times": "Pilih jam yang boleh untuk pesan ini, yang terakhir setelah yang pertama.",
         "store_required": "Pilih toko dulu.",
         "too_large": "Ini terlalu besar untuk dikirim.",
         "too_many_requests": "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.",
@@ -272,6 +283,7 @@
         "preview_changed": "Beberapa sudah berubah sejak ditampilkan. Lihat lagi sebelum memutuskan.",
         "assistant_busy": "Asisten masih menjawab. Tunggu sebentar, lalu tanya lagi.",
         "assistant_daily_limit": "Batas Assistant hari ini sudah habis. Besok bisa lagi.",
+        "dictation_unavailable": "Dikte sedang tidak bisa dipakai. Ketik dulu, atau coba lagi.",
         "assistant_not_found": "Itu tidak ditemukan. Mungkin sudah lebih dari 30 hari.",
         "preview_expired": "Kartu ini sudah berakhir. Tanya Asisten lagi.",
         "payout_settled": "Pembayaran ini sudah dibayar atau dilewati, jadi keputusannya tidak bisa diubah.",
@@ -421,6 +433,10 @@
         "androidCamera2": "Atur {site} ke Izinkan kalau tertulis diblokir.",
         "iphoneNotifications": "Buka Pengaturan → Notifikasi, cari aplikasinya, dan nyalakan Izinkan Notifikasi.",
         "iphoneCamera": "Buka Pengaturan → Safari → Kamera, lalu pilih Tanya atau Izinkan.",
+        "titleMicrophone": "Izinkan mikrofon",
+        "androidMicrophone1": "Buka Chrome, ketuk ⋮, lalu Setelan → Setelan situs → Mikrofon. (Setelan HP → Aplikasi → Chrome → Izin → Mikrofon juga harus diizinkan.)",
+        "androidMicrophone2": "Atur {site} ke Izinkan kalau tertulis diblokir.",
+        "iphoneMicrophone": "Buka Pengaturan → Safari → Mikrofon, lalu pilih Tanya atau Izinkan.",
         "again": "Kembali ke aplikasi dan coba lagi.",
         "openInChrome": "Buka di Chrome",
         "openInChromeSub": "Chrome bisa menanyakannya di sana. Mengizinkannya di sana juga mengizinkan aplikasinya.",
@@ -431,5 +447,18 @@
         "today": "Hari ini",
         "nothing": "Tidak ada tugas hari ini",
         "nothingBody": "Tugasmu hari ini muncul di sini."
+    },
+    "pushAsk": {
+        "title": "Nyalakan notifikasi",
+        "body": "Langsung tahu kalau ada pesan, hujan akan turun, atau gajimu dibayar.",
+        "turnOn": "Nyalakan",
+        "notNow": "Nanti saja",
+        "done": "Notifikasi sudah nyala",
+        "failed": "Notifikasi belum bisa dinyalakan",
+        "failedDetail": "Coba lagi nanti.",
+        "stillOff": "Notifikasi masih mati",
+        "blockedTitle": "HP kamu memblokir notifikasi",
+        "blockedBody": "Kamu tidak dikabari soal pesan, hujan, atau gajimu. Izinkan sekali di pengaturan HP.",
+        "how": "Lihat caranya"
     }
 }

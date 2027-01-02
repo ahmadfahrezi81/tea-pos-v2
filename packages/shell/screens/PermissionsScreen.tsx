@@ -2,13 +2,15 @@ import { pushState, turnPushOff, type PushState } from "@tea-pos/api-client/push
 import { useT } from "@tea-pos/i18n/react";
 import { Switch } from "@tea-pos/ui/form/Switch";
 import {
-    askCamera,
+    askFor,
+    isInstalled,
+    isIPhone,
     permissionState,
     showPermissionHelp,
     type PermissionState,
 } from "@tea-pos/ui/permissions";
-import { Bell, Camera } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Bell, Camera, Mic } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { rowIcon, SettingsRow } from "../frame/Settings";
 import { useTurnPushOn } from "../session/push";
@@ -30,12 +32,10 @@ export function PermissionsScreen() {
     const tenant = useTenant()?.tenant;
     const offByManager = !!tenant?.pushOff;
     const [push, setPush] = useState<PushState | null>(null);
-    const [camera, setCamera] = useState<PermissionState | null>(null);
     const [busy, setBusy] = useState(false);
     const on = useTurnPushOn(setPush);
     useEffect(() => {
         void pushState().then(setPush);
-        void permissionState("camera").then(setCamera);
     }, []);
     return (
         <div className="bg-white rounded-2xl px-4 py-1">
@@ -56,9 +56,7 @@ export function PermissionsScreen() {
                             : undefined
                     }
                     right={
-                        offByManager ? (
-                            <span />
-                        ) : push === "on" || push === "off" ? (
+                        !offByManager && (push === "on" || push === "off") ? (
                             <Switch
                                 on={push === "on"}
                                 label={t("account.chatNotifications")}
@@ -73,27 +71,50 @@ export function PermissionsScreen() {
                                         .finally(() => setBusy(false));
                                 }}
                             />
-                        ) : undefined
+                        ) : push === "blocked" && !offByManager ? undefined : (
+                            <span />
+                        )
                     }
                 />
             )}
-            <SettingsRow
-                icon={<Camera {...rowIcon} />}
-                label={t("account.camera")}
-                sublabel={camera ? t(`account.cameraState.${camera}`) : undefined}
-                onClick={
-                    camera === "denied"
-                        ? () => showPermissionHelp("camera", "blocked")
-                        : camera === "prompt"
-                          ? () =>
-                                void askCamera().then(async (yes) => {
-                                    if (!yes) showPermissionHelp("camera", "notAsked");
-                                    setCamera(await permissionState("camera"));
-                                })
-                          : undefined
-                }
-                right={camera === "granted" || camera === "unsupported" ? <span /> : undefined}
-            />
+            <DeviceRow kind="camera" icon={<Camera {...rowIcon} />} />
+            <DeviceRow kind="microphone" icon={<Mic {...rowIcon} />} />
         </div>
+    );
+}
+
+/** The camera or the microphone: what the phone says, and a tap asks for it or shows how to allow it. */
+function DeviceRow({ kind, icon }: { kind: "camera" | "microphone"; icon: ReactNode }) {
+    const t = useT();
+    const [state, setState] = useState<PermissionState | null>(null);
+    useEffect(() => {
+        void permissionState(kind).then(setState);
+    }, [kind]);
+    const ask = async () => {
+        if (!(await askFor(kind))) showPermissionHelp(kind, "notAsked");
+        setState(await permissionState(kind));
+    };
+    const taps = {
+        granted: undefined,
+        unsupported: undefined,
+        denied: () => showPermissionHelp(kind, "blocked"),
+        prompt: () => void ask(),
+    };
+    // An iPhone forgets it each time a Home Screen app closes (WebKit bug 327237).
+    const eachTime = kind === "microphone" && state === "prompt" && isIPhone() && isInstalled();
+    return (
+        <SettingsRow
+            icon={icon}
+            label={t(`account.${kind}`)}
+            sublabel={
+                eachTime
+                    ? t("account.microphoneEachTime")
+                    : state
+                      ? t(`account.${kind}State.${state}`)
+                      : undefined
+            }
+            onClick={state ? taps[state] : undefined}
+            right={state === "granted" || state === "unsupported" ? <span /> : undefined}
+        />
     );
 }

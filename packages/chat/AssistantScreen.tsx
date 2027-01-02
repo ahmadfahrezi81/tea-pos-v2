@@ -71,6 +71,7 @@ import { PhotoGrid, Photos } from "./photos";
 import { ScreenCard } from "./screens";
 import { takePlace, useChannelScroll, useEarlier, useLeaveAtTop } from "./scroll";
 import { Working } from "./steps";
+import { canRecord, MicButton, Said, Talking, useDictation } from "./talking";
 import { groupTurns, type Turn } from "./turns";
 
 const MAX_LENGTH = 2000;
@@ -251,6 +252,7 @@ function AssistantChat() {
                 saving={ask.isPending ? ask.variables.text : ""}
                 closed={closed}
                 working={working}
+                mic={!!chat.data?.dictation && canRecord()}
                 onSend={put}
                 down={away ? { fresh, go: toBottom } : undefined}
             />
@@ -468,6 +470,7 @@ function AskBox({
     saving,
     closed,
     working,
+    mic,
     onSend,
     down,
 }: {
@@ -477,12 +480,13 @@ function AskBox({
     saving: string;
     closed: boolean;
     working: boolean;
+    mic: boolean;
     onSend: (question: Omit<Asked, "at">) => void;
     down?: { fresh: number; go: () => void };
 }) {
     const t = useT();
     const typed = useTyped(() => readDraft(draft));
-    const { text, setText, caret, box } = typed;
+    const { text, setText, asking, box } = typed;
     const [photos, setPhotos] = useState<OutPhoto[]>([]);
     // Whom the list's taps meant: two people can have one name.
     const [picked, setPicked] = useState<Tagged[]>([]);
@@ -491,7 +495,7 @@ function AskBox({
     const askable = useAskableStores(office);
     const everyone = useEveryone(office && text.includes("@"));
     const names = [...everyone, ...picked].map((p) => p.name);
-    const asked = askedName(text.slice(0, caret), names);
+    const asked = askedName(asking, names);
     const found =
         asked === undefined
             ? []
@@ -509,6 +513,33 @@ function AskBox({
             },
         }),
         [setText],
+    );
+    const dictation = useDictation({
+        text,
+        setText: (words) => setText(words.slice(0, MAX_LENGTH)),
+    });
+    const send = () => {
+        if (dictation.justEnded()) return;
+        onSend({
+            text: text.trim(),
+            photos,
+            tagged: [
+                ...storesIn(text, stores),
+                ...taggedIn<Tagged>(text, everyone, picked).map(({ id, name }) => ({ id, name })),
+            ].slice(0, MAX_TAGGED),
+        });
+        setText("");
+        setPhotos([]);
+        setPicked([]);
+        setStores([]);
+    };
+    const typedText = dictation.on ? text.slice(0, dictation.typed) : text;
+    const lit = withMentions(
+        typedText,
+        names,
+        true,
+        "",
+        stores.map((s) => s.name),
     );
     // What waits to be saved is kept too, so closing the app right after Send loses nothing.
     const unsaved = text || saving;
@@ -548,54 +579,63 @@ function AskBox({
                             />
                             <BoxText
                                 typed={typed}
-                                lit={withMentions(
-                                    text,
-                                    names,
-                                    true,
-                                    "",
-                                    stores.map((s) => s.name),
-                                )}
+                                lit={
+                                    dictation.on ? (
+                                        <>
+                                            {lit}
+                                            <Said
+                                                text={text.slice(typedText.length)}
+                                                tidying={dictation.state === "tidying"}
+                                            />
+                                        </>
+                                    ) : (
+                                        lit
+                                    )
+                                }
+                                readOnly={dictation.on}
                                 maxLength={MAX_LENGTH}
-                                placeholder={t("chat.askAssistant")}
+                                placeholder={t(
+                                    dictation.on ? "chat.listening" : "chat.askAssistant",
+                                )}
                             />
                             <div className="flex items-center gap-1.5">
-                                <AddPhotos
-                                    room={MAX_PHOTOS - photos.length}
-                                    onAdd={(more) => setPhotos((now) => [...now, ...more])}
-                                />
-                                {office && (
+                                {dictation.on ? (
+                                    <Talking dictation={dictation} />
+                                ) : (
                                     <>
-                                        <MentionButton onClick={typed.atSign} />
-                                        <StoreButton
-                                            stores={askable}
-                                            onPick={(s) => {
-                                                setStores((now) => [...now, s]);
-                                                typed.word(s.name);
-                                            }}
+                                        <AddPhotos
+                                            room={MAX_PHOTOS - photos.length}
+                                            onAdd={(more) => setPhotos((now) => [...now, ...more])}
+                                        />
+                                        {office && (
+                                            <>
+                                                <MentionButton onClick={typed.atSign} />
+                                                <StoreButton
+                                                    stores={askable}
+                                                    onPick={(s) => {
+                                                        setStores((now) => [...now, s]);
+                                                        typed.word(s.name);
+                                                    }}
+                                                />
+                                            </>
+                                        )}
+                                        {mic && (
+                                            <MicButton
+                                                onClick={() => void dictation.start()}
+                                                // A question not saved yet may still come back into the box.
+                                                disabled={
+                                                    dictation.state === "starting" || !!saving
+                                                }
+                                            />
+                                        )}
+                                        <SendButton
+                                            box={box}
+                                            disabled={working || !(text.trim() || photos.length)}
+                                            onSend={send}
+                                            className={`${mic ? "" : "ml-auto"} bg-violet-600`}
                                         />
                                     </>
                                 )}
-                                <SendButton
-                                    box={box}
-                                    disabled={working || !(text.trim() || photos.length)}
-                                    onSend={() => {
-                                        onSend({
-                                            text: text.trim(),
-                                            photos,
-                                            tagged: [
-                                                ...storesIn(text, stores),
-                                                ...taggedIn<Tagged>(text, everyone, picked).map(
-                                                    ({ id, name }) => ({ id, name }),
-                                                ),
-                                            ].slice(0, MAX_TAGGED),
-                                        });
-                                        setText("");
-                                        setPhotos([]);
-                                        setPicked([]);
-                                        setStores([]);
-                                    }}
-                                    className="ml-auto bg-violet-600"
-                                />
                             </div>
                         </>
                     )}

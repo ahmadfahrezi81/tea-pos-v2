@@ -85,8 +85,10 @@ func supplyRecipe(ctx context.Context, q *store.Queries, caller auth.Caller) (*c
 		return nil, err
 	}
 	out.Body.UpdatedAt, out.Body.UpdatedBy = tsz(r.UpdatedAt), r.UpdatedBy
-	out.Body.Groups, _, err = supply.ReadRecipe(r.Groups, func(id string) bool {
-		return slices.ContainsFunc(items, func(i store.ListSupplyItemsRow) bool { return i.ID.String() == id })
-	})
+	units := make(map[string]string, len(items))
+	for _, i := range items {
+		units[i.ID.String()] = i.Unit
+	}
+	out.Body.Groups, _, err = supply.ReadRecipe(r.Groups, func(id string) string { return units[id] })
 	return out, err
 }

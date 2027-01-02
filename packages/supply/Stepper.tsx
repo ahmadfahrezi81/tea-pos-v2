@@ -11,6 +11,7 @@ export function Stepper({
     label,
     value,
     small = false,
+    step = 1,
     onChange,
 }: {
     /** Its word, after the number. */
@@ -19,6 +20,8 @@ export function Stepper({
     value: number | null;
     /** At the end of a list's row. */
     small?: boolean;
+    /** How far − and + go; more than 1 also gives the number more room. */
+    step?: number;
     onChange: (v: number | null) => void;
 }) {
     const t = useT();
@@ -27,7 +30,7 @@ export function Stepper({
     const less = (
         <button
             type="button"
-            onClick={() => move(-1)}
+            onClick={() => move(-step)}
             disabled={!value}
             aria-label={`${t("supply.lessButton")}, ${label}`}
             className={button}
@@ -38,7 +41,7 @@ export function Stepper({
     const more = (
         <button
             type="button"
-            onClick={() => move(1)}
+            onClick={() => move(step)}
             aria-label={`${t("supply.moreButton")}, ${label}`}
             className={button}
         >
@@ -49,6 +52,7 @@ export function Stepper({
         <NumberInput
             overwrite
             small={small}
+            wide={step > 1}
             unit={unit}
             label={label}
             value={value}

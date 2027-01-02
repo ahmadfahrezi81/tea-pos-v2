@@ -1,5 +1,64 @@
 [
     {
+        "version": "2027.01.2",
+        "date": "2027-01-02",
+        "apps": ["backoffice"],
+        "lines": {
+            "en": [
+                "You can now talk to the Assistant: tap the microphone, and it tidies up your words.",
+                "VIP now hears the same day when something in Supply runs low, new items too.",
+                "Notifications now reach you more reliably, and the app reminds you while they are off.",
+                "You can now see what the app sends by itself and where it goes: More, Settings, Automations.",
+                "You can now count something in Supply in grams, like loose tea."
+            ],
+            "id": [
+                "Kamu sekarang bisa bicara ke Asisten: ketuk mikrofon, kata-katamu dirapikan otomatis.",
+                "VIP sekarang dikabari di hari yang sama kalau ada barang di Supply yang hampir habis, barang baru juga.",
+                "Notifikasi sekarang lebih pasti sampai, dan aplikasi mengingatkanmu selama masih mati.",
+                "Kamu sekarang bisa melihat apa yang dikirim aplikasi sendiri dan ke mana: Lainnya, Settings, Otomatis.",
+                "Kamu sekarang bisa menghitung barang di Supply per gram, misalnya teh."
+            ]
+        }
+    },
+    {
+        "version": "2027.01.2",
+        "date": "2027-01-02",
+        "apps": ["center"],
+        "lines": {
+            "en": [
+                "You can now talk to the Assistant: tap the microphone, and it tidies up your words.",
+                "VIP now hears the same day when something in Supply runs low, new items too.",
+                "You can now count something in Supply in grams, like loose tea.",
+                "Typing and selecting text in chats is smoother.",
+                "Notifications now reach you more reliably, and the app reminds you while they are off."
+            ],
+            "id": [
+                "Kamu sekarang bisa bicara ke Asisten: ketuk mikrofon, kata-katamu dirapikan otomatis.",
+                "VIP sekarang dikabari di hari yang sama kalau ada barang di Supply yang hampir habis, barang baru juga.",
+                "Kamu sekarang bisa menghitung barang di Supply per gram, misalnya teh.",
+                "Mengetik dan memilih teks di chat sekarang lebih lancar.",
+                "Notifikasi sekarang lebih pasti sampai, dan aplikasi mengingatkanmu selama masih mati."
+            ]
+        }
+    },
+    {
+        "version": "2027.01.2",
+        "date": "2027-01-02",
+        "apps": ["seller"],
+        "lines": {
+            "en": [
+                "You can now talk to the Assistant: tap the microphone, and it tidies up your words.",
+                "Typing and selecting text in chats is smoother.",
+                "Notifications now reach you more reliably, and the app reminds you while they are off."
+            ],
+            "id": [
+                "Kamu sekarang bisa bicara ke Asisten: ketuk mikrofon, kata-katamu dirapikan otomatis.",
+                "Mengetik dan memilih teks di chat sekarang lebih lancar.",
+                "Notifikasi sekarang lebih pasti sampai, dan aplikasi mengingatkanmu selama masih mati."
+            ]
+        }
+    },
+    {
         "version": "2027.01.1",
         "date": "2027-01-01",
         "apps": ["seller", "backoffice"],

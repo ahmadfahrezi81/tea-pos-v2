@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/dictation"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/httpx"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/idem"
@@ -22,6 +23,8 @@ import (
 type Deps struct {
 	// Docs serves /docs and /openapi.yaml: on a laptop only.
 	Docs bool
+	// Env is config.Env: which of the system's schedules run here, and when.
+	Env string
 	// DB runs Idempotent writes in their own transaction (internal/idem).
 	DB       *pgxpool.Pool
 	Queries  *store.Queries
@@ -37,6 +40,8 @@ type Deps struct {
 	AssistantKey string
 	// AssistantDailyCap is what a business's Assistant may cost in a day, in US dollars; 0 refuses every question.
 	AssistantDailyCap float64
+	// Dictation writes down what is said to the Assistant; nil (no key) shows no mic.
+	Dictation *dictation.Client
 	// Telemetry sends the apps' events and errors to PostHog; nil sends nothing.
 	Telemetry *telemetry.Client
 	// Flags defaults to Telemetry's; tests pass their own.
@@ -90,6 +95,7 @@ func NewAPI(mux *http.ServeMux, d Deps) huma.API {
 	registerFinance(api, d)
 	registerCatalog(api, d)
 	registerSupply(api, d)
+	registerSchedules(api, d)
 	registerTestLogin(api, d)
 	registerAssistant(api, mux, d)
 	registerMCP(mux, d)

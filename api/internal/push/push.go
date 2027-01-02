@@ -6,9 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 )
@@ -42,10 +44,18 @@ type Message struct {
 	Icon string `json:"icon,omitempty"`
 	// Badge: the person's unread total, for the app's icon even with the app closed (task 079).
 	Badge int `json:"badge"`
+	// Renotify rings again while the Tag's line is still on the screen; without it, it updates quietly.
+	Renotify bool `json:"renotify,omitempty"`
 }
 
 // ErrGone: the phone dropped this subscription (404 or 410); delete it.
 var ErrGone = errors.New("push subscription gone")
+
+// ErrRefused: the push service will not take it, now or later. Any other error may pass.
+var ErrRefused = errors.New("push refused")
+
+// sendTimeout: one push service that does not answer must not hold up the other phones.
+const sendTimeout = 10 * time.Second
 
 // Send pushes m to one phone. topic replaces an undelivered push with the same topic at the push
 // service, so a phone that was off gets the latest, not fifteen.
@@ -57,6 +67,8 @@ func (s *Sender) Send(ctx context.Context, sub Subscription, m Message, topic st
 	if err != nil {
 		return err
 	}
+	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
+	defer cancel()
 	resp, err := webpush.SendNotificationWithContext(ctx, body, &webpush.Subscription{
 		Endpoint: sub.Endpoint,
 		Keys:     webpush.Keys{P256dh: sub.P256dh, Auth: sub.Auth},
@@ -76,8 +88,10 @@ func (s *Sender) Send(ctx context.Context, sub Subscription, m Message, topic st
 	switch {
 	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone:
 		return ErrGone
-	case resp.StatusCode >= 300:
+	case resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusRequestTimeout:
 		return errors.New("push service: " + resp.Status)
+	case resp.StatusCode >= 300:
+		return fmt.Errorf("%w: %s", ErrRefused, resp.Status)
 	}
 	return nil
 }

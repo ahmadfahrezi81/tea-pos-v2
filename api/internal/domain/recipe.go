@@ -78,3 +78,12 @@ func RecipeCups(amount, holds string) float64 {
 	}
 	return cups
 }
+
+// RecipeGrams is what a cup takes of something counted in grams: "2 g", or only a number. 0: not known.
+func RecipeGrams(amount string) float64 {
+	n, in := typedAmount(amount)
+	if in != "g" && in != "" || n > 10_000 {
+		return 0
+	}
+	return Round3(n)
+}

@@ -4,6 +4,7 @@
         "claimTypes": "Jenis Klaim",
         "schedule": "Jadwal Gaji",
         "chatChannels": "Channel chat",
+        "automations": "Otomatis",
         "newCommissionType": "Jenis Komisi Baru",
         "editCommissionType": "Ubah Jenis Komisi",
         "newClaimType": "Jenis Klaim Baru",

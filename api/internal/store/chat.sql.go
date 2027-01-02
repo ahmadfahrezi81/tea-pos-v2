@@ -589,7 +589,7 @@ SELECT m.id, m.metadata, m.created_at, coalesce(u.full_name, '')::text AS author
 FROM chat_messages m
 LEFT JOIN users u ON u.id = m.author_id
 WHERE m.channel_id = $1 AND m.deleted_at IS NULL AND m.author_type <> 'assistant' AND m.metadata ? 'link'
-  AND m.metadata->'link'->>'kind' <> 'whats_new'
+  AND m.metadata->'link'->>'kind' NOT IN ('whats_new', 'permissions')
   AND m.created_at > coalesce((SELECT cc.cleared_at FROM chat_channels cc WHERE cc.id = $1), '-infinity')
   -- A reply in a thread whose first message was deleted is out of sight too.
   AND NOT (m.in_thread AND EXISTS (SELECT 1 FROM chat_messages r WHERE r.id = m.thread_root_id AND r.deleted_at IS NOT NULL))

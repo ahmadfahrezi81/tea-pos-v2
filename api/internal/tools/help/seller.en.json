@@ -270,6 +270,17 @@
                     "System posts what the app sees by itself: each store's weather for the day, pay, and what's new.",
                     "Its cards keep themselves up to date; what changes goes in their thread, and that notifies the chat."
                 ]
+            },
+            {
+                "id": "talk",
+                "title": "Talk to the Assistant",
+                "points": [
+                    "Tap the microphone in the Assistant's box and talk: your words show while you talk.",
+                    "After Stop it tidies up your words: no um, nothing twice.",
+                    "Nothing is sent by itself: read it, fix it, then send.",
+                    "It stops by itself after a minute."
+                ],
+                "if": "If the phone doesn't let it listen: check Account → Permissions → Microphone. An iPhone asks again each time you open the app."
             }
         ]
     },
@@ -298,8 +309,9 @@
                 "title": "Permissions",
                 "points": [
                     "Account → Permissions shows what this phone allows.",
-                    "Chat notifications: turn them on here; on an iPhone, install the app first.",
-                    "Camera: needed for opening, closing and receipt photos; when blocked, tap it to see how to allow it."
+                    "Chat notifications: turn them on here; on an iPhone, install the app first. While they are off, the app asks once a day and reminds you in your Inbox.",
+                    "Camera: needed for opening, closing and receipt photos; when blocked, tap it to see how to allow it.",
+                    "Microphone: needed for talking to the Assistant."
                 ],
                 "if": "If something stays blocked: allow it in the phone's settings for this site, then come back."
             }

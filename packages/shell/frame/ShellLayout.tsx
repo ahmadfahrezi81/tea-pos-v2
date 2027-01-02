@@ -10,6 +10,7 @@ import { ToastHost } from "@tea-pos/ui/toast";
 import { PermissionHelpHost } from "./PermissionHelp";
 
 import { ErrorSheetHost } from "./ErrorSheet";
+import { PushAskHost } from "./PushAsk";
 import { MoreHorizontal, type LucideIcon } from "lucide-react";
 
 import { avatar } from "@tea-pos/ui/avatarUrl";
@@ -100,6 +101,7 @@ function ShellLayout({ tabs }: { tabs: AppTab[] }) {
             )}
             <ToastHost />
             <PermissionHelpHost />
+            {ready && !maintenance && <PushAskHost />}
             <ErrorSheetHost />
         </TenantProvider>
     );
@@ -126,11 +128,6 @@ function Frame({
     useEffect(() => {
         if (channelList) void clearReadNotifications(channelList).catch(() => {});
     }, [channelList]);
-    useEffect(() => {
-        // Loaded after the first screen.
-        if (here)
-            void import("@tea-pos/api-client/push").then((m) => m.renewPush()).catch(() => {});
-    }, [here]);
     const root = slug ? `/${slug}` : "/";
     const under = (path: string) => (path ? `${root}/${path}` : root);
     const tabs: Tab[] = slug

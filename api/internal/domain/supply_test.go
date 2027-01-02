@@ -8,7 +8,7 @@ import (
 
 func TestSupplyUnit(t *testing.T) {
 	for said, want := range map[string]string{
-		"Karung": "sack", " pak ": "pack", "botol": "bottle", "dus": "box", "buah": "pcs", "kg": "", "gram": "", "cups": "", "": "",
+		"Karung": "sack", " pak ": "pack", "botol": "bottle", "dus": "box", "buah": "pcs", "kg": "", "gram": "gram", "G": "gram", "cups": "", "": "",
 	} {
 		if got := SupplyUnit(said); got != want {
 			t.Errorf("%q is %q, want %q", said, got, want)
@@ -23,7 +23,7 @@ func TestSupplyUnitMeant(t *testing.T) {
 	}{
 		{"pcs", "pack", true}, {"buah", "bottle", true}, {"pak", "bottle", true}, {"botol", "pack", true},
 		{"pack", "pack", false}, {"box", "pack", false}, {"karung", "pack", false}, {"pcs", "pcs", false},
-		{"pack", "pcs", false}, {"kg", "pack", false}, {"", "pack", false},
+		{"pack", "pcs", false}, {"kg", "pack", false}, {"", "pack", false}, {"pcs", "gram", false}, {"gram", "pack", false},
 	} {
 		if got := SupplyUnitMeant(c.said, c.own); got != c.want {
 			t.Errorf("%q of what is counted by the %s: %v", c.said, c.own, got)
@@ -115,18 +115,18 @@ func TestSupplyPerCup(t *testing.T) {
 		"only the last 4 together":       {0.05, []SupplyCount{first, week(1, 0, 0), week(2, 40, 100), week(3, 80, 100), week(4, 20, 0), week(5, 60, 100)}, 0.06, false},
 		"nothing sold":                   {0.05, []SupplyCount{first, {At: day(8, 9), Counted: 50}}, 0.05, false},
 	} {
-		got := SupplyPerCup(c.recipe, c.counts)
+		got := SupplyPerCup(c.recipe, "pack", c.counts)
 		if math.Abs(got.Takes-c.takes) > 1e-9 || got.Apart() != c.apart {
 			t.Errorf("%s: %+v, want %v", name, got, c.takes)
 		}
 	}
 	// 20 typed for 25 and put right the same day: only the 25 counts, and it takes in what the 20 had.
 	typo := []SupplyCount{first, {At: day(8, 9), Counted: 20, Cups: 990}, {At: day(8, 10), Counted: 40, Cups: 10}}
-	if got := SupplyPerCup(0.05, typo).Takes; math.Abs(got-0.06) > 1e-9 {
+	if got := SupplyPerCup(0.05, "pack", typo).Takes; math.Abs(got-0.06) > 1e-9 {
 		t.Errorf("a typo and its fix: %v", got)
 	}
 	// The same on the very first day.
-	if got := SupplyPerCup(0.05, []SupplyCount{{At: day(1, 8), Counted: 10}, first, week(1, 40, 0)}).Takes; math.Abs(got-0.06) > 1e-9 {
+	if got := SupplyPerCup(0.05, "pack", []SupplyCount{{At: day(1, 8), Counted: 10}, first, week(1, 40, 0)}).Takes; math.Abs(got-0.06) > 1e-9 {
 		t.Errorf("the first count put right: %v", got)
 	}
 }

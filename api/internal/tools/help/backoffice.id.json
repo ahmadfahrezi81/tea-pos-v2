@@ -125,7 +125,7 @@
                 "title": "Stok menipis",
                 "points": [
                     "Merah artinya menipis: cukup untuk kurang dari 3 hari. Admin bisa mengubah angkanya: Supply, tombol ⋮ di samping pencarian, lalu Stok menipis. Angkanya sama untuk semua barang.",
-                    "Mau VIP dikabari di pagi hari? Tekan barangnya, ⋯ di atas, Ubah barang, lalu nyalakan Kabari VIP kalau hampir habis.",
+                    "VIP dikabari di hari yang sama kalau ada barang yang hampir habis. Barang baru langsung dikabari. Untuk menyalakan atau mematikannya: tekan barangnya, ⋯ di atas, Ubah barang, Kabari VIP kalau hampir habis.",
                     "VIP juga dikabari kalau sebelum hari libur sisanya kurang dari seminggu, dan kalau harganya naik."
                 ],
                 "if": "Kalau tertulis Hanya kalau harganya naik: tidak ada minuman yang memakainya, atau belum pernah dihitung, jadi aplikasi tidak tahu cukup untuk berapa lama."
@@ -172,7 +172,7 @@
                 "title": "Resep",
                 "points": [
                     "Supply, tombol ⋮ di samping pencarian, lalu Resep. Tambah satu baris untuk tiap isi satu cup, dengan kata-kata sendiri: Gula, 40 g, satu pak isi 1 kg.",
-                    "Centang barangnya, satu atau beberapa. Lalu baris itu menunjukkan satu pak kira-kira cukup untuk berapa cups.",
+                    "Centang barangnya, satu atau beberapa. Lalu baris itu menunjukkan satu pak kira-kira cukup untuk berapa cups. Barang yang dihitung per gram cukup gramnya saja, misalnya 2 g.",
                     "\"Secukupnya\" atau catatan juga boleh. Baris dikelompokkan, dan nama kelompoknya bebas.",
                     "Supply mulai dari resep; lalu cek stok yang membetulkannya. Tea-Center tidak pernah melihatnya."
                 ]
@@ -300,8 +300,21 @@
                 "title": "Sistem",
                 "points": [
                     "Sistem mengirim hal yang dilihat aplikasi sendiri: cuaca tiap toko hari itu, gaji, dan yang baru.",
-                    "Kartunya selalu diperbarui sendiri; perubahannya masuk ke thread-nya, dan itu memberi tahu chat."
+                    "Kartunya selalu diperbarui sendiri; perubahannya masuk ke thread-nya, dan itu memberi tahu chat.",
+                    "Apa yang dikirim, kapan, dan ke mana: Lainnya, Settings, Otomatis. Di sana terlihat apakah sudah terkirim, dan admin bisa mematikannya atau memilih jam lain.",
+                    "Yang dikirim karena ada kejadian, seperti pembayaran gaji, juga ada di sana. Itu selalu nyala."
                 ]
+            },
+            {
+                "id": "talk",
+                "title": "Bicara ke Asisten",
+                "points": [
+                    "Ketuk mikrofon di kotak Asisten lalu bicara: kata-katamu muncul selagi kamu bicara.",
+                    "Setelah Stop, kata-katamu dirapikan: tanpa eh dan tanpa pengulangan.",
+                    "Tidak ada yang terkirim sendiri: baca, betulkan, lalu kirim.",
+                    "Berhenti sendiri setelah satu menit."
+                ],
+                "if": "Kalau HP tidak mengizinkannya mendengar: cek Akun → Izin → Mikrofon. iPhone bertanya lagi setiap kali aplikasi dibuka."
             }
         ]
     }

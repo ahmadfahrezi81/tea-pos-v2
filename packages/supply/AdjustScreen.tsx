@@ -10,7 +10,7 @@ import { useState } from "react";
 import { ItemIcon } from "./icons";
 import { Stepper } from "./Stepper";
 import { guessOf, isBelow, useSaveCheck, useSupply, type SupplyItem } from "./supply";
-import { useAmount, useUnitWord } from "./words";
+import { stepOf, useAmount, useUnitWord } from "./words";
 
 /** How many are left of one item, to put right, up or down; never a purchase. */
 export function AdjustScreen({ id }: { id: string }) {
@@ -50,7 +50,7 @@ function Adjust({ item: i }: { item: SupplyItem }) {
                         <p className="text-base text-gray-900">{question}</p>
                     </div>
                 </div>
-                <Stepper label={question} value={value} onChange={setTyped} />
+                <Stepper step={stepOf(i.unit)} label={question} value={value} onChange={setTyped} />
             </div>
             {now !== null && value !== now && (
                 <p className="px-1 text-[15px] text-gray-900">

@@ -156,6 +156,8 @@ export function localHour(value: DateInput = new Date()): number {
 const DAY_STYLES = {
     /** `Oct` */
     month: { month: "short" },
+    /** `Thu` */
+    weekday: { weekday: "short" },
     /** `22` */
     day: { day: "numeric" },
     /** `22 Oct` */

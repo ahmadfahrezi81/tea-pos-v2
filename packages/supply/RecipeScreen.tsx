@@ -16,6 +16,7 @@ import {
     useRecipe,
     useSaveRecipe,
     useSupply,
+    type SupplyItem,
     type SupplyRecipe,
     type SupplyRecipeGroup,
     type SupplyRecipeLine,
@@ -123,21 +124,28 @@ function LineRow({ line, at }: { line: SupplyRecipeLine; at: { group: number; li
 }
 
 /** Which items a line is, when it does not say so itself, and what the app makes of its amounts. */
-function useLineWords({ what, items = [], cups, again }: SupplyRecipeLine) {
+function useLineWords({ what, items = [], cups, grams, again }: SupplyRecipeLine) {
     const t = useT();
+    const locale = useLocale();
     const amount = useAmount();
     const mine = useSupply().data?.items.filter((i) => items.includes(i.id)) ?? [];
     const units = new Set(mine.map((i) => i.unit));
     const same = mine.length === 1 && mine[0]!.name.toLowerCase() === what.toLowerCase();
     const one = units.size === 1 ? amount(1, mine[0]!.unit) : t("supply.oneOf");
-    const about = t(cups === 1 ? "supply.aboutCup" : "supply.aboutCups")
-        .replace("{one}", one)
-        .replace("{n}", formatCount(cups ?? 0));
+    const about = [
+        cups &&
+            t(cups === 1 ? "supply.aboutCup" : "supply.aboutCups")
+                .replace("{one}", one)
+                .replace("{n}", formatCount(cups)),
+        grams && t("supply.cupTakes").replace("{n}", grams.toLocaleString(locale)),
+    ]
+        .filter(Boolean)
+        .join(". ");
     return {
         names: same ? "" : mine.map((i) => i.name).join(", "),
         says: again
             ? t("supply.lineAgain")
-            : cups
+            : about
               ? items.length
                   ? about
                   : `${about}. ${t("supply.lineLoose")}`
@@ -150,11 +158,10 @@ function useLineWords({ what, items = [], cups, again }: SupplyRecipeLine) {
 /** What sells by the cup and has no amount here: the stock checks work it out. */
 function NotInIt({ recipe }: { recipe: SupplyRecipe }) {
     const t = useT();
-    const known = new Set(
-        recipe.groups.flatMap((g) => g.lines.flatMap((l) => (l.cups ? (l.items ?? []) : []))),
-    );
-    const missing =
-        useSupply().data?.items.filter((i) => i.products?.length && !known.has(i.id)) ?? [];
+    const lines = recipe.groups.flatMap((g) => g.lines);
+    const known = (i: SupplyItem) =>
+        lines.some((l) => l.items?.includes(i.id) && (i.unit === "gram" ? l.grams : l.cups));
+    const missing = useSupply().data?.items.filter((i) => i.products?.length && !known(i)) ?? [];
     if (!missing.length) return null;
     return (
         <p className="px-1 text-[15px] text-gray-900">

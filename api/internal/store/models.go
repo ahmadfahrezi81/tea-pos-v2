@@ -69,6 +69,14 @@ type AssistantChat struct {
 	ThreadID  pgtype.UUID
 }
 
+type AssistantDictation struct {
+	ID        pgtype.UUID
+	TenantID  pgtype.UUID
+	UserID    pgtype.UUID
+	Cost      pgtype.Numeric
+	CreatedAt pgtype.Timestamptz
+}
+
 type AssistantMessage struct {
 	ID         pgtype.UUID
 	Seq        pgtype.Int8
@@ -391,6 +399,20 @@ type PushOff struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type PushSend struct {
+	ID             pgtype.UUID
+	TenantID       pgtype.UUID
+	MessageID      pgtype.UUID
+	UserID         pgtype.UUID
+	SubscriptionID pgtype.UUID
+	App            pgtype.Text
+	Result         string
+	Detail         string
+	Tries          int16
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+}
+
 type PushSubscription struct {
 	ID         pgtype.UUID
 	UserID     pgtype.UUID
@@ -445,6 +467,30 @@ type RiverRiverQueue struct {
 	Metadata  []byte
 	PausedAt  pgtype.Timestamptz
 	UpdatedAt pgtype.Timestamptz
+}
+
+type ScheduleRun struct {
+	ID         pgtype.UUID
+	TenantID   pgtype.UUID
+	Schedule   string
+	DueAt      pgtype.Timestamptz
+	StartedAt  pgtype.Timestamptz
+	FinishedAt pgtype.Timestamptz
+	Ok         bool
+	Tries      int16
+	Sent       int32
+	Names      []string
+}
+
+type ScheduleSetting struct {
+	TenantID     pgtype.UUID
+	Schedule     string
+	IsOn         bool
+	FromMinute   int16
+	UntilMinute  int16
+	EveryMinutes int16
+	UpdatedBy    pgtype.UUID
+	UpdatedAt    pgtype.Timestamptz
 }
 
 type Session struct {

@@ -5,7 +5,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -68,87 +67,106 @@ func date(t time.Time) pgtype.Date {
 	return pgtype.Date{Time: time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC), Valid: true}
 }
 
-// DaySummaries posts each store's day on day (WIB): cups and sales, against the day before and
-// the 7 days before it. Once per day, however often it runs.
-func (p Poster) DaySummaries(ctx context.Context, day time.Time) error {
-	q := store.New(p.Pool)
-	rows, err := q.StoreDayTotals(ctx, store.StoreDayTotalsParams{FromDate: date(day.AddDate(0, 0, -7)), ToDate: date(day)})
+// Said is what a message's run did: how many were sent, and about what (items, stores).
+type Said struct {
+	Sent  int
+	Names []string
+}
+
+// add counts a message that was posted, not one that was there already.
+func (s *Said) add(posted bool, names ...string) {
+	if posted {
+		s.Sent++
+		s.Names = append(s.Names, names...)
+	}
+}
+
+// DaySummaries posts each of a business's stores' day on day (WIB): cups and sales, against the day
+// before and the 7 days before it. Once per day, however often it runs.
+func (p Poster) DaySummaries(ctx context.Context, tenant pgtype.UUID, day time.Time) (Said, error) {
+	var said Said
+	day = day.In(domain.WIB)
+	rows, err := store.New(p.Pool).StoreDayTotals(ctx, store.StoreDayTotalsParams{TenantID: tenant, FromDate: date(day.AddDate(0, 0, -7)), ToDate: date(day)})
 	if err != nil {
-		return err
+		return said, err
 	}
 	today := day.Format(time.DateOnly)
-	byStore := map[pgtype.UUID][]store.StoreDayTotalsRow{}
-	for _, r := range rows {
-		byStore[r.StoreID] = append(byStore[r.StoreID], r)
-	}
-	posted := 0
-	for _, days := range byStore {
-		var this *store.StoreDayTotalsRow
-		var prev any
-		var sum, n int64
-		for i, r := range days {
-			switch d := r.Date.Time.Format(time.DateOnly); {
-			case d == today:
-				this = &days[i]
-			default:
-				sum += r.Cups
-				n++
-				if d == day.AddDate(0, 0, -1).Format(time.DateOnly) {
-					prev = r.Cups
-				}
-			}
+	// Rows come a store at a time.
+	for len(rows) > 0 {
+		n := 1
+		for n < len(rows) && rows[n].StoreID == rows[0].StoreID {
+			n++
 		}
-		if this == nil {
+		days := rows[:n]
+		rows = rows[n:]
+		this := days[len(days)-1]
+		if this.Date.Time.Format(time.DateOnly) != today {
 			continue
+		}
+		var prev any
+		var sum int64
+		before := days[:len(days)-1]
+		for _, r := range before {
+			sum += r.Cups
+			if r.Date.Time.Format(time.DateOnly) == day.AddDate(0, 0, -1).Format(time.DateOnly) {
+				prev = r.Cups
+			}
 		}
 		data := map[string]any{
 			"dayId": this.ID.String(), "storeId": this.StoreID.String(), "date": today,
 			"link": Link{Kind: LinkDay, ID: this.ID.String()},
 			"cups": this.Cups, "sales": this.Sales, "prevCups": prev,
 		}
-		if n > 0 {
-			data["avgCups"] = float64(sum) / float64(n)
+		if len(before) > 0 {
+			data["avgCups"] = float64(sum) / float64(len(before))
 		}
-		ok, err := p.post(ctx, Event{Tenant: this.TenantID, Where: Store(this.StoreID), Type: DaySummary, Data: data, Key: "day:" + today})
+		ok, err := p.post(ctx, Event{Tenant: tenant, Where: Store(this.StoreID), Type: DaySummary, Data: data, Key: "day:" + today})
 		if err != nil {
-			return fmt.Errorf("day summary %s: %w", this.ID, err)
+			return said, fmt.Errorf("day summary %s: %w", this.ID, err)
 		}
-		if ok {
-			posted++
-		}
+		said.add(ok, this.Store)
 	}
-	slog.InfoContext(ctx, "day summaries", "posted", posted)
-	return nil
+	return said, nil
 }
 
-// PayTotals posts, the morning after a pay period ends, what it owes in all to VIP.
-func (p Poster) PayTotals(ctx context.Context, now time.Time) error {
+// PayTotal posts, the morning after a pay period ends, what it owes in all to VIP.
+func (p Poster) PayTotal(ctx context.Context, tenant pgtype.UUID, now time.Time) (Said, error) {
+	var said Said
 	q := store.New(p.Pool)
 	yesterday := now.In(domain.WIB).AddDate(0, 0, -1)
-	tenants, err := q.ListPayTenants(ctx)
+	frequency, err := q.GetPayFrequency(ctx, tenant)
 	if err != nil {
-		return err
+		return said, err
 	}
-	for _, t := range tenants {
-		start, end, err := domain.PayWindow(yesterday, t.PayFrequency)
-		if err != nil {
-			return err
-		}
-		if end.Format(time.DateOnly) != yesterday.Format(time.DateOnly) {
-			continue
-		}
-		data, _, err := periodData(ctx, q, t.ID, start, end)
-		if err != nil {
-			return err
-		}
-		if data == nil {
-			continue
-		}
-		if _, err := p.post(ctx, payTotal(t.ID, start, data)); err != nil {
-			return fmt.Errorf("pay total %s: %w", t.ID, err)
-		}
+	start, end, err := domain.PayWindow(yesterday, frequency)
+	if err != nil || end.Format(time.DateOnly) != yesterday.Format(time.DateOnly) {
+		return said, err
 	}
-	return nil
+	data, _, err := periodData(ctx, q, tenant, start, end)
+	if err != nil || data == nil {
+		return said, err
+	}
+	ok, err := p.post(ctx, payTotal(tenant, start, data))
+	said.add(ok)
+	return said, err
+}
+
+// PushReminders tells each person with notifications on nowhere that they are off, in their Inbox.
+func (p Poster) PushReminders(ctx context.Context, tenant pgtype.UUID, now time.Time) (Said, error) {
+	var said Said
+	people, err := store.New(p.Pool).PeopleWithoutPush(ctx, tenant)
+	if err != nil {
+		return said, err
+	}
+	for _, u := range people {
+		ok, err := p.post(ctx, Event{Tenant: tenant, Where: Inbox(u.ID), Type: PushReminder, Key: "push_reminder:" + now.In(domain.WIB).Format(time.DateOnly),
+			Data: map[string]any{"link": Link{Kind: LinkPermissions, ID: "all"}}})
+		if err != nil {
+			return said, err
+		}
+		said.add(ok, u.FullName)
+	}
+	return said, nil
 }
 
 // NewestRelease is What's new's newest version (notes, else the embedded file), or "".

@@ -12,6 +12,7 @@ import (
 
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/auth"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/config"
+	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/dictation"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/files"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/handler"
 	"github.com/ahmadfahrezi81/tea-pos-v2/api/internal/jobs"
@@ -63,6 +64,7 @@ func main() {
 	mux := http.NewServeMux()
 	handler.NewAPI(mux, handler.Deps{
 		Docs:              cfg.Env == "local",
+		Env:               cfg.Env,
 		DB:                db,
 		Queries:           q,
 		Sessions:          auth.NewSessions(q),
@@ -70,6 +72,7 @@ func main() {
 		TestLoginKey:      cfg.TestLoginKey,
 		AssistantKey:      cfg.AssistantSigningKey,
 		AssistantDailyCap: cfg.AssistantDailyCap,
+		Dictation:         dictation.New(cfg.SonioxKey, cfg.OpenRouterKey, cfg.AssistantModels, cfg.AssistantHosts),
 		Telemetry:         tel,
 		Files:             files.NewStorage(cfg.SupabaseURL, cfg.SupabaseSecretKey),
 		Jobs:              inserter,

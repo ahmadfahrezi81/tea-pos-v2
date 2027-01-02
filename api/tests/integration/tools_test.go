@@ -406,7 +406,8 @@ var notForTools = reasons(map[string][]string{
 	"Bank details never reach the model.":                                                         {"listPayStaff"},
 	"Another tool answers the same: waiting, approve, day, find.":                                 {"countPayPending", "reviewDay", "getDaySessions", "getStoreSettings"},
 	"What the screens do by themselves.":                                                          {"getHealth", "getMe", "sendEvents", "chatTyping", "chatMessageSeen", "readChat", "previewChatLink"},
-	"The Assistant's own chat.":                                                                   {"askAssistant", "listAssistantMessages", "listAssistantStores", "readAssistant", "rateAssistant", "confirmAssistantCard", "cancelAssistantCard"},
+	"What the app sends by itself is an admin's to change on its page, where its runs show.":      {"listSchedules", "getSchedule", "updateSchedule"},
+	"The Assistant's own chat.":                                                                   {"askAssistant", "listAssistantMessages", "listAssistantStores", "readAssistant", "rateAssistant", "confirmAssistantCard", "cancelAssistantCard", "startAssistantDictation", "writeAssistantRecording", "recapAssistantDictation"},
 })
 
 func reasons(by map[string][]string) map[string]string {

@@ -222,20 +222,26 @@ func (q *Queries) EndSupplyMarketTold(ctx context.Context, arg EndSupplyMarketTo
 
 const endSupplyTold = `-- name: EndSupplyTold :exec
 UPDATE supply_told t SET ended_at = $1
-WHERE t.tenant_id = $2 AND t.ended_at IS NULL AND (t.reason = 'low' OR t.reason LIKE 'holiday:%')
+WHERE t.tenant_id = $2 AND t.ended_at IS NULL AND t.told_at < $3 AND (t.reason = 'low' OR t.reason LIKE 'holiday:%')
     AND (EXISTS (SELECT 1 FROM supply_entries e WHERE e.item_id = t.item_id AND e.deleted_at IS NULL AND e.created_at > t.told_at)
-        OR (t.item_id = ANY($3::uuid[]) AND EXISTS (SELECT 1 FROM supply_checks k WHERE k.item_id = t.item_id AND k.deleted_at IS NULL AND k.at > t.told_at)))
+        OR (t.item_id = ANY($4::uuid[]) AND EXISTS (SELECT 1 FROM supply_checks k WHERE k.item_id = t.item_id AND k.deleted_at IS NULL AND k.at > t.told_at)))
 `
 
 type EndSupplyToldParams struct {
 	Now      pgtype.Timestamptz
 	TenantID pgtype.UUID
+	Before   pgtype.Timestamptz
 	Enough   []pgtype.UUID
 }
 
 // low and holiday end when the item was bought since, or counted since and enough is there.
 func (q *Queries) EndSupplyTold(ctx context.Context, arg EndSupplyToldParams) error {
-	_, err := q.db.Exec(ctx, endSupplyTold, arg.Now, arg.TenantID, arg.Enough)
+	_, err := q.db.Exec(ctx, endSupplyTold,
+		arg.Now,
+		arg.TenantID,
+		arg.Before,
+		arg.Enough,
+	)
 	return err
 }
 
@@ -390,6 +396,17 @@ type KeepSupplySpendingParams struct {
 func (q *Queries) KeepSupplySpending(ctx context.Context, arg KeepSupplySpendingParams) error {
 	_, err := q.db.Exec(ctx, keepSupplySpending, arg.CheckID, arg.TenantID)
 	return err
+}
+
+const keepsSupply = `-- name: KeepsSupply :one
+SELECT EXISTS (SELECT 1 FROM supply_items WHERE tenant_id = $1 AND deleted_at IS NULL)
+`
+
+func (q *Queries) KeepsSupply(ctx context.Context, tenantID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, keepsSupply, tenantID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const lastStockCheck = `-- name: LastStockCheck :one

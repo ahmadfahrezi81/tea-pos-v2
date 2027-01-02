@@ -125,7 +125,7 @@
                 "title": "Low stock",
                 "points": [
                     "Red means low: less than 3 days left. An admin can change the number: Supply, the ⋮ button next to the search, then Low stock. It is the same for every item.",
-                    "Want VIP to get a message in the morning? Tap the item, ⋯ at the top, Edit item, then turn on Tell VIP when it's low.",
+                    "VIP gets a message when an item gets low, the same day. New items have this on. To turn it on or off: tap the item, ⋯ at the top, Edit item, Tell VIP when it's low.",
                     "VIP then also hears when less than a week is left before a holiday, and when its price goes up."
                 ],
                 "if": "If the button says Only when its price goes up: no drink uses the item, or it was never counted, so the app can't tell how long it lasts."
@@ -172,7 +172,7 @@
                 "title": "The recipe",
                 "points": [
                     "Supply, the ⋮ button next to the search, then Recipe. Add a line for what goes in one cup, in your own words: Sugar, 40 g, one pack holds 1 kg.",
-                    "Tick which supply it is, one or several. The line then says how many cups one pack is about enough for.",
+                    "Tick which supply it is, one or several. The line then says how many cups one pack is about enough for. Something counted in grams needs only its grams, like 2 g.",
                     "\"To taste\" or a note is fine too. Lines go in groups you name yourself.",
                     "Supply starts from the recipe; the stock checks then correct it. The Tea-Center never sees it."
                 ]
@@ -300,8 +300,21 @@
                 "title": "System",
                 "points": [
                     "System posts what the app sees by itself: each store's weather for the day, pay, and what's new.",
-                    "Its cards keep themselves up to date; what changes goes in their thread, and that notifies the chat."
+                    "Its cards keep themselves up to date; what changes goes in their thread, and that notifies the chat.",
+                    "What it sends, when and where to: More, Settings, Automations. There you see if each one was sent, and an admin can turn one off or pick another time.",
+                    "What something that happens sends, like a payout, is listed there too. Those are always on."
                 ]
+            },
+            {
+                "id": "talk",
+                "title": "Talk to the Assistant",
+                "points": [
+                    "Tap the microphone in the Assistant's box and talk: your words show while you talk.",
+                    "After Stop it tidies up your words: no um, nothing twice.",
+                    "Nothing is sent by itself: read it, fix it, then send.",
+                    "It stops by itself after a minute."
+                ],
+                "if": "If the phone doesn't let it listen: check Account → Permissions → Microphone. An iPhone asks again each time you open the app."
             }
         ]
     }
